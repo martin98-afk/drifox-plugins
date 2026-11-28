@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
+from generate_marketplace import DRIFOX_BUILTIN_PLUGINS
+
 # ============================================================
 # 路径定位
 # ============================================================
@@ -46,19 +48,6 @@ SUPPORTED_EVENTS = {
     "PostAssistantMessage",
     "PreToolUse",
     "PostToolUse",
-}
-
-# DriFox 运行时内置插件（D:/work/DriFox/plugins/ 下的插件）。
-# 它们随 DriFox 分发，不进入本仓库插件市场，marketplace 一致性检查时跳过。
-DRIFOX_BUILTIN_PLUGINS = {
-    "context-usage-stats",
-    "file-tree",
-    "plugin-manager",
-    "plugin-marketplace",
-    "share-history",
-    "shortcut-manager",
-    "system",
-    "system-cleaner",
 }
 
 VALID_COMMAND_TYPES = {"prompt", "function", "agent"}
@@ -972,6 +961,12 @@ def check_consistency(
             f"plugin.json name={manifest['name']!r} 与目录名 {plugin_dir.name!r} 不一致"
         )
 
+    icon = manifest.get("icon")
+    icons = icon.values() if isinstance(icon, dict) else [icon]
+    for filename in icons:
+        if isinstance(filename, str) and not (plugin_dir / filename).is_file():
+            errors.append(f"清单声明的插件图标不存在: {filename}")
+
     if not (plugin_dir / "README.md").exists():
         warnings.append("缺少 README.md")
 
@@ -1176,9 +1171,17 @@ def discover_plugins(targets: list[Path] | None = None) -> list[Path]:
     if not PLUGINS_DIR.exists():
         return []
 
-    return sorted(
-        d for d in PLUGINS_DIR.iterdir() if d.is_dir() and not d.name.startswith(".")
-    )
+    plugins = []
+    for directory in sorted(PLUGINS_DIR.iterdir()):
+        if not directory.is_dir() or directory.name.startswith("."):
+            continue
+        if not (directory / MANIFEST_PATH).exists():
+            # 切换分支后，Git 可能留下只有字节码的目录。含源码但缺清单仍须报错。
+            files = [p for p in directory.rglob("*") if p.is_file()]
+            if files and all(p.suffix == ".pyc" and p.parent.name == "__pycache__" for p in files):
+                continue
+        plugins.append(directory)
+    return plugins
 
 
 def print_result(r: CheckResult) -> None:
@@ -1225,6 +1228,10 @@ def main(argv: Iterable[str] | None = None) -> int:
         )
     print()
 
+    for target in args.targets:
+        if not target.is_dir():
+            print(_red(f"插件目录不存在: {target}"))
+            return 2
     targets = discover_plugins(args.targets or None)
     if not targets:
         print(_yellow("未发现任何插件目录。"))

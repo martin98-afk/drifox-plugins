@@ -351,3 +351,38 @@ class TestSmokeStarReexport:
         )
         assert not ok, "星号目标缺符号的坏包必须被拒绝"
         assert any("Intents" in e for e in errors)
+
+
+@pytest.mark.parametrize(("different", "platform_spec", "merged"), [
+    (False, False, True), (True, False, False), (False, True, False),
+])
+def test_cross_platform_python_dependencies(tmp_path, monkeypatch, different, platform_spec, merged):
+    """同名纯 Python 模块可能包含平台差异，平台专属声明也必须保留。"""
+    import subprocess
+    import zipfile
+
+    builder = _load_tool("build_plugin_tarballs")
+    def download(specs, wheel_dir, tags, index_url, python_cmd):
+        with zipfile.ZipFile(wheel_dir / "demo.whl", "w") as wheel:
+            content = "win" if different and tags == ["win_amd64"] else "all"
+            wheel.writestr("demo/__init__.py", content)
+        return subprocess.CompletedProcess([], 0)
+
+    monkeypatch.setattr(builder, "_pip_download", download)
+    specs = {"default": ["demo"]}
+    if platform_spec:
+        specs["linux"] = ["extra"]
+    result, missing = builder.fetch_deps_via_pip(
+        {"dependencies": {"pip": specs}}, list(builder.PLATFORMS), tmp_path
+    )
+    assert not missing
+    assert set(result) == ({"default"} if merged else set(builder.PLATFORMS))
+
+
+def test_marketplace_detects_install_metadata_drift():
+    generator = _load_tool("generate_marketplace")
+    entry = {"name": "demo", "version": "1.0.0", "platforms": ["linux"]}
+    old = dict(entry, platforms=["win32"])
+    diffs = generator.check_consistency({"plugins": [entry]}, {"plugins": [old, old]})
+    assert any("platforms" in diff for diff in diffs)
+    assert any("重复" in diff for diff in diffs)

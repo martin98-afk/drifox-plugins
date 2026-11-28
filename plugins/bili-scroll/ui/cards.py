@@ -9,9 +9,9 @@ import sys
 import time
 import traceback
 from html import escape
-from typing import Any, Callable, Optional
+from typing import Callable, Optional
 
-from PyQt5.QtCore import QObject, QThread, Qt, QUrl, pyqtSignal
+from PyQt5.QtCore import QThread, Qt, QUrl, pyqtSignal
 from PyQt5.QtGui import (
     QColor, QDesktopServices, QFont, QPalette, QTextBlockFormat, QTextCharFormat, QTextCursor,
 )
@@ -62,20 +62,28 @@ class _Reader(QTextBrowser):
             QDesktopServices.openUrl(url)
 
 
-class _Worker(QObject):
-    finished = pyqtSignal(object)
-    error = pyqtSignal(str)
+class _Worker(QThread):
+    # 卡片关闭或读取超时后，仍由线程自身持有引用直至 finished。
+    active = set()
 
-    def __init__(self, fn, *args):
+    def __init__(self, fn):
         super().__init__()
-        self._fn = fn
-        self._args = args
+        self.fn = fn
+        self.result = None
+        self.error = ""
+        self.has_result = False
+        self.finished.connect(self._release, Qt.QueuedConnection)
 
     def run(self):
         try:
-            self.finished.emit(self._fn(*self._args))
+            self.result = self.fn()
         except Exception as e:
-            self.error.emit(f"{e}\n{traceback.format_exc()}")
+            self.error = f"{e}\n{traceback.format_exc()}"
+        self.has_result = True
+
+    def _release(self):
+        self.active.discard(self)
+        self.deleteLater()
 
 
 class BiliScrollCard(QWidget):
@@ -87,7 +95,6 @@ class BiliScrollCard(QWidget):
         super().__init__(parent)
         self._context_provider: Optional[Callable[[], dict]] = None
         self._thread: Optional[QThread] = None
-        self._worker: Optional[_Worker] = None
         self._round_running = False
         self._thread_started_at = 0.0
         self._seen_rows: list[dict] = []
@@ -228,18 +235,25 @@ class BiliScrollCard(QWidget):
         """
         if self._thread is None:
             return False
+        if getattr(self._thread, "has_result", False):
+            # finished 已排进 UI 事件队列，等待本轮结果渲染。
+            return True
         if self._round_running:
-            return self._thread.isRunning()
-        if time.monotonic() - self._thread_started_at > 25:
-            logger.warning("[bili-scroll] 后台线程疑似卡住，放弃旧句柄")
-            self._thread = None
-            self._worker = None
-            # 读取线程卡住期间按钮被禁用，放行时必须恢复，否则永远点不动
-            self._run_btn.setEnabled(True)
-            self._refresh_btn.setEnabled(True)
-            self._notify("状态读取超时已恢复，可继续操作")
-            return False
-        return True
+            if self._thread.isRunning():
+                return True
+            self._round_running = False
+            self._run_btn.setText("跑一轮")
+            message = "值班线程已结束，可重新跑一轮"
+        elif time.monotonic() - self._thread_started_at > 25:
+            message = "状态读取超时已恢复，可继续操作"
+        else:
+            return True
+        self._thread = None
+        self._run_btn.setEnabled(True)
+        self._refresh_btn.setEnabled(True)
+        self._hint_lb.setText(message)
+        self._notify(message)
+        return False
 
     def _label(self, text: str, role: str = "", parent=None) -> QLabel:
         lb = QLabel(text, parent or self._page)
@@ -531,11 +545,9 @@ class BiliScrollCard(QWidget):
     # ── 业务动作保持原入口 ──────────────────────────────
 
     def _on_run_round(self):
-        if self._round_running:
-            self._notify("上一轮还在跑，完成会通知你")
-            return
-        if self._worker_alive():
-            self._notify("正在读取状态，稍等一两秒再点")
+        alive = self._worker_alive()
+        if self._round_running or alive:
+            self._notify("上一轮还在跑，完成会通知你" if self._round_running else "正在读取状态，稍等一两秒再点")
             return
         if not self._credential_present():
             message = "B站还没登录：到 设置 → 插件 → B站日报 点「扫码登录」，或在对话里喊「扫码登录B站」"
@@ -621,24 +633,24 @@ class BiliScrollCard(QWidget):
     # ── 线程基建（模板协议） ────────────────────────────
 
     def _start_worker(self, fn: Callable, render: Callable = None):
-        self._worker = _Worker(fn)
-        self._thread = QThread(self)
-        self._worker.moveToThread(self._thread)
-        self._thread.started.connect(self._worker.run)
-        self._worker.finished.connect(self._on_worker_done)
-        self._worker.error.connect(self._on_worker_error)
-        self._worker.finished.connect(self._thread.quit)
-        self._worker.error.connect(self._thread.quit)
-        self._worker.finished.connect(self._worker.deleteLater)
-        self._worker.error.connect(self._worker.deleteLater)
-        self._thread.finished.connect(self._thread.deleteLater)
+        thread = _Worker(fn)
+        thread.finished.connect(self._on_worker_done, Qt.QueuedConnection)
+        self._thread = thread
         self._pending_render = render
         self._thread_started_at = time.monotonic()
-        self._thread.start()
+        thread.active.add(thread)
+        thread.start()
 
-    def _on_worker_done(self, result: Any):
-        render = getattr(self, "_pending_render", None) or self._render_snapshot
-        self._cleanup_worker()
+    def _on_worker_done(self):
+        thread = self.sender()
+        if thread is not self._thread:
+            return
+        self._thread = None
+        if thread.error or not thread.has_result:
+            self._on_worker_error(thread.error or "后台线程提前结束")
+            return
+        result = thread.result
+        render = self._pending_render or self._render_snapshot
         try:
             render(result)
         except Exception as e:
@@ -652,18 +664,7 @@ class BiliScrollCard(QWidget):
         self._run_btn.setText("跑一轮")
         self._run_btn.setEnabled(True)
         self._hint_lb.setText(f"读取或执行失败：{err.splitlines()[0] if err else '未知错误'}")
-        self._cleanup_worker()
-
-    def _cleanup_worker(self):
-        if self._thread is not None:
-            try:
-                self._thread.quit()
-                self._thread.wait(500)
-            except RuntimeError:
-                pass
-            self._thread = None
-        self._worker = None
 
     def deleteLater(self):
-        self._cleanup_worker()
+        self._thread = None
         super().deleteLater()

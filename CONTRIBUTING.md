@@ -53,6 +53,7 @@ cp -r plugins/example-plugin plugins/your-plugin
 1. `plugins/your-plugin/.drifox-plugin/plugin.json` — 改 `name`、`description`、`author`、`components`
 2. `plugins/your-plugin/README.md` — 重写插件说明
 3. 各组件目录里的占位文件
+4. 新增插件或修改用途、组件后运行 `python tools/generate_marketplace.py --plugin-index` 更新插件索引
 
 ### 必须遵守的约束
 

@@ -33,6 +33,7 @@ deps 来源（按优先级）：
 from __future__ import annotations
 
 import argparse
+import filecmp
 import gzip
 import hashlib
 import json
@@ -168,7 +169,7 @@ def fetch_deps_via_pip(
     work_root: Path,
     index_url: str = "",
     pip_python: str = "",
-) -> Dict[str, Path]:
+) -> Tuple[Dict[str, Path], Dict[str, List[str]]]:
     """按 manifest 的 dependencies.pip 用 pip download 拉各平台 wheel 并解压
 
     CI 环境（无本地 vendored deps、无备份）依赖此通道产出完整包。
@@ -240,17 +241,27 @@ def fetch_deps_via_pip(
             missing_by_plat.setdefault(plat, []).append("(整平台拉取失败)")
             print(f"  [warn] {plat} 平台依赖拉取失败，该平台不出包")
 
-    # 纯 Python 去重：全平台均无二进制扩展 → 三份内容等价，合并为一个
-    # "default" 包（客户端 _preferred_sources 优先按平台键取，回退 default）
-    if len(result) == len(platforms) and len(platforms) > 1:
-        if not any(_has_binary_ext(d) for d in result.values()):
-            keep = result[platforms[0]]
-            for p in platforms[1:]:
-                shutil.rmtree(result.get(p, Path()), ignore_errors=True)
-            print("  [pip] 全平台纯 Python → 合并为 default 单包")
-            return {"default": keep}, missing_by_plat
+    # 即使没有二进制，同名 .py 的内容也可能因 wheel 或平台依赖而异。
+    if (
+        set(result) == set(PLATFORMS)
+        and not any(plat_specs.values())
+        and not missing_by_plat
+        and not any(_has_binary_ext(directory) for directory in result.values())
+    ):
+        first, *others = result.values()
+        first_files = {name: path for path, name in iter_files(first)}
+        if all(_same_dependency_files(first_files, other) for other in others):
+            print("  [pip] 全平台依赖文件一致，合并为 default 单包")
+            return {"default": first}, missing_by_plat
 
     return result, missing_by_plat
+
+
+def _same_dependency_files(first: Dict[str, Path], other: Path) -> bool:
+    files = {name: path for path, name in iter_files(other)}
+    return files.keys() == first.keys() and all(
+        filecmp.cmp(path, files[name], shallow=False) for name, path in first.items()
+    )
 
 
 def _has_binary_ext(root: Path) -> bool:

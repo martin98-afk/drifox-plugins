@@ -8,7 +8,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt5")
 pytest.importorskip("qfluentwidgets")
-from PyQt5.QtCore import QEventLoop, QTimer, Qt, QUrl
+from PyQt5.QtCore import QEventLoop, QThread, QTimer, Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import QApplication, QBoxLayout
 
@@ -262,7 +262,7 @@ def test_history_reports_are_switchable(card):
 
 def test_stale_round_thread_resets_running_state(card, app, monkeypatch):
     """值班轮线程假死被抛弃后，运行状态必须复位，否则按钮永久失效。"""
-    card._thread = object()
+    card._thread = QThread(card)
     card._thread_started_at = __import__("time").monotonic() - 60
     card._round_running = True
     card._run_btn.setEnabled(False)
@@ -270,3 +270,35 @@ def test_stale_round_thread_resets_running_state(card, app, monkeypatch):
     assert alive is False
     assert card._round_running is False
     assert card._run_btn.isEnabled()
+
+
+def test_late_snapshot_cannot_finish_new_round(card, app):
+    """旧读取超时后再返回，也不能覆盖新任务的按钮或结果。"""
+    import threading
+    import time
+
+    old_release = threading.Event()
+    new_release = threading.Event()
+    rendered = []
+    card._start_worker(lambda: old_release.wait(3), rendered.append)
+    old = card._thread
+    card._thread_started_at -= 60
+    assert not card._worker_alive()
+    card._round_running = True
+    card._start_worker(lambda: new_release.wait(3), rendered.append)
+    current = card._thread
+    try:
+        card._thread_started_at = time.monotonic() - 90
+        assert card._worker_alive()
+        old_release.set()
+        assert old.wait(2000)
+        app.processEvents()
+        assert card._thread is current
+        assert card._round_running
+        assert rendered == []
+    finally:
+        old_release.set()
+        new_release.set()
+        assert current.wait(2000)
+        app.processEvents()
+    assert rendered == [True]

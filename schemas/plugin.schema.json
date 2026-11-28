@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/martin98-afk/drifox-plugins/schemas/plugin.schema.json",
   "title": "DriFox Plugin Manifest",
-  "description": "plugin.json 字段定义。所有 DriFox 插件必须遵循此 schema。权威参考见 DriFox 运行时内置的 plugins/system/。",
+  "description": "plugin.json 字段定义。所有 DriFox 插件必须遵循此 schema。宿主内置组件见 DriFox 主仓库的 plugins/ 目录。",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "description", "version", "components"],
@@ -23,7 +23,7 @@
         {
           "type": "string",
           "minLength": 1,
-          "description": "图标文件路径，相对 manifest（plugin.json）所在目录"
+          "description": "图标文件路径，相对插件根目录"
         },
         {
           "type": "object",
@@ -33,12 +33,12 @@
             "light": {
               "type": "string",
               "minLength": 1,
-              "description": "浅色主题图标路径，相对 manifest 所在目录"
+              "description": "浅色主题图标路径，相对插件根目录"
             },
             "dark": {
               "type": "string",
               "minLength": 1,
-              "description": "深色主题图标路径，相对 manifest 所在目录"
+              "description": "深色主题图标路径，相对插件根目录"
             }
           },
           "description": "按主题分别指定图标：{ \"light\": \"icon.svg\", \"dark\": \"icon_dark.svg\" }"

@@ -421,6 +421,32 @@ def generate_marketplace() -> dict:
     }
 
 
+def render_plugin_index(manifests: list[dict]) -> str:
+    """按主要组件分组，每个插件保留一个入口。"""
+    groups = {
+        "providers": "模型服务商", "ui": "界面与交互", "themes": "主题",
+        "mcp": "MCP 连接器", "gateways": "消息网关", "tools": "工具", "agents": "智能体",
+        "skills": "技能", "commands": "命令", "hooks": "事件钩子",
+    }
+    sections: dict[str, list[str]] = {}
+    for plugin in manifests:
+        components = [key for key, enabled in plugin["components"].items() if enabled]
+        group = next((title for key, title in groups.items() if key in components), "其他组件")
+        name = plugin["name"]
+        description = " ".join(plugin["description"].splitlines()).replace("|", r"\|")
+        sections.setdefault(group, []).append(
+            f"| [{name}]({name}/) | {description} | {', '.join(components)} |"
+        )
+    lines = ["# 官方插件索引", "",
+             f"共 {len(manifests)} 个插件。点击插件名查看使用说明、依赖和设置方法。", "",
+             "[安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)", ""]
+    for title in [*groups.values(), "其他组件"]:
+        if title in sections:
+            lines.extend([f"## {title}", "", "| 插件 | 用途 | 组件 |", "|---|---|---|",
+                          *sections[title], ""])
+    return "\n".join(lines)
+
+
 # ============================================================
 # 一致性检查
 # ============================================================
@@ -435,6 +461,9 @@ def check_consistency(generated: dict, existing: dict) -> list[str]:
 
     gen_plugins = {p["name"]: p for p in generated.get("plugins", [])}
     ex_plugins = {p["name"]: p for p in existing.get("plugins", [])}
+
+    if len(ex_plugins) != len(existing.get("plugins", [])):
+        diffs.append("marketplace.json 含重复插件名")
 
     # 检查缺失的插件
     for name in gen_plugins:
@@ -453,20 +482,9 @@ def check_consistency(generated: dict, existing: dict) -> list[str]:
         gen_p = gen_plugins[name]
         ex_p = ex_plugins[name]
 
-        for field in ("name", "description", "version", "author", "license", "components", "display_name"):
+        for field in sorted(gen_p.keys() | ex_p.keys()):
             if gen_p.get(field) != ex_p.get(field):
-                diffs.append(
-                    f"插件 {name} 字段 {field} 不一致: "
-                    f"marketplace={ex_p.get(field)!r} vs plugin.json={gen_p.get(field)!r}"
-                )
-
-        # source.path 应为 plugins/<name>
-        ex_source = ex_p.get("source", {})
-        if ex_source.get("path") != f"plugins/{name}":
-            diffs.append(
-                f"插件 {name} source.path 应为 'plugins/{name}'，"
-                f"当前为 {ex_source.get('path')!r}"
-            )
+                diffs.append(f"插件 {name} 字段 {field} 与生成结果不一致")
 
         # tarball URL 内嵌版本必须与清单 version 一致（防「版本号新+产物旧」混合清单）
         diffs.extend(
@@ -493,7 +511,24 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="仅检查 marketplace.json 是否与实际一致，不写文件",
     )
+    parser.add_argument("--plugin-index", action="store_true", help="生成插件目录 README，可配合 --check")
     args = parser.parse_args(argv if argv is not None else None)
+    if args.plugin_index:
+        paths = sorted(PLUGINS_DIR.glob(f"*/{MANIFEST_PATH.as_posix()}"))
+        manifests = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+        if not manifests:
+            print("未发现插件清单")
+            return 2
+        index = render_plugin_index([m for m in manifests if m["name"] not in DRIFOX_BUILTIN_PLUGINS])
+        path = PLUGINS_DIR / "README.md"
+        if args.check:
+            if not path.is_file() or path.read_text(encoding="utf-8") != index:
+                print("插件索引已过期，请运行 python tools/generate_marketplace.py --plugin-index")
+                return 1
+        else:
+            path.write_text(index, encoding="utf-8")
+        print("插件索引已同步")
+        return 0
 
     print(_bold("DriFox marketplace generator"))
     print(f"  repo:         {REPO_ROOT}")

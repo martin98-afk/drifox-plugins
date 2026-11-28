@@ -58,7 +58,7 @@ def is_python_file(file_path: str) -> bool:
 
 def is_write_tool(tool_name: str) -> bool:
     """判断工具是否为写操作工具。"""
-    return tool_name in ("write", "edit", "multi_edit")
+    return tool_name.lower() in ("write", "edit", "multi_edit", "multiedit")
 
 
 def run_ruff_check(file_path: Path) -> tuple[bool, str]:
@@ -96,8 +96,11 @@ def run_ruff_check(file_path: Path) -> tuple[bool, str]:
 
 def handle_post_tool_use(ctx: dict) -> None:
     """处理 PostToolUse 事件：检查 write/edit .py 文件后的 ruff 结果。"""
-    tool_name = ctx.get("tool_name", "")
-    file_path = ctx.get("file", "")
+    if ctx.get("result_success") is False:
+        return
+    tool_name = ctx.get("tool_name_native") or ctx.get("tool_name", "")
+    tool_input = ctx.get("tool_input") or {}
+    file_path = tool_input.get("file_path") or ctx.get("file", "")
 
     # 只处理写操作工具 + Python 文件
     if not is_write_tool(tool_name) or not is_python_file(file_path):
@@ -106,7 +109,7 @@ def handle_post_tool_use(ctx: dict) -> None:
     project_root = get_project_root(ctx)
     file_abs = (project_root / file_path).resolve()
 
-    if not file_abs.exists():
+    if not file_abs.is_file():
         return
 
     success, output = run_ruff_check(file_abs)
