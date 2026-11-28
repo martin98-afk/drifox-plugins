@@ -537,7 +537,7 @@
             "display_name": {
                 "zh": "百度地图"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "mcp",
                 "connector",
@@ -618,7 +618,7 @@
             "display_name": {
                 "zh": "百炼联网搜索"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "mcp",
                 "connector",
@@ -1226,7 +1226,7 @@
             "display_name": {
                 "zh": "Caveman 极简输出"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "productivity",
                 "communication",
@@ -2288,7 +2288,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 57,
+            "downloads": 58,
             "keywords": [
                 "cron",
                 "schedule",
@@ -4427,7 +4427,7 @@
             "display_name": {
                 "zh": "2048 游戏"
             },
-            "downloads": 10,
+            "downloads": 11,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -4603,7 +4603,7 @@
             "display_name": {
                 "zh": "飞书网关"
             },
-            "downloads": 66,
+            "downloads": 68,
             "platforms": [
                 "windows",
                 "linux",
@@ -8245,7 +8245,7 @@
             "display_name": {
                 "zh": "OpenAI 服务商"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "服务商"
             ],
@@ -9860,7 +9860,7 @@
             "display_name": {
                 "zh": "贪吃蛇游戏"
             },
-            "downloads": 6,
+            "downloads": 7,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
