@@ -827,7 +827,7 @@
         {
             "name": "bili-scroll",
             "description": "每天替你刷一轮 B站：按关键词或推荐流搜视频、逐条读字幕判断、挑出值得的写成日报，特别值得的经你授权后自动评论 @你。扫码登录、峰谷时段自动跑、判重防打扰。",
-            "version": "0.5.7",
+            "version": "0.5.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -900,19 +900,19 @@
             },
             "tarball": {
                 "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.7/bili-scroll-0.5.7-darwin.tar.gz",
-                    "sha256": "de6035f71e35def73e42f01cd75adec10626a6278d91ce09e96a341778315c32",
-                    "size": 19326226
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.8/bili-scroll-0.5.8-darwin.tar.gz",
+                    "sha256": "e021c287a5cdc89f754089a123ad865ba333352556ffec1728a0266f8dda9dfc",
+                    "size": 19562699
                 },
                 "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.7/bili-scroll-0.5.7-linux.tar.gz",
-                    "sha256": "daed69d9282546a37edfd7fd5ab1b195a10abbc993e8807065b515e4387acfd9",
-                    "size": 20867339
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.8/bili-scroll-0.5.8-linux.tar.gz",
+                    "sha256": "9b9037bca2e1f48af3a988188296237f50bda2c99e8435666e18e7ddd6d907ce",
+                    "size": 20928973
                 },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.7/bili-scroll-0.5.7-win32.tar.gz",
-                    "sha256": "bd9a6e91c6224f59d4e20a24d2a2c4643200c7cced7908cbbf4b71977bd264ea",
-                    "size": 15206712
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.8/bili-scroll-0.5.8-win32.tar.gz",
+                    "sha256": "3fe5c37111ee3b115ecaf70361c23e76637a67f5d52f9b7975ff63c52d90628c",
+                    "size": 15271707
                 }
             }
         },
@@ -5020,7 +5020,7 @@
         {
             "name": "git-workflow",
             "description": "Git 工作流增强 — 分支命名检查、提交规范验证、PR 模板生成，让团队 Git 实践自动化。",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5055,9 +5055,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-workflow-v1.0.1/git-workflow-1.0.1-all.tar.gz",
-                    "sha256": "57eafbdb8b14901e79ee6613bd31aa15e504f88f63397928dc8d44319bbfc59f",
-                    "size": 92559
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-workflow-v1.0.2/git-workflow-1.0.2-all.tar.gz",
+                    "sha256": "9b79f435283e2373c353c1f7e6533028675f8d626720d65eaca88e0d60c753aa",
+                    "size": 91680
                 }
             }
         },
@@ -8836,7 +8836,7 @@
         {
             "name": "python-pro",
             "description": "Python 开发增强 — 注入 PEP 8 / 类型标注 / 异步最佳实践，PostToolUse 自动 lint 检查，让 Python 代码质量持续达标。",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8868,9 +8868,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-pro-v1.0.1/python-pro-1.0.1-all.tar.gz",
-                    "sha256": "8b2a4659f4687cffdf4359c0fcebd23811eb6be9178e734c8f0080bbfc3df241",
-                    "size": 120873
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-pro-v1.0.2/python-pro-1.0.2-all.tar.gz",
+                    "sha256": "85928b640410a6709d0992d9cb24365e0d32ad41a4a3e1f5f3bc5bea58620824",
+                    "size": 120877
                 }
             }
         },
