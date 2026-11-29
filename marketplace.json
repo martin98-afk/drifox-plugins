@@ -8973,19 +8973,19 @@
             },
             "tarball": {
                 "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.0/python-runtime-1.0.0-linux.tar.gz",
-                    "sha256": "0b5afb59ef10c6513ba743695c53a8a7d910dadafc4f2a387958792b25bacf48",
-                    "size": 52958695
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.1/python-runtime-1.0.1-linux.tar.gz",
+                    "sha256": "deb235b74ba66ca52f7239616c4bb99a116c2699f05d19d77b25855113e861f4",
+                    "size": 52958990
                 },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.0/python-runtime-1.0.0-win32.tar.gz",
-                    "sha256": "68d6e51d8441de4c9a8b0e33455e09f1dd2a49701cbe638f64893d294d8e2fd8",
-                    "size": 35050846
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.1/python-runtime-1.0.1-win32.tar.gz",
+                    "sha256": "e4257f73a735ba0ec78304c0516079eceeb4719c24a429bc59223f94b09005bf",
+                    "size": 35051354
                 },
                 "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.0/python-runtime-1.0.0-darwin.tar.gz",
-                    "sha256": "4076d3ce8251c031ea03c891f6c16ae29cbdfed15fcc25f0e27ef3dcfdb14a3b",
-                    "size": 40932375
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.1/python-runtime-1.0.1-darwin.tar.gz",
+                    "sha256": "43f13f9a952f76f23e2d659b416290926d40054b5bea99eb27162ab6b310010f",
+                    "size": 40932533
                 }
             }
         },
