@@ -118,29 +118,24 @@ jobs:
         # 产物落 plugins/<name>/deps/<platform>/，被 .gitignore 的
         # plugins/*/deps/ 规则忽略，不污染工作树。
         #
+        # ⚠️ 命令必须写成**单行**：windows-latest runner 的默认 shell 是
+        # PowerShell，不认 bash 的 `\` 续行——实测报
+        # `Missing expression after unary operator '--'`，win32 job 因此失败。
+        # 三平台共用同一份 steps，所以这里按最小公分母写。
+        #
         # GITHUB_TOKEN：准备脚本要调 GitHub Releases API 查资产列表。runner
-        # 出口 IP 共享，未认证只有 60 次/小时，实测会撞限流导致 win32 失败
-        # （linux/darwin 不调 API 所以没事）。带上 token 走 5000 次/小时。
+        # 出口 IP 共享，未认证限流 60 次/小时，带上 token 走 5000 次/小时。
         if: needs.detect.outputs.list != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python tools/prepare_deps.py \
-            --plugins "${{ needs.detect.outputs.list }}" \
-            --platform ${{ matrix.deps_platform }}
+        run: python tools/prepare_deps.py --plugins "${{ needs.detect.outputs.list }}" --platform ${{ matrix.deps_platform }}
 
       - name: 构建本平台 tarball
         id: build
         # 单插件缺依赖时不中断整个 job：失败插件跳过发布，其余照发；
         # 末尾汇总步骤再把 job 标记为失败（宁可不发也不发残缺包）。
         continue-on-error: true
-        run: |
-          python tools/build_plugin_tarballs.py \
-            --deps-source pip \
-            --strict-deps \
-            --only "${{ needs.detect.outputs.list }}" \
-            --index-url https://pypi.org/simple \
-            --platforms "${{ matrix.deps_platform }}"
+        run: python tools/build_plugin_tarballs.py --deps-source pip --strict-deps --only "${{ needs.detect.outputs.list }}" --index-url https://pypi.org/simple --platforms "${{ matrix.deps_platform }}"
 
       - name: 上传本平台产物
         if: always()
