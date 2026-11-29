@@ -1,10 +1,19 @@
 name: Release Plugin Tarballs
-
 # 插件升版本后自动构建并发布单插件 tarball（含该平台依赖）
 #
 # 触发：push 到 main（插件或构建脚本有改动）
 # 判定：marketplace.json 里已启用 tarball 通道的插件，版本与已发布包不一致 → 发布
 #      未启用 tarball 的插件（新插件首次）仍需手动跑 build + publish + generate
+#
+# 三平台矩阵：
+#   fetch（win32 / linux / darwin 三个 runner 各自拉二进制）
+#     → build（各自构建本平台 tarball）
+#     → publish（汇总所有平台产物统一上传）
+#     → marketing（生成 marketplace.json 并提交）
+#
+#   跨平台二进制必须在对应 runner 上准备：Windows 产物是 PE + DLL 闭包，
+#   Linux 是 ELF + .so，macOS 是 Mach-O + dylib，互相不能替代；而且裁剪后
+#   的自检要真跑一次 git，只有同平台 runner 能做。
 #
 # 安全策略：
 #   1. --strict-deps：任一插件缺依赖即构建失败，不发残缺包
@@ -20,6 +29,7 @@ on:
       - "tools/publish_plugin_tarballs.py"
       - "tools/detect_plugin_changes.py"
       - "tools/smoke_check_tarball.py"
+      - "tools/prepare_deps.py"
   workflow_dispatch:
     inputs:
       force:
@@ -30,32 +40,24 @@ on:
         description: "只处理指定插件（逗号分隔，留空=按检测结果）"
         type: string
         default: ""
-
 concurrency:
   group: release-tarballs
   cancel-in-progress: false
-
 permissions:
   contents: write
-
 jobs:
-  release:
-    name: 构建并发布 tarball
+  # ── 1. 检测待发布插件（只跑一次，结果给矩阵共享）──
+  detect:
+    name: 检测待发布插件
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-
+    outputs:
+      list: ${{ steps.detect.outputs.list }}
+      has_git_runtime: ${{ steps.detect.outputs.has_git_runtime }}
     steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
-
-      - name: 设置 Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          # 必须与宿主运行时对齐（PIP_PY_VERSION=3.14）：stdlib shim 副本
-          # （xml/optparse）取自构建解释器的 Lib/，版本错位会把 3.12 语义
-          # 的 stdlib 打进 3.14 宿主的包
           python-version: "3.14"
-
       - name: 检测版本变更
         id: detect
         run: |
@@ -67,25 +69,62 @@ jobs:
             LIST=$(python tools/detect_plugin_changes.py)
           fi
           echo "list=${LIST}" >> "$GITHUB_OUTPUT"
+          if echo "$LIST" | grep -q "git-runtime"; then
+            echo "has_git_runtime=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_git_runtime=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ -z "$LIST" ]; then
             echo "无插件版本变更，跳过构建与发布"
           else
             echo "待发布插件: $LIST"
           fi
-      - name: 拉取并裁剪 MinGit（git-runtime 的 deps/win32）
-        # 只在本次要发 git-runtime 时才下载 38MB MinGit，避免无关插件发布
-        # 也白等一轮下载。产物落 plugins/git-runtime/deps/win32/，该目录已被
-        # .gitignore 的 plugins/*/deps/ 规则忽略，不会污染工作树。
-        if: contains(steps.detect.outputs.list, 'git-runtime')
-        run: |
-          # ubuntu runner 不能执行 Windows exe，脚本自动跳过可执行自检，
-          # 只做依赖闭包 + TLS 后端完整性校验（见 fetch_git_runtime.py）。
-          python tools/fetch_git_runtime.py
-          python tools/fetch_git_runtime.py --check
 
-      - name: 构建 tarball（严格模式）
+  # ── 2a. 三平台各自准备二进制 + 构建 tarball ──
+  build:
+    name: 构建 ${{ matrix.platform }}
+    needs: detect
+    if: needs.detect.outputs.list != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win32
+            runs-on: windows-latest
+            deps_platform: win32
+          - platform: linux
+            runs-on: ubuntu-latest
+            deps_platform: linux
+          - platform: darwin
+            runs-on: macos-latest
+            deps_platform: darwin
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 60
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          # 必须与宿主运行时对齐（PIP_PY_VERSION=3.14）：stdlib shim 副本
+          # （xml/optparse）取自构建解释器的 Lib/，版本错位会把 3.12 语义
+          # 的 stdlib 打进 3.14 宿主的包
+          python-version: "3.14"
+
+      - name: 准备运行环境二进制（按 manifest 声明）
+        # 通用调度：读每个待发布插件的 manifest，有 deps.prepare.<platform>
+        # 就执行它自己的准备脚本。CI 里不出现任何具体插件名——新增运行
+        # 环境类插件只需在自己的 manifest 里声明，workflow 不用改。
+        # 产物落 plugins/<name>/deps/<platform>/，被 .gitignore 的
+        # plugins/*/deps/ 规则忽略，不污染工作树。
+        if: needs.detect.outputs.list != ''
+        run: |
+          python tools/prepare_deps.py \
+            --plugins "${{ needs.detect.outputs.list }}" \
+            --platform ${{ matrix.deps_platform }}
+
+      - name: 构建本平台 tarball
         id: build
-        if: steps.detect.outputs.list != ''
         # 单插件缺依赖时不中断整个 job：失败插件跳过发布，其余照发；
         # 末尾汇总步骤再把 job 标记为失败（宁可不发也不发残缺包）。
         continue-on-error: true
@@ -93,11 +132,84 @@ jobs:
           python tools/build_plugin_tarballs.py \
             --deps-source pip \
             --strict-deps \
-            --only "${{ steps.detect.outputs.list }}" \
-            --index-url https://pypi.org/simple
+            --only "${{ needs.detect.outputs.list }}" \
+            --index-url https://pypi.org/simple \
+            --platforms "${{ matrix.deps_platform }}"
+
+      - name: 上传本平台产物
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tarballs-${{ matrix.platform }}
+          path: |
+            dist/**/*.tar.gz
+            dist/tarball_index.json
+          if-no-files-found: warn
+          retention-days: 1
+
+      - name: 本平台构建失败则标记失败
+        if: steps.build.outcome == 'failure'
+        run: |
+          echo "::error::${{ matrix.platform }} 构建失败（该平台包将不发布）"
+          exit 1
+
+  # ── 2b. 汇总三平台产物，发布到 GitHub Releases ──
+  publish:
+    name: 发布全部平台产物
+    needs: [detect, build]
+    if: needs.detect.outputs.list != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: 下载三平台产物
+        uses: actions/download-artifact@v4
+        with:
+          path: _artifacts
+          pattern: tarballs-*
+
+      - name: 合并产物与索引
+        run: |
+          # 每个平台各自产出一份 dist/<name>/<file>.tar.gz 与一份
+          # tarball_index.json（只含本平台条目）。合并时按插件名求并集，
+          # 让同一插件的三个平台 tarball 落在同一条条目下。
+          python - <<'PY'
+          import json
+          import shutil
+          from pathlib import Path
+
+          root = Path("_artifacts")
+          dist = Path("dist")
+          dist.mkdir(exist_ok=True)
+
+          merged = {}
+          repo = None
+          for idx_path in root.glob("*/tarball_index.json"):
+              data = json.loads(idx_path.read_text(encoding="utf-8"))
+              repo = repo or data.get("repo")
+              for name, info in (data.get("plugins") or {}).items():
+                  slot = merged.setdefault(name, {"version": info.get("version"), "tarball": {}})
+                  slot["tarball"].update(info.get("tarball") or {})
+
+          for tar in root.glob("*/*/*.tar.gz"):
+              target = dist / tar.parent.name / tar.name
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(tar, target)
+
+          payload = {"generated_at": "", "repo": repo or "", "plugins": merged}
+          (dist / "tarball_index.json").write_text(
+              json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+          )
+          print(f"合并 {len(merged)} 个插件")
+          for name, info in sorted(merged.items()):
+              plats = sorted((info.get("tarball") or {}).keys())
+              print(f"  {name:24s} v{info.get('version'):10s} {plats}")
+          PY
 
       - name: 发布已构建的包
-        if: steps.detect.outputs.list != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -108,11 +220,9 @@ jobs:
           python tools/publish_plugin_tarballs.py
 
       - name: 更新 marketplace.json
-        if: steps.detect.outputs.list != ''
         run: python tools/generate_marketplace.py
 
       - name: 提交清单（带重试，容忍并发写入）
-        if: steps.detect.outputs.list != ''
         run: |
           git config user.name "drifox-bot"
           git config user.email "drifox-bot@users.noreply.github.com"
@@ -121,7 +231,7 @@ jobs:
             echo "marketplace.json 无变化，跳过提交"
             exit 0
           fi
-          git commit -m "chore(marketplace): tarball 自动发布 ${{ steps.detect.outputs.list }} [skip ci]"
+          git commit -m "chore(marketplace): tarball 自动发布 ${{ needs.detect.outputs.list }} [skip ci]"
           for i in 1 2 3; do
             if git pull --rebase origin main && git push origin HEAD:main; then
               echo "清单已推送"
@@ -132,10 +242,4 @@ jobs:
             sleep 5
           done
           echo "连续 3 次推送失败，请检查分支保护或并发写入" >&2
-          exit 1
-
-      - name: 构建失败则标记 job 失败
-        if: steps.build.outcome == 'failure'
-        run: |
-          echo "::error::部分插件构建失败（已跳过其发布，详见上方构建日志）"
           exit 1

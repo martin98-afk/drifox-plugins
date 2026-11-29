@@ -1,6 +1,6 @@
 # git-runtime
 
-给没有安装 Git 的 Windows 机器提供随包的 Git 运行时，安装即用，无需重启宿主。
+给没有安装 Git 的机器提供随包的 Git 运行时，安装即用，无需重启宿主。
 
 ## 为什么
 
@@ -9,6 +9,18 @@ DriFox 的工作树管理、回合改动、项目自动 git init 都依赖系统
 
 插件把一份裁剪过的 Git 运行时随安装包分发，加载时前置到进程 `PATH`，宿主
 随后启动的所有 git 子进程都能命中。
+
+## 系统已有 git 时不覆盖
+
+`ensure_git()` 的优先级：
+
+1. **系统已有 git** → 完全不动 PATH（不覆盖用户自己装的更新版本）
+2. 系统没有、随包 git 完整 → 注入 PATH 并清宿主缓存
+3. 都没有 → 返回 False，宿主按「无 git」降级
+
+macOS / Linux 通常预装 git（Xcode CLT / 包管理器），此插件在那两类机器上
+多数情况直接走第 1 条、什么都不做。打包三平台是为了覆盖「干净容器」与
+「未装 CLT 的 macOS」。
 
 ## 纯后台，无界面
 
@@ -19,33 +31,46 @@ DriFox 的工作树管理、回合改动、项目自动 git init 都依赖系统
 工具 schema），比 SessionStart hook 更早，不依赖用户开会话。
 
 插件在界面上没有入口，装了也看不见。要确认是否生效，看日志里的
-`[git-runtime] 已注入随包 git 到 PATH` 一行。
+`[git-runtime]` 行。
 
 ## 目录
 
 ```
 git-runtime/
-  .drifox-plugin/plugin.json    # manifest（platforms: ["windows"]，components: tools）
-  tools/git_runtime.py          # 注入逻辑（register 入口）
-  deps/win32/                   # 二进制，CI 生成，不入库
-  GIT_VERSION.txt               # 二进制来源记录，CI 生成
+  .drifox-plugin/plugin.json    # manifest（platforms 三平台，components: tools）
+  tools/git_runtime.py          # 注入与探测逻辑（register 入口）
+  deps/win32/                   # Windows 二进制，CI 生成，不入库
+  deps/linux/                   # Linux 二进制，CI 生成，不入库
+  deps/darwin/                  # macOS 二进制，CI 生成，不入库
 ```
 
 `deps/` 被 `.gitignore` 的 `plugins/*/deps/` 规则忽略，由 CI 在打包前生成。
 
-## 二进制来源
+## 三平台二进制来源
 
-CI 跑 `tools/fetch_git_runtime.py`：从 git-for-windows 官方 release 拉
-MinGit，按 PE 导入表解析依赖闭包，裁出本地操作 + HTTPS 传输所需的最小集合。
+CI 在三个 runner 上分别准备（`tools/fetch_git_runtime.py`）：
 
-| 档位 | 解压后 | tarball | 能力 |
+| 平台 | runner | 来源 | 处理 |
 |---|---|---|---|
-| 完整 MinGit | 145 MB | 38 MB | 全部（含 tcl/tk、perl、daemon、lfs） |
-| **本插件** | **19.5 MB** | **约 8.8 MB** | 本地全部 + HTTPS push/pull/clone |
+| Windows | `windows-latest` | git-for-windows 的 MinGit zip | PE 导入表解析依赖闭包，裁剪 |
+| Linux | `ubuntu-latest` | runner 自带 git | 拷 git + `libexec/git-core` + `ldd` 解析 .so |
+| macOS | `macos-latest` | runner 自带 git（Xcode CLT） | 拷 git + `libexec/git-core` + `otool -L` 解析 dylib |
 
-裁剪保留 18 个文件：`git.exe`、`git-remote-https.exe`、curl/TLS 后端、压缩与
-IDN 依赖。删掉的是服务端工具（git-daemon/http-backend）、`scalar`、`git-lfs`、
-tcl/tk、perl 脚本、文档与翻译。
+必须在对应平台 runner 上准备：三种二进制格式互不通用，且裁剪后的自检要
+真跑一次 `git --version` 和 `git ls-remote`，只有同平台 runner 能做。
+
+### 体积
+
+| 平台 | 解压后 | tarball |
+|---|---|---|
+| Windows | 19.5 MB | 9.13 MB |
+| Linux / macOS | 与 runner 自带 git 相关，约 10~30 MB | 待实测 |
+
+### Windows 裁剪保留 18 个文件
+
+`git.exe`、`git-remote-https.exe`、curl/TLS 后端、压缩与 IDN 依赖。删掉的是
+服务端工具（git-daemon/http-backend）、`scalar`、`git-lfs`、tcl/tk、perl
+脚本、文档与翻译。
 
 ### 一个必踩的坑
 
@@ -58,8 +83,7 @@ tcl/tk、perl 脚本、文档与翻译。
 
 1. `REMOTE_RUNTIME_DLLS` 显式列出运行时加载项（curl 家族 / IDN / SSH / HTTP2）
 2. `REMOTE_TLS_BACKENDS` 二选一校验 TLS 后端（`libcurl-4.dll` 原生 SChannel
-   版，或 `libcurl-openssl-4.dll` + `libssl` + `libcrypto` 组），任一组合完整
-   才算通过
+   版，或 `libcurl-openssl-4.dll` + `libssl` + `libcrypto` 组）
 
 自检还会真跑一次 `git ls-remote`：网络不通不算失败（CI 出网策略各异），但
 出现 `failed to load library` 一律判定裁剪不完整。
@@ -86,7 +110,15 @@ for cache in (D._detect_cache, D._info_cache, D._branch_cache,
 
 ## 已知限制
 
-- **仅 Windows x64**：`platforms: ["windows"]`。macOS/Linux 用户基本都自带 git。
-- **不支持 SSH 远程**：未带 `ssh.exe`。`git@github.com:...` 形式会失败，
-  用 HTTPS 或用户自装 git。
+- **不支持 SSH 远程**（Windows）：未带 `ssh.exe`。`git@github.com:...` 形式
+  会失败，用 HTTPS 或用户自装 git。
 - **每次启动都要注入**：`PATH` 是进程级的，不是装一次永久生效。
+- **退出码冲突**：插件在 `deps/` 不完整时不报错，只记日志并返回 False，
+  不影响宿主其余功能。
+
+## 图标许可
+
+Git Logo by [Jason Long](https://bsky.app/profile/jasonlong.me) is licensed
+under the [Creative Commons Attribution 3.0 Unported License](https://creativecommons.org/licenses/by/3.0/).
+
+来源：<https://git-scm.com/community/logos>
