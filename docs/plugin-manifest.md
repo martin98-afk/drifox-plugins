@@ -105,6 +105,52 @@
 }
 ```
 
+`dependencies.pip`（保留 key）声明需要随包分发的 pip 依赖，值为 `default` 与平台 key
+（`win32`/`linux`/`darwin`）下的规格字符串或数组。这类依赖由构建期 `pip download`
+拉取到 `deps/<platform>/`，**与运行环境二进制是两条独立通道**。
+
+### `deps` 运行环境二进制
+
+插件需要随包分发**可执行文件**（解释器、命令行工具、动态库闭包）时用 `deps.prepare`：
+
+```json
+"deps": {
+  "prepare": {
+    "win32":  { "script": "opsprep/win_minigit.py" },
+    "linux":  { "script": "opsprep/unix_system.py" },
+    "darwin": { "script": "opsprep/unix_system.py" }
+  }
+}
+```
+
+构建期 `tools/prepare_deps.py` 读这段声明，在**对应平台的 runner** 上执行脚本：
+
+```
+python <plugin>/<script> --platform <win32|linux|darwin> --dest <plugin>/deps/<platform> [--check]
+```
+
+约定：
+
+- `--dest` 是唯一输出目录，产物落 `plugins/<name>/deps/<platform>/`，被 `.gitignore`
+  的 `plugins/*/deps/` 规则忽略，**绝不入库**
+- `--check` 用于幂等判断：已就绪时以 0 退出即可跳过重下
+- 脚本退出码有语义：非 0 在 CI 里直接失败，`--strict-deps` 下不会被忽略
+- 三平台必须齐备，缺任一平台该插件就不出包
+
+参考实现：`plugins/git-runtime/`（Windows 裁剪 MinGit、Unix 从 runner 自带 git 拷闭包）、
+`plugins/python-runtime/`（python-build-standalone + uv）。
+
+⚠️ 在 windows-latest 上写准备脚本的三个必踩坑：
+
+1. 默认 shell 是 **PowerShell**，workflow 里的命令不能写 bash 的反斜杠续行
+2. `sys.stdout.encoding` 是 **cp1252**，脚本入口必须
+   `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`，否则第一处中文
+   `print` 就抛 `UnicodeEncodeError`，而 Traceback 只指向那行 print，极难定位
+3. `api-ms-win-*` / `ext-ms-win-*` 是 API Set 虚拟名，磁盘上没有实体文件，做 DLL
+   依赖闭包时必须当系统库排除
+
+完整指南见 [`docs/runtime-plugins.md`](runtime-plugins.md)。
+
 ## 完整示例
 
 参考 [`evolver` 的 plugin.json](../plugins/evolver/.drifox-plugin/plugin.json)：

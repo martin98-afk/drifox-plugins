@@ -19,6 +19,7 @@
 | 命令、智能体、技能、主题、钩子、工具的目录示例 | [example-plugin](plugins/example-plugin/) |
 | 设置卡布局与自动表单 | [设置卡规范](docs/settings-card.md) |
 | 清单字段与组件开关 | [插件清单](docs/plugin-manifest.md) |
+| 随包分发可执行运行时（git/python 等） | [运行环境插件](docs/runtime-plugins.md) |
 | 宿主内置组件实现 | DriFox 主仓库的 `plugins/system-tools/`、`plugins/system-agents/`、`plugins/system-commands/` 等目录 |
 | 市场数据与发布工具 | [市场清单](marketplace.json)、[构建脚本](tools/build_plugin_tarballs.py) |
 
