@@ -161,20 +161,64 @@ def pe_imports(path: Path) -> Set[str]:
 
 
 def _is_system_dll(name: str) -> bool:
+    """该 DLL 是否由 Windows 系统提供（而非 MinGit 自带）。
+
+    三类判据，按先后：
+
+    1. **API Set 虚拟名**：``api-ms-win-*`` / ``ext-ms-win-*`` 是 Windows 的
+       API Set，磁盘上不存在实体文件，由加载器在运行时映射到真实实现
+       （如 ``ucrtbase.dll``）。必须无条件视为系统提供，否则闭包解析会把
+       它们当成缺失依赖（实测 UCRT 会报 13 个 ``api-ms-win-crt-*``）。
+    2. **Windows 本机**：直接看 System32 里有没有实体文件。
+    3. **非 Windows 主机**（在 Linux 上构建 Windows 产物）：读不到 System32，
+       按「MinGit 自包含」反推——目录内找不到的只能是系统提供。兜底靠
+       ``REMOTE_TLS_BACKENDS`` 硬校验，不依赖目录探测。
+    """
+    low = name.lower()
+    if low.startswith(("api-ms-win-", "ext-ms-win-")):
+        return True
     if _CAN_PROBE_SYSTEM_DLLS:
         return any(os.path.isfile(os.path.join(d, name)) for d in _SYSTEM_DIRS)
     return True
 
 
 def _search_dirs(root: Path) -> List[Path]:
-    """MinGit 内可能的文件搜索目录（不同版本布局有差异）。"""
+    """MinGit 内可能的文件搜索目录。
+
+    布局随版本变化，实测两代：
+
+    - MinGit 2.56.1：顶层是 ``cmd/`` + ``ucrt64/`` + ``usr/``
+      （git.exe 在 ``cmd/git.exe`` 与 ``ucrt64/bin/git.exe``，
+      工具链在 ``ucrt64/bin``、``ucrt64/libexec/git-core``）
+    - 旧版（2.4x 及更早）：``mingw64/`` 代替 ``ucrt64/``
+
+    ``cmd/`` 里的 git.exe 是转发到 ucrt64 的薄壳，DLL 闭包仍在 ucrt64 下，
+    所以目录顺序把 ucrt64 放前面，cmd 作为兜底入口。
+    """
     return [
+        root / "ucrt64" / "bin",
+        root / "ucrt64" / "libexec" / "git-core",
+        root / "ucrt64" / "lib",
         root / "mingw64" / "bin",
         root / "mingw64" / "libexec" / "git-core",
         root / "mingw64" / "lib",
         root / "usr" / "bin",
+        root / "cmd",
         root / "bin",
     ]
+
+
+def _find_entry(root: Path, name: str, preferred: Tuple[str, ...] = ()) -> Optional[Path]:
+    """定位入口可执行文件。按 preferred 布局优先，其次全目录搜索。
+
+    MinGit 的 ``cmd/git.exe`` 与 ``ucrt64/bin/git.exe`` 是不同文件
+    （前者是转发壳），优先取真实实现那一份。
+    """
+    for sub in preferred:
+        p = root / sub / name
+        if p.is_file():
+            return p
+    return _locate(root, name)
 
 
 def _locate(root: Path, name: str) -> Optional[Path]:
@@ -283,22 +327,28 @@ def build(dest: Path, version: str) -> int:
         with zipfile.ZipFile(archive) as zf:
             zf.extractall(extracted)
 
-        bin_dir = extracted / "mingw64" / "bin"
-        core_dir = extracted / "mingw64" / "libexec" / "git-core"
-        if not (bin_dir / "git.exe").is_file():
-            raise RuntimeError(f"MinGit 布局异常：{bin_dir / 'git.exe'} 不存在")
+        # 入口定位：兼容两代 MinGit 布局
+        #   2.56.1 → ucrt64/bin/git.exe（cmd/git.exe 是转发壳）
+        #   旧版   → mingw64/bin/git.exe
+        preferred = ("ucrt64/bin", "mingw64/bin", "cmd", "bin")
+        git_exe = _find_entry(extracted, "git.exe", preferred)
+        if git_exe is None:
+            tops = sorted({p.name for p in extracted.iterdir() if p.is_dir()})
+            raise RuntimeError(
+                f"MinGit 内未找到 git.exe（顶层目录: {tops}）"
+            )
+        _log(f"入口: {git_exe.relative_to(extracted)}")
 
-        entries: List[Path] = [bin_dir / "git.exe"]
-        for cand in (
-            bin_dir / "git-remote-https.exe",
-            core_dir / "git-remote-https.exe",
-            bin_dir / "git-remote-http.exe",
-        ):
-            if cand.is_file():
-                entries.append(cand)
-                break
-        else:
+        entries: List[Path] = [git_exe]
+        helper = _find_entry(
+            extracted,
+            "git-remote-https.exe",
+            ("ucrt64/libexec/git-core", "mingw64/libexec/git-core", "ucrt64/bin", "mingw64/bin", "cmd", "bin"),
+        )
+        if helper is None:
             raise RuntimeError("MinGit 内未找到 git-remote-https.exe")
+        entries.append(helper)
+        _log(f"remote helper: {helper.relative_to(extracted)}")
 
         _log("解析 DLL 依赖闭包")
         found, missing = resolve_closure(extracted, entries)
