@@ -1,0 +1,32 @@
+{
+  "name": "git-runtime",
+  "display_name": {
+    "zh": "内置 Git 运行时"
+  },
+  "description": "为没有安装 Git 的机器提供随包的 Git 运行时（Windows x64）。插件加载时把自带 git.exe 注入进程 PATH，工作树管理、回合改动、项目自动初始化等依赖 git 的功能立即可用，无需重启宿主。",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  },
+  "version": "1.0.0",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "MIT",
+  "type": "user",
+  "platforms": [
+    "windows"
+  ],
+  "keywords": [
+    "git",
+    "worktree",
+    "runtime",
+    "bundled"
+  ],
+  "min_host_version": "0.7.8",
+  "api_version": 2,
+  "capabilities": [],
+  "components": {
+    "tools": true
+  }
+}

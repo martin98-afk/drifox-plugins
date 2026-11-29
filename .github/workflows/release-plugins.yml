@@ -72,6 +72,16 @@ jobs:
           else
             echo "待发布插件: $LIST"
           fi
+      - name: 拉取并裁剪 MinGit（git-runtime 的 deps/win32）
+        # 只在本次要发 git-runtime 时才下载 38MB MinGit，避免无关插件发布
+        # 也白等一轮下载。产物落 plugins/git-runtime/deps/win32/，该目录已被
+        # .gitignore 的 plugins/*/deps/ 规则忽略，不会污染工作树。
+        if: contains(steps.detect.outputs.list, 'git-runtime')
+        run: |
+          # ubuntu runner 不能执行 Windows exe，脚本自动跳过可执行自检，
+          # 只做依赖闭包 + TLS 后端完整性校验（见 fetch_git_runtime.py）。
+          python tools/fetch_git_runtime.py
+          python tools/fetch_git_runtime.py --check
 
       - name: 构建 tarball（严格模式）
         id: build
