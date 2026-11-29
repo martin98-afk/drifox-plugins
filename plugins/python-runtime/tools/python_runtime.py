@@ -133,25 +133,34 @@ def _inject_dirs() -> list[Path]:
     return dirs
 
 
-def inject_path() -> bool:
-    """把自带运行时目录前置到 PATH（幂等）。
+def inject_path(prepend: bool = True) -> bool:
+    """把自带运行时目录加入 PATH（幂等）。
+
+    Args:
+        prepend: True=前置，让包内命令优先（系统完全没有运行时）；
+                 False=追加到末尾，只补缺失命令（系统已有 Python、仅缺 uv），
+                 否则 BIN_DIR 里的 python.exe 会顶掉用户自装解释器——与
+                 「系统已有就不覆盖」的承诺冲突。
 
     Returns:
-        True = 已注入或已在首位；False = 包不完整，未改动 PATH
+        True = 已就位；False = 包不完整，未改动 PATH
     """
     if not bundled_python_available() and not bundled_uv_available():
         return False
 
-    want = [str(d) for d in _inject_dirs()]
+    # 追加模式只给 uv 所在目录：Unix 的 bin/（python3）无需参与，避免任何
+    # 情况下改变系统解释器的解析结果
+    want = [str(d) for d in (_inject_dirs() if prepend else [BIN_DIR])]
     entries = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
-    head = entries[: len(want)]
-    if [os.path.normcase(p) for p in head] == [os.path.normcase(p) for p in want]:
+    want_norm = {os.path.normcase(p) for p in want}
+
+    probe = entries[: len(want)] if prepend else entries[len(entries) - len(want):]
+    if [os.path.normcase(p) for p in probe] == [os.path.normcase(p) for p in want]:
         return True
 
-    # 移除历史条目再前置：插件更新换目录后不留重复项
-    want_norm = {os.path.normcase(p) for p in want}
+    # 移除历史条目再插入：插件更新换目录后不留重复项
     rest = [p for p in entries if os.path.normcase(p) not in want_norm]
-    os.environ["PATH"] = os.pathsep.join([*want, *rest])
+    os.environ["PATH"] = os.pathsep.join([*want, *rest] if prepend else [*rest, *want])
     return True
 
 
@@ -205,9 +214,10 @@ def ensure_python() -> bool:
 
     if has_sys_py:
         _log("系统已有 Python，跳过注入（不覆盖用户自装环境）")
-        # 系统有 Python 但没 uv，而上层可能要 uvx → 仍注入自带的 uv
-        if not has_sys_uv and bundled_uv_available() and inject_path():
-            _log("系统无 uv，已注入随包 uv")
+        # 系统有 Python 但没 uv，而上层可能要 uvx → 只补 uv。必须追加而非
+        # 前置：BIN_DIR 里同时有 python.exe，前置会让 `python` 命中包内版本
+        if not has_sys_uv and bundled_uv_available() and inject_path(prepend=False):
+            _log("系统无 uv，已把随包 uv 追加到 PATH 末尾（不改变 python 的解析优先级）")
         return True
 
     if not has_bundle:

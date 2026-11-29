@@ -8934,7 +8934,7 @@
         {
             "name": "python-runtime",
             "description": "为没有安装 Python 的机器提供随包的 Python 解释器与 uv 包管理器。插件加载时把它们注入进程 PATH，MCP 服务的 uvx/python 启动、插件脚本调用等依赖 Python 的功能立即可用。系统已有 Python 时不覆盖。",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8951,7 +8951,7 @@
                 "tools": true
             },
             "display_name": {
-                "zh": "内置 Python 运行时"
+                "zh": "uv + Python 3.14 运行时"
             },
             "keywords": [
                 "python",
