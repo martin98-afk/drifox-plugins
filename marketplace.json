@@ -5005,6 +5005,7 @@
             "display_name": {
                 "zh": "内置 Git 运行时"
             },
+            "downloads": 1,
             "keywords": [
                 "git",
                 "worktree",
@@ -8953,6 +8954,7 @@
             "display_name": {
                 "zh": "uv + Python 3.14 运行时"
             },
+            "downloads": 3,
             "keywords": [
                 "python",
                 "uv",

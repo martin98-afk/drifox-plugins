@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1795956531.1743052,
+  "fetched_at": 1795986151.7312098,
   "downloads": {
     "ai-image-gen": 1,
     "ai-video-gen": 1,
@@ -113,6 +113,7 @@
     "gateway-wecom": 6,
     "git-dashboard": 20,
     "git-panel": 128,
+    "git-runtime": 1,
     "git-status": 3,
     "git-workflow": 4,
     "gitee": 0,
@@ -204,6 +205,7 @@
     "project-dashboard": 35,
     "prompt-enhancer": 86,
     "python-pro": 3,
+    "python-runtime": 3,
     "quick-screenshot": 47,
     "rdr2": 7,
     "react-pro": 2,
