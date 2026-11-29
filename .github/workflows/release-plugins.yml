@@ -136,9 +136,10 @@ jobs:
 
       - name: 构建本平台 tarball
         id: build
-        # 单插件缺依赖时不中断整个 job：失败插件跳过发布，其余照发；
-        # 末尾汇总步骤再把 job 标记为失败（宁可不发也不发残缺包）。
-        continue-on-error: true
+        # 不用 continue-on-error：之前开着它，构建失败被标成绿色，只剩最后
+        # 一步的 "::error::" 提示，看不到真实报错（实测靠 exit code 反推了
+        # 三轮）。多插件场景下的局部失败由 build_plugin_tarballs.py 的
+        # --strict-deps 汇总处理：它会把失败的插件列在末尾并返回 1，日志可见。
         run: python tools/build_plugin_tarballs.py --deps-source pip --strict-deps --only "${{ needs.detect.outputs.list }}" --index-url https://pypi.org/simple --platforms "${{ matrix.deps_platform }}"
 
       - name: 上传本平台产物
