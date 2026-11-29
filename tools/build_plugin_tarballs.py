@@ -650,4 +650,15 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # windows-latest runner 的 sys.stdout.encoding 是 cp1252（与 prepare_deps
+    # 同源问题）：本文件大量中文 print 会在第一次输出时抛 UnicodeEncodeError，
+    # 而 Traceback 指向的只是那行 print，看不出是编码问题（实测 win32 构建
+    # 失败三轮，真因是 main() 里第一处 "[warn] deps 备份目录不存在"）。
+    for _stream in ("stdout", "stderr"):
+        _s = getattr(sys, _stream, None)
+        if _s is not None and hasattr(_s, "reconfigure"):
+            try:
+                _s.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
     sys.exit(main())
