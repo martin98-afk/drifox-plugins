@@ -30,6 +30,10 @@ on:
       - "tools/detect_plugin_changes.py"
       - "tools/smoke_check_tarball.py"
       - "tools/prepare_deps.py"
+      # workflow 自身：改构建/发布逻辑后必须重跑一次验证，否则修完 CI 脚本
+      # 不会自动生效（实测漏掉这条：修好 win32 的 PowerShell 续行问题后
+      # 只改了本文件，push 上去 Release workflow 根本没启动）
+      - ".github/workflows/release-plugins.yml"
   workflow_dispatch:
     inputs:
       force:
