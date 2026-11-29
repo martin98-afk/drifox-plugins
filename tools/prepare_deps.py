@@ -73,6 +73,18 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PLUGINS_DIR = REPO_ROOT / "plugins"
 MANIFEST_REL = Path(".drifox-plugin") / "plugin.json"
 
+# ── 强制 UTF-8 输出（必须在任何 print 之前）─────────────────────────
+# GitHub Actions 的 windows-latest runner 上 sys.stdout.encoding 是 cp1252，
+# 打印中文直接抛 UnicodeEncodeError 让 job 失败；linux/darwin 默认 UTF-8，
+# 所以同一份矩阵里只有 win32 炸。
+for _stream in ("stdout", "stderr"):
+    _s = getattr(sys, _stream, None)
+    if _s is not None and hasattr(_s, "reconfigure"):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
 #: manifest platform 名 → deps 目录名（与 build_plugin_tarballs.PLATFORMS 一致）
 PLATFORM_DIRS = {"win32": "win32", "darwin": "darwin", "linux": "linux"}
 

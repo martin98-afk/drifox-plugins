@@ -93,6 +93,19 @@ _PLATFORM_MATCH = {
 }
 
 
+# ── 强制 UTF-8 输出（必须在任何 print 之前）─────────────────────────
+# GitHub Actions 的 windows-latest runner 上 sys.stdout.encoding 是 cp1252，
+# 打印中文直接抛 UnicodeEncodeError 让 job 失败；linux/darwin 默认 UTF-8，
+# 所以同一份矩阵里只有 win32 炸。
+for _stream in ("stdout", "stderr"):
+    _s = getattr(sys, _stream, None)
+    if _s is not None and hasattr(_s, "reconfigure"):
+        try:
+            _s.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
 def _log(msg: str) -> None:
     print(f"[python-runtime/fetch_python] {msg}", flush=True)
 
