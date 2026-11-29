@@ -117,7 +117,13 @@ jobs:
         # 环境类插件只需在自己的 manifest 里声明，workflow 不用改。
         # 产物落 plugins/<name>/deps/<platform>/，被 .gitignore 的
         # plugins/*/deps/ 规则忽略，不污染工作树。
+        #
+        # GITHUB_TOKEN：准备脚本要调 GitHub Releases API 查资产列表。runner
+        # 出口 IP 共享，未认证只有 60 次/小时，实测会撞限流导致 win32 失败
+        # （linux/darwin 不调 API 所以没事）。带上 token 走 5000 次/小时。
         if: needs.detect.outputs.list != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python tools/prepare_deps.py \
             --plugins "${{ needs.detect.outputs.list }}" \

@@ -97,6 +97,20 @@ def _log(msg: str) -> None:
     print(f"[python-runtime/fetch_python] {msg}", flush=True)
 
 
+def _auth_headers(accept: str = "application/vnd.github+json") -> dict:
+    """构造 GitHub 请求头，带 token 时走认证。
+
+    CI runner 出口 IP 共享，未认证 API 只有 60 次/小时，很容易撞限流。
+    实测：同一次运行的 win32 job 在「准备运行环境二进制」步骤失败（该步骤
+    要调两次 API），而 linux/darwin 成功（它们不调 API）。
+    """
+    h = {"User-Agent": "drifox-ci", "Accept": accept}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return h
+
+
 def _arch() -> str:
     """当前 runner 的架构名（用于匹配 PBS 与 uv 资产）。"""
     m = platform.machine().lower()
@@ -108,9 +122,7 @@ def _arch() -> str:
 
 
 def _github_json(api: str) -> dict:
-    req = urllib.request.Request(
-        api, headers={"User-Agent": "drifox-ci", "Accept": "application/vnd.github+json"}
-    )
+    req = urllib.request.Request(api, headers=_auth_headers())
     with urllib.request.urlopen(req, timeout=90) as resp:
         return json.load(resp)
 

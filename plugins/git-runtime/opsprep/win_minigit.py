@@ -207,14 +207,25 @@ def resolve_closure(root: Path, entries: List[Path]) -> Tuple[Dict[str, Path], S
 # ── 下载 ───────────────────────────────────────────────────────────
 
 
+def _auth_headers(accept: str = "application/vnd.github+json") -> dict:
+    """构造 GitHub 请求头，带 token 时走认证。
+
+    CI runner 出口 IP 共享，未认证 API 只有 60 次/小时，很容易撞限流
+    （同一次运行里 linux/darwin 不调 API 就成功，win32 要调两次 API 就失败）。
+    """
+    h = {"User-Agent": "drifox-ci", "Accept": accept}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return h
+
+
 def _find_asset(version: str) -> Tuple[str, str, int]:
     if version:
         api = f"https://api.github.com/repos/git-for-windows/git/releases/tags/v{version}.windows.1"
     else:
         api = MINIGIT_RELEASE_API
-    req = urllib.request.Request(
-        api, headers={"User-Agent": "drifox-ci", "Accept": "application/vnd.github+json"}
-    )
+    req = urllib.request.Request(api, headers=_auth_headers())
     with urllib.request.urlopen(req, timeout=60) as resp:
         meta = json.load(resp)
     for asset in meta.get("assets") or []:
