@@ -44,7 +44,7 @@ from PyQt5.QtCore import QEventLoop, QTimer  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 from qfluentwidgets import isDarkTheme  # noqa: E402
 
-_APP = QApplication([])
+_APP = QApplication.instance() or QApplication([])
 
 
 def wait_until(cond, timeout_ms=8000, interval=40):
@@ -128,6 +128,45 @@ class TestWordLevelDiff(P1UITestBase):
         dlg.close()
         dlg.deleteLater()
         _APP.processEvents()
+
+    def test_apply_hunk_via_card_dialog(self):
+        from PyQt5.QtWidgets import QPushButton
+        self._write("base.txt", "left\n" + "context\n" * 24 + "right\n")
+        self.g.stage_paths(["base.txt"])
+        self.g.commit("prepare independent changes")
+        self._write("base.txt", "first\n" + "context\n" * 24 + "second\n")
+        card = cards.GitPanelCard()
+        card.set_context_provider(lambda: {"project_root": self.repo, "colors": {}})
+        card.show_card()
+        self.assertTrue(wait_until(lambda: bool(card._snapshot.get("status"))))
+        clicked = []
+        def click():
+            dialog = next((w for w in QApplication.allWidgets()
+                           if isinstance(w, cards._DiffDialog) and w.isVisible()), None)
+            if dialog and dialog._hunks.count() == 2:
+                dialog._hunks.setCurrentIndex(1)
+                button = dialog._hunk_tools.findChild(QPushButton)
+                clicked.append(button.text())
+                button.click()
+            elif timer.isActive():
+                QTimer.singleShot(20, click)
+        timer = QTimer(card)
+        timer.setSingleShot(True)
+        def close_on_timeout():
+            for dialog in QApplication.allWidgets():
+                if isinstance(dialog, cards._DiffDialog) and dialog.isVisible():
+                    dialog.reject()
+        timer.timeout.connect(close_on_timeout)
+        timer.start(5000)
+        QTimer.singleShot(0, click)
+        card._on_diff_request("base.txt", False, "M")
+        timer.stop()
+        self.assertEqual(clicked, ["暂存此块"])
+        self.assertTrue(wait_until(lambda: not card._runner.busy))
+        staged = self.g.diff("base.txt", staged=True)
+        self.assertIn("+second", staged)
+        self.assertNotIn("+first", staged)
+        card.deleteLater()
 
     def test_untracked_file_preview(self):
         """未跟踪文件（??）双击预览：显示全新增 diff，而非"(无差异)" """
@@ -360,8 +399,8 @@ class TestTabFont(P1UITestBase):
         card._apply_latest_theme()
         # 根控件仍是宿主主题字体，tab 名单独回落系统字体
         self.assertEqual(card.font().family(), "Xingkai SC")
-        self.assertEqual(card._tabs.font().family(), QApplication.font().family())
-        self.assertEqual(card._tabs.font().pointSize(), 13)
+        self.assertEqual(card._changes_heading.font().family(), QApplication.font().family())
+        self.assertEqual(card._changes_heading.font().pointSize(), 13)
         card.deleteLater()
         _APP.processEvents()
 

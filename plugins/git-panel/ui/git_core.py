@@ -33,7 +33,7 @@ _HIDE_WINDOW_FLAG = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # ========================================================================
 
 
-def _run_git(cwd: str, *args: str, strip: bool = True, timeout: int = GIT_TIMEOUT) -> Tuple[str, str, int]:
+def _run_git(cwd: str, *args: str, strip: bool = True, timeout: int = GIT_TIMEOUT, input_text: Optional[str] = None) -> Tuple[str, str, int]:
     """执行 git 命令，返回 (stdout, stderr, returncode)
 
     strip=True 时去除输出首尾空白（默认，适合绝大多数命令）；
@@ -42,14 +42,13 @@ def _run_git(cwd: str, *args: str, strip: bool = True, timeout: int = GIT_TIMEOU
     try:
         r = subprocess.run(
             ["git", "-C", cwd, "-c", "core.quotepath=false", *args],
+            input=input_text.encode("utf-8") if input_text is not None else None,
             capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
             timeout=timeout,
             creationflags=_HIDE_WINDOW_FLAG,
         )
-        out, err = r.stdout, r.stderr
+        out = r.stdout.decode("utf-8", errors="replace")
+        err = r.stderr.decode("utf-8", errors="replace")
         if strip:
             out, err = out.strip(), err.strip()
         return out, err, r.returncode
@@ -95,11 +94,31 @@ def _get_ahead_behind(cwd: str) -> Tuple[int, int]:
     return 0, 0
 
 
-def _get_diff(cwd: str, path: str, staged: bool = False) -> str:
+def _get_diff(cwd: str, path: str, staged: bool = False, original: str = "") -> str:
     """获取单个文件的 diff"""
-    args = ["diff", "--cached", "--"] if staged else ["diff", "--"]
-    stdout, _, _ = _run_git(cwd, *args, path)
+    args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv"]
+    if staged:
+        args.append("--cached")
+    paths = [original, path] if original else [path]
+    stdout, _, _ = _run_git(cwd, "--literal-pathspecs", *args, "--", *paths, strip=False)
     return stdout
+
+
+def file_hunks(diff: str) -> list[tuple[str, str]]:
+    """保留原始行尾，从普通文本文件补丁中提取可独立应用的改动块。"""
+    if "\ufffd" in diff or not diff.startswith("diff --git "):
+        return []
+    boundaries = list(re.finditer(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@[^\n]*", diff, re.M))
+    if not boundaries:
+        return []
+    header = diff[:boundaries[0].start()]
+    if not re.fullmatch(r"diff --git [^\n]+\nindex [^\n]+\n--- [^\n]+\n\+\+\+ [^\n]+\n", header):
+        return []
+    hunks = []
+    for i, match in enumerate(boundaries):
+        end = boundaries[i + 1].start() if i + 1 < len(boundaries) else len(diff)
+        hunks.append((match.group().strip(), header + diff[match.start():end]))
+    return hunks
 
 
 def _get_stashes(cwd: str) -> List[dict]:
@@ -187,6 +206,12 @@ class GitRepo:
 
     # ── 状态 ──
 
+    def worktree_root(self) -> GitResult:
+        return self._run("rev-parse", "--show-toplevel")
+
+    def init(self) -> GitResult:
+        return self._run("init")
+
     def is_git_repo(self) -> bool:
         return _is_git_repo(self.cwd)
 
@@ -221,19 +246,23 @@ class GitRepo:
         将 branch + ahead_behind + status 三次子进程合并为一次（刷新提速）。
         返回 {"branch", "ahead", "behind", "items"}，items 结构与 status_items 一致。
         """
-        out = {"branch": "", "ahead": 0, "behind": 0, "items": []}
+        out = {"branch": "", "ahead": 0, "behind": 0, "items": [], "error": ""}
         # strip=False：变更行 path 前后空白有语义，不能 strip
         res = self._run("--no-optional-locks", "status", "--porcelain=v2", "--branch",
-                        "--untracked-files=all", strip=False)
+                        "--untracked-files=all", "-z", strip=False)
         if not res.ok:
+            out["error"] = res.error_message
             return out
         oid = ""
         branch_head = ""
-        for line in res.stdout.splitlines():
+        records = iter(res.stdout.split("\0"))
+        for line in records:
             if line.startswith("# branch.oid "):
                 oid = line[len("# branch.oid "):].strip()
             elif line.startswith("# branch.head "):
                 branch_head = line[len("# branch.head "):].strip()
+            elif line.startswith("# branch.upstream "):
+                out["upstream"] = line[len("# branch.upstream "):]
             elif line.startswith("# branch.ab "):
                 parts = line.split()  # ['#', 'branch.ab', '+1', '-0']
                 if len(parts) == 4:
@@ -244,17 +273,18 @@ class GitRepo:
                         pass
             elif line.startswith("1 "):
                 # 1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>
-                f = line[2:].split(None, 7)
+                f = line[2:].split(" ", 7)
                 if len(f) == 8:
                     self._append_v2_item(out["items"], f[0], f[7])
             elif line.startswith("2 "):
-                # 2 <XY> ... <path>\t<origPath>（重命名/复制，取工作树新路径）
-                f = line[2:].split(None, 7)
-                if len(f) == 8:
-                    self._append_v2_item(out["items"], f[0], f[7].split("\t")[0])
+                # -z 将原路径放在下一条记录，当前记录含额外的相似度字段。
+                f = line[2:].split(" ", 8)
+                original = next(records, "")
+                if len(f) == 9:
+                    self._append_v2_item(out["items"], f[0], f[8], original)
             elif line.startswith("u "):
                 # u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>
-                f = line[2:].split(None, 9)
+                f = line[2:].split(" ", 9)
                 if len(f) == 10:
                     out["items"].append(
                         {"path": f[9], "status": f[0], "staged": False}
@@ -268,11 +298,14 @@ class GitRepo:
         return out
 
     @staticmethod
-    def _append_v2_item(items: List[dict], xy: str, path: str):
+    def _append_v2_item(items: List[dict], xy: str, path: str, original: str = ""):
         """porcelain v2 的 XY 码 → 与 v1 status_items 同构的条目（. 表示无变更）"""
         x, y = (xy[0], xy[1]) if len(xy) >= 2 else (".", ".")
         if x != ".":
-            items.append({"path": path, "status": x, "staged": True})
+            item = {"path": path, "status": x, "staged": True}
+            if original and x in {"R", "C"}:
+                item["original_path"] = original
+            items.append(item)
         if y != ".":
             items.append({"path": path, "status": y, "staged": False})
 
@@ -304,9 +337,26 @@ class GitRepo:
 
     # ── 暂存 / 放弃 ──
 
+    def _index_paths(self, command, paths):
+        if not paths:
+            return GitResult(False, stderr="未选择文件")
+        if sum(len(path) + 3 for path in paths) < 12000:
+            return self._run("--literal-pathspecs", *command, "--", *paths)
+        result = _run_git(self.cwd, "--literal-pathspecs", *command,
+                          "--pathspec-from-file=-", "--pathspec-file-nul",
+                          input_text="\0".join(paths) + "\0")
+        return GitResult.from_run(*result)
+
+    def add_all(self) -> GitResult:
+        return self._run("add", "-A")
+
     def add(self, paths: List[str]) -> GitResult:
-        """暂存指定路径（paths 可为 ["-A"] 表示全部）"""
-        return self._run("add", *paths)
+        """兼容旧调用方使用 ["-A"] 暂存全部的写法。"""
+        return self.add_all() if paths == ["-A"] else self.stage_paths(paths)
+
+    def stage_paths(self, paths: List[str]) -> GitResult:
+        """按文件名原样暂存选中的路径。"""
+        return self._index_paths(["add"], paths)
 
     def restore_staged(self, paths: List[str]) -> GitResult:
         """取消暂存（paths 可为 ["."] 表示全部）
@@ -315,15 +365,15 @@ class GitRepo:
         """
         if not paths:
             return GitResult(False, "", "未选择要取消暂存的路径")
-        return self._run("reset", "-q", "--", *paths)
+        return self._index_paths(["reset", "-q"], paths)
 
     def checkout_discard(self, paths: List[str]) -> GitResult:
         """放弃已跟踪文件的工作区修改"""
-        return self._run("checkout", "--", *paths)
+        return self._run("--literal-pathspecs", "checkout", "--", *paths)
 
     def clean_untracked(self, paths: List[str]) -> GitResult:
         """删除未跟踪文件"""
-        return self._run("clean", "-f", "--", *paths)
+        return self._run("--literal-pathspecs", "clean", "-f", "--", *paths)
 
     def discard_unstaged_all(self) -> GitResult:
         """放弃所有未暂存修改：已跟踪文件工作区修改恢复 + 未跟踪文件删除。
@@ -527,8 +577,17 @@ class GitRepo:
 
     # ── Diff ──
 
-    def diff(self, path: str, staged: bool = False) -> str:
-        return _get_diff(self.cwd, path, staged)
+    def diff(self, path: str, staged: bool = False, original: str = "") -> str:
+        return _get_diff(self.cwd, path, staged, original)
+
+    def update_hunk(self, path: str, staged: bool, patch: str) -> GitResult:
+        """刷新校验选中的补丁，只更新索引。过期的改动块交由用户重新选择。"""
+        if not any(part == patch for _, part in file_hunks(self.diff(path, staged))):
+            return GitResult(False, stderr="文件差异已变化，请重新打开差异并选择改动块。")
+        args = ["apply", "--cached", "--whitespace=nowarn"]
+        if staged:
+            args.append("--reverse")
+        return GitResult.from_run(*_run_git(self.cwd, *args, "-", input_text=patch))
 
     def diff_staged(self) -> str:
         """获取暂存区全量 diff（AI 生成提交描述用）"""

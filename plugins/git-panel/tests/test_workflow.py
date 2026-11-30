@@ -76,6 +76,40 @@ class ChangesTests(unittest.TestCase):
         self.view.set_items(self.items + [{"path": "src/z.py", "status": "A", "staged": True}])
         self.assertFalse(self.view.isExpanded(self.view.file_indexes()[0].parent()))
 
+    def test_filtered_group_action_and_file_preview_use_separate_targets(self):
+        from PyQt5.QtCore import Qt
+        from PyQt5.QtTest import QTest
+        self.view.set_items(self.items)
+        self.view.set_filter("docs/")
+        self.view.resize(280, 180)
+        self.view.show()
+        APP.processEvents()
+        opened, actions = [], []
+        self.view.diff_requested.connect(lambda *data: opened.append(data))
+        self.view.action_requested.connect(lambda kind, data: actions.append((kind, data)))
+        group = self.view.model().index(0, 0)
+        rect = self.view.visualRect(group)
+        QTest.mouseClick(self.view.viewport(), Qt.LeftButton,
+                         pos=self.view.itemDelegate().action_rect(rect).center())
+        self.assertEqual(actions, [("stage", {"files": ["docs/new name.md"]})])
+        file_rect = self.view.visualRect(self.view.file_indexes()[0])
+        QTest.mouseClick(self.view.viewport(), Qt.LeftButton, pos=file_rect.center())
+        self.assertEqual(opened, [("docs/new name.md", False, "??")])
+        self.assertEqual(len(actions), 1)
+
+    def test_keyboard_batch_respects_selection_and_area(self):
+        from PyQt5.QtCore import Qt
+        from PyQt5.QtTest import QTest
+        self.view.set_items(self.items)
+        files = [i for i in self.view.file_indexes() if self.view._action_for(i.data(FILE_ROLE)) == "stage"]
+        self.view.setCurrentIndex(files[0])
+        self.view.selectionModel().select(files[1], self.view.selectionModel().Select)
+        actions = []
+        self.view.action_requested.connect(lambda action, data: actions.append((action, data)))
+        QTest.keyClick(self.view, Qt.Key_Space)
+        self.assertEqual(actions[0][0], "stage")
+        self.assertCountEqual(actions[0][1]["files"], ["docs/new name.md", "src/a.py"])
+
     def test_model_does_not_create_widgets_per_file(self):
         before = len(self.view.findChildren(QWidget))
         self.view.set_items([{"path": f"src/f{i}.py", "status": "M", "staged": False} for i in range(1000)])
@@ -143,18 +177,23 @@ class CardLayoutTests(unittest.TestCase):
         self.card.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
-    def test_pages_switch_hides_commit_editor(self):
+    def test_independent_panes_keep_commit_editor(self):
         self.card.show()
-        self.card._tabs.setCurrentIndex(1)
+        self.card._graph_heading.click()
+        self.assertTrue(self.card._scroll.isVisible())
+        self.assertTrue(self.card._commit_editor.isVisible())
+        self.card._changes_heading.click()
         self.assertFalse(self.card._commit_editor.isVisible())
-        self.card._tabs.setCurrentIndex(0)
+        self.assertTrue(self.card._scroll.isVisible())
+        self.card._changes_heading.click()
         self.assertTrue(self.card._commit_editor.isVisible())
 
     def test_view_mode_toggle_updates_label(self):
+        self.card._changes_view.set_mode("list")
+        self.card._view_btn.click()
+        self.assertEqual(self.card._view_btn.toolTip(), "切换为列表")
         self.card._toggle_changes_view()
-        self.assertEqual(self.card._view_btn.text(), "文件树 ▾")
-        self.card._toggle_changes_view()
-        self.assertEqual(self.card._view_btn.text(), "列表 ▾")
+        self.assertEqual(self.card._view_btn.toolTip(), "切换为文件树")
 
     def test_menus_build_without_widgets_per_file(self):
         branch_menu = self.card._build_branch_menu([
@@ -204,6 +243,61 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(data["branch"], "main")
         self.assertEqual(len(data["status"]), 0)
         self.assertNotIn("log", data)
+
+    def test_partial_staging_only_changes_the_selected_hunk(self):
+        import subprocess
+        from ui_plugin_git_panel.git_core import GitRepo, file_hunks
+        repo = GitRepo(self.repo)
+        path = Path(self.repo, "a.txt")
+        base = [f"line {i}\n" for i in range(24)]
+        path.write_bytes("".join(base).encode())
+        repo.add(["a.txt"])
+        repo.commit("base")
+        base[1], base[21] = "first change\n", "second change\n"
+        content = "".join(base).encode()
+        path.write_bytes(content)
+        hunks = file_hunks(repo.diff("a.txt"))
+        self.assertEqual(len(hunks), 2)
+        patch = hunks[1][1]
+        self.assertTrue(repo.update_hunk("a.txt", False, patch).ok)
+        index = subprocess.check_output(["git", "-C", self.repo, "show", ":a.txt"])
+        self.assertIn(b"second change", index)
+        self.assertNotIn(b"first change", index)
+        self.assertFalse(repo.update_hunk("a.txt", False, patch).ok)
+        staged_patch = file_hunks(repo.diff("a.txt", staged=True))[0][1]
+        self.assertTrue(repo.update_hunk("a.txt", True, staged_patch).ok)
+        self.assertEqual(repo.diff("a.txt", staged=True), "")
+        self.assertEqual(path.read_bytes(), content)
+
+    def test_rename_with_spaces_unstages_both_paths(self):
+        import subprocess
+        from ui_plugin_git_panel.changes_view import change_paths
+        from ui_plugin_git_panel.git_core import GitRepo
+        subprocess.run(["git", "-C", self.repo, "mv", "a.txt", "new name.txt"], check=True)
+        repo = GitRepo(self.repo)
+        item, = repo.status_v2()["items"]
+        self.assertEqual((item["original_path"], item["path"]), ("a.txt", "new name.txt"))
+        self.assertIn("rename from", repo.diff(item["path"], True, item["original_path"]))
+        self.assertTrue(repo.restore_staged(change_paths(item)).ok)
+        self.assertFalse(any(row["staged"] for row in repo.status_v2()["items"]))
+
+    def test_file_named_like_git_option_stages_only_that_file(self):
+        from ui_plugin_git_panel.git_core import GitRepo
+        repo = GitRepo(self.repo)
+        for name in ("-A", "other"):
+            Path(self.repo, name).write_text("content")
+        self.assertTrue(repo.stage_paths(["-A"]).ok)
+        staged = [i["path"] for i in repo.status_v2()["items"] if i["staged"]]
+        self.assertEqual(staged, ["-A"])
+
+    def test_nested_project_uses_worktree_root_for_actions(self):
+        from ui_plugin_git_panel.cards import GitPanelCard
+        nested = Path(self.repo, "nested")
+        nested.mkdir()
+        (nested / "example.txt").write_text("example")
+        data = GitPanelCard._fetch_all_data(str(nested))
+        self.assertEqual(Path(data["root"]).resolve(), Path(self.repo).resolve())
+        self.assertEqual(data["status"][0]["path"], "nested/example.txt")
 
     def test_history_page_includes_log(self):
         from ui_plugin_git_panel.cards import GitPanelCard

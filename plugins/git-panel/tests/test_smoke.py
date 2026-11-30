@@ -227,6 +227,16 @@ class TestDiffRenderer(unittest.TestCase):
         # 'world' 公共词不加高亮底
         self.assertLessEqual(html.count("rgba(80,227,194,0.28)"), 1)
 
+    def test_split_diff_keeps_all_lines_and_hunk_numbers(self):
+        from ui_plugin_git_panel.diff_renderer import render_split_diff
+        patch = "@@ -17,3 +20,2 @@\n-old <one>\n-old two\n+new &three\n same"
+        output = render_split_diff(patch, "暂存区", "工作区", False)
+        self.assertIn("&lt;one&gt;", output)
+        self.assertIn("two", output)
+        self.assertIn("&amp;three", output)
+        for number in (17, 18, 19, 20, 21):
+            self.assertIn(f">{number}</td>", output)
+
     def test_html_escape(self):
         diff = "-a < b & c\n+a > b\n"
         html = diff_renderer.render_diff_html(diff)

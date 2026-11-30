@@ -10,8 +10,16 @@ from PyQt5.QtWidgets import (
 FILE_ROLE = Qt.UserRole + 1
 KEY_ROLE = Qt.UserRole + 2
 DIR_ROLE = Qt.UserRole + 3  # 目录节点：子文件清单 + 派生状态（文件树模式专用）
+SECTION_ROLE = Qt.UserRole + 4  # 分组标题：批量暂存/取消暂存动作
 CONFLICTS = {"UU", "AA", "DD", "DU", "UD", "AU", "UA"}
 GROUPS = (("conflict", "合并更改"), ("staged", "已暂存的更改"), ("changes", "更改"))
+
+
+def change_paths(info):
+    """取消暂存重命名时同时恢复新旧路径的索引。"""
+    if info.get("original_path") and info["status"] == "R":
+        return [info["original_path"], info["path"]]
+    return [info["path"]]
 
 
 class _FileDelegate(QStyledItemDelegate):
@@ -24,61 +32,76 @@ class _FileDelegate(QStyledItemDelegate):
         self._text_color = QColor(color) if color else None
 
     def sizeHint(self, option, index):
-        return QSize(80, max(28, option.fontMetrics.height() + 10))
+        return QSize(80, max(22, option.fontMetrics.height() + 3))
+
+    @staticmethod
+    def action_rect(rect):
+        # 最右侧保留状态字母或数量徽标，动作位于其左侧。
+        return QRect(rect.right() - 54, rect.top(), 22, rect.height())
 
     def paint(self, painter: QPainter, option, index):
         info = index.data(FILE_ROLE)
-        dir_info = index.data(DIR_ROLE)
-        payload = info or dir_info
-        if not payload:
-            super().paint(painter, option, index)
-            return
+        directory = index.data(DIR_ROLE) if not info else None
+        section = index.data(SECTION_ROLE) if not (info or directory) else None
         opt = self.viewOptions(option)
         opt.text = ""
         style = option.widget.style()
         style.drawControl(QStyle.CE_ItemViewItem, opt, painter, option.widget)
+        primary = self._text_color or option.palette.color(QPalette.Text)
+        secondary = QColor(primary)
+        secondary.setAlphaF(0.72)
+        dark = primary.lightness() > 128
+        hovered = bool(option.state & QStyle.State_MouseOver)
+        rect = option.rect.adjusted(2, 0, -4, 0)
+        action_rect = self.action_rect(option.rect)
+        text_rect = rect.adjusted(0, 0, -31, 0)
+        if hovered:
+            text_rect.setRight(action_rect.left() - 3)
         painter.save()
         painter.setFont(option.font)
-        rect = option.rect.adjusted(4, 0, -4, 0)
-        selected = bool(option.state & QStyle.State_Selected)
-        palette = option.palette
-        # 选中底色是极淡的面板色（非系统高亮蓝），文字必须沿用正文色：
-        # 取 HighlightedText 会拿到系统固定的白色，浅色主题下选中行变白字不可读。
-        primary = QColor(self._text_color) if self._text_color else palette.color(QPalette.Text)
-        secondary = QColor(primary)
-        secondary.setAlphaF(.5)
-        hovered = bool(option.state & QStyle.State_MouseOver)
-        action_width = 24
-        text_rect = rect.adjusted(0, 0, -(26 + action_width), 0)
-        name = os.path.basename(info["path"]) if info else payload["path"].rstrip("/").rsplit("/", 1)[-1]
         painter.setPen(primary)
-        painter.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft,
-                         option.fontMetrics.elidedText(name, Qt.ElideMiddle, text_rect.width()))
-        if info and option.widget.property("changesMode") == "list":
-            name_width = option.fontMetrics.horizontalAdvance(name) + 14
-            directory = os.path.dirname(info["path"])
-            if directory and name_width < text_rect.width() - 24:
-                directory_rect = text_rect.adjusted(name_width, 0, 0, 0)
-                painter.setPen(secondary)
-                available = directory_rect.width()
-                painter.drawText(directory_rect, Qt.AlignVCenter | Qt.AlignLeft,
-                                 option.fontMetrics.elidedText(directory, Qt.ElideLeft, available))
-        status = payload["status"]
-        letter = "U" if status in CONFLICTS or status == "??" else status[:1]
-        color = primary if selected else palette.color(QPalette.Link)
-        if status in {"A", "??"} and not selected:
-            color = QColor("#16a34a")
-        elif (status in CONFLICTS or status == "D") and not selected:
-            color = QColor("#e05252")
-        # 目录不画状态字母（避免与文件名挤在一起），只靠 hover 的批量按钮表意
-        if info:
-            painter.setPen(color)
-            status_rect = QRect(rect.right() - action_width - 20, rect.top(), 20, rect.height())
-            painter.drawText(status_rect, Qt.AlignCenter, letter)
-        if hovered:
+        action = ""
+        if section:
+            count = str(section["count"])
+            badge = QRect(rect.right() - max(18, option.fontMetrics.horizontalAdvance(count) + 8),
+                          rect.center().y() - 8, max(18, option.fontMetrics.horizontalAdvance(count) + 8), 16)
+            text_rect.setRight(min(text_rect.right(), badge.left() - 4))
+            painter.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, index.data())
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor("#616161" if dark else "#cccccc"))
+            painter.drawRoundedRect(badge, 8, 8)
+            painter.setPen(QColor("#f8f8f8" if dark else "#3b3b3b"))
+            painter.drawText(badge, Qt.AlignCenter, count)
+            action = section["action"]
+        else:
+            payload = info or directory
+            if payload:
+                name = index.data(Qt.DisplayRole)
+                icon = option.widget.file_icon if info else option.widget.folder_icon
+                icon.paint(painter, QRect(rect.left(), rect.center().y() - 8, 16, 16))
+                text_rect.adjust(21, 0, 0, 0)
+                fm = option.fontMetrics
+                painter.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft,
+                                 fm.elidedText(name, Qt.ElideMiddle, max(0, text_rect.width())))
+                if info and option.widget.mode == "list":
+                    description = os.path.dirname(info["path"])
+                    desc_rect = text_rect.adjusted(fm.horizontalAdvance(name) + 6, 0, 0, 0)
+                    painter.setPen(secondary)
+                    painter.drawText(desc_rect, Qt.AlignVCenter | Qt.AlignLeft,
+                                     fm.elidedText(description, Qt.ElideLeft, max(0, desc_rect.width())))
+                action = option.widget._action_for(payload)
+                if info:
+                    status = info["status"]
+                    colors = {"M": ("#e2c08d", "#895503"), "D": ("#f48771", "#ad0707"),
+                              "A": ("#81b88b", "#587c0c"), "U": ("#73c991", "#007100")}
+                    letter = "!" if status in CONFLICTS else "U" if status == "??" else status[:1]
+                    pair = colors.get(letter, ("#75beff", "#005fb8"))
+                    painter.setPen(QColor(pair[0] if dark else pair[1]))
+                    painter.drawText(rect.adjusted(rect.width() - 22, 0, 0, 0), Qt.AlignCenter, letter)
+        if hovered and action:
             painter.setPen(primary)
-            painter.drawText(rect.adjusted(rect.width() - 22, 0, 0, 0), Qt.AlignCenter,
-                             "!" if status in CONFLICTS else "−" if payload["staged"] else "+")
+            painter.drawText(action_rect, Qt.AlignCenter, {"stage": "+", "unstage": "−", "conflict": "!"}[action])
         painter.restore()
 
     @staticmethod
@@ -142,17 +165,20 @@ class ChangesView(QTreeView):
         self._fingerprint = None
         self._mode = "list"
         self._query = ""
+        self._press_key = None
         self._settings = QSettings("DriFox", "git-panel")
         self._dir_state = {}
         self._model = QStandardItemModel(self)
         self.setModel(self._model)
+        self.file_icon = self.style().standardIcon(QStyle.SP_FileIcon)
+        self.folder_icon = self.style().standardIcon(QStyle.SP_DirIcon)
         self.setHeaderHidden(True)
         self.setUniformRowHeights(True)
         self.setAnimated(False)
         self.setIndentation(14)
         self.setMouseTracking(True)
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setTextElideMode(Qt.ElideMiddle)
         self.setItemDelegate(_FileDelegate(self))
@@ -208,7 +234,7 @@ class ChangesView(QTreeView):
         self._rebuild()
 
     def set_items(self, items):
-        fingerprint = tuple(sorted((i["path"], i["status"], bool(i["staged"])) for i in items))
+        fingerprint = tuple(sorted((i["path"], i["status"], bool(i["staged"]), i.get("original_path", "")) for i in items))
         if fingerprint == self._fingerprint:
             return False
         self._fingerprint = fingerprint
@@ -240,6 +266,8 @@ class ChangesView(QTreeView):
 
     def _rebuild(self):
         current_key = self.currentIndex().data(KEY_ROLE)
+        selected = {tuple(key) for index in self.selectedIndexes()
+                    if index.data(FILE_ROLE) and (key := index.data(KEY_ROLE))}
         scroll = self.verticalScrollBar().value()
         self._model.clear()
         groups = {key: [] for key, _ in GROUPS}
@@ -252,13 +280,22 @@ class ChangesView(QTreeView):
             files = groups[group]
             if not files:
                 continue
-            root = QStandardItem(f"{title}  {len(files)}")
+            root = QStandardItem(title)
             root.setData(group, KEY_ROLE)
+            root.setData({
+                "group": group,
+                "count": len(files),
+                "staged": group == "staged",
+                "status": "M",
+                "action": "unstage" if group == "staged" else "stage" if group == "changes" else "",
+            }, SECTION_ROLE)
+            root.setToolTip(f"{title} · {len(files)} 个文件")
             font = root.font()
             font.setBold(True)
             root.setFont(font)
             self._model.appendRow(root)
             directories = {"": root}
+            dir_payloads = {}
             for info in sorted(files, key=lambda f: f["path"].casefold()):
                 parent = root
                 parts = info["path"].split("/")
@@ -272,28 +309,31 @@ class ChangesView(QTreeView):
                             parent.appendRow(item)
                             directories[path] = item
                         # 目录节点聚合子文件：支持整目录暂存/取消暂存
-                        dir_info = directories[path].data(DIR_ROLE) or {
+                        dir_info = dir_payloads.setdefault(path, {
                             "path": path, "files": [], "staged": True,
                             "status": "M", "isDir": True,
-                        }
-                        dir_info["files"].append(info["path"])
+                        })
+                        dir_info["files"].extend(change_paths(info))
                         dir_info["staged"] = dir_info["staged"] and info["staged"]
                         if info["status"] in CONFLICTS:
                             dir_info["status"] = "UU"  # 含冲突子文件：动作降级为冲突菜单
-                        directories[path].setData(dir_info, DIR_ROLE)
                         parent = directories[path]
                 item = QStandardItem(parts[-1])
                 item.setToolTip(f"{info['path']}\n{'已暂存' if info['staged'] else '工作区'} · {info['status']}")
                 item.setData(info, FILE_ROLE)
                 item.setData((group, info["path"]), KEY_ROLE)
                 parent.appendRow(item)
+            for path, payload in dir_payloads.items():
+                directories[path].setData(payload, DIR_ROLE)
         self.setProperty("changesMode", self._mode)
         for index in self._all_indexes():
             key = index.data(KEY_ROLE)
             if not index.data(FILE_ROLE):
                 self.setExpanded(index, self._dir_state.get(key, True))
             if key == current_key:
-                self.setCurrentIndex(index)
+                self.selectionModel().setCurrentIndex(index, self.selectionModel().NoUpdate)
+            if index.data(FILE_ROLE) and tuple(key) in selected:
+                self.selectionModel().select(index, self.selectionModel().Select)
         self.verticalScrollBar().setValue(scroll)
 
     def _open(self, info):
@@ -323,29 +363,46 @@ class ChangesView(QTreeView):
                 self._tip.hide()
         super().mouseMoveEvent(event)
 
+    def _batch(self, index):
+        """单行、分组、目录与同类多选共用同一组索引操作。"""
+        if section := index.data(SECTION_ROLE):
+            paths = [path for child in self._all_indexes(index)
+                     if (item := child.data(FILE_ROLE)) for path in change_paths(item)]
+            return section["action"], {"files": paths}
+        payload = index.data(FILE_ROLE) or index.data(DIR_ROLE)
+        if not payload:
+            return "", {}
+        action = self._action_for(payload)
+        if index.data(FILE_ROLE) and action in ("stage", "unstage"):
+            selected = [item for row in self.selectedIndexes()
+                        if (item := row.data(FILE_ROLE)) and self._action_for(item) == action]
+            if len(selected) > 1 and self.selectionModel().isSelected(index):
+                return action, {"files": [path for item in selected for path in change_paths(item)]}
+        return action, payload
+
+    def mousePressEvent(self, event):
+        index = self.indexAt(event.pos())
+        self._press_key = index.data(KEY_ROLE)
+        if (event.button() == Qt.LeftButton and self.selectionModel().isSelected(index)
+                and self._delegate.action_rect(self.visualRect(index)).contains(event.pos())):
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
     def mouseReleaseEvent(self, event):
         index = self.indexAt(event.pos())
-        info = index.data(FILE_ROLE)
-        dir_info = index.data(DIR_ROLE)
         super().mouseReleaseEvent(event)
-        # 单击只选中，右侧动作区（+/−）保持单击即触发；打开 diff 走双击
-        payload = info or dir_info
-        if event.button() == Qt.LeftButton and payload:
-            rect = self.visualRect(index)
-            if event.pos().x() >= rect.right() - 26:
-                action = self._action_for(payload)
+        if event.button() != Qt.LeftButton or not index.isValid() or index.data(KEY_ROLE) != self._press_key:
+            return
+        rect = self.visualRect(index)
+        if self._delegate.action_rect(rect).contains(event.pos()):
+            action, payload = self._batch(index)
+            if action:
                 self.action_requested.emit(action, payload)
-
-    def mouseDoubleClickEvent(self, event):
-        index = self.indexAt(event.pos())
-        info = index.data(FILE_ROLE)
-        if event.button() == Qt.LeftButton and info:
-            rect = self.visualRect(index)
-            if event.pos().x() < rect.right() - 26:
-                self._open(info)
-                event.accept()
-                return
-        super().mouseDoubleClickEvent(event)
+        elif index.data(FILE_ROLE) and event.modifiers() == Qt.NoModifier:
+            self._open(index.data(FILE_ROLE))
+        elif index.data(SECTION_ROLE) and rect.contains(event.pos()):
+            self.setExpanded(index, not self.isExpanded(index))
 
     def keyPressEvent(self, event):
         info = self.currentIndex().data(FILE_ROLE)
@@ -353,15 +410,30 @@ class ChangesView(QTreeView):
             self._open(info)
             event.accept()
             return
+        if info and event.key() == Qt.Key_Space:
+            # 焦点留在列表，方向键可继续移动到下一项。
+            action, payload = self._batch(self.currentIndex())
+            self.action_requested.emit(action, payload)
+            event.accept()
+            return
+        if info and not info["staged"] and info["status"] not in CONFLICTS and event.key() in (Qt.Key_Delete, Qt.Key_Backspace):
+            # 删除键表示放弃工作区修改。确认弹窗和 checkout/clean 选择由卡片处理。
+            self.action_requested.emit("discard", info)
+            event.accept()
+            return
         super().keyPressEvent(event)
 
     @staticmethod
     def _action_for(payload) -> str:
         if payload["status"] in CONFLICTS:
-            return "conflict"
+            return "" if payload.get("isDir") else "conflict"
         return "unstage" if payload["staged"] else "stage"
 
     def _context_menu(self, pos):
-        info = self.indexAt(pos).data(FILE_ROLE)
-        if info:
+        index = self.indexAt(pos)
+        action, payload = self._batch(index)
+        if "files" in payload and action:
+            self.context_requested.emit({"batch_action": action, "files": payload["files"]},
+                                        self.viewport().mapToGlobal(pos))
+        elif info := index.data(FILE_ROLE):
             self.context_requested.emit(info, self.viewport().mapToGlobal(pos))
