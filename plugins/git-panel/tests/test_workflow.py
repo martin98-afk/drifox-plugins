@@ -97,6 +97,35 @@ class ChangesTests(unittest.TestCase):
         self.assertEqual(opened, [("docs/new name.md", False, "??")])
         self.assertEqual(len(actions), 1)
 
+    def test_hover_actions_match_file_state_and_click_target(self):
+        from PyQt5.QtCore import Qt
+        from PyQt5.QtTest import QTest
+        self.view.set_items(self.items + [{"path": "gone", "status": "D", "staged": False}])
+        self.view.resize(320, 320)
+        self.view.show()
+        APP.processEvents()
+        actions, diffs = [], []
+        self.view.action_requested.connect(lambda *args: actions.append(args))
+        self.view.diff_requested.connect(lambda *args: diffs.append(args))
+        for mode in ("list", "tree"):
+            self.view.set_mode(mode)
+            for index in self.view.file_indexes():
+                info = index.data(FILE_ROLE)
+                bounds = self.view.itemDelegate().actions(index, self.view.visualRect(index))
+                expected = {"open", "discard", "stage"}
+                if info["staged"]:
+                    expected = {"open", "unstage"}
+                elif info["status"] == "UU":
+                    expected = {"conflict"}
+                elif info["status"] == "D":
+                    expected = {"discard", "stage"}
+                self.assertEqual(set(bounds), expected)
+                for name, rect in bounds.items():
+                    QTest.mouseMove(self.view.viewport(), rect.center())
+                    QTest.mouseClick(self.view.viewport(), Qt.LeftButton, pos=rect.center())
+                    self.assertEqual(actions[-1], (name, info))
+        self.assertEqual(diffs, [])
+
     def test_keyboard_batch_respects_selection_and_area(self):
         from PyQt5.QtCore import Qt
         from PyQt5.QtTest import QTest
@@ -179,7 +208,7 @@ class CardLayoutTests(unittest.TestCase):
 
     def test_independent_panes_keep_commit_editor(self):
         self.card.show()
-        self.card._graph_heading.click()
+        self.assertTrue(self.card._graph_heading.isChecked())
         self.assertTrue(self.card._scroll.isVisible())
         self.assertTrue(self.card._commit_editor.isVisible())
         self.card._changes_heading.click()
@@ -187,6 +216,62 @@ class CardLayoutTests(unittest.TestCase):
         self.assertTrue(self.card._scroll.isVisible())
         self.card._changes_heading.click()
         self.assertTrue(self.card._commit_editor.isVisible())
+
+    def test_drag_splitter_survives_refresh_collapse_and_reopen(self):
+        from PyQt5.QtCore import QPoint, Qt
+        from PyQt5.QtGui import QMouseEvent
+        from PyQt5.QtTest import QTest
+        from ui_plugin_git_panel.cards import GitPanelCard
+        self.card.show()
+        APP.processEvents()
+        splitter = self.card._splitter
+        handle = splitter.handle(1)
+        settings = self.card._settings
+        key = "changes_height_percent"
+        saved = settings.value(key)
+        self.addCleanup(lambda: settings.remove(key) if saved is None else settings.setValue(key, saved))
+        before = splitter.sizes()[0]
+        start = handle.rect().center()
+        direction = -1 if before > sum(splitter.sizes()) // 2 else 1
+        end = start + QPoint(0, direction * 80)
+        QTest.mousePress(handle, Qt.LeftButton, pos=start)
+        move = QMouseEvent(QEvent.MouseMove, end, handle.mapToGlobal(end), Qt.NoButton,
+                           Qt.LeftButton, Qt.NoModifier)
+        APP.sendEvent(handle, move)
+        QTest.mouseRelease(handle, Qt.LeftButton, pos=start)
+        after = splitter.sizes()[0]
+        self.assertGreater(abs(after - before), 50)
+        self.card._sync_panes()
+        self.assertEqual(splitter.sizes()[0], after)
+        self.card._graph_heading.click()
+        self.assertFalse(self.card._scroll.isVisible())
+        self.card._graph_heading.click()
+        APP.processEvents()
+        self.assertAlmostEqual(splitter.sizes()[0], after, delta=6)
+        reopened = GitPanelCard()
+        reopened.resize(self.card.size())
+        reopened.show()
+        APP.processEvents()
+        self.assertAlmostEqual(reopened._splitter.sizes()[0], after, delta=6)
+        reopened.deleteLater()
+
+    def test_clean_upstream_changes_replace_commit_with_sync(self):
+        from unittest.mock import patch
+        self.card._repo_path = "repo"
+        data = {"branch": "main", "upstream": "origin/main", "ahead": 1, "behind": 0, "status": []}
+        self.card._render_content(data)
+        self.assertEqual(self.card._commit_btn.text(), "同步更改 1↑")
+        self.assertTrue(self.card._commit_drop.isHidden())
+        with patch.object(self.card, "_sync_changes") as sync:
+            self.card._commit_btn.click()
+            sync.assert_called_once()
+        self.card._set_sync_busy(True)
+        self.assertFalse(self.card._commit_btn.isEnabled())
+        self.card._set_sync_busy(False)
+        data["status"] = [{"path": "staged", "status": "A", "staged": True}]
+        self.card._render_content(data)
+        self.assertFalse(self.card._commit_drop.isHidden())
+        self.assertTrue(self.card._commit_btn.isEnabled())
 
     def test_view_mode_toggle_updates_label(self):
         self.card._changes_view.set_mode("list")
@@ -243,6 +328,49 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(data["branch"], "main")
         self.assertEqual(len(data["status"]), 0)
         self.assertNotIn("log", data)
+
+    def test_click_discard_restores_index_and_only_deletes_confirmed_file(self):
+        from unittest.mock import patch
+        from PyQt5.QtCore import Qt
+        from PyQt5.QtTest import QTest
+        from ui_plugin_git_panel import cards
+        from ui_plugin_git_panel.git_core import GitRepo
+        repo = GitRepo(self.repo)
+        tracked = Path(self.repo, "a.txt")
+        tracked.write_text("staged")
+        self.assertTrue(repo.stage_paths(["a.txt"]).ok)
+        tracked.write_text("working")
+        other = Path(self.repo, "untracked.txt")
+        other.write_text("untracked")
+        card = cards.GitPanelCard()
+        self.addCleanup(card.deleteLater)
+        card.resize(320, 800)
+        card.set_context_provider(lambda: {"project_root": self.repo})
+        card._apply_latest_theme()
+        card._render_content(card._fetch_all_data(self.repo))
+        card.show()
+        APP.processEvents()
+        view = card._changes_view
+
+        def click(name, confirm):
+            index = next(i for i in view.file_indexes()
+                         if i.data(FILE_ROLE)["path"] == name and not i.data(FILE_ROLE)["staged"])
+            rect = view.itemDelegate().actions(index, view.visualRect(index))["discard"]
+            with patch.object(cards, "_confirm_ask", return_value=confirm) as ask:
+                QTest.mouseClick(view.viewport(), Qt.LeftButton, pos=rect.center())
+                self.assertIn(name, ask.call_args.args[1])
+            self.assertTrue(wait_for(lambda: not card._runner.busy))
+
+        click("a.txt", False)
+        self.assertEqual(tracked.read_text(), "working")
+        click("a.txt", True)
+        self.assertEqual(tracked.read_text(), "staged")
+        self.assertTrue(other.exists())
+        click("untracked.txt", False)
+        self.assertTrue(other.exists())
+        click("untracked.txt", True)
+        self.assertFalse(other.exists())
+        self.assertEqual(repo.status_v2()["items"], [{"path": "a.txt", "status": "M", "staged": True}])
 
     def test_partial_staging_only_changes_the_selected_hunk(self):
         import subprocess

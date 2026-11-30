@@ -36,11 +36,10 @@ from .llm_config import (
 
 from PyQt5.QtCore import QObject, QPoint, QPointF, QRunnable, QRect, QSize, QSettings, QThread, Qt, QTimer, QThreadPool, pyqtSignal
 from PyQt5.QtGui import (
-    QBrush, QColor, QFont, QFontMetrics, QIcon, QIconEngine, QKeySequence,
-    QPainter, QPainterPath, QPen,
+    QBrush, QColor, QFont, QFontDatabase, QFontMetrics, QIcon, QIconEngine, QKeySequence,
+    QPainter, QPainterPath, QPen, QPixmap,
 )
 from PyQt5.QtWidgets import (
-    QApplication,
     QComboBox,
     QDialog,
     QFrame,
@@ -49,6 +48,7 @@ from PyQt5.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QShortcut,
+    QSplitter,
     QToolButton,
     QGridLayout,
     QListWidget,
@@ -69,13 +69,15 @@ from qfluentwidgets import (
     MaskDialogBase,
     RoundMenu,
     ScrollArea,
+    SmoothScrollDelegate,
     StrongBodyLabel,
     TransparentToolButton,
     isDarkTheme,
+    qconfig,
 )
 from loguru import logger
 
-from .diff_renderer import render_diff_html, render_split_diff
+from .diff_renderer import diff_body, hunk_caption, render_diff_html, render_split_diff
 from .elided_label import _ElidedLabel
 from .git_core import GitRepo, GitResult, file_hunks
 from .changes_view import ChangesView, change_paths
@@ -179,6 +181,14 @@ class _StrokeIconEngine(QIconEngine):
     def clone(self):
         return _StrokeIconEngine(self.kind, self.color.name(QColor.HexArgb))
 
+    def pixmap(self, size, mode, state):
+        image = QPixmap(size)
+        image.fill(Qt.transparent)
+        painter = QPainter(image)
+        self.paint(painter, image.rect(), mode, state)
+        painter.end()
+        return image
+
     def paint(self, painter: QPainter, rect: QRect, mode, state):
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing, True)
@@ -203,6 +213,13 @@ class _StrokeIconEngine(QIconEngine):
             painter.setPen(Qt.NoPen)
             for x in (5.5, 12, 18.5):
                 painter.drawEllipse(QPointF(x, 12), 1.6, 1.6)
+        elif self.kind == "branch":
+            for x, y in ((7, 4), (7, 20), (17, 7)):
+                painter.drawEllipse(QPointF(x, y), 2.4, 2.4)
+            painter.drawLine(QPointF(7, 6.4), QPointF(7, 17.6))
+            curve = QPainterPath(QPointF(17, 9.4))
+            curve.cubicTo(17, 16, 7, 12, 7, 17.6)
+            painter.drawPath(curve)
         elif self.kind == "close":
             painter.drawLine(QPointF(6.5, 6.5), QPointF(17.5, 17.5))
             painter.drawLine(QPointF(17.5, 6.5), QPointF(6.5, 17.5))
@@ -218,6 +235,16 @@ def _git_icon(kind: str, color: str = "") -> QIcon:
     name = f"{kind}_dark" if isDarkTheme() else kind
     path = os.path.join(os.path.dirname(__file__), "icons", f"{name}.svg")
     return QIcon(path)
+
+
+def _stroke_pixmap(kind: str, color: str, size: int = 16) -> QPixmap:
+    """直接绘制描边图标，避免 QIcon 缓存把透明底变成黑色方块。"""
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.transparent)
+    painter = QPainter(pixmap)
+    _StrokeIconEngine(kind, color).paint(painter, pixmap.rect(), QIcon.Normal, QIcon.Off)
+    painter.end()
+    return pixmap
 
 
 def _css_color_to_qcolor(val: str) -> QColor:
@@ -467,7 +494,9 @@ class _FileRowWidget(QWidget):
     def _on_discard(self):
         path = self._info["path"]
         st = self._info["status"]
-        if not _confirm_ask("确认放弃修改", f"确定要放弃 {path} 的所有修改吗？\n此操作不可恢复！", self):
+        message = (f"删除未跟踪文件 {path}？此操作不可恢复。" if st == "??" else
+                   f"将 {path} 恢复为暂存区的版本？此文件未暂存的更改将丢失。")
+        if not _confirm_ask("撤销更改", message, self):
             return
         repo = self._get_repo_path()
         if not repo:
@@ -594,8 +623,21 @@ class _FileRowWidget(QWidget):
         if not repo:
             return
         full = os.path.join(repo, path)
+        if not os.path.isfile(full):
+            return
         try:
-            if sys.platform.startswith("win"):
+            try:
+                from app.plugins.sdk import caps_for
+                api = caps_for("file.open", plugin="git-panel", surface="ui")
+                if api and api["open"](full, fallback=False):
+                    return
+            except Exception as err:
+                logger.debug(f"[git-panel] 宿主文件预览不可用: {err}")
+            if sys.platform.startswith("win") and os.path.splitext(full)[1].lower() not in {
+                ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".pdf",
+            }:
+                subprocess.Popen(["notepad.exe", full])
+            elif sys.platform.startswith("win"):
                 os.startfile(full)  # noqa: S606
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", full])
@@ -772,17 +814,63 @@ class _DiffDialog(_PreviewDialog):
         self.setDraggable(True)
         self.setMaskColor(QColor(0, 0, 0, 180))
         self._setup_ui()
+        qconfig.themeChangedFinished.connect(self._on_theme_changed)
         self._load_diff()
+
+    def _on_theme_changed(self):
+        if not self.isVisible():
+            return
+        self._apply_theme()
+        self._render_diff()
+
+    def _apply_theme(self):
+        dark = isDarkTheme()
+        bg = "#252526" if dark else "#f3f3f3"
+        editor_bg = "#1e1e1e" if dark else "#ffffff"
+        fg = "#d4d4d4" if dark else "#333333"
+        border = "#414141" if dark else "#d4d4d4"
+        self.widget.setStyleSheet(
+            f"#diffWidget {{ background: {bg}; border: 1px solid {border}; border-radius: 8px; }}"
+        )
+        self._split_diff.setStyleSheet(
+            f"QToolButton {{ color: {fg}; background: transparent; border: 1px solid {border}; "
+            "border-radius: 3px; padding: 3px 8px; }"
+            f"QToolButton:checked {{ background: {'#343f4b' if dark else '#e2edf8'}; }}"
+        )
+        if hasattr(self, "_title"):
+            self._title.setStyleSheet(
+                f"background: transparent; color: {fg}; font-family: '{self._ff or 'Segoe UI'}'; "
+                f"font-size: {max(self._fs - 1, 13)}px; font-weight: 600;"
+            )
+        if hasattr(self, "_hunks"):
+            self._hunks.setStyleSheet(
+                f"QComboBox {{ color: {fg}; background: {editor_bg}; border: 1px solid {border}; "
+                "border-radius: 3px; padding: 3px 8px; }"
+                f"QComboBox QAbstractItemView {{ color: {fg}; background: {editor_bg}; }}"
+            )
+            self._hunk_button.setStyleSheet(
+                f"QPushButton {{ color: {fg}; background: {'#343f4b' if dark else '#e2edf8'}; "
+                f"border: 1px solid {border}; border-radius: 3px; padding: 3px 10px; }}"
+            )
+        self._diff_area.setStyleSheet(
+            f"QTextEdit {{ background: {editor_bg}; border: 1px solid {border}; border-radius: 3px; "
+            f"padding: 2px; font-family: Consolas, monospace; color: {fg}; font-size: {max(self._fs - 1, 13)}px; }}"
+        )
+        bar = self._diff_scroll.vScrollBar
+        bar.setStyleSheet(
+            f"QScrollBar:vertical {{ width: 8px; background: transparent; }}"
+            f"QScrollBar::handle:vertical {{ background: {'rgba(255,255,255,0.25)' if dark else 'rgba(0,0,0,0.22)'}; border-radius: 4px; min-height: 28px; }}"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
+        )
 
     def _setup_ui(self):
         self.widget.setObjectName("diffWidget")
-        self.widget.setStyleSheet(
-            f"#diffWidget {{ background: {_card_bg_rgba()}; "
-            "border: 1px solid rgba(128,128,128,0.15); border-radius: 12px; }"
-        )
+        dark = isDarkTheme()
+        fg = "#d4d4d4" if dark else "#333333"
+        border = "#414141" if dark else "#d4d4d4"
         ly = QVBoxLayout(self.widget)
-        ly.setContentsMargins(16, 16, 16, 16)
-        ly.setSpacing(8)
+        ly.setContentsMargins(12, 8, 12, 12)
+        ly.setSpacing(6)
 
         # 头部
         hdr = QWidget(self.widget)
@@ -790,16 +878,25 @@ class _DiffDialog(_PreviewDialog):
         hl = QHBoxLayout(hdr)
         hl.setContentsMargins(0, 0, 0, 0)
 
-        title = _ElidedLabel(self._file_path, hdr)
+        icon = IconWidget(FluentIcon.DOCUMENT, hdr)
+        icon.setFixedSize(16, 16)
+        hl.addWidget(icon)
+        title = _ElidedLabel(self._file_path, hdr, Qt.ElideLeft)
+        self._title = title
         title.setStyleSheet(
-            f"background: transparent; font-family: '{self._ff}'; "
-            f"font-size: {max(self._fs - 1, 11)}px;"
+            f"background: transparent; color: {fg}; font-family: '{self._ff or 'Segoe UI'}'; "
+            f"font-size: {max(self._fs - 1, 13)}px; font-weight: 600;"
         )
         hl.addWidget(title, 1)
         self._split_diff = QToolButton(hdr)
         self._split_diff.setText("并排对比")
         self._split_diff.setCheckable(True)
         self._split_diff.setChecked(True)
+        self._split_diff.setStyleSheet(
+            f"QToolButton {{ color: {fg}; background: transparent; border: 1px solid {border}; "
+            "border-radius: 3px; padding: 3px 8px; }"
+            f"QToolButton:checked {{ background: {'#343f4b' if dark else '#e2edf8'}; }}"
+        )
         self._split_diff.setToolTip("切换并排与行内差异")
         self._split_diff.toggled.connect(self._render_diff)
         hl.addWidget(self._split_diff)
@@ -814,11 +911,8 @@ class _DiffDialog(_PreviewDialog):
         # Diff 内容
         self._diff_area = QTextEdit(self.widget)
         self._diff_area.setReadOnly(True)
-        self._diff_area.setStyleSheet(
-            "QTextEdit { background: " + _diff_area_bg() + "; border: 1px solid rgba(128,128,128,0.15); "
-            "border-radius: 6px; padding: 8px; font-family: 'Consolas', 'Courier New', monospace; "
-            f"color: {_text_color()}; font-size: {max(self._fs - 1, 11)}px; }}"
-        )
+        self._diff_scroll = SmoothScrollDelegate(self._diff_area)
+        self._apply_theme()
         ly.addWidget(hdr)
         self._hunk_tools = QWidget(self.widget)
         hunk_row = QHBoxLayout(self._hunk_tools)
@@ -827,13 +921,17 @@ class _DiffDialog(_PreviewDialog):
         self._hunks.currentIndexChanged.connect(self._locate_hunk)
         self._hunks.setAccessibleName("选择改动块")
         self._hunks.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        hunk_row.addWidget(self._hunks, 1)
+        self._hunks.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        hunk_row.addWidget(self._hunks)
+        hunk_row.addStretch()
         hunk_button = QPushButton("取消暂存此块" if self._staged else "暂存此块", self._hunk_tools)
+        self._hunk_button = hunk_button
         hunk_button.clicked.connect(self._apply_selected_hunk)
         hunk_row.addWidget(hunk_button)
         self._hunk_tools.hide()
         ly.addWidget(self._hunk_tools)
         ly.addWidget(self._diff_area, 1)
+        self._apply_theme()
 
         self.widget.setFixedSize(960, 600)
         self._center_widget()
@@ -879,7 +977,7 @@ class _DiffDialog(_PreviewDialog):
         self._diff_text = stdout
         if self._status == "M":
             for number, (label, patch) in enumerate(file_hunks(stdout), start=1):
-                self._hunks.addItem(f"第 {number} 块  {label}", patch)
+                self._hunks.addItem(f"第 {number} 块  {hunk_caption(label)}", userData=patch)
             self._hunk_tools.setVisible(self._hunks.count() > 0)
         self._split_diff.setEnabled(bool(stdout))
         if stdout.count("\n") > 1500:
@@ -889,8 +987,11 @@ class _DiffDialog(_PreviewDialog):
     def _locate_hunk(self):
         label = self._hunks.currentText().partition("  ")[2]
         if label:
+            if not self._split_diff.isChecked():
+                label = file_hunks(self._hunks.currentData())[0][0]
             cursor = self._diff_area.document().find(label)
             if not cursor.isNull():
+                cursor.setPosition(cursor.selectionStart())
                 self._diff_area.setTextCursor(cursor)
                 self._diff_area.ensureCursorVisible()
 
@@ -907,19 +1008,23 @@ class _DiffDialog(_PreviewDialog):
             return
         if self._split_diff.isChecked():
             left, right = ("HEAD", "暂存区") if self._staged else ("暂存区", "工作区")
-            self._diff_area.setHtml(render_split_diff(stdout, left, right, isDarkTheme()))
-            self._locate_hunk()
+            char_width = self._diff_area.fontMetrics().horizontalAdvance("0")
+            visible_diff = stdout if self._status == "??" else diff_body(stdout)
+            self._diff_area.setHtml(render_split_diff(visible_diff, left, right, isDarkTheme(), char_width))
+            if self._hunks.currentIndex() > 0:
+                self._locate_hunk()
             return
         try:
             # 词级高亮渲染（difflib.SequenceMatcher）
             colored = render_diff_html(
-                stdout,
+                diff_body(stdout),
                 base_color=_text_color(),
                 secondary_color=_text_color(secondary=True),
                 dark=isDarkTheme(),
             )
             self._diff_area.setHtml(colored)
-            self._locate_hunk()
+            if self._hunks.currentIndex() > 0:
+                self._locate_hunk()
         except Exception as e:
             self._diff_area.setPlainText(f"加载 diff 失败: {e}")
 
@@ -1386,7 +1491,7 @@ class _BranchRowWidget(QWidget):
 
 _LANE_COLORS = ["#62a0ea", "#50e3c2", "#e2c08d", "#c586c0", "#f14c4c", "#89d185", "#dcb67a", "#4fc1ff"]
 _LANE_W = 14   # graph 每条分支列宽（px）
-_ROW_H = 28    # 提交行统一行高（px）
+_ROW_H = 22    # 提交行统一行高（px）
 
 
 def _relative_time(iso: str, now=None) -> str:
@@ -1437,9 +1542,9 @@ def _parse_refs(refs: str) -> list:
 
 _BADGE_STYLES = {
     # kind: (bg_rgba, fg)
-    "current": ("rgba(80,227,194,0.18)", "#50e3c2"),
+    "current": ("#58a6ff", "#151515"),
     "local":   ("rgba(80,227,194,0.12)", "#50e3c2"),
-    "remote":  ("rgba(98,160,234,0.16)", "#62a0ea"),
+    "remote":  ("#b180d7", "#151515"),
     "tag":     ("rgba(226,192,141,0.16)", "#e2c08d"),
     "dim":     (None, None),  # 渲染时用次级文字色
 }
@@ -1477,9 +1582,9 @@ def _compute_lanes(commits: list, branch_name: str = "") -> int:
     未推送判定：从所有 remote 指针出发沿 parents 传播「已推送」标记，
     而非按 index 截断（旧逻辑在无 origin/<branch> 指针时把全部提交标为未推送）。
 
-    返回最大并行列数（下限 2）。
+    返回最大并行列数。
     """
-    max_lanes = 2
+    max_lanes = 1
 
     # ── 未推送判定：remote 指针 → 沿 parents 传播 ──
     pushed: set = set()
@@ -1507,7 +1612,7 @@ def _compute_lanes(commits: list, branch_name: str = "") -> int:
         lanes.append({"hash": hash_, "color": color})
         return len(lanes) - 1
 
-    for i, c in enumerate(commits):
+    for c in commits:
         c["_unpushed"] = c["hash"] not in pushed
         hash_ = c["hash"]
 
@@ -1518,7 +1623,7 @@ def _compute_lanes(commits: list, branch_name: str = "") -> int:
         color = lanes[idx]["color"]
         c["_lane"] = idx
         c["_color"] = color
-        c["_head"] = i == 0
+        c["_head"] = any(kind == "current" for _, kind in _parse_refs(c.get("refs", "")))
 
         # 2. 进线快照
         c["_lane_in"] = [(j, ln["color"]) for j, ln in enumerate(lanes)
@@ -1593,16 +1698,13 @@ class _GraphColumnWidget(QWidget):
 
         p.setPen(Qt.NoPen)
         if info.get("_head"):
-            # HEAD：实心大圆 + 外环，标记当前所在提交；未推送时沿用橙色语义
-            c = QColor("#e2c08d") if info.get("_unpushed") else QColor(info["_color"])
-            p.setBrush(c)
-            p.drawEllipse(QPointF(dot_x, mid), 4.5, 4.5)
-            p.setPen(QPen(c, 1.5))
+            # 空心圆标记当前检出的提交。
+            c = QColor(info["_color"])
+            p.setPen(QPen(c, 2))
             p.setBrush(Qt.NoBrush)
-            p.drawEllipse(QPointF(dot_x, mid), 6.5, 6.5)
+            p.drawEllipse(QPointF(dot_x, mid), 5.4, 5.4)
         else:
-            # 未推送提交用暖橙实心醒目区分
-            p.setBrush(QColor("#e2c08d") if info.get("_unpushed") else QColor(info["_color"]))
+            p.setBrush(QColor(info["_color"]))
             p.drawEllipse(QPointF(dot_x, mid), 4.5, 4.5)
 
 
@@ -1746,14 +1848,13 @@ class _CommitRowWidget(QWidget):
         fs = int(t.get("fs", 14) or 14)
         tc = t.get("tc") or _text_color()
         tcs = t.get("tcs") or _text_color(secondary=True)
-        accent = t.get("accent") or _fallback_semantic("accent")
         hover = t.get("hover") or _fallback_semantic("hover")
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(8, 0, 8, 0)
         outer.setSpacing(0)
 
-        # 主行（固定 28px；hover 高亮与点击/双击都挂在它身上）
+        # 主行（固定 22px；hover 高亮与点击/双击都挂在它身上）
         self._main = QWidget(self)
         self._main.setObjectName("CommitRowMain")
         self._main.setFixedHeight(_ROW_H)
@@ -1772,33 +1873,7 @@ class _CommitRowWidget(QWidget):
         ly.setSpacing(6)
 
         # graph 列（圆点 + 分支线）
-        ly.addWidget(_GraphColumnWidget(commit_info, max(2, graph_lanes), self._main))
-
-        # Hash（7 位惯例，省出宽度给描述；等宽是哈希语义需要，色/字号随主题）
-        hash_lb = QLabel(commit_info["hash"], self._main)
-        hash_lb.setProperty("keepColor", True)  # 强调色已显式指定，避免 retheme 重涂
-        hash_lb.setStyleSheet(
-            f"background: transparent; color: {accent};"
-            f"font-family: 'Consolas', monospace; font-size: {max(fs - 3, 10)}px;"
-        )
-        hash_lb.setFixedWidth(64)
-        ly.addWidget(hash_lb)
-
-        # 相对时间
-        date_lb = QLabel(
-            _relative_time(commit_info.get("date_iso", "")) or commit_info["date"], self._main
-        )
-        date_lb.setProperty("keepColor", True)  # 字号已随系统字体显式指定，避免 retheme 重涂
-        date_lb.setStyleSheet(
-            f"background: transparent; color: {tcs}; font-family: '{ff}'; "
-            f"font-size: {max(fs - 3, 10)}px;"
-        )
-        date_lb.setFixedWidth(74)
-        ly.addWidget(date_lb)
-
-        # 行内不显示 refs 徽章（用户要求全去掉），refs 信息仅在 tooltip 语境可用
-        refs = _parse_refs(commit_info.get("refs", ""))
-        del refs
+        ly.addWidget(_GraphColumnWidget(commit_info, max(1, graph_lanes), self._main))
 
         # 提交信息（尾部省略：窄空间下中间省略的头尾拼接观感差；tooltip 由主程序自绘气泡体系接管）
         subject_lb = _ElidedLabel(
@@ -1810,6 +1885,18 @@ class _CommitRowWidget(QWidget):
             f"font-size: {max(fs - 2, 11)}px;"
         )
         ly.addWidget(subject_lb, 1)
+        author = _ElidedLabel(commit_info.get("author", ""), self._main, elide_mode=Qt.ElideRight)
+        author.setProperty("keepColor", True)
+        author.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+        author.setMaximumWidth(62)
+        author.setStyleSheet(f"color: {tcs}; font-size: {max(fs - 3, 10)}px;")
+        ly.addWidget(author)
+        refs = _parse_refs(commit_info.get("refs", ""))
+        for text, kind in refs[:2]:
+            badge = _make_ref_badge(text, kind, self._main)
+            badge.setMaximumWidth(84)
+            badge.setProperty("keepColor", True)
+            ly.addWidget(badge)
 
         # 主程序对 QWidget.setToolTip 有全局自绘气泡接管（simple_hover_tooltip）。
         # HoverEnter 会沿 hover 链同时到达壳与所有子控件，每层各设文本会叠出
@@ -1827,6 +1914,7 @@ class _CommitRowWidget(QWidget):
         stat = info.get("stat_files") or []
         lines = [
             info["subject"],
+            f"{info['hash']}  {info.get('refs', '')}".strip(),
             f"{info.get('author', '')} · {when_rel}（{info.get('date_iso') or info['date']}）",
         ]
         if stat:
@@ -2414,6 +2502,7 @@ class GitPanelCard(QWidget):
         self._worker_thread: Optional[QThread] = None
         self._worker: Optional[_Worker] = None
         self._commit_busy = False
+        self._sync_busy = False
 
         # 缓存上下文
         self._sidebar_bg = "#181818" if isDarkTheme() else "#f8f8f8"
@@ -2440,6 +2529,7 @@ class GitPanelCard(QWidget):
         self._history_fingerprint = None
         self._disposed = False
         self._setup_ui()
+        qconfig.themeChangedFinished.connect(self._on_theme_changed)
         self._scroll_timer = QTimer(self)
         self._scroll_timer.setSingleShot(True)
         self._scroll_timer.timeout.connect(self._restore_scroll_pos)
@@ -2450,6 +2540,18 @@ class GitPanelCard(QWidget):
         self._poll_timer.setInterval(5000)
         # 轮询静默：后台轮询不得每次弹「加载中…」，否则右上角状态每 5 秒闪一次
         self._poll_timer.timeout.connect(lambda: self._async_refresh(0, silent=True))
+
+    def _on_theme_changed(self):
+        """系统主题切换后立即重建本卡片和已打开的自绘内容。"""
+        if self._disposed:
+            return
+        self._apply_latest_theme()
+        if self._snapshot.get("log") is not None:
+            self._history_fingerprint = None
+            self._clear_history()
+            self._render_history(self._snapshot)
+        if hasattr(self, "_diff_area"):
+            self._render_diff()
 
     # ── 上下文注入 ──
 
@@ -2489,11 +2591,12 @@ class GitPanelCard(QWidget):
         self._cached_hover = _sem("hover", "hover_bg")
         self._cached_panel = _sem("panel", "card_bg_dim")
         self._cached_solid = _sem("solid", "card_bg_solid")
-        self._cached_ff = font_family
+        self._cached_ff = QFontDatabase.systemFont(QFontDatabase.GeneralFont).family()
         self._cached_fs = font_size
 
-        if font_family:
-            self.setFont(QFont(font_family, font_size if font_size else 14))
+        ui_font = QFont(self._cached_ff)
+        ui_font.setPixelSize(max(11, font_size - 1))
+        self.setFont(ui_font)
 
         theme_key = (isDarkTheme(), font_family, font_size, tc, tcs, border_c, repr(theme_colors))
         if theme_key != getattr(self, "_applied_theme_key", None):
@@ -2519,7 +2622,6 @@ class GitPanelCard(QWidget):
             self._commit_busy = False
             self._update_commit_availability()
             self._set_sync_busy(False)
-        self._branch_lb.setToolTip(f"{self._repo_path}\n点击切换或管理分支")
 
         # 应用插件图标（DriFox 注入 ctx["plugin_icon"] = {light, dark} 路径）
         # 与 plugin-marketplace 卡片同机制：IconWidget.setIcon(QIcon(path))
@@ -2646,21 +2748,37 @@ class GitPanelCard(QWidget):
             "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
         )
 
-        heading_font = QFont(QApplication.font())
-        heading_font.setPointSize(max(fs - 3, 9))
-        for heading in (self._changes_heading, self._graph_heading):
+        heading_font = QFont(ff)
+        heading_font.setPixelSize(max(fs - 1, 11))
+        for heading in (self._repo_heading, self._changes_heading, self._graph_heading):
             heading.setFont(heading_font)
             heading.setMinimumHeight(max(22, heading.fontMetrics().height() + 3))
             heading.setStyleSheet(
-                f"QToolButton {{ color: {tc}; background: transparent; border: none; font-weight: 600; }}"
+                f"QToolButton {{ font-family: '{ff}'; color: {tc}; background: transparent; border: none; font-size: {max(fs - 1, 11)}px; font-weight: 600; }}"
                 f"QToolButton:hover {{ background: {self._cached_hover}; }}"
             )
-        for bar in (self._changes_header, self._graph_header):
+        self._branch_icon.setPixmap(_stroke_pixmap("branch", tc))
+        self._branch_icon.setStyleSheet("background: transparent; border: none;")
+        self._repo_sync.setStyleSheet(
+            f"QToolButton {{ color: {tc}; background: transparent; border: none; border-radius: 3px; "
+            f"font-family: '{ff}'; font-size: {max(fs - 1, 11)}px; padding: 1px 3px; }}"
+            f"QToolButton:hover {{ background: {self._cached_hover}; }} QToolButton:disabled {{ color: {tcs}; }}"
+        )
+        self._repo_row.setStyleSheet(f"QFrame#scmRepository {{background: {self._cached_panel}; border-radius: 3px;}}")
+        self._repo_name.setStyleSheet(f"color: {tc}; font-size: {max(fs - 1, 11)}px;")
+        self._repo_name.setProperty("keepColor", True)
+        for bar in (self._repo_header, self._changes_header, self._graph_header):
             bar.setStyleSheet(f"QFrame#scmHeader {{ border: none; border-top: 1px solid {border_c}; }}")
         self._changes_view.setStyleSheet(
             f"QTreeView {{ background: transparent; color: {tc}; border: none; outline: none; font-family: '{ff}'; font-size: {max(fs - 1, 11)}px; }}"
             f"QTreeView::item:hover {{ background: {self._cached_hover}; }}"
             f"QTreeView::item:selected {{ background: {self._cached_panel}; color: {tc}; }}"
+        )
+        changes_bar = self._changes_view.scrollDelagate.vScrollBar
+        changes_bar.setStyleSheet(
+            f"QScrollBar:vertical {{ width: 8px; background: transparent; }}"
+            f"QScrollBar::handle:vertical {{ background: {'rgba(255,255,255,0.25)' if isDarkTheme() else 'rgba(0,0,0,0.22)'}; border-radius: 4px; min-height: 28px; }}"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
         )
         # delegate 自绘路径不继承 QSS 的 color，显式下发主题正文色
         try:
@@ -2762,10 +2880,60 @@ class GitPanelCard(QWidget):
         self._separator.setMaximumHeight(1)
         content.addWidget(self._separator)
 
-        # 分隔符下方：操作面板（分支信息行 + 提交栏合并，视觉统一）
-        self._build_pane_header(content, "更改", True)
-        self._build_action_panel(content)
-        self._build_body(content)
+        self._repo_header = self._build_pane_header(content, "存储库", "repo")
+        self._repo_row = QFrame(self)
+        self._repo_row.setObjectName("scmRepository")
+        repo_layout = QHBoxLayout(self._repo_row)
+        repo_layout.setContentsMargins(18, 0, 8, 0)
+        repo_layout.setSpacing(4)
+        self._repo_icon = IconWidget(FluentIcon.FOLDER, self._repo_row)
+        self._repo_icon.setFixedSize(16, 16)
+        repo_layout.addWidget(self._repo_icon)
+        self._repo_name = _ElidedLabel("", self._repo_row)
+        repo_layout.addWidget(self._repo_name, 1)
+        self._branch_lb = _ElidedLabel("", self._repo_row)
+        self._branch_lb.setProperty("keepColor", True)
+        self._branch_lb.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+        self._branch_lb.setMinimumWidth(35)
+        self._branch_lb.setCursor(Qt.PointingHandCursor)
+        self._branch_lb.mousePressEvent = lambda event: self._show_branch_menu()
+        self._branch_icon = QLabel(self._repo_row)
+        self._branch_icon.setFixedSize(16, 16)
+        repo_layout.addWidget(self._branch_icon)
+        repo_layout.addWidget(self._branch_lb)
+        self._repo_sync = QToolButton(self._repo_row)
+        self._repo_sync.setAutoRaise(True)
+        self._repo_sync.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self._repo_sync.setAccessibleName("同步更改")
+        self._repo_sync.setToolTip("同步更改")
+        self._repo_sync.clicked.connect(self._sync_changes)
+        repo_layout.addWidget(self._repo_sync)
+        content.addWidget(self._repo_row)
+
+        self._splitter = QSplitter(Qt.Vertical, self)
+        self._splitter.setChildrenCollapsible(False)
+        self._splitter.setHandleWidth(4)
+        self._splitter.setStyleSheet(
+            "QSplitter::handle:vertical { background: transparent; }"
+            "QSplitter::handle:vertical:hover, QSplitter::handle:vertical:pressed { background: #007acc; }"
+        )
+        content.addWidget(self._splitter, 1)
+        panes = []
+        for _ in range(2):
+            pane = QWidget(self._splitter)
+            layout = QVBoxLayout(pane)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(0)
+            self._splitter.addWidget(pane)
+            panes.append(layout)
+        self._build_pane_header(panes[0], "更改", "changes")
+        self._build_action_panel(panes[0])
+        self._build_body(*panes)
+        self._split_ratio = max(1, min(99, self._settings.value("changes_height_percent", 60, type=int)))
+        self._pane_state = None
+        self._splitter.splitterMoved.connect(self._remember_split)
+        self._pane_filler = QWidget(self)
+        content.addWidget(self._pane_filler, 1)
         self._build_empty_state()
 
         root.addWidget(self._content_widget)
@@ -2783,12 +2951,6 @@ class GitPanelCard(QWidget):
         hly = QHBoxLayout(self._header_widget)
         hly.setContentsMargins(12, 2, 6, 2)
         hly.setSpacing(4)
-
-        # 图标 + 标题
-        self._repo_icon = IconWidget(FluentIcon.CODE, self._header_widget)
-        self._repo_icon.setFixedSize(20, 20)
-        self._repo_icon.setStyleSheet("background: transparent;")
-        hly.addWidget(self._repo_icon)
 
         self._title_lb = StrongBodyLabel("源代码管理", self._header_widget)
         self._title_lb.setStyleSheet(
@@ -2838,11 +3000,7 @@ class GitPanelCard(QWidget):
         root.addWidget(self._header_widget)
 
     def _build_action_panel(self, root: QVBoxLayout):
-        """操作面板：分支信息行 + 提交行合并为一个浅底圆角容器，视觉统一
-
-        行 1：分支徽章（超长省略）+ 推送/拉取/获取
-        行 2：提交输入框（内嵌 AI 按钮） + 提交模式按钮（占满一行）
-        """
+        """提交消息框与主操作按钮。"""
         panel = QFrame(self)
         self._action_panel = panel
         panel.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
@@ -2851,56 +3009,6 @@ class GitPanelCard(QWidget):
         pl = QVBoxLayout(panel)
         pl.setContentsMargins(11, 2, 12, 5)
         pl.setSpacing(4)
-
-        # ── 行 1：分支徽章 + 同步按钮组 ──
-        row1 = QWidget(panel)
-        row1.setStyleSheet("background: transparent;")
-        r1 = QHBoxLayout(row1)
-        r1.setContentsMargins(0, 0, 0, 0)
-        r1.setSpacing(4)
-
-        # 分支徽章（蓝色胶囊）：超长名中间省略 + tooltip 完整名，不换行撑高
-        self._branch_lb = _ElidedLabel("", row1)
-        self._branch_lb.setProperty("keepColor", True)
-        self._apply_branch_badge_style()
-        self._branch_lb.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
-        self._branch_lb.setCursor(Qt.PointingHandCursor)
-        self._branch_lb.mousePressEvent = lambda event: self._show_branch_menu()
-        # 自适应内容宽（不拉伸填满半行、不限最大宽度），窄面板压缩时由 _ElidedLabel 自动中间省略
-        self._branch_lb.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-        self._branch_lb.setMinimumWidth(38)
-        r1.addWidget(self._branch_lb)
-        r1.addStretch(1)
-
-        # 同步按钮组（固定宽度，避免 sizeHint 挤占分支徽章）
-        # VS Code 风格：透明底 + 细线自绘图标，strokeKind 供主题切换重建
-        sync_widget = QWidget(row1)
-        sync_widget.setStyleSheet("background: transparent;")
-        sl = QHBoxLayout(sync_widget)
-        sl.setContentsMargins(0, 0, 0, 0)
-        sl.setSpacing(2)
-
-        def _sync_btn(kind: str, tip: str, handler) -> TransparentToolButton:
-            btn = TransparentToolButton(_git_icon(kind), sync_widget)
-            btn.setProperty("strokeKind", kind)
-            btn.setProperty("svgIcon", True)
-            btn.setIconSize(QSize(16, 16))
-            btn.setFixedSize(22, 22)
-            btn.setToolTip(tip)
-            btn.setCursor(Qt.PointingHandCursor)
-            btn.clicked.connect(handler)
-            sl.addWidget(btn)
-            return btn
-
-        self._push_btn = _sync_btn("push", "推送本地提交到远程", self._do_push)
-        self._pull_btn = _sync_btn("pull", "拉取远程更新", self._do_pull)
-        self._fetch_btn = _sync_btn("fetch", "获取远程所有分支更新", self._do_fetch)
-        self._local_refresh_btn = _sync_btn(
-            "refresh", "刷新本地更改", lambda: self._async_refresh(0)
-        )
-
-        r1.addWidget(sync_widget)
-        pl.addWidget(row1)
 
         # ── 行 2：提交描述（随内容增高） + 底部按钮行 ──
         row2 = QWidget(panel)
@@ -2969,12 +3077,13 @@ class GitPanelCard(QWidget):
         self._commit_btn.setFixedHeight(26)
         self._commit_btn.setCursor(Qt.PointingHandCursor)
         self._commit_btn.setToolTip("提交暂存区变更；右侧箭头可切换提交模式")
-        self._commit_btn.clicked.connect(self._on_commit)
+        self._commit_btn.clicked.connect(self._primary_action)
         ch.addWidget(self._commit_btn, 1)
 
         sep = QFrame(self._commit_bar)
         sep.setFixedSize(1, 14)
         sep.setStyleSheet("background: rgba(255,255,255,0.30); border: none;")
+        self._commit_sep = sep
         ch.addWidget(sep)
 
         self._commit_drop = QPushButton("▾", self._commit_bar)
@@ -3039,7 +3148,7 @@ class GitPanelCard(QWidget):
 
 
 
-    def _build_pane_header(self, root, title, changes):
+    def _build_pane_header(self, root, title, kind):
         bar = QFrame(self)
         bar.setObjectName("scmHeader")
         row = QHBoxLayout(bar)
@@ -3049,29 +3158,50 @@ class GitPanelCard(QWidget):
         heading.setText(title)
         heading.setAccessibleName(title)
         heading.setCheckable(True)
-        heading.setChecked(changes)
+        heading.setChecked(True)
         heading.setAutoRaise(True)
         heading.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        heading.setArrowType(Qt.DownArrow if changes else Qt.RightArrow)
+        heading.setArrowType(Qt.DownArrow)
         row.addWidget(heading)
         row.addStretch()
         root.addWidget(bar)
-        if changes:
+        if kind == "repo":
+            self._repo_heading = heading
+        elif kind == "changes":
             self._changes_header, self._changes_heading = bar, heading
             self._filter_btn = TransparentToolButton(FluentIcon.SEARCH, bar)
             self._filter_btn.setToolTip("筛选变更文件")
             self._filter_btn.setCheckable(True)
             self._view_btn = TransparentToolButton(FluentIcon.FOLDER, bar)
             self._view_btn.clicked.connect(self._toggle_changes_view)
-            for button in (self._filter_btn, self._view_btn):
+            self._changes_refresh = TransparentToolButton(FluentIcon.SYNC, bar)
+            self._changes_refresh.setToolTip("刷新更改")
+            self._changes_refresh.clicked.connect(lambda: self._async_refresh(0))
+            for button in (self._filter_btn, self._view_btn, self._changes_refresh):
                 button.setFixedSize(22, 22)
                 button.setIconSize(QSize(15, 15))
                 row.addWidget(button)
         else:
             self._graph_header, self._graph_heading = bar, heading
-        heading.toggled.connect(self._toggle_pane)
+            def remote_button(kind, tip, handler):
+                button = TransparentToolButton(_git_icon(kind), bar)
+                button.setProperty("strokeKind", kind)
+                button.setProperty("svgIcon", True)
+                button.setFixedSize(22, 22)
+                button.setIconSize(QSize(16, 16))
+                button.setToolTip(tip)
+                button.clicked.connect(handler)
+                row.addWidget(button)
+                return button
 
-    def _build_body(self, root: QVBoxLayout):
+            self._fetch_btn = remote_button("fetch", "获取", self._do_fetch)
+            self._pull_btn = remote_button("pull", "拉取", self._do_pull)
+            self._push_btn = remote_button("push", "推送", self._do_push)
+            self._local_refresh_btn = remote_button("refresh", "刷新", lambda: self._async_refresh(0))
+        heading.toggled.connect(self._toggle_pane)
+        return bar
+
+    def _build_body(self, root: QVBoxLayout, graph_layout: QVBoxLayout):
         """更改与源代码管理图使用独立的折叠区，共享侧栏高度。"""
         self._path_filter = QLineEdit(self)
         self._path_filter.setPlaceholderText("筛选文件路径")
@@ -3096,7 +3226,7 @@ class GitPanelCard(QWidget):
         self._content_layout.setAlignment(Qt.AlignTop)
         self._scroll.setWidget(self._content)
 
-        # 舞台：内容页与两种居中提示（干净 / 空态）叠在同一格，互斥显示。
+        # 列表、筛选无结果提示、仓库初始化提示共用内容区。
         # 提示用 AlignCenter 水平+垂直居中于内容区，不再贴卡片底部。
         stage = QWidget(self)
         stage.setStyleSheet("background: transparent;")
@@ -3104,11 +3234,9 @@ class GitPanelCard(QWidget):
         self._stage_layout.setContentsMargins(0, 0, 0, 0)
         self._changes_stage = stage
         self._stage_layout.addWidget(self._changes_view, 0, 0)
-        root.addWidget(stage, 3)
-        self._build_pane_header(root, "源代码管理图", False)
-        root.addWidget(self._scroll, 2)
-        self._pane_filler = QWidget(self)
-        root.addWidget(self._pane_filler, 1)
+        root.addWidget(stage, 1)
+        self._build_pane_header(graph_layout, "图", "graph")
+        graph_layout.addWidget(self._scroll, 1)
 
         self._summary_lb = QLabel(self)
         self._summary_lb.setProperty("keepColor", True)
@@ -3131,9 +3259,9 @@ class GitPanelCard(QWidget):
 
     def _update_changes_summary(self):
         is_empty = self._changes_view.model().rowCount() == 0
-        self._summary_lb.setText("没有匹配的文件" if self._snapshot.get("status") else "工作区干净，无待提交的更改")
+        self._summary_lb.setText("没有匹配的文件")
         self._summary_lb.setVisible(
-            is_empty and self._changes_heading.isChecked() and "status" in self._snapshot and self._empty.isHidden()
+            is_empty and self._changes_heading.isChecked() and bool(self._snapshot.get("status")) and self._empty.isHidden()
         )
 
     def _popup(self, menu, anchor=None, pos=None):
@@ -3246,11 +3374,16 @@ class GitPanelCard(QWidget):
         helper._repo_path = self._repo_path
         # 保留行控件原有的完成回调（含成功刷新与失败日志），仅把执行器换成面板队列。
         helper._run_row_async = self._run_git_async
+        # 连续操作不同文件时，撤销结果仍由卡片接收，避免回调到已销毁的行。
+        helper._on_discard_done = lambda result: self._on_op_done("已撤销更改", result)
         helper.staged_changed.connect(lambda: self._async_refresh(0))
         self._file_action_helper = helper
         return helper
 
     def _on_file_action(self, action, info):
+        if action == "open":
+            self._file_helper(info)._open_file()
+            return
         if action == "conflict":
             helper = self._file_helper(info)
             self._popup(helper._build_conflict_menu())
@@ -3259,8 +3392,18 @@ class GitPanelCard(QWidget):
             if info.get("staged"):
                 self._show_info_bar("info", "无法放弃已暂存更改", "请先取消暂存，再放弃工作区修改")
                 return
-            helper = self._file_helper(info)
-            helper._on_discard()
+            if info.get("isDir"):
+                entries = info["entries"]
+                untracked = sum(i["status"] == "??" for i in entries)
+                message = f"撤销 {info['path']}/ 下当前列出的 {len(entries)} 个文件的工作区更改？"
+                if untracked:
+                    message += f" 其中 {untracked} 个未跟踪文件将被永久删除。"
+                repo = GitRepo(self._repo_path)
+                if _confirm_ask("撤销目录更改", message, self):
+                    self._run_git_async(lambda: repo.discard_entries(entries),
+                                        lambda result: self._on_directory_discard_done(result))
+            else:
+                self._file_helper(info)._on_discard()
             return
         repo = GitRepo(self._repo_path)
         # 目录节点携带 files 列表：一次 git 调用批量处理，避免逐文件刷新
@@ -3275,12 +3418,20 @@ class GitPanelCard(QWidget):
             label = f"{label} {len(paths)} 个文件"
         self._run_git_async(fn, lambda result: self._on_op_done(label, result))
 
+    def _on_directory_discard_done(self, result):
+        self._on_op_done("已撤销目录更改", result)
+        if not result.ok:
+            self._async_refresh(0)
+
     def _show_file_context(self, info, pos):
         if "batch_action" in info:
             action = info["batch_action"]
             title = "取消暂存" if action == "unstage" else "暂存"
             menu = RoundMenu(parent=self)
             menu.addAction(Action(f"{title}所选更改", menu, triggered=lambda: self._on_file_action(action, info)))
+            if "discard_target" in info:
+                menu.addAction(Action("撤销目录更改…", menu, triggered=lambda: self._on_file_action(
+                    "discard", info["discard_target"])))
             self._popup(menu, pos=pos)
             return
         helper = self._file_helper(info)
@@ -3309,11 +3460,15 @@ class GitPanelCard(QWidget):
         changes = self._changes_heading.isChecked() and available
         graph = self._graph_heading.isChecked() and available
         self._more_btn.setEnabled(available and bool(self._repo_path))
+        self._repo_header.setVisible(available)
+        self._repo_row.setVisible(available and self._repo_heading.isChecked())
+        self._repo_heading.setArrowType(Qt.DownArrow if self._repo_heading.isChecked() else Qt.RightArrow)
         self._changes_header.setVisible(available)
         self._graph_header.setVisible(available)
         self._changes_heading.setArrowType(Qt.DownArrow if changes else Qt.RightArrow)
         self._graph_heading.setArrowType(Qt.DownArrow if graph else Qt.RightArrow)
         self._action_panel.setVisible(changes)
+        self._changes_refresh.setVisible(changes)
         self._view_btn.setVisible(changes)
         self._filter_btn.setVisible(changes)
         self._path_filter.setVisible(changes and self._filter_btn.isChecked())
@@ -3321,7 +3476,26 @@ class GitPanelCard(QWidget):
         self._changes_view.setVisible(changes)
         self._scroll.setVisible(graph)
         self._pane_filler.setVisible(available and not (changes or graph))
+        state = (available, changes, graph)
+        if state != self._pane_state:
+            self._pane_state = state
+            for idx, (expanded, header) in enumerate(((changes or not available, self._changes_header),
+                                                      (graph, self._graph_header))):
+                pane = self._splitter.widget(idx)
+                pane.setVisible(available or idx == 0)
+                pane.setMaximumHeight(16777215 if expanded else header.sizeHint().height())
+            self._splitter.handle(1).setEnabled(changes and graph)
+            self._splitter.setMaximumHeight(16777215 if changes or graph or not available else
+                                            self._changes_header.sizeHint().height() + self._graph_header.sizeHint().height() + 4)
+            if changes and graph:
+                self._splitter.setSizes([self._split_ratio * 100, (100 - self._split_ratio) * 100])
         self._update_changes_summary()
+
+    def _remember_split(self, *_):
+        top, bottom = self._splitter.sizes()
+        if self._pane_state == (True, True, True) and top and bottom:
+            self._split_ratio = round(100 * top / (top + bottom))
+            self._settings.setValue("changes_height_percent", self._split_ratio)
 
     def _clear_history(self):
         self._expanded_row = None
@@ -3530,20 +3704,26 @@ class GitPanelCard(QWidget):
         self._snapshot.update(data)
         branch = data.get("branch", "")
         ahead, behind = data.get("ahead", 0), data.get("behind", 0)
-        sync = "  ".join(label for count, label in ((ahead, f"↑{ahead}"), (behind, f"↓{behind}")) if count)
+        sync = f"{behind}↓ {ahead}↑" if ahead or behind else ""
         self._push_btn.setToolTip(f"推送（领先 {ahead} 个提交）")
         self._pull_btn.setToolTip(f"拉取（落后 {behind} 个提交）")
         items = data.get("status", [])
         self._changes_view.set_items(items)
         repo_name = os.path.basename(os.path.normpath(self._repo_path))
-        self._branch_lb.setText(f"{repo_name}   {branch}  {sync}".strip())
-        self._commit_input.setPlaceholderText(f"消息（提交到 {branch}）" if branch else "提交消息")
+        self._repo_name.setText(repo_name)
+        self._repo_name.setToolTip(self._repo_path)
+        self._branch_lb.setText(f"{branch}{'*' if items else ''}")
+        self._branch_lb.setToolTip(f"{branch} · 点击管理分支")
+        self._repo_sync.setText(sync)
+        self._repo_sync.setIcon(_git_icon("refresh"))
+        self._repo_sync.setEnabled(bool(data.get("upstream")) and not self._sync_busy)
+        self._commit_input.setPlaceholderText(f"消息（Ctrl+Enter 提交到 {branch}）" if branch else "提交消息")
         self._update_commit_availability(items)
         # 有变更时或历史页不显示状态标签；变更页且工作区干净时居中显示。
         self._update_changes_summary()
         if "log" not in data:
             return
-        fingerprint = repr((data["log"], branch, ahead))
+        fingerprint = repr((data["log"], branch, ahead, data.get("upstream")))
         if self._history_fingerprint == fingerprint:
             return
         self._history_fingerprint = fingerprint
@@ -3568,7 +3748,28 @@ class GitPanelCard(QWidget):
         enabled = has_staged if self._commit_mode in {"commit", "commit_push"} else has_any
         if not self._repo_path or not self._empty.isHidden() or self._commit_busy or any(item["status"] in _CONFLICT_STATUS for item in items):
             enabled = False
+        self._sync_primary = bool(not has_any and self._snapshot.get("upstream")
+                                  and (self._snapshot.get("ahead") or self._snapshot.get("behind")))
+        if self._sync_primary:
+            counts = " ".join(f"{n}{arrow}" for key, arrow in (("behind", "↓"), ("ahead", "↑"))
+                              if (n := self._snapshot.get(key)))
+            self._commit_btn.setText(f"同步更改 {counts}")
+            self._commit_btn.setIcon(FluentIcon.SYNC.icon(color=QColor("white")))
+            self._commit_btn.setToolTip("从上游拉取，然后推送本地提交")
+            enabled = not self._sync_busy and not self._commit_busy and self._empty.isHidden()
+        else:
+            self._commit_btn.setText(_COMMIT_MODE_LABELS[self._commit_mode])
+            self._commit_btn.setIcon(FluentIcon.ACCEPT.icon(color=QColor("white")))
+            self._commit_btn.setToolTip("提交更改")
+        self._commit_drop.setVisible(not self._sync_primary)
+        self._commit_sep.setVisible(not self._sync_primary)
         self._commit_btn.setEnabled(enabled)
+
+    def _primary_action(self):
+        if self._sync_primary:
+            self._sync_changes()
+        else:
+            self._on_commit()
 
     def _render_history(self, data: dict):
         log = data.get("log", [])
@@ -3577,6 +3778,13 @@ class GitPanelCard(QWidget):
         ll.setContentsMargins(0, 0, 0, 0)
         ll.setSpacing(0)
         if log:
+            if data.get("upstream") and data.get("ahead"):
+                outgoing = QLabel(f"  ↑  传出更改   {data.get('branch', '')}", log_content)
+                outgoing.setTextFormat(Qt.PlainText)
+                outgoing.setFixedHeight(_ROW_H)
+                outgoing.setProperty("keepColor", True)
+                outgoing.setStyleSheet(f"color: {self._cached_tcs}; font-size: {max(11, self._cached_fs - 1)}px;")
+                ll.addWidget(outgoing)
             max_lanes = _compute_lanes(log, branch_name=data.get("branch", ""))
             for item in log:
                 row = _CommitRowWidget(item, graph_lanes=max_lanes, theme=self._theme_snapshot())
@@ -3868,7 +4076,7 @@ class GitPanelCard(QWidget):
 
     def _on_commit(self):
         """按当前提交模式执行：普通提交 / 提交并推送 / 暂存全部并提交"""
-        if not self._commit_btn.isEnabled():
+        if self._sync_primary or not self._commit_btn.isEnabled():
             return
         msg = self._commit_input.toPlainText().strip()
         if not msg:
@@ -4117,7 +4325,7 @@ class GitPanelCard(QWidget):
 
     def _sync_changes(self):
         upstream = self._snapshot.get("upstream")
-        if not upstream or not _confirm_ask("同步更改", f"从 {upstream} 拉取，然后推送本地提交？", self):
+        if self._sync_busy or not upstream or not _confirm_ask("同步更改", f"从 {upstream} 拉取，然后推送本地提交？", self):
             return
         repo = GitRepo(self._repo_path)
         def sync():
@@ -4165,6 +4373,9 @@ class GitPanelCard(QWidget):
 
     def _set_sync_busy(self, busy: bool):
         """同步操作期间置灰三个按钮，防止重复触发"""
+        self._sync_busy = busy
+        self._repo_sync.setEnabled(not busy and bool(self._snapshot.get("upstream")))
+        self._update_commit_availability()
         for b in (self._push_btn, self._pull_btn, self._fetch_btn):
             b.setEnabled(not busy)
 

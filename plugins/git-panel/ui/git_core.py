@@ -369,11 +369,41 @@ class GitRepo:
 
     def checkout_discard(self, paths: List[str]) -> GitResult:
         """放弃已跟踪文件的工作区修改"""
-        return self._run("--literal-pathspecs", "checkout", "--", *paths)
+        return self._index_paths(["checkout"], paths)
 
     def clean_untracked(self, paths: List[str]) -> GitResult:
         """删除未跟踪文件"""
-        return self._run("--literal-pathspecs", "clean", "-f", "--", *paths)
+        # clean 不支持 --pathspec-from-file；限制每条命令的参数长度。
+        pending = []
+        length = 0
+        for path in paths:
+            if pending and length + len(path) > 12000:
+                result = self._run("--literal-pathspecs", "clean", "-f", "--", *pending)
+                if not result.ok:
+                    return result
+                pending.clear()
+                length = 0
+            pending.append(path)
+            length += len(path) + 3
+        if not pending:
+            return GitResult(False, stderr="未选择文件")
+        return self._run("--literal-pathspecs", "clean", "-f", "--", *pending)
+
+    def discard_entries(self, entries) -> GitResult:
+        """只处理确认过的工作区条目，避免状态刷新前误删新出现的文件。"""
+        snapshot = self.status_v2()
+        if snapshot["error"]:
+            return GitResult(False, stderr=snapshot["error"])
+        current = {(i["path"], i["status"]) for i in snapshot["items"] if not i["staged"]}
+        if not entries or any((i["path"], i["status"]) not in current for i in entries):
+            return GitResult(False, stderr="目录中的更改已变化，请刷新后重试。")
+        tracked = [i["path"] for i in entries if i["status"] != "??"]
+        untracked = [i["path"] for i in entries if i["status"] == "??"]
+        if tracked:
+            result = self.checkout_discard(tracked)
+            if not result.ok:
+                return result
+        return self.clean_untracked(untracked) if untracked else GitResult(ok=True)
 
     def discard_unstaged_all(self) -> GitResult:
         """放弃所有未暂存修改：已跟踪文件工作区修改恢复 + 未跟踪文件删除。

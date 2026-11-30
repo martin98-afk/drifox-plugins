@@ -172,19 +172,35 @@ def render_diff_html(diff_text: str,
     return "".join(parts)
 
 
-def render_split_diff(diff_text: str, left_title: str, right_title: str, dark: bool) -> str:
+def diff_body(diff_text: str) -> str:
+    """去掉补丁元数据，只保留编辑器中的 hunk 内容。"""
+    lines = diff_text.splitlines()
+    first = next((i for i, line in enumerate(lines) if line.startswith("@@")), 0)
+    return "\n".join(lines[first:])
+
+
+def hunk_caption(label: str) -> str:
+    """把 Git hunk 头压缩为 VS Code 下拉框里的简短定位。"""
+    return label.replace("@@ ", "").replace(" @@", "")
+
+
+def render_split_diff(diff_text: str, left_title: str, right_title: str,
+                      dark: bool, char_width: int = 0) -> str:
     """将单文件统一补丁排成左右对照，每个区块按 Git 给出的行号重新计数。"""
     pal = _palette(dark)
-    rows = ['<table width="100%" cellspacing="0" cellpadding="3">',
-            f'<tr><th colspan="2">{_escape(left_title)}</th><th colspan="2">{_escape(right_title)}</th></tr>']
+    width = max(8, char_width or 8)
+    rows = ['<table width="100%" cellspacing="0" cellpadding="2" style="font-family:Consolas,monospace; font-size:13px;">',
+            f'<tr><th colspan="2" style="text-align:left;color:{pal["hunk"]};">{_escape(left_title)}</th>'
+            f'<th colspan="2" style="text-align:left;color:{pal["hunk"]};">{_escape(right_title)}</th></tr>']
     old_number = new_number = 0
     removed, added = [], []
     in_hunk = False
 
     def cell(number, content, color=""):
         style = f'color:{color};' if color else ""
-        return (f'<td align="right">{number}</td>'
-                f'<td width="46%" style="white-space:pre-wrap;{style}">{content}</td>')
+        return (f'<td width="{max(4, len(str(number)) * width)}px" align="right" '
+                f'style="color:{pal["hunk"]}; opacity:.75;">{number}</td>'
+                f'<td style="white-space:pre-wrap;{style}">{content}</td>')
 
     def flush():
         nonlocal old_number, new_number
