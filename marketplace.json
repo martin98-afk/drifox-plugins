@@ -7899,6 +7899,64 @@
             }
         },
         {
+            "name": "node-runtime",
+            "description": "为没有安装 Node.js 的机器提供随包的 Node.js、npm 与 npx。插件加载时把它们注入进程 PATH，MCP 服务的 npx 启动、前端工具链、插件脚本调用等依赖 Node 的功能立即可用。系统已有 Node 时不覆盖。",
+            "version": "1.0.0",
+            "author": "DriFox Contributors",
+            "license": "MIT",
+            "categories": [
+                "tool"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/node-runtime",
+                "ref": "main"
+            },
+            "components": {
+                "tools": true
+            },
+            "display_name": {
+                "zh": "Node.js + npm 运行时"
+            },
+            "keywords": [
+                "node",
+                "npm",
+                "npx",
+                "runtime",
+                "bundled",
+                "mcp"
+            ],
+            "platforms": [
+                "windows",
+                "linux",
+                "darwin"
+            ],
+            "min_host_version": "0.7.8",
+            "api_version": 2,
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-node-runtime-v1.0.0/node-runtime-1.0.0-win32.tar.gz",
+                    "sha256": "f9a5a3cd10c929ce0a952cca5832e16e4e6afd14002a7b4fa525859d475df7eb",
+                    "size": 43030268
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-node-runtime-v1.0.0/node-runtime-1.0.0-linux.tar.gz",
+                    "sha256": "edc484efde397a9c9d1a2ce9e79dba3c792889dc8af8a90ba7fdf5407b58872f",
+                    "size": 45103889
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-node-runtime-v1.0.0/node-runtime-1.0.0-darwin.tar.gz",
+                    "sha256": "9ef3d7196cdcfee742b73caa39fd028ac43a49aff7b546a0edaebb676d411fc3",
+                    "size": 41715975
+                }
+            }
+        },
+        {
             "name": "notch-chat",
             "description": "macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。",
             "version": "0.1.1",
@@ -8934,8 +8992,8 @@
         },
         {
             "name": "python-runtime",
-            "description": "为没有安装 Python 的机器提供随包的 Python 解释器与 uv 包管理器。插件加载时把它们注入进程 PATH，MCP 服务的 uvx/python 启动、插件脚本调用等依赖 Python 的功能立即可用。系统已有 Python 时不覆盖。",
-            "version": "1.0.1",
+            "description": "为没有安装 Python 的机器提供随包的 Python 解释器、uv 与 uvx。插件加载时把它们注入进程 PATH，MCP 服务的 uvx/python 启动、插件脚本调用等依赖 Python 的功能立即可用。系统已有 Python 时不覆盖。",
+            "version": "1.0.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8974,20 +9032,20 @@
                 "dark": "icon_dark.svg"
             },
             "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.1/python-runtime-1.0.1-linux.tar.gz",
-                    "sha256": "deb235b74ba66ca52f7239616c4bb99a116c2699f05d19d77b25855113e861f4",
-                    "size": 52958990
-                },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.1/python-runtime-1.0.1-win32.tar.gz",
-                    "sha256": "e4257f73a735ba0ec78304c0516079eceeb4719c24a429bc59223f94b09005bf",
-                    "size": 35051354
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.2/python-runtime-1.0.2-win32.tar.gz",
+                    "sha256": "c0028cda787cd89fb524cfac0443e5ee477b2b7eed9e56ae8e02d95e6a46892c",
+                    "size": 35227365
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.2/python-runtime-1.0.2-linux.tar.gz",
+                    "sha256": "fbbe989b4d4522a53b94ba9b508bd9bde48fd83561c4ad63ae63b150fb96893d",
+                    "size": 53132736
                 },
                 "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.1/python-runtime-1.0.1-darwin.tar.gz",
-                    "sha256": "43f13f9a952f76f23e2d659b416290926d40054b5bea99eb27162ab6b310010f",
-                    "size": 40932533
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-python-runtime-v1.0.2/python-runtime-1.0.2-darwin.tar.gz",
+                    "sha256": "cced9965aae6f2708d68b244432a30136be5a19ce81294cd225868d95dab68c5",
+                    "size": 41101217
                 }
             }
         },
