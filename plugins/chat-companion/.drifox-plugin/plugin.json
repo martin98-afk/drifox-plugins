@@ -1,0 +1,178 @@
+{
+    "name": "chat-companion",
+    "display_name": {
+        "zh": "智能伙伴",
+        "en": "Chat Companion"
+    },
+    "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
+    "icon": {
+        "light": "icon.svg",
+        "dark": "icon_dark.svg"
+    },
+    "version": "0.3.3",
+    "author": {
+        "name": "DriFox Contributors"
+    },
+    "license": "GPL-3.0-or-later (code); Codex artwork: see README.md",
+    "type": "user",
+    "keywords": [
+        "companion",
+        "mascot",
+        "chat",
+        "pixel-art",
+        "智能伙伴"
+    ],
+    "api_version": 2,
+    "capabilities": [
+        "conversation.activity",
+        "window.current",
+        "window.focus_main",
+        "input.write",
+        "session.focus",
+        "question.control",
+        "permission.control",
+        "session.send",
+        "session.new",
+        "session.interrupt",
+        "plugin.config.read",
+        "plugin.config.write",
+        "ui.events",
+        "ui.notify"
+    ],
+    "config_schema": {
+        "title": "智能伙伴",
+        "fields": [
+            {
+                "key": "sprite_path",
+                "type": "text",
+                "label": "我的智能伙伴",
+                "default": "",
+                "placeholder": "留空使用 Null Signal",
+                "description": "支持预设、透明图集绝对路径和本地 pet.json 清单"
+            },
+            {
+                "key": "visible",
+                "label": "显示伙伴",
+                "type": "bool",
+                "default": false,
+                "description": "与侧栏开关同步，下次启动时恢复"
+            },
+            {
+                "key": "auto",
+                "label": "跟随会话活动",
+                "type": "bool",
+                "default": true,
+                "description": "随回复、工具调用、提问和错误自动切换动画"
+            },
+            {
+                "key": "manual",
+                "label": "手动动作",
+                "type": "select",
+                "default": "idle",
+                "description": "关闭活动跟随后生效",
+                "options": [
+                    {
+                        "value": "idle",
+                        "label": "待机"
+                    },
+                    {
+                        "value": "running",
+                        "label": "工作"
+                    },
+                    {
+                        "value": "review",
+                        "label": "检查"
+                    },
+                    {
+                        "value": "waiting",
+                        "label": "等待"
+                    },
+                    {
+                        "value": "failed",
+                        "label": "出错"
+                    },
+                    {
+                        "value": "waving",
+                        "label": "挥手"
+                    },
+                    {
+                        "value": "jumping",
+                        "label": "跳跃"
+                    },
+                    {
+                        "value": "running-left",
+                        "label": "向左跑"
+                    },
+                    {
+                        "value": "running-right",
+                        "label": "向右跑"
+                    }
+                ]
+            },
+            {
+                "key": "scale",
+                "label": "显示倍率",
+                "type": "number",
+                "default": 100,
+                "min": 65,
+                "max": 200,
+                "step": 5,
+                "description": "伙伴窗口显示倍率"
+            },
+            {
+                "key": "on_top",
+                "label": "窗口置顶",
+                "type": "bool",
+                "default": true,
+                "description": "让伙伴保持在其他窗口上方"
+            },
+            {
+                "key": "click_through",
+                "label": "鼠标穿透",
+                "type": "bool",
+                "default": false,
+                "description": "开启后伙伴不拦截鼠标，仍可从侧栏再次点击收起或显示"
+            },
+            {
+                "key": "notifications",
+                "label": "活动提示",
+                "type": "bool",
+                "default": true,
+                "description": "在伙伴旁显示回复、提问、授权和错误提示"
+            },
+            {
+                "key": "notification_stack_size",
+                "label": "通知栈条数",
+                "type": "number",
+                "default": 50,
+                "min": 10,
+                "max": 200,
+                "step": 10,
+                "description": "跨窗口保留的最近活动数量"
+            },
+            {
+                "key": "visibility_mode",
+                "type": "select",
+                "label": "桌面可见性",
+                "default": "always",
+                "options": {
+                    "always": "常驻桌面",
+                    "demand": "按需唤醒，点击其他窗口时收起"
+                }
+            },
+            {
+                "key": "wake_shortcut",
+                "type": "text",
+                "label": "桌面唤醒快捷键（Windows）",
+                "default": "",
+                "placeholder": "Ctrl+Alt+P",
+                "description": "可留空。支持组合键加字母、数字、空格或功能键"
+            }
+        ]
+    },
+    "components": {
+        "ui": true,
+        "skills": true
+    },
+    "min_host_version": "0.7.8"
+}

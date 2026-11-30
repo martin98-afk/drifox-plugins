@@ -1,0 +1,449 @@
+"""Null Signal 透明桌面伙伴与原始精灵帧播放器。"""
+
+from math import atan2, floor, pi
+from pathlib import Path
+
+from PyQt5.QtCore import QEvent, QPoint, QRect, QSettings, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QCursor, QPainter, QPixmap
+from PyQt5.QtWidgets import QApplication, QMenu, QWidget
+
+from .activity import Activity, PLUGIN, capability
+from .stack import NotificationStack
+from .chat import ActivityDialog
+from .characters import load_character
+
+ROOT = Path(__file__).resolve().parent.parent
+CELL_WIDTH, CELL_HEIGHT = 192, 208
+ANIMATIONS = {
+    "idle": (0, (1680, 660, 660, 840, 840, 1920)),
+    "running-right": (1, (120,) * 7 + (220,)),
+    "running-left": (2, (120,) * 7 + (220,)),
+    "waving": (3, (140,) * 3 + (280,)),
+    "jumping": (4, (140,) * 4 + (280,)),
+    "failed": (5, (140,) * 7 + (240,)),
+    "waiting": (6, (150,) * 5 + (260,)),
+    "running": (7, (120,) * 5 + (220,)),
+    "review": (8, (150,) * 5 + (280,)),
+}
+settings = QSettings("DriFoxPlugins", PLUGIN)
+_window = None
+
+
+def config_snapshot():
+    """读取宿主自动设置卡的生效配置，旧宿主退回 Qt 设置。"""
+    read = capability("plugin.config.read")
+    return read() or {} if read else {}
+
+
+def save_option(key, value):
+    save = capability("plugin.config.write")
+    if save and config_snapshot().get(key) != value:
+        save(key, value)
+
+
+def fit_position(pos, size, area):
+    return QPoint(max(area.left(), min(pos.x(), area.right() - size.width() + 1)),
+                  max(area.top(), min(pos.y(), area.bottom() - size.height() + 1)))
+
+
+def look_frame(offset):
+    if offset.isNull():
+        return None
+    sector = floor(atan2(offset.x(), -offset.y()) * 8 / pi + 0.5) % 16
+    return sector % 8, 9 + sector // 8
+
+
+class NullSignalWindow(QWidget):
+    changed = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Null Signal")
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setMouseTracking(True)
+        self.sprite = QPixmap(str(ROOT / "assets/null-signal-spritesheet.webp"))
+        if self.sprite.width() != CELL_WIDTH * 8 or self.sprite.height() != CELL_HEIGHT * 11:
+            raise RuntimeError("Null Signal 精灵表缺失或无法解码")
+        self.default_sprite = self.sprite
+        values = config_snapshot()
+        self.visibility_mode = values.get("visibility_mode", "always")
+        self.apply_sprite(values.get("sprite_path", ""))
+        app = QApplication.instance()
+        app.installEventFilter(self)
+        app.applicationStateChanged.connect(self.application_state_changed)
+        legacy_scale = round(settings.value("scale", 1., type=float) * 100)
+        self.scale = max(.65, min(2., int(values.get("scale", legacy_scale)) / 100))
+        self.auto = values.get("auto", settings.value("auto", True, type=bool))
+        self.notifications = values.get("notifications", settings.value("notifications", True, type=bool))
+        self.manual = values.get("manual", settings.value("manual", "idle"))
+        if self.manual not in ANIMATIONS:
+            self.manual = "idle"
+        self.activity = Activity(self)
+        self.activity.limit = int(values.get("notification_stack_size", 50))
+        self.activity.muted = {tuple(pair) for pair in settings.value("muted", []) or []}
+        self.state = self.manual if not self.auto else "idle"
+        self.column = 0
+        self.loops_left = 0
+        self.gaze = None
+        self.press = None
+        self.dragging = False
+        self.timer = QTimer(self, singleShot=True)
+        self.timer.timeout.connect(self.advance)
+        self.gaze_timer = QTimer(self, interval=100)
+        self.gaze_timer.timeout.connect(self.track_cursor)
+        self.click_timer = QTimer(self, singleShot=True)
+        self.click_timer.timeout.connect(self.focus_main)
+        self.reconnect_timer = QTimer(self, interval=5000)
+        self.reconnect_timer.timeout.connect(self.activity.connect_host)
+        self.activity.changed.connect(self.activity_changed)
+        flags = Qt.Tool | Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
+        if values.get("on_top", settings.value("on_top", True, type=bool)):
+            flags |= Qt.WindowStaysOnTopHint
+        if values.get("click_through", settings.value("click_through", False, type=bool)):
+            flags |= Qt.WindowTransparentForInput
+        self.setWindowFlags(flags)
+        self.resize(round(CELL_WIDTH * self.scale), round(CELL_HEIGHT * self.scale))
+        area = QApplication.primaryScreen().availableGeometry()
+        pos = settings.value("position")
+        if isinstance(pos, QPoint):
+            screen = QApplication.screenAt(pos + self.rect().center())
+            if screen:
+                area = screen.availableGeometry()
+        else:
+            pos = area.bottomRight() - QPoint(self.width() + 28, self.height() + 20)
+        self.move(fit_position(pos, self.size(), area))
+        self.chat = None
+        self.bubble = NotificationStack(self)
+        for flag in (Qt.WindowStaysOnTopHint, Qt.WindowTransparentForInput):
+            self.bubble.setWindowFlag(flag, bool(flags & flag))
+
+    def apply_sprite(self, path):
+        self.sprite_path = path
+        try:
+            title, pixmap = load_character(path) if path else ("Null Signal", self.default_sprite)
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            notify = capability("ui.notify")
+            if notify:
+                notify("伙伴加载失败", f"{exc}。已显示 Null Signal。", kind="warning")
+            title, pixmap = "Null Signal", self.default_sprite
+        self.setWindowTitle(title)
+        self.gaze = None
+        self.sprite = pixmap
+        self.update()
+
+    def eventFilter(self, obj, event):
+        if (event.type() == QEvent.MouseButtonPress and isinstance(obj, QWidget)
+                and self.isVisible() and self.visibility_mode == "demand"
+                and obj is not self and not self.isAncestorOf(obj)
+                and QApplication.activePopupWidget() is None):
+            QTimer.singleShot(0, self.hide_if_unfocused)
+        return False
+
+    def hide_if_unfocused(self):
+        active = QApplication.activeWindow()
+        if active is None or (active is not self and not self.isAncestorOf(active)):
+            self.hide()
+
+    def application_state_changed(self, state):
+        if self.visibility_mode == "demand" and state != Qt.ApplicationActive:
+            self.hide()
+
+    def screen_area(self):
+        screen = QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
+        return screen.availableGeometry()
+
+    def anchor(self, widget):
+        area = self.screen_area()
+        rect = self.geometry()
+        size = widget.frameGeometry().size()
+        gap = 4
+        x = rect.left() + (rect.width() - size.width()) // 2
+        y = rect.top() - gap - size.height()
+        if y < area.top():
+            y = rect.bottom() + 1 + gap
+            if y + size.height() > area.bottom() + 1:
+                right = rect.right() + 1 + gap
+                left = rect.left() - gap - size.width()
+                x = right if area.right() - rect.right() >= rect.left() - area.left() else left
+                y = rect.bottom() + 1 - size.height()
+        widget.move(fit_position(QPoint(x, y), size, area))
+
+    def open_chat(self, target=None):
+        self.bubble.hide()
+        self.activity.connect_host()
+        self.activity.sync_sessions()
+        if self.chat is None:
+            self.chat = ActivityDialog(self)
+        self.chat.select_target(target or self.activity.active_key())
+        self.chat.show()
+        self.anchor(self.chat)
+        self.chat.raise_()
+        self.chat.activateWindow()
+        self.chat.input.setFocus()
+
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        for panel in (getattr(self, "bubble", None), getattr(self, "chat", None)):
+            if panel and panel.isVisible():
+                self.anchor(panel)
+
+    def base_state(self):
+        return self.activity.state if self.auto and self.activity.connected else self.manual
+
+    def activity_changed(self):
+        self.update_connection_timer()
+        self.bubble.refresh()
+        if self.auto and not self.dragging:
+            self.play(self.base_state())
+        self.changed.emit()
+
+    def update_connection_timer(self):
+        if self.isVisible() and not self.activity.connected:
+            self.reconnect_timer.start()
+        else:
+            self.reconnect_timer.stop()
+
+    def sync_config(self):
+        """应用自动设置卡的即时改动，不需要独立控制页。"""
+        values = config_snapshot()
+        if not values:
+            return
+        self.visibility_mode = values.get("visibility_mode", "always")
+        path = values.get("sprite_path", "")
+        if self.sprite_path != path:
+            self.apply_sprite(path)
+        auto = bool(values.get("auto", self.auto))
+        if auto != self.auto:
+            self.set_auto(auto)
+        notifications = bool(values.get("notifications", self.notifications))
+        if notifications != self.notifications:
+            self.set_notifications(notifications)
+        scale = max(65, min(200, int(values.get("scale", round(self.scale * 100)) or 100)))
+        if scale != round(self.scale * 100):
+            self.set_scale(scale)
+        for key, flag in (("on_top", Qt.WindowStaysOnTopHint), ("click_through", Qt.WindowTransparentForInput)):
+            enabled = bool(values.get(key, bool(self.windowFlags() & flag)))
+            if enabled != bool(self.windowFlags() & flag):
+                self.change_flag(flag, key, enabled)
+        manual = values.get("manual", self.manual)
+        if manual in ANIMATIONS and manual != self.manual:
+            self.set_manual(manual)
+        self.activity.limit = max(10, min(200, int(values.get("notification_stack_size", 50) or 50)))
+        self.activity.trim()
+        self.bubble.refresh()
+
+    def set_auto(self, enabled):
+        self.auto = enabled
+        settings.setValue("auto", enabled)
+        if enabled:
+            self.activity.connect_host()
+        self.play(self.base_state())
+        self.changed.emit()
+
+    def set_manual(self, state):
+        self.manual = state
+        settings.setValue("manual", state)
+        self.play(self.base_state())
+
+    def set_notifications(self, enabled):
+        self.notifications = enabled
+        settings.setValue("notifications", enabled)
+        if not enabled:
+            self.bubble.hide()
+        self.changed.emit()
+
+    def play(self, state, loops=0):
+        if self.state == state and self.loops_left == loops and not loops:
+            return
+        self.state = state
+        self.column = 0
+        self.loops_left = loops
+        self.gaze = None
+        self.schedule()
+        self.update()
+        self.changed.emit()
+
+    def schedule(self):
+        if self.isVisible():
+            self.timer.start(ANIMATIONS[self.state][1][self.column])
+            if self.state == "idle":
+                self.gaze_timer.start()
+            else:
+                self.gaze_timer.stop()
+
+    def advance(self):
+        self.column = (self.column + 1) % len(ANIMATIONS[self.state][1])
+        if self.column == 0 and self.loops_left:
+            self.loops_left -= 1
+            if not self.loops_left:
+                self.play(self.base_state())
+        self.schedule()
+        self.update()
+
+    def track_cursor(self):
+        delta = QCursor.pos() - self.geometry().center()
+        nearby = max(abs(delta.x()), abs(delta.y())) <= max(self.width(), self.height())
+        frame = look_frame(delta) if nearby and self.sprite.height() == 2288 else None
+        if self.gaze != frame:
+            self.gaze = frame
+            self.update()
+
+    def paintEvent(self, event):
+        col, row = self.gaze or (self.column, ANIMATIONS[self.state][0])
+        source = QRect(col * CELL_WIDTH, row * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT)
+        painter = QPainter(self)
+        painter.drawPixmap(self.rect(), self.sprite, source)
+
+    def set_scale(self, percent):
+        center = self.geometry().center()
+        area = self.screen_area()
+        self.scale = percent / 100.
+        self.resize(round(CELL_WIDTH * self.scale), round(CELL_HEIGHT * self.scale))
+        self.move(fit_position(center - self.rect().center(), self.size(), area))
+        settings.setValue("scale", self.scale)
+        settings.setValue("position", self.pos())
+        self.changed.emit()
+
+    def change_flag(self, flag, key, enabled):
+        visible = self.isVisible()
+        pos = self.pos()
+        self.bubble.setWindowFlag(flag, enabled)
+        self.setWindowFlag(flag, enabled)
+        self.move(pos)
+        if visible:
+            self.show()
+        settings.setValue(key, enabled)
+        self.changed.emit()
+
+    def summon(self):
+        self.activity.connect_host()
+        self.show()
+        settings.setValue("visible", True)
+        save_option("visible", True)
+
+    def dismiss(self):
+        self.hide()
+        settings.setValue("visible", False)
+        save_option("visible", False)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.update_connection_timer()
+        self.schedule()
+        self.bubble.refresh()
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        self.gaze_timer.stop()
+        self.reconnect_timer.stop()
+        self.click_timer.stop()
+        self.bubble.hide()
+        if self.chat:
+            self.chat.hide()
+        self.press = None
+        self.dragging = False
+        self.play(self.base_state())
+        super().hideEvent(event)
+
+    def closeEvent(self, event):
+        self.dismiss()
+        event.accept()
+
+    def focus_main(self):
+        self.play("waving", 3)
+        focus = capability("window.focus_main")
+        if focus and focus():
+            return
+        restore = capability("session.focus")
+        key = self.activity.active_key()
+        if restore and all(key):
+            restore(*key)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.press = event.globalPos()
+            self.origin = self.pos()
+            self.previous_x = self.press.x()
+            self.dragging = False
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self.press is None:
+            return
+        pos = event.globalPos()
+        offset = pos - self.press
+        if not self.dragging and offset.manhattanLength() < QApplication.startDragDistance():
+            return
+        self.click_timer.stop()
+        self.dragging = True
+        if pos.x() != self.previous_x or self.state not in {"running-left", "running-right"}:
+            self.play("running-left" if pos.x() < self.previous_x else "running-right")
+        self.previous_x = pos.x()
+        self.move(self.origin + offset)
+        event.accept()
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.LeftButton and self.press is not None:
+            if self.dragging:
+                self.move(fit_position(self.pos(), self.size(), self.screen_area()))
+                settings.setValue("position", self.pos())
+                self.play(self.base_state())
+            else:
+                self.click_timer.start(QApplication.doubleClickInterval())
+            self.dragging = False
+            self.press = None
+            event.accept()
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.click_timer.stop()
+            self.press = None
+            self.play("jumping", 3)
+            event.accept()
+
+    def contextMenuEvent(self, event):
+        from .appearance import Colors, typography
+
+        menu = QMenu(self)
+        menu.setStyleSheet(typography() + f"""
+            QMenu {{ background: {Colors.CARD_BG_SOLID}; border: 1px solid {Colors.BORDER}; padding: 4px; }}
+            QMenu::item {{ padding: 5px 20px; }}
+            QMenu::item:selected {{ background: {Colors.SELECTED_BG}; }}
+        """)
+        chat = menu.addAction("会话活动与快捷追问")
+        activity = menu.addAction("显示活动通知")
+        activity.setCheckable(True)
+        activity.setChecked(self.notifications)
+        top = menu.addAction("窗口置顶")
+        top.setCheckable(True)
+        top.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
+        hide = menu.addAction("收起伙伴")
+        chosen = menu.exec_(event.globalPos())
+        menu.deleteLater()
+        if chosen is chat:
+            self.open_chat()
+        elif chosen is activity:
+            save_option("notifications", activity.isChecked())
+            self.set_notifications(activity.isChecked())
+            self.bubble.refresh()
+        elif chosen is top:
+            save_option("on_top", top.isChecked())
+            self.change_flag(Qt.WindowStaysOnTopHint, "on_top", top.isChecked())
+        elif chosen is hide:
+            self.dismiss()
+
+
+def companion_window():
+    global _window
+    if _window is None:
+        _window = NullSignalWindow()
+    return _window
+
+
+def close_companion():
+    global _window
+    if _window is not None:
+        _window.hide()
+        _window.deleteLater()
+        _window = None
