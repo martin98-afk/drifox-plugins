@@ -1247,6 +1247,50 @@
             }
         },
         {
+            "name": "chat-companion",
+            "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
+            "version": "0.3.3",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later (code); Codex artwork: see README.md",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/chat-companion",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true,
+                "skills": true
+            },
+            "display_name": {
+                "zh": "智能伙伴",
+                "en": "Chat Companion"
+            },
+            "keywords": [
+                "companion",
+                "mascot",
+                "chat",
+                "pixel-art",
+                "智能伙伴"
+            ],
+            "min_host_version": "0.7.8",
+            "api_version": 2,
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.3.3/chat-companion-0.3.3-all.tar.gz",
+                    "sha256": "552bac2f224388ea6b2508cb93ea9a1fcbe4c2858b401a952cdc0c9e4eb87b6d",
+                    "size": 11857037
+                }
+            }
+        },
+        {
             "name": "chinese-chess",
             "description": "中国象棋 — 与大模型对弈的浮动卡片游戏",
             "version": "0.4.2",
@@ -4941,7 +4985,7 @@
         {
             "name": "git-panel",
             "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
-            "version": "2.7.0",
+            "version": "2.9.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -4977,9 +5021,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.7.0/git-panel-2.7.0-all.tar.gz",
-                    "sha256": "9cd5ca975a3accc0e1faf8c6fa94adb4371ed7fc45587ccc3706f17b6b39b3e7",
-                    "size": 96268
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.9.0/git-panel-2.9.0-all.tar.gz",
+                    "sha256": "5ade4d562a2fc25b2d709a8b0808f22f02357df0c82463f1155c4ec07771c3ce",
+                    "size": 149073
                 }
             }
         },
