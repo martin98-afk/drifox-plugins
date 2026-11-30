@@ -32,7 +32,8 @@
 
     deps/win32/python.exe         ← 解释器（Windows）
     deps/win32/python3            ← 解释器（Unix）
-    deps/win32/uv.exe / uv
+    deps/win32/uv.exe / uv        ← 包管理器
+    deps/win32/uvx.exe / uvx      ← 工具运行器（独立二进制，MCP 白名单要它）
     deps/win32/python3XX.dll      ← 运行时依赖（Windows）
     deps/win32/DLLs/、Lib/、Scripts/  ← 标准库与脚本（Windows）
     deps/win32/lib/、include/     ← Unix 下 python-build-standalone 的布局
@@ -77,18 +78,21 @@ _PLATFORM_MATCH = {
         "uv_asset": "uv-{arch}-pc-windows-msvc.zip",
         "python_exe": "python.exe",
         "uv_exe": "uv.exe",
+        "uvx_exe": "uvx.exe",
     },
     "linux": {
         "pbs_triple": "unknown-linux-gnu",
         "uv_asset": "uv-{arch}-unknown-linux-gnu.tar.gz",
         "python_exe": "python3",
         "uv_exe": "uv",
+        "uvx_exe": "uvx",
     },
     "darwin": {
         "pbs_triple": "apple-darwin",
         "uv_asset": "uv-{arch}-apple-darwin.tar.gz",
         "python_exe": "python3",
         "uv_exe": "uv",
+        "uvx_exe": "uvx",
     },
 }
 
@@ -219,40 +223,52 @@ def _extract_tar_strip_top(archive: Path, dest: Path) -> None:
                 continue
             with src, open(out, "wb") as fh:
                 shutil.copyfileobj(src, fh)
+            # 保留可执行位：bin/python3.14 与 bin/*-config 等入口必须是 755
+            out.chmod(m.mode & 0o777 or 0o644)
 
 
 def _extract_uv_archive(archive: Path, dest: Path, platform_key: str) -> None:
-    """解压 uv 产物，把 uv 可执行文件拍平到 dest 根。"""
+    """解压 uv 产物，把 uv 与 uvx 可执行文件拍平到 dest 根。
+
+    uv 发布包里 ``uv`` 与 ``uvx`` 是**两个独立二进制**（uvx 约 330KB，不是
+    符号链接、也不是 uv 的子命令别名）。宿主 MCP launcher 白名单里有
+    ``uvx``，只装 uv 会让 ``uvx some-server`` 在干净机器上仍然找不到命令。
+    """
     spec = _PLATFORM_MATCH[platform_key]
-    want = spec["uv_exe"]
+    wanted = {spec["uv_exe"], spec["uvx_exe"]}
+    found: set[str] = set()
 
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as zf:
             for info in zf.infolist():
                 if info.is_dir():
                     continue
-                if Path(info.filename).name != want:
+                name = Path(info.filename).name
+                if name not in wanted:
                     continue
-                target = dest / want
+                target = dest / name
                 with zf.open(info) as src, open(target, "wb") as fh:
                     shutil.copyfileobj(src, fh)
                 target.chmod(0o755)
-                return
-        raise RuntimeError(f"uv zip 内未找到 {want}")
+                found.add(name)
+    else:
+        with tarfile.open(archive, mode="r:gz") as tf:
+            for m in tf.getmembers():
+                name = Path(m.name).name
+                if not m.isfile() or name not in wanted:
+                    continue
+                src = tf.extractfile(m)
+                if src is None:
+                    continue
+                target = dest / name
+                with src, open(target, "wb") as fh:
+                    shutil.copyfileobj(src, fh)
+                target.chmod(0o755)
+                found.add(name)
 
-    with tarfile.open(archive, mode="r:gz") as tf:
-        for m in tf.getmembers():
-            if not m.isfile() or Path(m.name).name != want:
-                continue
-            target = dest / want
-            src = tf.extractfile(m)
-            if src is None:
-                continue
-            with src, open(target, "wb") as fh:
-                shutil.copyfileobj(src, fh)
-            target.chmod(0o755)
-            return
-    raise RuntimeError(f"uv tar 内未找到 {want}")
+    missing = wanted - found
+    if missing:
+        raise RuntimeError(f"uv 包内未找到 {', '.join(sorted(missing))}")
 
 
 def build(platform_key: str, dest: Path) -> int:
@@ -309,7 +325,9 @@ def _ensure_python_symlink(dest: Path, platform_key: str) -> None:
     bin_dir = dest / "bin"
     real = None
     for cand in sorted(bin_dir.glob("python3.*")):
-        if cand.is_file() and cand.suffix != ".py":
+        # 只认 python3.<数字>；python3.14-config / python3.14-dbg 等工具
+        # 脚本不是解释器本体，按名字排序会排在后面把本体顶掉
+        if cand.is_file() and re.fullmatch(r"python3\.\d+", cand.name):
             real = cand
     if real is None:
         return
@@ -332,12 +350,16 @@ def check(dest: Path, platform_key: str) -> int:
 
     py = dest / spec["python_exe"]
     uv = dest / spec["uv_exe"]
+    uvx = dest / spec["uvx_exe"]
     ok = True
     if not py.is_file():
         _log(f"FAIL: 缺解释器 {py}")
         ok = False
     if not uv.is_file():
         _log(f"FAIL: 缺 uv {uv}")
+        ok = False
+    if not uvx.is_file():
+        _log(f"FAIL: 缺 uvx {uvx}（MCP 白名单里的 uvx 启动器需要）")
         ok = False
     if not ok:
         return 1
@@ -371,6 +393,14 @@ def check(dest: Path, platform_key: str) -> int:
         _log(f"FAIL: uv 无法运行: {(r.stderr or r.stdout).strip()[:300]}")
         return 1
     _log(f"uv 自检通过: {(r.stdout or '').strip()}")
+
+    r = subprocess.run(
+        [str(uvx), "--version"], capture_output=True, text=True, env=env, timeout=60
+    )
+    if r.returncode != 0:
+        _log(f"FAIL: uvx 无法运行: {(r.stderr or r.stdout).strip()[:300]}")
+        return 1
+    _log(f"uvx 自检通过: {(r.stdout or '').strip()}")
 
     # 标准库完整性：跑一个真实 import，防「解释器能启动但 stdlib 缺」
     r = subprocess.run(

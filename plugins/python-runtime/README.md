@@ -1,6 +1,6 @@
 # python-runtime
 
-给没有安装 Python 的机器提供随包的解释器与 uv，安装即用。
+给没有安装 Python 的机器提供随包的解释器、uv 与 uvx，安装即用。
 
 ## 为什么需要
 
@@ -27,6 +27,10 @@ sys.frozen      # → True
 - 作为子进程运行独立脚本（MCP server、用户脚本）
 - 提供 `uv` / `pip` 装第三方包的环境
 
+注意 `uvx` 是 uv 发布包里的**独立二进制**，不是 uv 的子命令别名。宿主
+MCP launcher 白名单里有 `uvx`，大量 MCP 配置以 `uvx some-server` 启动，
+所以插件同时落地 `uv` 与 `uvx` 两个可执行文件。
+
 交叉 import 宿主模块会因 ABI/版本差异失败。这是设计约束，不是缺陷。
 
 ## 系统已有就不覆盖
@@ -34,7 +38,8 @@ sys.frozen      # → True
 `ensure_python()` 的优先级：
 
 1. **系统已有 Python** → 不动 PATH（不覆盖 conda / pyenv / 官方安装）
-   - 但若系统只有 Python 没 uv，仍会额外注入随包 uv（MCP 的 `uvx` 需要）
+   - 但若系统只有 Python 缺 uv / uvx，仍会把随包的对应二进制追加到
+     PATH 末尾（MCP 的 `uvx` 需要）
 2. 系统没有、随包完整 → 注入 PATH
 3. 都没有 → 返回 False
 
@@ -75,7 +80,7 @@ python-build-standalone 的 Unix 布局是 `python/bin/python3` + `python/lib/py
 
 ```
 deps/<plat>/bin/   ← 提供 python3
-deps/<plat>/        ← 提供 uv
+deps/<plat>/        ← 提供 uv / uvx
 ```
 
 Windows 无此问题（全拍平在根）。
@@ -86,6 +91,7 @@ Windows 无此问题（全拍平在根）。
 |---|---|
 | CPython 3.14 stripped（Windows x64） | 22.6 MB |
 | uv（Windows x64） | 14.9 MB |
+| uvx（Windows x64） | 0.3 MB |
 | 合计（tarball 内） | 待 CI 实测，预估 30~35 MB |
 
 ### 为什么不用 `uv python install` 自举
@@ -95,12 +101,13 @@ Windows 无此问题（全拍平在根）。
 
 ## 自检
 
-`fetch_python.py --check` 做四件事：
+`fetch_python.py --check` 做五件事：
 
-1. 解释器与 uv 文件存在
+1. 解释器、uv 与 uvx 文件存在
 2. `python --version` 能跑
 3. `uv --version` 能跑
-4. **实际 import 标准库**（`json`/`ssl`/`sqlite3`/`urllib.request`）——
+4. `uvx --version` 能跑
+5. **实际 import 标准库**（`json`/`ssl`/`sqlite3`/`urllib.request`）——
    防「解释器能启动但 stdlib 缺文件」
 
 第 4 项是必要的：tar 解压跳过了符号链接与部分目录时，`--version` 仍会通过。

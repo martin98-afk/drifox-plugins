@@ -38,15 +38,18 @@ python-build-standalone 有 `install_only` 与 `install_only_stripped` 两种：
 
 取 stripped 省一半体积，对运行期无影响。
 
-## uv 的作用
+## uv 与 uvx 的作用
 
 uv 不只是包管理器，它还能自举 Python 版本（`uv python install`）。带上
 uv 后用户可以：
 
-- ``uvx some-mcp-server`` 直接跑 PyPI 上的工具（本项目 MCP launcher 白名单
-  里就有 uvx）
-- ``uv pip install xxx`` 装包到随包环境
-- ``uv python list`` 看可用解释器
+- `uv pip install xxx` 装包到随包环境
+- `uv python list` 看可用解释器
+
+uvx 是 uv 发布包里的**另一个独立二进制**（不是 uv 的别名），等价于
+`uv tool run`。本项目 MCP launcher 白名单里有 `uvx`，大量 MCP 配置以
+`uvx some-server` 启动；只装 uv 不装 uvx 时这类服务在干净机器上仍然
+找不到命令，所以两个二进制都必须落地。
 
 ## 注入幂等
 
@@ -73,6 +76,8 @@ BIN_DIR = PLUGIN_ROOT / "deps" / _PLATFORM
 #: 各平台可执行文件名
 _PYTHON_EXE = "python.exe" if _PLATFORM == "win32" else "python3"
 _UV_EXE = "uv.exe" if _PLATFORM == "win32" else "uv"
+#: uvx 是 uv 发布包里的独立二进制（不是 uv 的子命令别名），MCP 白名单要它
+_UVX_EXE = "uvx.exe" if _PLATFORM == "win32" else "uvx"
 
 
 def _log(msg: str) -> None:
@@ -93,6 +98,10 @@ def bundled_python_available() -> bool:
 def bundled_uv_available() -> bool:
     """随包 uv 是否可用。"""
     return (BIN_DIR / _UV_EXE).is_file()
+
+def bundled_uvx_available() -> bool:
+    """随包 uvx 是否可用（MCP 配置 ``uvx some-server`` 直接依赖它）。"""
+    return (BIN_DIR / _UVX_EXE).is_file()
 
 
 def _system_has(name: str) -> bool:
@@ -116,6 +125,9 @@ def system_python_available() -> bool:
 def system_uv_available() -> bool:
     return _system_has(_UV_EXE)
 
+def system_uvx_available() -> bool:
+    return _system_has(_UVX_EXE)
+
 
 def _inject_dirs() -> list[Path]:
     """需要加入 PATH 的目录。
@@ -123,7 +135,7 @@ def _inject_dirs() -> list[Path]:
     Windows：所有东西拍平在 deps/<plat>/ 根
     Unix：python-build-standalone 保持 ``bin/`` + ``lib/`` 结构（解释器按
     exe 相对路径推导 ``sys.prefix``，把 exe 从 bin/ 挪走会找不到标准库），
-    所以 ``bin/`` 与插件根都要进 PATH —— 前者提供 python3，后者提供 uv。
+    所以 ``bin/`` 与插件根都要进 PATH —— 前者提供 python3，后者提供 uv/uvx。
     """
     dirs: list[Path] = [BIN_DIR]
     if _PLATFORM != "win32":
@@ -145,7 +157,7 @@ def inject_path(prepend: bool = True) -> bool:
     Returns:
         True = 已就位；False = 包不完整，未改动 PATH
     """
-    if not bundled_python_available() and not bundled_uv_available():
+    if not bundled_python_available() and not bundled_uv_available() and not bundled_uvx_available():
         return False
 
     # 追加模式只给 uv 所在目录：Unix 的 bin/（python3）无需参与，避免任何
@@ -214,10 +226,18 @@ def ensure_python() -> bool:
 
     if has_sys_py:
         _log("系统已有 Python，跳过注入（不覆盖用户自装环境）")
-        # 系统有 Python 但没 uv，而上层可能要 uvx → 只补 uv。必须追加而非
-        # 前置：BIN_DIR 里同时有 python.exe，前置会让 `python` 命中包内版本
-        if not has_sys_uv and bundled_uv_available() and inject_path(prepend=False):
-            _log("系统无 uv，已把随包 uv 追加到 PATH 末尾（不改变 python 的解析优先级）")
+        # 系统有 Python 但缺 uv / uvx 时只补缺的那个。必须追加而非前置：
+        # BIN_DIR 里同时有 python.exe，前置会让 `python` 命中包内版本
+        missing = []
+        if not has_sys_uv and bundled_uv_available():
+            missing.append("uv")
+        if not system_uvx_available() and bundled_uvx_available():
+            missing.append("uvx")
+        if missing and inject_path(prepend=False):
+            _log(
+                f"系统缺 {'/'.join(missing)}，已把随包版本追加到 PATH 末尾"
+                "（不改变 python 的解析优先级）"
+            )
         return True
 
     if not has_bundle:
@@ -235,6 +255,8 @@ def ensure_python() -> bool:
 
     if bundled_uv_available():
         _verify(BIN_DIR / _UV_EXE, ["--version"], "随包 uv")
+    if bundled_uvx_available():
+        _verify(BIN_DIR / _UVX_EXE, ["--version"], "随包 uvx")
     return True
 
 
