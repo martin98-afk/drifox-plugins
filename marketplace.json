@@ -4941,7 +4941,7 @@
         {
             "name": "git-panel",
             "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
-            "version": "2.6.2",
+            "version": "2.7.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -4977,9 +4977,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.6.2/git-panel-2.6.2-all.tar.gz",
-                    "sha256": "c995cf4704c43674ad86c9516e425ae8cad6334642db676f56789a913ce5b69b",
-                    "size": 91827
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.7.0/git-panel-2.7.0-all.tar.gz",
+                    "sha256": "9cd5ca975a3accc0e1faf8c6fa94adb4371ed7fc45587ccc3706f17b6b39b3e7",
+                    "size": 96268
                 }
             }
         },
