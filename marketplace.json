@@ -1018,7 +1018,7 @@
             "display_name": {
                 "zh": "内置浏览器"
             },
-            "downloads": 106,
+            "downloads": 107,
             "keywords": [
                 "browser",
                 "web",
@@ -1982,7 +1982,7 @@
             "display_name": {
                 "zh": "上下文洞察"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "context",
                 "token",
@@ -4141,7 +4141,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 16,
+            "downloads": 17,
             "keywords": [
                 "document",
                 "docx",
@@ -4960,7 +4960,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 128,
+            "downloads": 129,
             "keywords": [
                 "git",
                 "source-control",
@@ -6796,7 +6796,7 @@
                 "zh": "看板娘",
                 "en": "Live2D Mascot"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "live2d",
                 "mascot",
@@ -7178,7 +7178,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 18,
+            "downloads": 19,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -7919,6 +7919,7 @@
             "display_name": {
                 "zh": "Node.js + npm 运行时"
             },
+            "downloads": 1,
             "keywords": [
                 "node",
                 "npm",
@@ -8361,7 +8362,7 @@
             "display_name": {
                 "zh": "OpenAI 服务商"
             },
-            "downloads": 6,
+            "downloads": 7,
             "keywords": [
                 "服务商"
             ],
@@ -8927,7 +8928,7 @@
             "display_name": {
                 "zh": "提示词增强"
             },
-            "downloads": 86,
+            "downloads": 87,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -9012,7 +9013,7 @@
             "display_name": {
                 "zh": "uv + Python 3.14 运行时"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "python",
                 "uv",
@@ -10237,7 +10238,7 @@
             "display_name": {
                 "zh": "SSH 远程工具包"
             },
-            "downloads": 35,
+            "downloads": 36,
             "platforms": [
                 "windows",
                 "linux",
