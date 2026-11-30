@@ -1,0 +1,49 @@
+{
+  "name": "node-runtime",
+  "display_name": {
+    "zh": "Node.js + npm 运行时"
+  },
+  "description": "为没有安装 Node.js 的机器提供随包的 Node.js、npm 与 npx。插件加载时把它们注入进程 PATH，MCP 服务的 npx 启动、前端工具链、插件脚本调用等依赖 Node 的功能立即可用。系统已有 Node 时不覆盖。",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  },
+  "version": "1.0.0",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "MIT",
+  "type": "user",
+  "platforms": [
+    "windows",
+    "linux",
+    "darwin"
+  ],
+  "keywords": [
+    "node",
+    "npm",
+    "npx",
+    "runtime",
+    "bundled",
+    "mcp"
+  ],
+  "min_host_version": "0.7.8",
+  "api_version": 2,
+  "capabilities": [],
+  "deps": {
+    "prepare": {
+      "win32": {
+        "script": "opsprep/fetch_node.py"
+      },
+      "linux": {
+        "script": "opsprep/fetch_node.py"
+      },
+      "darwin": {
+        "script": "opsprep/fetch_node.py"
+      }
+    }
+  },
+  "components": {
+    "tools": true
+  }
+}
