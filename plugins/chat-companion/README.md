@@ -10,7 +10,7 @@
 
 ## 我的智能伙伴
 
-进入「设置 → 插件 → 智能伙伴 → 配置」。角色网格和桌宠气泡跟随主程序的界面字体、字号和主题，窄窗口会自动减少角色列数。在角色网格中点击 Null Signal、Codex、Dewey、Fireball、Hoots、Rocky、Seedy、Stacky、BSOD 或 DeepSeek 鲸鱼娘可立即换装。内置里只有 Null Signal、Codex 系列与鲸鱼娘是 1536 × 2288 的 11 行图集，鼠标靠近时角色会转头看你。显示倍率、活动跟随、手动动作、置顶、穿透、通知数、按需唤醒和 Windows 全局快捷键都在同一张 schema 配置表单中保存。
+进入「设置 → 插件 → 智能伙伴 → 配置」。角色网格和桌宠气泡跟随主程序的界面字体、字号和主题，窄窗口会自动减少角色列数。在角色网格中点击 Null Signal、Codex、Dewey、Fireball、Hoots、Rocky、Seedy、Stacky、BSOD、DeepSeek 鲸鱼娘、路飞或空洞骑士可立即换装。这些内置图集都是 1536 × 2288 的 11 行版本，鼠标靠近时角色会转头看你。显示倍率、活动跟随、手动动作、置顶、穿透、通知数、按需唤醒和 Windows 全局快捷键都在同一张 schema 配置表单中保存。
 
 - **导入**支持本地 PNG、WebP 或 Codex 兼容的 `pet.json`。基础动作图集为 1536 × 1872（8 列 9 行），带鼠标注视的版本为 1536 × 2288（8 列 11 行），每格 192 × 208，两种尺寸都可作为内置或导入角色使用，只有 11 行图集启用鼠标注视。旧版保存的图集路径继续生效。
 - **刷新**读取 `~/.drifox/pets/*/pet.json` 和 `$CODEX_HOME/pets/*/pet.json`（默认 `~/.codex/pets/`）。角色库也会记住从其他目录导入的文件，切换角色或重启后仍可选择。请保留这些文件的原路径。
@@ -18,6 +18,6 @@
 
 ## 素材来源与许可
 
-内置角色以本机 Codex Windows 26.1120.6357.0 的图集为主：Null Signal v7、Codex v6、Dewey v5、Fireball v5、Hoots v8、Rocky v5、Seedy v10、Stacky v6 和 BSOD v5，动作衔接与帧时长由官方按同一套节奏调好，是内置里最稳的一组。DeepSeek 鲸鱼娘来自 [Petdex](https://petdex.dev) 的 `blue-whale-girl`（作者 evensmith341-ai），同人二创，版权归原作者，仅建议个人使用。插件代码采用 GPL-3.0-or-later。
+内置角色以本机 Codex Windows 26.1120.6357.0 的图集为主：Null Signal v7、Codex v6、Dewey v5、Fireball v5、Hoots v8、Rocky v5、Seedy v10、Stacky v6 和 BSOD v5，动作衔接与帧时长由官方按同一套节奏调好，是内置里最稳的一组。DeepSeek 鲸鱼娘、路飞与空洞骑士来自 [Petdex](https://petdex.dev)，依次为 `blue-whale-girl`（evensmith341-ai）、`pet-6aeae39c10a08191b165fbb4b6ddf694`（dx d.）与 `hollow-knight-petdex`（kyousuke927），均为同人二创，版权归原作者，仅建议个人使用。插件代码采用 GPL-3.0-or-later。
 
 DeepSeek Whale 图集来自 [voyid/codex-pet-deepseek-whale](https://github.com/voyid/codex-pet-deepseek-whale) 的 `pets/deepseek`（1536 × 2288，11 行），角色素材源自 [keleus/deepseek-pet](https://github.com/keleus/deepseek-pet)，MIT License，Copyright (c) 2026 keleus。为非官方粉丝作品，「DeepSeek」名称与标识归杭州深度求索所有。

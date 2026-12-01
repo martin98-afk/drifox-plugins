@@ -2,6 +2,10 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.5.7] - 2026-12-02
+### 新增
+- 内置角色补回路飞与空洞骑士，取自 Petdex 的 `pet-6aeae39c...`（dx d.）与 `hollow-knight-petdex`（kyousuke927），都是 1536 × 2288 的 11 行图集，带 16 方向注视。
+
 ## [0.5.6] - 2026-12-02
 ### 变更
 - 内置角色回滚到 Codex 八只：Codex、Dewey、Fireball、Hoots、Rocky、Seedy、Stacky、BSOD。上一版换上的知名 IP 帧间衔接生硬，动起来一顿一顿，只保留了 DeepSeek 鲸鱼娘。Null Signal 不变。
