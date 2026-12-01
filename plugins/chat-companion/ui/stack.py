@@ -1,6 +1,6 @@
 """桌面活动气泡。会话身份与按钮绑定，更新摘要时保留编辑器和草稿。"""
 
-from PyQt5.QtCore import QEvent, QRectF, Qt
+from PyQt5.QtCore import QEvent, QRectF, Qt, QTimer
 from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
@@ -82,6 +82,8 @@ class SessionBubble(QFrame):
         line.setSpacing(1)
         self.hovered = False
         self.can_stop = False
+        self.leave_timer = QTimer(self, singleShot=True, interval=140)
+        self.leave_timer.timeout.connect(self.check_hover)
         self.box.addLayout(line)
         self.note = QLabel()
         self.note.setObjectName("bubbleNote")
@@ -132,6 +134,7 @@ class SessionBubble(QFrame):
         self.texts = ("", "")
         self.body.setFocusPolicy(Qt.StrongFocus)
         self.body.installEventFilter(self)
+        self.close_button.installEventFilter(self)
         QApplication.instance().focusChanged.connect(self.on_focus_changed)
         self.update_actions()
 
@@ -148,16 +151,23 @@ class SessionBubble(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.close_button.move(self.width() - self.close_button.width() - 4, 1)
+        self.close_button.move(self.width() + 2, 2)
         self.close_button.raise_()
 
     def enterEvent(self, event):
         super().enterEvent(event)
+        self.leave_timer.stop()
         self.hovered = True
         self.update_actions()
 
     def leaveEvent(self, event):
         super().leaveEvent(event)
+        # 关闭按钮在卡片右边缘外，鼠标穿过间隙时先离开卡片；留 140ms 让它能点中。
+        self.leave_timer.start()
+
+    def check_hover(self):
+        if self.underMouse() or self.close_button.underMouse():
+            return
         self.hovered = False
         self.update_actions()
 
@@ -166,7 +176,11 @@ class SessionBubble(QFrame):
         self.texts = (session.title, summary.replace("\n", " "))
         self.set_marker(*session.marker)
         self.body.setAccessibleName(f"打开 {session.title}")
-        self.body.setToolTip("\n".join(filter(None, (session.status, self.texts[1]))))
+        tip = "\n".join(filter(None, (session.title, session.status)))
+        if self.texts[1]:
+            text = self.texts[1]
+            tip += "\n" + (text[:60] + "…" if len(text) > 60 else text)
+        self.body.setToolTip(tip)
         self.can_stop = not session.closed and session.state in {"running", "waiting", "review"}
         self.sync_request(session)
         self.update_actions()
@@ -269,16 +283,19 @@ class SessionBubble(QFrame):
     def eventFilter(self, obj, event):
         if obj is self.body and event.type() == QEvent.Resize:
             self.elide()
+        elif obj is self.close_button and event.type() == QEvent.Leave:
+            self.leave_timer.start()
         return super().eventFilter(obj, event)
 
 
 class BubbleDeck(QWidget):
     """折叠时在前景气泡后露出至多两层，底边也可点击展开。"""
 
-    def __init__(self, scroll, toggle):
+    def __init__(self, scroll, toggle, right_inset=0):
         super().__init__()
         self.depth = 0
         self.step = 0
+        self.right_inset = right_inset
         self.layers = []
         for _ in range(2):
             layer = QPushButton(self)
@@ -308,7 +325,7 @@ class BubbleDeck(QWidget):
         for level, layer in enumerate(self.layers[:self.depth], start=1):
             inset = level * (self.step + 3)
             offset = level * self.step
-            layer.setGeometry(self.rect().adjusted(inset, offset, -inset, offset - self.depth * self.step))
+            layer.setGeometry(self.rect().adjusted(inset, offset, -inset - self.right_inset, offset - self.depth * self.step))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -334,11 +351,11 @@ class NotificationStack(QFrame):
         self.content = QWidget()
         self.rows = QVBoxLayout(self.content)
         self.rows.setAlignment(Qt.AlignTop)
-        self.rows.setContentsMargins(0, 0, 0, 0)
+        self.rows.setContentsMargins(0, 0, 26, 0)
         self.rows.setSpacing(5)
         self.scroll.setWidget(self.content)
         self.content.setAutoFillBackground(False)
-        self.deck = BubbleDeck(self.scroll, self.toggle_stack)
+        self.deck = BubbleDeck(self.scroll, self.toggle_stack, right_inset=26)
         self.layout_box.addWidget(self.deck)
         self.toggle = IconButton("collapse", "收起活动", self.toggle_stack)
         self.toggle.setObjectName("stackToggle")
@@ -478,7 +495,7 @@ class NotificationStack(QFrame):
         width = max(224, min(310, font_px * 17))
         if self.selected:
             width = max(280, min(360, font_px * 20))
-        self.setFixedWidth(min(area.width(), width))
+        self.setFixedWidth(min(area.width(), width + 26))
         for row in self.widgets.values():
             row.box.activate()
         self.rows.activate()
