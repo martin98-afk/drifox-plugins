@@ -8,10 +8,10 @@ from PyQt5.QtGui import QImageReader, QPixmap
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 BUILTINS = {
-    "null-signal": "Null Signal", "codex": "Codex", "dewey": "Dewey",
-    "fireball": "Fireball", "hoots": "Hoots", "rocky": "Rocky",
-    "seedy": "Seedy", "stacky": "Stacky", "bsod": "BSOD",
-    "deepseek-whale": "DeepSeek Whale",
+    "null-signal": "Null Signal", "deepseek-whale": "DeepSeek Whale",
+    "boba": "Boba", "capybara": "Capybara",
+    "noir-webling": "Noir Webling", "wangcai": "Wangcai", "tiko": "Tiko",
+    "goose": "Goose", "kaka": "Kaka", "mallow": "Mallow",
 }
 DEFAULT = ASSETS / "null-signal-spritesheet.webp"
 
@@ -25,7 +25,13 @@ def character(value):
     """返回显示名、图集路径、声明行数。直接选择图片时按尺寸识别版本。"""
     if not value or value.startswith("preset:"):
         slug = value.removeprefix("preset:") if value else "null-signal"
-        return BUILTINS[slug], ASSETS / f"{slug}-spritesheet.webp", 11
+        # 内置角色会随版本替换：旧配置里的 slug 可能已下线，静默退回默认形象，
+        # 否则每次启动都会弹一条「伙伴加载失败」。
+        if slug not in BUILTINS:
+            slug = "null-signal"
+        # 内置素材既有 9 行的 1536 × 1872，也有带注视的 11 行 1536 × 2288，
+        # 交给 load_character 按尺寸判定，别再假定固定行数。
+        return BUILTINS[slug], ASSETS / f"{slug}-spritesheet.webp", None
     path = Path(value).expanduser()
     if not path.is_absolute():
         raise ValueError("请选择本地绝对路径")

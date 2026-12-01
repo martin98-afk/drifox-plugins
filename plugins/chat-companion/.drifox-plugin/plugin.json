@@ -9,11 +9,11 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.5.1",
+    "version": "0.5.2",
     "author": {
         "name": "DriFox Contributors"
     },
-    "license": "GPL-3.0-or-later (code); Codex artwork: see README.md",
+    "license": "GPL-3.0-or-later (code); pet artwork: see README.md",
     "type": "user",
     "keywords": [
         "companion",

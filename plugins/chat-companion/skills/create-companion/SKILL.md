@@ -1,6 +1,6 @@
 ---
 name: create-companion
-description: 为 DriFox 智能伙伴创建或修改可播放的透明桌宠图集，制作可在角色选择器中发现的 Codex 兼容 pet.json。
+description: 为 DriFox 智能伙伴创建或修改可播放的透明桌宠图集，制作可在角色选择器中发现的 Codex 兼容 pet.json；也可从 Petdex 平台搜索并安装现成的桌宠。
 ---
 
 先用用户给出的名字、角色外观和参考图确定一张待机关键帧。用户只指定主题时，可以自行设计轮廓和配色。保持角色在每一格的比例、脚底基线和朝向一致，再制作动作关键帧。源素材可用用户提供的透明帧、绘图工具或程序绘制的原创像素图。交付实际图集与清单，并从磁盘重新打开验证。
@@ -21,6 +21,17 @@ description: 为 DriFox 智能伙伴创建或修改可播放的透明桌宠图�
 | 9 | 检查 | 6 |
 
 基础版为 1536 × 1872，清单版本填 1。要跟随鼠标，用版本 2 的 1536 × 2288 图集。第 10、11 行共 16 帧依次朝向正上方开始顺时针每隔 22.5° 的方向。注视帧要保留完整身体，鼠标靠近时播放器会直接显示该格。
+
+## 找现成桌宠
+
+用户只想换一只、或没有自己的角色设定时，先搜 [Petdex](https://petdex.dev) 再考虑从零画。五千多只，全部遵循上面同一套 Codex 图集契约。
+
+- 全量清单：`GET https://petdex.dev/api/manifest`，一次约 2 MB，字段有 `slug`、`displayName`、`spritesheetUrl`、`petJsonUrl`、`zipUrl`、`spriteVersionNumber`。本地筛选最稳，别给它加查询参数，会 403。
+- 关键词搜索：`GET https://petdex.dev/api/pets/search?q=<关键词>`，返回 `pets`（含 `description`、`tags`、`vibes`、`featured`、`spritesheetPath`、`spriteVersionNumber`）、`total` 和 `nextCursor`。每页 60 条，翻页把游标带上。
+- 挑热门：认 `featured: true` 的官方精选；同名字有多个版本时选 `spriteVersionNumber` 与实际图集一致的那条。
+- 安装到 DriFox：把 `spritesheetPath` 下载成 `~/.drifox/pets/<slug>/spritesheet.webp`，同目录写 `pet.json`，`displayName` 和 `spriteVersionNumber` 照抄返回结果，`spritesheetPath` 填本地文件名。也可以 `npx petdex install <slug>` 装进 `~/.codex/pets/`，DriFox 角色库会一并读到。
+- 下载完仍按上表核对尺寸、行数和每行有效帧数。帧数不足的图集会卡在空帧，不要拿来当现成宠物用。
+- 版权：Petdex 是社区投稿，同人角色和商业 IP 占很大比例。个人本地使用可以；要随插件或仓库分发，只挑原创且作者明确许可的，并保留作者署名。
 
 ## 交付与验证
 

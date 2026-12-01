@@ -2,6 +2,17 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.5.2] - 2026-12-01
+### 变更
+- 内置角色换掉原来 8 套 Codex 素材，改用 Petdex 社区热门宠物：Boba、Capybara、Noir Webling、Wangcai、Tiko、Goose、Kaka、Mallow，Null Signal 与 DeepSeek Whale 保留。图集重压为 WebP quality 90，`assets` 从 11 MB 降到 5.7 MB。
+- 内置素材不再假定 11 行：1536 × 1872 的 9 行图集与 1536 × 2288 的 11 行图集都按实际尺寸识别，只有 11 行图集启用鼠标注视。
+
+### 新增
+- `create-companion` 技能补充 Petdex 搜索与安装流程：全量清单接口、关键词搜索与分页、安装到 `~/.drifox/pets/`，以及帧数和版权核对。
+
+### 修复
+- 旧配置指向已下线的预设（例如 `preset:fireball`）时，每次启动都弹「伙伴加载失败」，现在静默退回 Null Signal。
+
 ## [0.5.1] - 2026-12-01
 ### 新增
 - 内置角色新增 DeepSeek Whale：1536 × 2288 的 11 行图集，九行动作与 16 方向注视全部可用。图集由 [voyid/codex-pet-deepseek-whale](https://github.com/voyid/codex-pet-deepseek-whale) 的 Codex 格式包转成 WebP，角色素材源自 [keleus/deepseek-pet](https://github.com/keleus/deepseek-pet)（MIT）。
