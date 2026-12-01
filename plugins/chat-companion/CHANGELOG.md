@@ -2,6 +2,12 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.5.3] - 2026-12-01
+### 变更
+- 快捷聊天窗口随宿主字号缩放，聊天区、输入框和会话下拉统一为圆角卡片样式；会话下拉只列当前打开的会话，不再出现已关闭的旧会话。
+- 状态图标切换时做 180ms 交叉淡化，追问与停止按钮移到卡片右下角，避开标题行。
+- 通知卡不再提供关闭按钮，收起操作统一走「快捷追问」与「停止」。
+
 ## [0.5.2] - 2026-12-01
 ### 变更
 - 内置角色换掉原来 8 套 Codex 素材，改用 Petdex 社区热门宠物：Boba、Capybara、Noir Webling、Wangcai、Tiko、Goose、Kaka、Mallow，Null Signal 与 DeepSeek Whale 保留。图集重压为 WebP quality 90，`assets` 从 11 MB 降到 5.7 MB。
