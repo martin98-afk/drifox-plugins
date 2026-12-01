@@ -419,3 +419,49 @@ def test_compact_bubble_uses_text_width_until_hover_or_keyboard_focus(pet):
     stack.select_card(key)
     assert stack.width() > width and stack.editor.input.isVisible()
     other.close()
+
+
+def test_drag_keeps_pet_inside_screen(pet, monkeypatch):
+    """拖出屏幕边缘时窗口实时贴边，不会停在可视区外。"""
+    from PyQt5.QtCore import QEvent, QPoint, QPointF
+    from PyQt5.QtGui import QMouseEvent
+
+    area = pet.screen_area()
+    monkeypatch.setattr(pet, "screen_area", lambda: area)
+    monkeypatch.setattr(pet, "area_at", lambda point: area)
+    pet.move(area.left() + 40, area.top() + 40)
+    start = pet.pos() + QPoint(10, 10)
+    pet.press = start
+    pet.origin = pet.pos()
+    pet.previous_x = start.x()
+    end = QPoint(area.right() + 600, area.bottom() + 600)
+    event = QMouseEvent(QEvent.MouseMove, QPointF(10, 10), QPointF(end), Qt.LeftButton, Qt.LeftButton,
+                        Qt.NoModifier)
+    pet.mouseMoveEvent(event)
+    geometry = pet.geometry()
+    assert geometry.right() == area.right() and geometry.bottom() == area.bottom()
+
+
+def test_native_pin_tracks_on_top_flag(pet, monkeypatch):
+    """置顶开启/关闭都要重新钉原生层级，隐藏的浮层不碰。"""
+    module = importlib.import_module("chat-companion.ui.native")
+    calls = []
+    monkeypatch.setattr(module, "pin", lambda window, on_top: calls.append((window, on_top)) or True)
+    pet.pin()
+    assert (pet, True) in calls
+    assert all(not window.isVisible() for window, _ in calls if window is pet.bubble)
+    calls.clear()
+    pet.change_flag(Qt.WindowStaysOnTopHint, "on_top", False)
+    assert calls and all(on_top is False for _, on_top in calls)
+
+
+def test_screen_change_pulls_pet_back(pet, monkeypatch):
+    """换显示器后旧坐标可能落在屏外，恢复时要拉回可视区。"""
+    from PyQt5.QtCore import QRect
+
+    area = QRect(0, 0, 1200, 900)
+    monkeypatch.setattr(pet, "screen_area", lambda: area)
+    pet.move(area.right() + 500, area.bottom() + 500)
+    pet.screens_changed()
+    assert pet.geometry().right() == area.right()
+    assert pet.geometry().bottom() == area.bottom()

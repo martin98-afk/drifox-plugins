@@ -274,6 +274,7 @@ class NotificationStack(QFrame):
         if self.isHidden():
             self.show()
             self.pet.anchor(self)
+            self.pet.pin()
 
     def eventFilter(self, obj, event):
         # 追问、附件和审批可在活动推送之后改变行高。

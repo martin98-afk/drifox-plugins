@@ -11,6 +11,7 @@ from .activity import Activity, PLUGIN, capability
 from .stack import NotificationStack
 from .chat import ActivityDialog
 from .characters import load_character
+from . import native
 
 ROOT = Path(__file__).resolve().parent.parent
 CELL_WIDTH, CELL_HEIGHT = 192, 208
@@ -72,6 +73,10 @@ class NullSignalWindow(QWidget):
         app = QApplication.instance()
         app.installEventFilter(self)
         app.applicationStateChanged.connect(self.application_state_changed)
+        app.screenAdded.connect(self.screens_changed)
+        app.screenRemoved.connect(self.screens_changed)
+        for screen in app.screens():
+            screen.availableGeometryChanged.connect(self.screens_changed)
         legacy_scale = round(settings.value("scale", 1., type=float) * 100)
         self.scale = max(.30, min(2., int(values.get("scale", legacy_scale)) / 100))
         self.auto = values.get("auto", settings.value("auto", True, type=bool))
@@ -122,6 +127,17 @@ class NullSignalWindow(QWidget):
         for flag in (Qt.WindowStaysOnTopHint, Qt.WindowTransparentForInput):
             self.bubble.setWindowFlag(flag, bool(flags & flag))
 
+    def pin(self):
+        """把已显示的伙伴窗口抬到原生置顶层级。
+
+        Qt 改 window flag 会重设 NSWindow 的 level，所以每次改完都要重钉一次；
+        未显示的窗口跳过，否则 orderFrontRegardless 会把隐藏的浮层直接顶出来。
+        """
+        on_top = bool(self.windowFlags() & Qt.WindowStaysOnTopHint)
+        for window in (self, getattr(self, "bubble", None), getattr(self, "chat", None)):
+            if window is not None and window.isVisible():
+                native.pin(window, on_top)
+
     def apply_sprite(self, path):
         self.sprite_path = path
         try:
@@ -152,10 +168,28 @@ class NullSignalWindow(QWidget):
     def application_state_changed(self, state):
         if self.visibility_mode == "demand" and state != Qt.ApplicationActive:
             self.hide()
+        else:
+            # 应用切回前台时重新压顶：macOS 会在激活变化时重排窗口层。
+            self.pin()
+
+    def area_at(self, point):
+        """point 所在的可用区域；落在屏幕间隙时沿用窗口所在屏，不弹回主屏。"""
+        screen = (QApplication.screenAt(point) or QApplication.screenAt(self.geometry().center())
+                  or QApplication.primaryScreen())
+        return screen.availableGeometry()
 
     def screen_area(self):
-        screen = QApplication.screenAt(self.geometry().center()) or QApplication.primaryScreen()
-        return screen.availableGeometry()
+        return self.area_at(self.geometry().center())
+
+    def screens_changed(self):
+        """显示器增删或分辨率变化后，把伙伴和已打开的浮层拉回可视区。"""
+        pos = fit_position(self.pos(), self.size(), self.screen_area())
+        if pos != self.pos():
+            self.move(pos)
+            settings.setValue("position", pos)
+        for panel in (getattr(self, "bubble", None), getattr(self, "chat", None)):
+            if panel is not None and panel.isVisible():
+                self.anchor(panel)
 
     def anchor(self, widget):
         area = self.screen_area()
@@ -182,6 +216,7 @@ class NullSignalWindow(QWidget):
         self.chat.select_target(target or self.activity.active_key())
         self.chat.show()
         self.anchor(self.chat)
+        self.pin()
         self.chat.raise_()
         self.chat.activateWindow()
         self.chat.input.setFocus()
@@ -317,6 +352,7 @@ class NullSignalWindow(QWidget):
         self.move(pos)
         if visible:
             self.show()
+        self.pin()
         settings.setValue(key, enabled)
         self.changed.emit()
 
@@ -333,6 +369,9 @@ class NullSignalWindow(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        # 隐藏期间显示器可能已变换，再次显示时先拉回可视区。
+        self.move(fit_position(self.pos(), self.size(), self.screen_area()))
+        self.pin()
         self.update_connection_timer()
         self.schedule()
         self.bubble.refresh()
@@ -387,7 +426,9 @@ class NullSignalWindow(QWidget):
         if pos.x() != self.previous_x or self.state not in {"running-left", "running-right"}:
             self.play("running-left" if pos.x() < self.previous_x else "running-right")
         self.previous_x = pos.x()
-        self.move(self.origin + offset)
+        # 拖拽中实时夹到光标所在屏：只按伙伴自己所在的屏算会让窗口卡在屏边界，
+        # 跨屏拖不过去；不夹又会拖出可视区，松手后找不回来。
+        self.move(fit_position(self.origin + offset, self.size(), self.area_at(pos)))
         event.accept()
 
     def mouseReleaseEvent(self, event):
