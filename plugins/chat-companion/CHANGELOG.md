@@ -2,6 +2,10 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.4.4] - 2026-12-01
+### 修复
+- 热重载后桌宠在屏幕上重复出现两个完全相同的伙伴：伙伴窗口的存活状态原先只记在 `ui/pet.py` 的模块级 `_window` 上，热重载换掉整代模块后新模块判空必然再造一份，而旧窗口（连同挂在 `QApplication` 上的事件过滤器、`applicationStateChanged`、`screenAdded/Removed`、各屏 `availableGeometryChanged` 连接）仍在跑。现改用 `QApplication` 上的属性做跨代际登记，`companion_window()` 先认回存活窗口，`close_companion()` 走新增的 `release()` 断开应用级连接后销毁；配置项同步改为只作用于已存在的窗口（只有「显示伙伴」开关会按需建窗）。
+
 ## [0.4.3] - 2026-12-01
 ### 修复
 - 伙伴可以被拖到屏幕可视区之外、松手后再也找不回来：拖拽过程中实时把窗口夹在光标所在显示器的可用区域内，跨屏仍可拖过去；显示器增删或分辨率变化后自动拉回可视区。

@@ -3,6 +3,7 @@
 from math import atan2, floor, pi
 from pathlib import Path
 
+from PyQt5 import sip
 from PyQt5.QtCore import QEvent, QPoint, QRect, QSettings, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QCursor, QPainter, QPixmap
 from PyQt5.QtWidgets import QApplication, QWidget
@@ -28,6 +29,19 @@ ANIMATIONS = {
 }
 settings = QSettings("DriFoxPlugins", PLUGIN)
 _window = None
+# 存活窗口登记在 QApplication 上而不是本模块：热重载会换掉整代模块，模块级
+# 全局随旧模块一起作废，但窗口是 Qt 对象，仍在旧模块闭包里继续跑。只按模块
+# 全局判空会在新模块里再建一份，屏幕上就出现两个一模一样的伙伴。
+_WINDOW_ATTR = "_chat_companion_window"
+
+def _alive(window):
+    """窗口的 C++ 对象是否还活着（Python wrapper 可能只是空壳）。"""
+    if window is None:
+        return False
+    try:
+        return not sip.isdeleted(window)
+    except TypeError:
+        return False
 
 
 def config_snapshot():
@@ -126,6 +140,38 @@ class NullSignalWindow(QWidget):
         self.bubble = NotificationStack(self)
         for flag in (Qt.WindowStaysOnTopHint, Qt.WindowTransparentForInput):
             self.bubble.setWindowFlag(flag, bool(flags & flag))
+
+    def release(self):
+        """摘掉挂在 QApplication / 屏幕上的连接，作为 deleteLater 的前置。
+
+        hide() 不会断开应用级信号：applicationStateChanged、screenAdded、
+        screenRemoved 以及每块屏幕的 availableGeometryChanged 都会继续回调
+        这一代模块的槽。宿主热重载时旧窗口被回收得比预期晚，这些连接就让旧
+        代码一直参与事件流。
+        """
+        app = QApplication.instance()
+        if app is not None:
+            app.removeEventFilter(self)
+            for signal, slot in (
+                (app.applicationStateChanged, self.application_state_changed),
+                (app.screenAdded, self.screens_changed),
+                (app.screenRemoved, self.screens_changed),
+            ):
+                try:
+                    signal.disconnect(slot)
+                except TypeError:
+                    pass
+            for screen in app.screens():
+                try:
+                    screen.availableGeometryChanged.disconnect(self.screens_changed)
+                except TypeError:
+                    pass
+        for timer in (self.timer, self.gaze_timer, self.reconnect_timer, self.click_timer):
+            timer.stop()
+        for panel in (getattr(self, "bubble", None), getattr(self, "chat", None)):
+            if panel is not None:
+                panel.hide()
+                panel.deleteLater()
 
     def pin(self):
         """把已显示的伙伴窗口抬到原生置顶层级。
@@ -488,16 +534,36 @@ class NullSignalWindow(QWidget):
         self.menu.exec(event.globalPos())
 
 
+def current_window():
+    """当前存活的伙伴窗口，没有则返回 None（不创建）。"""
+    global _window
+    if _alive(_window):
+        return _window
+    app = QApplication.instance()
+    live = getattr(app, _WINDOW_ATTR, None) if app is not None else None
+    _window = live if _alive(live) else None
+    return _window
+
+
 def companion_window():
     global _window
-    if _window is None:
-        _window = NullSignalWindow()
-    return _window
+    window = current_window()
+    if window is None:
+        window = _window = NullSignalWindow()
+        app = QApplication.instance()
+        if app is not None:
+            setattr(app, _WINDOW_ATTR, window)
+    return window
 
 
 def close_companion():
     global _window
-    if _window is not None:
-        _window.hide()
-        _window.deleteLater()
-        _window = None
+    app = QApplication.instance()
+    window = current_window()
+    _window = None
+    if app is not None:
+        setattr(app, _WINDOW_ATTR, None)
+    if window is not None:
+        window.release()
+        window.hide()
+        window.deleteLater()

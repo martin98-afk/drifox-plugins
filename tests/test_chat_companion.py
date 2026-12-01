@@ -465,3 +465,57 @@ def test_screen_change_pulls_pet_back(pet, monkeypatch):
     pet.screens_changed()
     assert pet.geometry().right() == area.right()
     assert pet.geometry().bottom() == area.bottom()
+
+def test_companion_window_survives_module_reload(companion_app, monkeypatch):
+    """热重载换掉整代模块后，伙伴窗口必须仍被找回，不能再建第二个。
+
+    宿主 unload_plugin 靠 sys.modules 里的旧模块跑 unload_ui：旧模块一旦缺失，
+    close_companion 就不会执行，旧窗口连同 QApplication 上的连接继续活着。
+    存活状态若只记在模块全局，新一代模块判空就会再建一份，屏幕上出现两个伙伴。
+    """
+    import sys
+    from PyQt5 import sip
+
+    ui_dir = ROOT / "plugins" / "chat-companion" / "ui"
+    loaded = []
+
+    def load_generation(name):
+        """按宿主的方式整包加载一份 ui/：包名独立，等于换掉整代模块。"""
+        spec = importlib.util.spec_from_file_location(name, ui_dir / "__init__.py")
+        package = importlib.util.module_from_spec(spec)
+        sys.modules[name] = package
+        spec.loader.exec_module(package)
+        module = sys.modules[name + ".pet"]
+        monkeypatch.setattr(module, "config_snapshot", lambda: {})
+        monkeypatch.setattr(module, "save_option", lambda *args: None)
+        sys.modules[name + ".activity"].capability = lambda cap: None
+        loaded.append(name)
+        return module
+
+    for name in [m for m in list(sys.modules) if m.startswith("chat_companion_gen")]:
+        sys.modules.pop(name, None)
+
+    old = load_generation("chat_companion_gen1")
+    first = old.companion_window()
+    first.show()
+
+    # 新一代模块：模块级 _window 是全新的 None，窗口必须从 QApplication 上找回。
+    new = load_generation("chat_companion_gen2")
+    assert new._window is None
+    assert new.companion_window() is first
+    assert not sip.isdeleted(first)
+
+    try:
+        new.close_companion()
+        assert not sip.isdeleted(first)  # deleteLater 走事件循环，此刻还没销毁
+        companion_app.sendPostedEvents(None, 52)  # QEvent.DeferredDelete
+        companion_app.processEvents()
+        assert sip.isdeleted(first)
+        assert new.current_window() is None
+        assert new.companion_window() is not first
+    finally:
+        new.close_companion()
+        companion_app.sendPostedEvents(None, 52)
+        companion_app.processEvents()
+        for name in [m for m in list(sys.modules) if any(m.startswith(p + ".") or m == p for p in loaded)]:
+            sys.modules.pop(name, None)

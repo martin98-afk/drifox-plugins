@@ -4,7 +4,7 @@ from PyQt5.QtCore import QThread
 from PyQt5.QtWidgets import QApplication
 
 from .activity import PLUGIN, capability
-from .pet import ROOT, close_companion, companion_window, config_snapshot, settings
+from .pet import ROOT, close_companion, companion_window, config_snapshot, current_window, settings
 
 
 _registered = False
@@ -80,14 +80,20 @@ def _apply_config(payload):
         if payload.get("key") == "wake_shortcut":
             _bind_shortcut(config_snapshot().get("wake_shortcut", ""))
             return
-        pet = companion_window()
+        if payload.get("key") == "visible" and config_snapshot().get("visible"):
+            # 打开「显示伙伴」时窗口可能还没建过，必须走会创建的入口。
+            pet = companion_window()
+            pet.sync_config()
+            pet.show()
+            pet.activity.connect_host()
+            return
+        # 其余键只同步到已存在的窗口：改个倍率不该凭空把伙伴弹出来。
+        pet = current_window()
+        if pet is None:
+            return
         pet.sync_config()
         if payload.get("key") == "visible":
-            if config_snapshot().get("visible"):
-                pet.show()
-                pet.activity.connect_host()
-            else:
-                pet.hide()
+            pet.hide()
 
 
 def _toggle_companion(_context):

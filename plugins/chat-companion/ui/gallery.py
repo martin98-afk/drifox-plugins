@@ -104,8 +104,9 @@ class CharacterGallery(QWidget):
     def refresh_library(self):
         self.reload()
         # 刷新也可重新加载同一路径已重画的图集。
-        if pet._window and pet._window.sprite_path == self.value:
-            pet._window.apply_sprite(self.value)
+        window = pet.current_window()
+        if window is not None and window.sprite_path == self.value:
+            window.apply_sprite(self.value)
 
     def add(self, value):
         if value in self.buttons:
