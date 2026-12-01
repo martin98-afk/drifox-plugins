@@ -1,6 +1,6 @@
 """桌面活动气泡。会话身份与按钮绑定，更新摘要时保留编辑器和草稿。"""
 
-from PyQt5.QtCore import QEvent, QRectF, Qt, QTimer
+from PyQt5.QtCore import QEvent, QRectF, Qt, QTimer, QVariantAnimation
 from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
@@ -22,35 +22,66 @@ class StatusGlyph(QWidget):
     def __init__(self):
         super().__init__()
         self.tone = ""
+        self.previous = ""
+        self.progress = 1.0
         self.setFixedSize(16, 14)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.fade = QVariantAnimation(self)
+        self.fade.setDuration(180)
+        self.fade.setStartValue(0.0)
+        self.fade.setEndValue(1.0)
+        self.fade.valueChanged.connect(self.set_progress)
+        self.fade.finished.connect(self.finish_fade)
         self.hide()
 
     def set_tone(self, tone, label):
+        if tone != self.tone:
+            self.previous = self.tone
+            self.progress = 0.0
+            self.fade.stop()
+            self.fade.start()
         self.tone = tone
         self.setToolTip(label)
         self.setAccessibleName(label)
         self.setVisible(bool(tone))
         self.update()
 
+    def set_progress(self, value):
+        self.progress = float(value)
+        self.update()
+
+    def finish_fade(self):
+        self.previous = ""
+        self.progress = 1.0
+        self.update()
+
     def paintEvent(self, event):
-        name = self.TONES.get(self.tone)
-        color = QColor(getattr(Colors, name)) if name else QColor(Colors.TEXT_MUTED)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        if self.tone == "done":
+        if self.previous and self.progress < 1.0:
+            painter.setOpacity(1.0 - self.progress)
+            self.draw_tone(painter, self.previous)
+        painter.setOpacity(self.progress if self.previous else 1.0)
+        self.draw_tone(painter, self.tone)
+
+    def draw_tone(self, painter, tone):
+        if not tone:
+            return
+        name = self.TONES.get(tone)
+        color = QColor(getattr(Colors, name)) if name else QColor(Colors.TEXT_MUTED)
+        if tone == "done":
             path = QPainterPath()
             path.moveTo(3.2, 7.3)
             path.lineTo(6.0, 10.0)
             path.lineTo(10.8, 4.5)
             painter.setPen(QPen(color, 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             painter.drawPath(path)
-        elif self.tone in ("failed", "question", "permission", "waiting"):
+        elif tone in ("failed", "question", "permission", "waiting"):
             painter.setPen(Qt.NoPen)
             painter.setBrush(color)
             painter.drawEllipse(QRectF(5.8, 2.6, 2.4, 6.2))
             painter.drawEllipse(QRectF(5.8, 10.2, 2.4, 2.4))
-        elif self.tone in ("running", "review"):
+        elif tone in ("running", "review"):
             painter.setPen(Qt.NoPen)
             painter.setBrush(color)
             painter.drawEllipse(QRectF(3, 3, 8, 8))
@@ -127,8 +158,9 @@ class SessionBubble(QFrame):
             ("stop", "停止回复", lambda: stack.stop_session(key)),
         ):
             button = IconButton(glyph, name, callback)
+            button.setParent(self)
+            button.setFixedSize(24, 24)
             self.actions.append(button)
-            line.addWidget(button)
             if glyph == "stop":
                 self.stop = button
         self.texts = ("", "")
@@ -150,8 +182,15 @@ class SessionBubble(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.close_button.move(self.width() + 2, 2)
+        self.close_button.move(self.width() - 28, 1)
+        right = self.width() - 6
+        for button in reversed(self.actions):
+            right -= button.width()
+            button.move(right, self.height() - button.height() - 2)
+            right -= 2
         self.close_button.raise_()
+        for button in self.actions:
+            button.raise_()
 
     def enterEvent(self, event):
         super().enterEvent(event)
@@ -276,8 +315,9 @@ class SessionBubble(QFrame):
 
 
     def elide(self):
-        for label, text in zip((self.title, self.detail), self.texts):
-            label.setText(label.fontMetrics().elidedText(text, Qt.ElideRight, max(1, self.body.contentsRect().width())))
+        width = max(1, self.body.contentsRect().width())
+        self.title.setText(self.title.fontMetrics().elidedText(self.texts[0], Qt.ElideRight, max(1, width - 28)))
+        self.detail.setText(self.detail.fontMetrics().elidedText(self.texts[1], Qt.ElideRight, width))
 
     def eventFilter(self, obj, event):
         if obj is self.body and event.type() == QEvent.Resize:

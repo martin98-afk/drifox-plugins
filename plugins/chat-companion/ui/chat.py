@@ -5,9 +5,10 @@ from pathlib import Path
 
 from PyQt5.QtCore import QSignalBlocker, Qt
 from PyQt5.QtWidgets import (
-    QCheckBox, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
+from qfluentwidgets import ComboBox
 
 from .activity import capability
 from .appearance import Colors, IconButton, font_size_css, scale_font_size, track_surface, typography
@@ -77,7 +78,7 @@ class ActivityDialog(QDialog):
         layout.setSpacing(8)
         row = QHBoxLayout()
         row.setSpacing(6)
-        self.selector = QComboBox()
+        self.selector = ComboBox()
         self.selector.setAccessibleName("会话")
         self.selector.currentIndexChanged.connect(self.choose)
         row.addWidget(self.selector, 1)
@@ -241,7 +242,7 @@ class ActivityDialog(QDialog):
         with QSignalBlocker(self.selector):
             self.selector.clear()
             for identity, item in reversed(list(live.items())):
-                self.selector.addItem(item.title or identity[1], identity)
+                self.selector.addItem(item.title or identity[1], userData=identity)
                 if key == identity:
                     self.selector.setCurrentIndex(self.selector.count() - 1)
         self.choose()
