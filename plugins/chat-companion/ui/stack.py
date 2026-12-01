@@ -142,6 +142,7 @@ class BubbleDeck(QWidget):
 class NotificationStack(QFrame):
     def __init__(self, pet):
         super().__init__(pet, Qt.Tool | Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
         self.pet = pet
         self.expanded = True
         self.setAttribute(Qt.WA_ShowWithoutActivating)

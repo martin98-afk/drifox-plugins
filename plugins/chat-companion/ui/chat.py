@@ -60,6 +60,7 @@ class ActivityDialog(QDialog):
     def __init__(self, pet, inline=False):
         flags = Qt.Widget if inline else Qt.Tool | Qt.WindowTitleHint | Qt.WindowCloseButtonHint
         super().__init__(pet, flags)
+        self.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
         self.inline = inline
         self.new_from = None
         self.setWindowTitle("智能伙伴 · 快捷聊天")

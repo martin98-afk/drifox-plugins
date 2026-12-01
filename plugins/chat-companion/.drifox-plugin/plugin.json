@@ -9,7 +9,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.3.3",
+    "version": "0.4.0",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -114,7 +114,7 @@
                 "label": "显示倍率",
                 "type": "number",
                 "default": 100,
-                "min": 65,
+                "min": 30,
                 "max": 200,
                 "step": 5,
                 "description": "伙伴窗口显示倍率"

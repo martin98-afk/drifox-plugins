@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PyQt5.QtCore import QEvent, QPoint, QRect, QSettings, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QCursor, QPainter, QPixmap
-from PyQt5.QtWidgets import QApplication, QMenu, QWidget
+from PyQt5.QtWidgets import QApplication, QWidget
 
 from .activity import Activity, PLUGIN, capability
 from .stack import NotificationStack
@@ -73,7 +73,7 @@ class NullSignalWindow(QWidget):
         app.installEventFilter(self)
         app.applicationStateChanged.connect(self.application_state_changed)
         legacy_scale = round(settings.value("scale", 1., type=float) * 100)
-        self.scale = max(.65, min(2., int(values.get("scale", legacy_scale)) / 100))
+        self.scale = max(.30, min(2., int(values.get("scale", legacy_scale)) / 100))
         self.auto = values.get("auto", settings.value("auto", True, type=bool))
         self.notifications = values.get("notifications", settings.value("notifications", True, type=bool))
         self.manual = values.get("manual", settings.value("manual", "idle"))
@@ -103,6 +103,9 @@ class NullSignalWindow(QWidget):
         if values.get("click_through", settings.value("click_through", False, type=bool)):
             flags |= Qt.WindowTransparentForInput
         self.setWindowFlags(flags)
+        # macOS 的 Qt.Tool 是 NSPanel，默认 hidesOnDeactivate=YES，应用一失活就整窗隐藏；
+        # 关掉才能在主窗口最小化或切到其他应用时继续常驻桌面。
+        self.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
         self.resize(round(CELL_WIDTH * self.scale), round(CELL_HEIGHT * self.scale))
         area = QApplication.primaryScreen().availableGeometry()
         pos = settings.value("position")
@@ -219,7 +222,7 @@ class NullSignalWindow(QWidget):
         notifications = bool(values.get("notifications", self.notifications))
         if notifications != self.notifications:
             self.set_notifications(notifications)
-        scale = max(65, min(200, int(values.get("scale", round(self.scale * 100)) or 100)))
+        scale = max(30, min(200, int(values.get("scale", round(self.scale * 100)) or 100)))
         if scale != round(self.scale * 100):
             self.set_scale(scale)
         for key, flag in (("on_top", Qt.WindowStaysOnTopHint), ("click_through", Qt.WindowTransparentForInput)):
@@ -352,6 +355,9 @@ class NullSignalWindow(QWidget):
 
     def focus_main(self):
         self.play("waving", 3)
+        self.restore_main()
+
+    def restore_main(self):
         focus = capability("window.focus_main")
         if focus and focus():
             return
@@ -400,38 +406,41 @@ class NullSignalWindow(QWidget):
             self.click_timer.stop()
             self.press = None
             self.play("jumping", 3)
+            self.restore_main()
             event.accept()
 
     def contextMenuEvent(self, event):
-        from .appearance import Colors, typography
+        from qfluentwidgets import Action, RoundMenu
 
-        menu = QMenu(self)
-        menu.setStyleSheet(typography() + f"""
-            QMenu {{ background: {Colors.CARD_BG_SOLID}; border: 1px solid {Colors.BORDER}; padding: 4px; }}
-            QMenu::item {{ padding: 5px 20px; }}
-            QMenu::item:selected {{ background: {Colors.SELECTED_BG}; }}
-        """)
-        chat = menu.addAction("会话活动与快捷追问")
-        activity = menu.addAction("显示活动通知")
-        activity.setCheckable(True)
-        activity.setChecked(self.notifications)
-        top = menu.addAction("窗口置顶")
-        top.setCheckable(True)
-        top.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
-        hide = menu.addAction("收起伙伴")
-        chosen = menu.exec_(event.globalPos())
-        menu.deleteLater()
-        if chosen is chat:
-            self.open_chat()
-        elif chosen is activity:
-            save_option("notifications", activity.isChecked())
-            self.set_notifications(activity.isChecked())
+        menu = RoundMenu(parent=self)
+
+        def add(text, handler, checkable=False, checked=False):
+            action = Action(text)
+            action.setCheckable(checkable)
+            action.setChecked(checked)
+            action.triggered.connect(handler)
+            menu.addAction(action)
+            return action
+
+        add("显示主窗口", lambda _checked: self.restore_main())
+        add("会话活动与快捷追问", lambda _checked: self.open_chat())
+
+        def toggle_notifications(checked):
+            save_option("notifications", checked)
+            self.set_notifications(checked)
             self.bubble.refresh()
-        elif chosen is top:
-            save_option("on_top", top.isChecked())
-            self.change_flag(Qt.WindowStaysOnTopHint, "on_top", top.isChecked())
-        elif chosen is hide:
-            self.dismiss()
+
+        add("显示活动通知", toggle_notifications, True, self.notifications)
+
+        def toggle_top(checked):
+            save_option("on_top", checked)
+            self.change_flag(Qt.WindowStaysOnTopHint, "on_top", checked)
+
+        add("窗口置顶", toggle_top, True, bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
+        menu.addSeparator()
+        add("收起伙伴", lambda _checked: self.dismiss())
+        menu.exec(event.globalPos())
+        menu.deleteLater()
 
 
 def companion_window():
