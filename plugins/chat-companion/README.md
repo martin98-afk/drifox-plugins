@@ -10,7 +10,7 @@
 
 ## 我的智能伙伴
 
-进入「设置 → 插件 → 智能伙伴 → 配置」。角色网格和桌宠气泡跟随主程序的界面字体、字号和主题，窄窗口会自动减少角色列数。在角色网格中点击 Null Signal、DeepSeek Whale、Boba、Capybara、Noir Webling、Wangcai、Tiko、Goose、Kaka 或 Mallow 可立即换装。显示倍率、活动跟随、手动动作、置顶、穿透、通知数、按需唤醒和 Windows 全局快捷键都在同一张 schema 配置表单中保存。
+进入「设置 → 插件 → 智能伙伴 → 配置」。角色网格和桌宠气泡跟随主程序的界面字体、字号和主题，窄窗口会自动减少角色列数。在角色网格中点击 Null Signal、哆啦A梦、奶龙、DeepSeek 鲸鱼娘、初音未来、悟空、明日香、佐助、空洞骑士或路飞可立即换装。所有内置图集都是 1536 × 2288 的 11 行版本，鼠标靠近时角色会转头看你。显示倍率、活动跟随、手动动作、置顶、穿透、通知数、按需唤醒和 Windows 全局快捷键都在同一张 schema 配置表单中保存。
 
 - **导入**支持本地 PNG、WebP 或 Codex 兼容的 `pet.json`。基础动作图集为 1536 × 1872（8 列 9 行），带鼠标注视的版本为 1536 × 2288（8 列 11 行），每格 192 × 208，两种尺寸都可作为内置或导入角色使用，只有 11 行图集启用鼠标注视。旧版保存的图集路径继续生效。
 - **刷新**读取 `~/.drifox/pets/*/pet.json` 和 `$CODEX_HOME/pets/*/pet.json`（默认 `~/.codex/pets/`）。角色库也会记住从其他目录导入的文件，切换角色或重启后仍可选择。请保留这些文件的原路径。
@@ -18,6 +18,6 @@
 
 ## 素材来源与许可
 
-内置角色中 Null Signal 取自本机 Codex Windows 26.1120.6357.0 的 v7 图集，其余来自 [Petdex](https://petdex.dev) 社区投稿：Boba 与 Noir Webling（railly）、Capybara（gitcjp）、Wangcai（boxu-openai）、Tiko（huigegood）、Goose（duxphp）、Kaka（nxdbxd）、Mallow（Aidil）。图集重新压成 WebP（quality 90），未改画面。插件代码采用 GPL-3.0-or-later，社区图集的再分发授权以各自投稿页为准，作者要求下架时会移除对应文件。
+内置角色中 Null Signal 取自本机 Codex Windows 26.1120.6357.0 的 v7 图集，其余来自 [Petdex](https://petdex.dev) 社区投稿，均为同人二创，版权归各自原作者：哆啦A梦（洪铭 万）、奶龙（lboverfys）、DeepSeek 鲸鱼娘（evensmith341-ai）、初音未来（mikura39）、悟空（Nixon W.）、明日香（hjqkk）、佐助（Nicholas G.）、空洞骑士（kyousuke927）、路飞（dx d.）。图集重压为 WebP（quality 92），未改画面。插件代码采用 GPL-3.0-or-later；同人素材仅建议个人使用，需要公开分发时请先确认各 IP 权利方与作者的授权。
 
 DeepSeek Whale 图集来自 [voyid/codex-pet-deepseek-whale](https://github.com/voyid/codex-pet-deepseek-whale) 的 `pets/deepseek`（1536 × 2288，11 行），角色素材源自 [keleus/deepseek-pet](https://github.com/keleus/deepseek-pet)，MIT License，Copyright (c) 2026 keleus。为非官方粉丝作品，「DeepSeek」名称与标识归杭州深度求索所有。
