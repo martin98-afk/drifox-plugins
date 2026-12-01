@@ -2722,12 +2722,6 @@ class GitPanelCard(QWidget):
             f"QFrame {{ border: none; border-top: 1px solid {border_c}; margin: 0; max-height: 1px; }}"
         )
 
-        # 标题
-        self._title_lb.setStyleSheet(
-            f"color: {tc}; background: transparent; font-weight: 600; "
-            f"font-family: '{ff}'; font-size: {fs}px;"
-        )
-
         # 分支徽章：字号由 QSS 决定（setFont 会被 QSS font-size 压回去）
         try:
             self._apply_branch_badge_style()
@@ -2775,7 +2769,7 @@ class GitPanelCard(QWidget):
 
         heading_font = QFont(ff)
         heading_font.setPixelSize(max(fs - 1, 11))
-        for heading in (self._repo_heading, self._changes_heading, self._graph_heading):
+        for heading in (self._changes_heading, self._graph_heading):
             heading.setFont(heading_font)
             heading.setMinimumHeight(max(22, heading.fontMetrics().height() + 3))
             heading.setStyleSheet(
@@ -2785,14 +2779,14 @@ class GitPanelCard(QWidget):
         self._branch_icon.setPixmap(_stroke_pixmap("branch", tc))
         self._branch_icon.setStyleSheet("background: transparent; border: none;")
         self._repo_sync.setStyleSheet(
-            f"QToolButton {{ color: {tc}; background: transparent; border: none; border-radius: 3px; "
-            f"font-family: '{ff}'; font-size: {max(fs - 1, 11)}px; padding: 1px 3px; }}"
-            f"QToolButton:hover {{ background: {self._cached_hover}; }} QToolButton:disabled {{ color: {tcs}; }}"
+            f"QLabel {{ color: {tcs}; background: transparent; "
+            f"font-family: '{ff}'; font-size: {max(fs - 1, 11)}px; padding: 0 2px; }}"
         )
-        self._repo_row.setStyleSheet(f"QFrame#scmRepository {{background: {self._cached_panel}; border-radius: 3px;}}")
-        self._repo_name.setStyleSheet(f"color: {tc}; font-size: {max(fs - 1, 11)}px;")
+        self._repo_name.setStyleSheet(
+            f"color: {tc}; background: transparent; font-weight: 600; font-size: {fs}px;"
+        )
         self._repo_name.setProperty("keepColor", True)
-        for bar in (self._repo_header, self._changes_header, self._graph_header):
+        for bar in (self._changes_header, self._graph_header):
             bar.setStyleSheet(f"QFrame#scmHeader {{ border: none; border-top: 1px solid {border_c}; }}")
         self._changes_view.setStyleSheet(
             f"QTreeView {{ background: transparent; color: {tc}; border: none; outline: none; font-family: '{ff}'; font-size: {max(fs - 1, 11)}px; }}"
@@ -2920,36 +2914,6 @@ class GitPanelCard(QWidget):
         self._separator.setMaximumHeight(1)
         content.addWidget(self._separator)
 
-        self._repo_header = self._build_pane_header(content, "存储库", "repo")
-        self._repo_row = QFrame(self)
-        self._repo_row.setObjectName("scmRepository")
-        repo_layout = QHBoxLayout(self._repo_row)
-        repo_layout.setContentsMargins(18, 0, 8, 0)
-        repo_layout.setSpacing(4)
-        self._repo_icon = IconWidget(FluentIcon.FOLDER, self._repo_row)
-        self._repo_icon.setFixedSize(16, 16)
-        repo_layout.addWidget(self._repo_icon)
-        self._repo_name = _ElidedLabel("", self._repo_row)
-        repo_layout.addWidget(self._repo_name, 1)
-        self._branch_lb = _ElidedLabel("", self._repo_row)
-        self._branch_lb.setProperty("keepColor", True)
-        self._branch_lb.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-        self._branch_lb.setMinimumWidth(35)
-        self._branch_lb.setCursor(Qt.PointingHandCursor)
-        self._branch_lb.mousePressEvent = lambda event: self._show_branch_menu()
-        self._branch_icon = QLabel(self._repo_row)
-        self._branch_icon.setFixedSize(16, 16)
-        repo_layout.addWidget(self._branch_icon)
-        repo_layout.addWidget(self._branch_lb)
-        self._repo_sync = QToolButton(self._repo_row)
-        self._repo_sync.setAutoRaise(True)
-        self._repo_sync.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self._repo_sync.setAccessibleName("同步更改")
-        self._repo_sync.setToolTip("同步更改")
-        self._repo_sync.clicked.connect(self._sync_changes)
-        repo_layout.addWidget(self._repo_sync)
-        content.addWidget(self._repo_row)
-
         self._splitter = QSplitter(Qt.Vertical, self)
         self._splitter.setChildrenCollapsible(False)
         self._splitter.setHandleWidth(4)
@@ -2981,10 +2945,10 @@ class GitPanelCard(QWidget):
         self._update_commit_availability([])
 
     def _build_header(self, root: QVBoxLayout):
-        """头部：分隔符上方只保留标题行（图标 + 标题 + 刷新 + 关闭）。
+        """头部一行：仓库名（原标题位）+ 分支 + 同步 + 状态 + 更多 + 关闭。
 
-        分支信息行 / 状态行 / 提交栏全部位于分隔符下方，
-        避免「标题上面内容太多」的拥挤感。
+        原先独立的「存储库」折叠区（标题行 + 数据行）整体并入此行，
+        省出两行高度；无仓库时仓库名位置显示「源代码管理」。
         """
         self._header_widget = QWidget(self)
         self._header_widget.setStyleSheet("background: transparent;")
@@ -2992,13 +2956,32 @@ class GitPanelCard(QWidget):
         hly.setContentsMargins(12, 2, 6, 2)
         hly.setSpacing(4)
 
-        self._title_lb = StrongBodyLabel("源代码管理", self._header_widget)
-        self._title_lb.setStyleSheet(
-            f"color: {self._cached_tc}; background: transparent; font-weight: 600;"
-        )
-        hly.addWidget(self._title_lb)
+        self._repo_icon = IconWidget(FluentIcon.FOLDER, self._header_widget)
+        self._repo_icon.setFixedSize(16, 16)
+        hly.addWidget(self._repo_icon)
 
-        hly.addStretch(1)
+        self._repo_name = _ElidedLabel("源代码管理", self._header_widget)
+        self._repo_name.setProperty("keepColor", True)
+        hly.addWidget(self._repo_name, 1)
+
+        self._branch_icon = QLabel(self._header_widget)
+        self._branch_icon.setFixedSize(16, 16)
+        hly.addWidget(self._branch_icon)
+
+        self._branch_lb = _ElidedLabel("", self._header_widget)
+        self._branch_lb.setProperty("keepColor", True)
+        self._branch_lb.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+        self._branch_lb.setMinimumWidth(35)
+        self._branch_lb.setMaximumWidth(160)
+        self._branch_lb.setCursor(Qt.PointingHandCursor)
+        self._branch_lb.mousePressEvent = lambda event: self._show_branch_menu()
+        hly.addWidget(self._branch_lb)
+
+        self._repo_sync = QLabel(self._header_widget)
+        self._repo_sync.setProperty("keepColor", True)
+        self._repo_sync.setAlignment(Qt.AlignVCenter | Qt.AlignRight)
+        self._repo_sync.hide()
+        hly.addWidget(self._repo_sync)
 
         # 状态（刷新按钮左侧；空文本自动隐藏，不占空间）
         self._status_dot = QLabel("●", self._header_widget)
@@ -3206,9 +3189,7 @@ class GitPanelCard(QWidget):
         row.addWidget(heading)
         row.addStretch()
         root.addWidget(bar)
-        if kind == "repo":
-            self._repo_heading = heading
-        elif kind == "changes":
+        if kind == "changes":
             self._changes_header, self._changes_heading = bar, heading
             self._filter_btn = TransparentToolButton(FluentIcon.SEARCH, bar)
             self._filter_btn.setToolTip("筛选变更文件")
@@ -3501,9 +3482,13 @@ class GitPanelCard(QWidget):
         changes = self._changes_heading.isChecked() and available
         graph = self._graph_heading.isChecked() and available
         self._more_btn.setEnabled(available and bool(self._repo_path))
-        self._repo_header.setVisible(available)
-        self._repo_row.setVisible(available and self._repo_heading.isChecked())
-        self._repo_heading.setArrowType(Qt.DownArrow if self._repo_heading.isChecked() else Qt.RightArrow)
+        # 标题位的仓库名常驻：无仓库时退回标题文字，避免整行只剩右侧按钮
+        for widget in (self._repo_icon, self._branch_icon, self._branch_lb):
+            widget.setVisible(available)
+        self._repo_sync.setVisible(available and bool(self._repo_sync.text()))
+        if not available:
+            self._repo_name.setText("源代码管理")
+            self._repo_name.setToolTip("")
         self._changes_header.setVisible(available)
         self._graph_header.setVisible(available)
         self._changes_heading.setArrowType(Qt.DownArrow if changes else Qt.RightArrow)
@@ -3751,13 +3736,14 @@ class GitPanelCard(QWidget):
         items = data.get("status", [])
         self._changes_view.set_items(items)
         repo_name = os.path.basename(os.path.normpath(self._repo_path))
-        self._repo_name.setText(repo_name)
+        self._repo_name.setText(repo_name or "源代码管理")
         self._repo_name.setToolTip(self._repo_path)
         self._branch_lb.setText(f"{branch}{'*' if items else ''}")
         self._branch_lb.setToolTip(f"{branch} · 点击管理分支")
+        # 领先/落后状态：纯展示，无差异时隐藏；同步操作走「图」标题栏与更多菜单
         self._repo_sync.setText(sync)
-        self._repo_sync.setIcon(_git_icon("refresh"))
-        self._repo_sync.setEnabled(bool(data.get("upstream")) and not self._sync_busy)
+        self._repo_sync.setToolTip(f"落后 {behind} · 领先 {ahead}" if sync else "")
+        self._repo_sync.setVisible(bool(sync) and self._empty.isHidden())
         self._commit_input.setPlaceholderText(f"消息（Ctrl+Enter 提交到 {branch}）" if branch else "提交消息")
         self._update_commit_availability(items)
         # 有变更时或历史页不显示状态标签；变更页且工作区干净时居中显示。
@@ -4415,7 +4401,6 @@ class GitPanelCard(QWidget):
     def _set_sync_busy(self, busy: bool):
         """同步操作期间置灰三个按钮，防止重复触发"""
         self._sync_busy = busy
-        self._repo_sync.setEnabled(not busy and bool(self._snapshot.get("upstream")))
         self._update_commit_availability()
         for b in (self._push_btn, self._pull_btn, self._fetch_btn):
             b.setEnabled(not busy)

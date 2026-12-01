@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### ✨ git-panel 2.9.2：标题行合并存储库区，同步按钮改为只读领先/落后标签
+- **标题行**：「存储库」折叠区（标题行 + 数据行）整体并入顶部标题行，一行内依次为仓库图标、仓库名、分支图标、分支名、领先/落后、更多、关闭；省出两行高度。原「源代码管理」标题位改由仓库名占用，无仓库时退回该标题文字（空状态下不隐藏这一位，避免整行只剩右侧按钮）
+- **同步按钮**：原 `_repo_sync` 是带刷新图标的 `QToolButton`，点击先拉后推；改为只读 `QLabel`，只显示 `N↓ N↑`，无差异时隐藏不占位。同步操作仍可从「图」标题栏的 fetch/pull/push/refresh 与「更多 → 同步更改」触发，功能无损失
+- **连带**：`_repo_heading` / `_repo_header` / `_repo_row` 三处控件与 `_sync_panes` 里的折叠联动分支一并删除；`_set_sync_busy` 不再切换该按钮的 enabled
+- **验证**：`plugins/git-panel/tests` 71 passed（4 subtests），新增 `test_header_holds_repo_branch_and_ahead_behind_label` 断言标题行三要素与标签隐藏；offscreen 渲染实测有仓库（`DriFoxPlugins · main*`）、空仓库（回退「源代码管理」）、模拟 `2↓ 1↑` 三种状态
+
 ### 🔧 git-panel 2.9.1：分区标题栏整行可点折叠
 - **症状**：「存储库 / 更改 / 图」三行只有标题文字能点折叠，同一行空白处与行尾按钮之间的留白点了没反应
 - **修复**：标题栏改由 `_PaneHeaderBar` 接管鼠标释放，落在行内空白/边距时等价点击标题按钮，光标改手型提示可点

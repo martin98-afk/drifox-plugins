@@ -255,6 +255,26 @@ class CardLayoutTests(unittest.TestCase):
         self.assertAlmostEqual(reopened._splitter.sizes()[0], after, delta=6)
         reopened.deleteLater()
 
+    def test_header_holds_repo_branch_and_ahead_behind_label(self):
+        """标题行一行承载仓库名 / 分支 / 领先落后；无差异时标签隐藏"""
+        card = self.card
+        card._repo_path = "repo"
+        data = {"branch": "main", "upstream": "origin/main", "ahead": 1, "behind": 2,
+                "status": [], "root": "repo"}
+        card._render_content(data)
+        self.assertEqual(card._repo_name.text(), "repo")
+        self.assertEqual(card._branch_lb.text(), "main")
+        self.assertEqual(card._repo_sync.text(), "2↓ 1↑")
+        self.assertFalse(card._repo_sync.isHidden())
+        # 同步改成纯展示标签后，不再有按钮语义
+        from PyQt5.QtWidgets import QLabel
+        self.assertIsInstance(card._repo_sync, QLabel)
+        self.assertFalse(hasattr(card, "_repo_heading"))
+        self.assertFalse(hasattr(card, "_repo_row"))
+        data.update(ahead=0, behind=0)
+        card._render_content(data)
+        self.assertTrue(card._repo_sync.isHidden())
+
     def test_clean_upstream_changes_replace_commit_with_sync(self):
         from unittest.mock import patch
         self.card._repo_path = "repo"
