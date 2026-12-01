@@ -1249,7 +1249,7 @@
         {
             "name": "chat-companion",
             "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
-            "version": "0.4.2",
+            "version": "0.4.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later (code); Codex artwork: see README.md",
             "categories": [
@@ -1285,9 +1285,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.4.2/chat-companion-0.4.2-all.tar.gz",
-                    "sha256": "5c5cf0a6847b86922509223aeef62b4c13ff25ce7075ca8ce49172e107b14f71",
-                    "size": 11858065
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.4.3/chat-companion-0.4.3-all.tar.gz",
+                    "sha256": "0b6d9cbcf50264552389910b24a839489df555b94b75d9a61c1ac80b81989584",
+                    "size": 11860828
                 }
             }
         },
@@ -4986,7 +4986,7 @@
         {
             "name": "git-panel",
             "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
-            "version": "2.9.1",
+            "version": "2.9.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5022,9 +5022,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.9.1/git-panel-2.9.1-all.tar.gz",
-                    "sha256": "effa2e45934978470b89ea0c649a38a9ed9edfadb1c0546fed628278c7d26d24",
-                    "size": 149613
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.9.2/git-panel-2.9.2-all.tar.gz",
+                    "sha256": "87f2ce69ad10821c640d12c5884724dad0c3c0f4836dbfa50be239e7e1f1e3f3",
+                    "size": 149834
                 }
             }
         },
