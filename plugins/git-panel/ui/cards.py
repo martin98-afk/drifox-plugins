@@ -2844,6 +2844,21 @@ class GitPanelCard(QWidget):
             except RuntimeError:
                 pass
 
+        # 字体兜底：宿主可能把主题字体（楷体/行楷等）设为全局应用字体，
+        # 子控件在 QSS 只声明字号时会固化当时继承的 family。逐个按现有
+        # 字号/字重重设 family，避免依赖父级 QSS 级联的 polish 时机；
+        # 自身 QSS 声明了 font-family 的控件（等宽 hash/状态字母）仍以 QSS 为准。
+        for child in self.findChildren(QWidget):
+            try:
+                f = child.font()
+                if f.family() == ff:
+                    continue
+                nf = QFont(f)
+                nf.setFamily(ff)
+                child.setFont(nf)
+            except RuntimeError:
+                pass
+
     # ── 界面 ──
 
     def _setup_ui(self):

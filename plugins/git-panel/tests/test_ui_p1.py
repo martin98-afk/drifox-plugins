@@ -397,11 +397,16 @@ class TestTabFont(P1UITestBase):
         card.set_context_provider(lambda: {"project_root": self.repo, "colors": {},
                                            "font_family": "Xingkai SC", "font_size": 16})
         card._apply_latest_theme()
-        from PyQt5.QtGui import QFontDatabase
+        card.show()
+        _APP.processEvents()
+        from PyQt5.QtGui import QFontDatabase, QFontInfo
         family = QFontDatabase.systemFont(QFontDatabase.GeneralFont).family()
         self.assertEqual(card.font().family(), family)
         self.assertEqual(card._changes_heading.font().family(), family)
         self.assertEqual(card._changes_heading.font().pixelSize(), 15)
+        # 未显式声明 font-family 的控件也不能继承宿主主题字体（楷体/行楷等）
+        for w in (card._summary_lb, card._path_filter, card._repo_name, card._status_lb):
+            self.assertEqual(QFontInfo(w.font()).family(), family)
         card.deleteLater()
         _APP.processEvents()
 

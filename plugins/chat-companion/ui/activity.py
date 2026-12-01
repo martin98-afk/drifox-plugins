@@ -100,6 +100,7 @@ class Activity(QObject):
             if key not in live:
                 row.closed = True
                 row.pending.clear()
+                self.cards.pop(key, None)
         self.trim()
 
     def receive(self, event, replay=False):
@@ -119,6 +120,7 @@ class Activity(QObject):
                 if other[0] == key[0] and other != key:
                     previous.closed = True
                     previous.pending.clear()
+                    self.cards.pop(other, None)
             row.closed = False
             row.tools.clear()
             row.state = "idle"
@@ -126,6 +128,7 @@ class Activity(QObject):
         elif kind == "closed":
             row.closed = True
             row.pending.clear()
+            self.cards.pop(key, None)
         elif kind in ("finished", "stopped", "failed", "started"):
             row.tools.clear()
             row.pending.clear()

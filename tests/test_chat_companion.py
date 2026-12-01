@@ -205,9 +205,10 @@ def test_clicks_focus_main_restore_and_stop_only_the_clicked_bubble(pet, monkeyp
     bubble.widgets[a].stop.click()
     stop.assert_called_once_with(window_id="wa", expected_session_id="a")
     assert bubble.widgets[b].stop.isHidden()
-    deliver(pet, "closed", key=b)
     bubble.widgets[b].body.click()
     restore.assert_called_once_with("wb", "b", reopen=True)
+    deliver(pet, "closed", key=b)
+    assert b not in pet.activity.cards and b not in bubble.widgets
 
 
 def test_character_gallery_saves_through_schema_and_imports_manifest(pet, tmp_path, monkeypatch):
