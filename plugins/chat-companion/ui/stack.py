@@ -1,6 +1,7 @@
 """桌面活动气泡。会话身份与按钮绑定，更新摘要时保留编辑器和草稿。"""
 
-from PyQt5.QtCore import QEvent, Qt
+from PyQt5.QtCore import QEvent, QRectF, Qt
+from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
@@ -8,6 +9,55 @@ from PyQt5.QtWidgets import (
 from .appearance import Colors, IconButton, font_size_css, scale_font_size, track_surface, typography
 from .activity import capability
 from .chat import ActivityDialog
+
+
+class StatusGlyph(QWidget):
+    """标题行前的状态图标：勾、惊叹号或圆点，不挤占标题宽度。"""
+
+    TONES = {
+        "done": "SUCCESS", "failed": "ERROR", "question": "WARNING", "permission": "WARNING",
+        "waiting": "WARNING", "running": "INFO", "review": "TEXT_ACCENT",
+    }
+
+    def __init__(self):
+        super().__init__()
+        self.tone = ""
+        self.setFixedSize(16, 14)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.hide()
+
+    def set_tone(self, tone, label):
+        self.tone = tone
+        self.setToolTip(label)
+        self.setAccessibleName(label)
+        self.setVisible(bool(tone))
+        self.update()
+
+    def paintEvent(self, event):
+        name = self.TONES.get(self.tone)
+        color = QColor(getattr(Colors, name)) if name else QColor(Colors.TEXT_MUTED)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        if self.tone == "done":
+            path = QPainterPath()
+            path.moveTo(3.2, 7.3)
+            path.lineTo(6.0, 10.0)
+            path.lineTo(10.8, 4.5)
+            painter.setPen(QPen(color, 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            painter.drawPath(path)
+        elif self.tone in ("failed", "question", "permission", "waiting"):
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(color)
+            painter.drawEllipse(QRectF(5.8, 2.6, 2.4, 6.2))
+            painter.drawEllipse(QRectF(5.8, 10.2, 2.4, 2.4))
+        elif self.tone in ("running", "review"):
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(color)
+            painter.drawEllipse(QRectF(3, 3, 8, 8))
+        else:
+            painter.setPen(QPen(color, 1.6))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawEllipse(QRectF(3, 3, 8, 8))
 
 
 def repolish(widget):
@@ -60,19 +110,19 @@ class SessionBubble(QFrame):
             label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             labels.addWidget(label)
         self.body.setCursor(Qt.PointingHandCursor)
-        self.badge = QLabel()
-        self.badge.setObjectName("sessionBadge")
-        self.badge.setTextFormat(Qt.PlainText)
-        self.badge.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.badge.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
-        self.badge.hide()
-        line.addWidget(self.badge, 0, Qt.AlignVCenter)
+        self.glyph = StatusGlyph()
+        line.addWidget(self.glyph, 0, Qt.AlignVCenter)
         line.addWidget(self.body, 1)
+        self.close_button = IconButton("close", "关闭通知",
+                                      lambda: stack.pet.activity.dismiss(key))
+        self.close_button.setObjectName("bubbleClose")
+        self.close_button.setParent(self)
+        self.close_button.setFixedSize(20, 20)
+        self.close_button.hide()
         self.actions = []
         for glyph, name, callback in (
             ("reply", "快捷追问", lambda: stack.select_card(key)),
             ("stop", "停止回复", lambda: stack.stop_session(key)),
-            ("close", "关闭通知", lambda: stack.pet.activity.dismiss(key)),
         ):
             button = IconButton(glyph, name, callback)
             self.actions.append(button)
@@ -94,6 +144,12 @@ class SessionBubble(QFrame):
         visible = self.hovered or bool(focused and self.isAncestorOf(focused))
         for button in self.actions:
             button.setVisible(visible and (button is not self.stop or self.can_stop))
+        self.close_button.setVisible(visible)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.close_button.move(self.width() - self.close_button.width() - 6, 2)
+        self.close_button.raise_()
 
     def enterEvent(self, event):
         super().enterEvent(event)
@@ -108,8 +164,7 @@ class SessionBubble(QFrame):
     def set_content(self, session, summary):
         self.body.setMinimumHeight(self.title.fontMetrics().height() + self.detail.fontMetrics().height() + 3)
         self.texts = (session.title, summary.replace("\n", " "))
-        tone, marker = session.marker
-        self.set_badge(tone, marker)
+        self.set_marker(*session.marker)
         self.body.setAccessibleName(f"打开 {session.title}")
         self.body.setToolTip("\n".join(filter(None, (session.status, self.texts[1]))))
         self.can_stop = not session.closed and session.state in {"running", "waiting", "review"}
@@ -117,13 +172,12 @@ class SessionBubble(QFrame):
         self.update_actions()
         self.elide()
 
-    def set_badge(self, tone, text):
-        self.badge.setText(text)
-        self.badge.setVisible(bool(text))
-        for widget, value in ((self.badge, tone), (self, tone or "idle")):
-            if widget.property("tone") != value:
-                widget.setProperty("tone", value)
-                repolish(widget)
+    def set_marker(self, tone, text):
+        self.glyph.set_tone(tone, text)
+        value = tone or "idle"
+        if self.property("tone") != value:
+            self.setProperty("tone", value)
+            repolish(self)
 
     def show_note(self, text):
         self.note.setText(text)
@@ -312,20 +366,18 @@ class NotificationStack(QFrame):
             QLabel#sessionDetail {{ color: {c.TEXT_SECONDARY}; {font_size_css(12)} }}
             QFrame#sessionBubble[tone="question"], QFrame#sessionBubble[tone="permission"],
             QFrame#sessionBubble[tone="waiting"] {{ border-color: {c.WARNING}; }}
-            QLabel#sessionBadge {{ border-radius: 7px; padding: 1px 6px; font-weight: 600; {font_size_css(11)} }}
-            QLabel#sessionBadge[tone="done"] {{ color: {c.SUCCESS}; background: rgba(34, 197, 94, 0.18); }}
-            QLabel#sessionBadge[tone="question"], QLabel#sessionBadge[tone="permission"],
-            QLabel#sessionBadge[tone="waiting"] {{ color: {c.WARNING}; background: rgba(245, 158, 11, 0.22); }}
-            QLabel#sessionBadge[tone="failed"] {{ color: {c.ERROR}; background: rgba(239, 68, 68, 0.22); }}
-            QLabel#sessionBadge[tone="running"] {{ color: {c.INFO}; background: rgba(59, 130, 246, 0.18); }}
-            QLabel#sessionBadge[tone="review"] {{ color: {c.TEXT_ACCENT}; background: {c.HOVER_BG}; }}
-            QLabel#sessionBadge[tone="closed"] {{ color: {c.TEXT_SECONDARY}; background: {c.CARD_BG_DIM}; }}
             QLabel#bubbleNote {{ color: {c.TEXT_PRIMARY}; {font_size_css(12)} }}
             QPushButton#bubbleAction {{
                 color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG}; border: 1px solid {c.BORDER};
                 border-radius: 8px; padding: 2px 8px; {font_size_css(12)}
             }}
             QPushButton#bubbleAction:hover, QPushButton#bubbleAction:focus {{ border-color: {c.BORDER_ACCENT}; }}
+            QPushButton#bubbleClose {{
+                color: {c.TEXT_SECONDARY}; background: transparent; border: none; border-radius: 10px;
+            }}
+            QPushButton#bubbleClose:hover, QPushButton#bubbleClose:focus {{
+                color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG};
+            }}
             QPushButton#companionIcon, QPushButton#stackToggle {{
                 color: {c.TEXT_PRIMARY}; border-radius: {self.toggle.sizeHint().height() // 2}px;
             }}
