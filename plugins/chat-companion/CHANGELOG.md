@@ -2,6 +2,10 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.5.1] - 2026-12-01
+### 新增
+- 内置角色新增 DeepSeek Whale：1536 × 2288 的 11 行图集，九行动作与 16 方向注视全部可用。图集由 [voyid/codex-pet-deepseek-whale](https://github.com/voyid/codex-pet-deepseek-whale) 的 Codex 格式包转成 WebP，角色素材源自 [keleus/deepseek-pet](https://github.com/keleus/deepseek-pet)（MIT）。
+
 ## [0.5.0] - 2026-12-01
 ### 新增
 - 活动通知卡片不再用文字徽标占位，标题行前只留 16px 状态图标：绿色勾表示已完成，橙色惊叹号表示待回答、待审批或失败，蓝色圆点表示运行中或检查中，灰色空心圆表示已停止或可恢复；待处理卡片边框同时转为警示色。标题宽度基本回到无徽标时的水平。

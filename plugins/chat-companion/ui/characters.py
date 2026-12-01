@@ -11,6 +11,7 @@ BUILTINS = {
     "null-signal": "Null Signal", "codex": "Codex", "dewey": "Dewey",
     "fireball": "Fireball", "hoots": "Hoots", "rocky": "Rocky",
     "seedy": "Seedy", "stacky": "Stacky", "bsod": "BSOD",
+    "deepseek-whale": "DeepSeek Whale",
 }
 DEFAULT = ASSETS / "null-signal-spritesheet.webp"
 
