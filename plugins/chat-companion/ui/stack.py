@@ -120,7 +120,7 @@ class SessionBubble(QFrame):
         self.close_button.setObjectName("bubbleClose")
         self.close_button.setParent(self)
         self.close_button.setFixedSize(24, 24)
-        self.close_button.hide()
+        self.close_button.show()
         self.actions = []
         for glyph, name, callback in (
             ("reply", "快捷追问", lambda: stack.select_card(key)),
@@ -147,7 +147,6 @@ class SessionBubble(QFrame):
         visible = self.hovered or bool(focused and self.isAncestorOf(focused))
         for button in self.actions:
             button.setVisible(visible and (button is not self.stop or self.can_stop))
-        self.close_button.setVisible(visible)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

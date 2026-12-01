@@ -10,7 +10,7 @@ from PyQt5.QtWidgets import (
 )
 
 from .activity import capability
-from .appearance import Colors, IconButton, font_size_css, track_surface, typography
+from .appearance import Colors, IconButton, font_size_css, scale_font_size, track_surface, typography
 
 
 class AnswerForm(QWidget):
@@ -70,9 +70,13 @@ class ActivityDialog(QDialog):
         self.request = None
         self.form = None
         self.drafts = {}
-        self.resize(390, 360)
+        size = scale_font_size(14)
+        self.resize(max(400, size * 26), max(380, size * 24))
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
         row = QHBoxLayout()
+        row.setSpacing(6)
         self.selector = QComboBox()
         self.selector.setAccessibleName("会话")
         self.selector.currentIndexChanged.connect(self.choose)
@@ -136,21 +140,62 @@ class ActivityDialog(QDialog):
     def refresh_style(self):
         c = Colors
         text_style = typography()
-        surface = "transparent" if self.inline else c.CONTENT_BG
+        if self.inline:
+            self.setStyleSheet(text_style + f"""
+                QDialog {{ background: transparent; }}
+                QLabel, QCheckBox {{ background: transparent; }}
+                QFrame#composer {{ background: {c.CONTENT_BG}; border: 1px solid {c.BORDER}; border-radius: 15px; }}
+                QPushButton {{ color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG};
+                               border: 1px solid {c.BORDER}; border-radius: 7px; padding: 3px 7px; }}
+                QPushButton:hover, QPushButton:focus {{ border-color: {c.BORDER_ACCENT}; }}
+                QComboBox, QPlainTextEdit, QLineEdit, QListWidget, QAbstractItemView, QScrollArea {{
+                    background: {c.CONTENT_BG}; color: {c.TEXT_PRIMARY}; border: 1px solid {c.BORDER};
+                    border-radius: 6px; padding: 3px;
+                }}
+                QLineEdit#followUp {{ background: transparent; border: none; padding: 3px; }}
+                QPushButton#companionIcon {{ background: transparent; border: none; padding: 0; }}
+                QPushButton#companionIcon:hover, QPushButton#companionIcon:focus {{ background: {c.HOVER_BG}; }}
+                QLabel#feedback {{ color: {c.TEXT_SECONDARY}; {font_size_css(12)} }}
+            """)
+            return
         self.setStyleSheet(text_style + f"""
-            QDialog {{ background: {surface}; }}
+            QDialog {{ background: {c.CARD_BG_SOLID}; }}
             QLabel, QCheckBox {{ background: transparent; }}
-            QFrame#composer {{ background: {c.CONTENT_BG}; border: 1px solid {c.BORDER}; border-radius: 15px; }}
-            QPushButton {{ color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG};
-                           border: 1px solid {c.BORDER}; border-radius: 7px; padding: 3px 7px; }}
-            QPushButton:hover, QPushButton:focus {{ border-color: {c.BORDER_ACCENT}; }}
+            QFrame#composer {{ background: {c.CONTENT_BG}; border: 1px solid {c.BORDER}; border-radius: 18px; }}
+            QLineEdit#followUp {{ background: transparent; border: none; padding: 4px; {font_size_css(14)} }}
+            QPushButton {{ color: {c.TEXT_SECONDARY_HOVER}; background: transparent; border: none;
+                           border-radius: 8px; padding: 4px 10px; {font_size_css(13)} }}
+            QPushButton:hover, QPushButton:focus {{ color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG}; }}
+            QPushButton:pressed {{ background: {c.SELECTED_BG}; }}
+            QComboBox {{
+                background: {c.CONTENT_BG}; color: {c.TEXT_PRIMARY}; border: 1px solid {c.BORDER};
+                border-radius: 9px; padding: 4px 10px; min-height: 26px; {font_size_css(14)}
+            }}
+            QComboBox:hover {{ border-color: {c.BORDER_ACCENT}; }}
+            QComboBox::drop-down {{ width: 26px; border: none; }}
+            QComboBox QAbstractItemView {{
+                background: {c.CARD_BG_SOLID}; color: {c.TEXT_PRIMARY}; border: 1px solid {c.BORDER};
+                border-radius: 9px; padding: 6px; outline: 0; {font_size_css(14)}
+            }}
+            QComboBox QAbstractItemView::item {{ min-height: 30px; padding: 2px 9px; border-radius: 7px; }}
+            QComboBox QAbstractItemView::item:hover {{ background: {c.HOVER_BG}; }}
+            QComboBox QAbstractItemView::item:selected {{ background: {c.SELECTED_BG}; color: {c.TEXT_PRIMARY}; }}
+            QPlainTextEdit {{
+                background: {c.CONTENT_BG}; color: {c.TEXT_PRIMARY}; border: 1px solid transparent;
+                border-radius: 12px; padding: 8px; {font_size_css(14)}
+            }}
+            QPlainTextEdit:focus {{ border-color: {c.BORDER}; }}
+            QListWidget {{
+                background: {c.CONTENT_BG}; color: {c.TEXT_PRIMARY}; border: 1px solid {c.BORDER};
+                border-radius: 8px; padding: 2px;
+            }}
+            QScrollBar:vertical {{ background: transparent; width: 8px; margin: 2px; }}
+            QScrollBar::handle:vertical {{ background: {c.BORDER}; border-radius: 4px; min-height: 24px; }}
+            QScrollBar::handle:vertical:hover {{ background: {c.TEXT_MUTED}; }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
             QPushButton#companionIcon {{ background: transparent; border: none; padding: 0; }}
             QPushButton#companionIcon:hover, QPushButton#companionIcon:focus {{ background: {c.HOVER_BG}; }}
-            QComboBox, QPlainTextEdit, QLineEdit, QListWidget, QAbstractItemView, QScrollArea {{
-                background: {c.CONTENT_BG}; color: {c.TEXT_PRIMARY}; border: 1px solid {c.BORDER};
-                border-radius: 6px; padding: 3px;
-            }}
-            QLineEdit#followUp {{ background: transparent; border: none; padding: 3px; }}
             QLabel#feedback {{ color: {c.TEXT_SECONDARY}; {font_size_css(12)} }}
         """)
 
@@ -188,15 +233,15 @@ class ActivityDialog(QDialog):
         self.refresh(key=key)
 
     def refresh(self, key=None):
-        sessions = self.activity.sessions
+        # 只列当前打开的会话；关掉或切换走的历史不再出现在下拉里。
+        live = {identity: item for identity, item in self.activity.sessions.items() if not item.closed}
         key = key or self.target
-        if key not in sessions:
-            key = next((k for k in reversed(sessions) if not sessions[k].closed), next(reversed(sessions), None))
+        if key not in live:
+            key = next(reversed(live), None)
         with QSignalBlocker(self.selector):
             self.selector.clear()
-            for identity, item in reversed(sessions.items()):
-                suffix = "（已关闭或切换）" if item.closed else ""
-                self.selector.addItem((item.title or identity[1]) + suffix, identity)
+            for identity, item in reversed(list(live.items())):
+                self.selector.addItem(item.title or identity[1], identity)
                 if key == identity:
                     self.selector.setCurrentIndex(self.selector.count() - 1)
         self.choose()
