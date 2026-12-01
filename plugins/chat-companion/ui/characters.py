@@ -8,10 +8,10 @@ from PyQt5.QtGui import QImageReader, QPixmap
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 BUILTINS = {
-    "null-signal": "Null Signal", "doraemon": "哆啦A梦", "nailong": "奶龙",
-    "deepseek-whale": "DeepSeek 鲸鱼娘", "miku": "初音未来", "goku": "悟空",
-    "asuka": "明日香", "sasuke": "佐助", "hollow-knight": "空洞骑士",
-    "luffy": "路飞",
+    "null-signal": "Null Signal", "codex": "Codex", "dewey": "Dewey",
+    "fireball": "Fireball", "hoots": "Hoots", "rocky": "Rocky",
+    "seedy": "Seedy", "stacky": "Stacky", "bsod": "BSOD",
+    "deepseek-whale": "DeepSeek 鲸鱼娘",
 }
 DEFAULT = ASSETS / "null-signal-spritesheet.webp"
 

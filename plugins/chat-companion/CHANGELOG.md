@@ -2,6 +2,10 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.5.6] - 2026-12-02
+### 变更
+- 内置角色回滚到 Codex 八只：Codex、Dewey、Fireball、Hoots、Rocky、Seedy、Stacky、BSOD。上一版换上的知名 IP 帧间衔接生硬，动起来一顿一顿，只保留了 DeepSeek 鲸鱼娘。Null Signal 不变。
+
 ## [0.5.5] - 2026-12-02
 ### 新增
 - `create-companion` 技能新增「质量评估」：实测尺寸与行数、逐行有效帧数、动作带拼图、帧间跳变、边缘质量五步，并记下 Petdex 的 `spriteVersionNumber` 经常标错、9 行图集没有注视帧这两个坑。
