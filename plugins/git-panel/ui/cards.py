@@ -1319,6 +1319,31 @@ def _input_ask(title: str, hint: str = "", parent=None,
 # ========================================================================
 
 
+class _PaneHeaderBar(QFrame):
+    """分区标题栏：整行可点切换折叠，右侧按钮各自保留原功能
+
+    点击标题文字由 heading 自行处理；点击行内空白/边距落到本控件，
+    等价于点 heading。落在子控件（按钮）上的点击已被子控件消费，
+    这里再用 childAt 兜住「子控件 ignore 事件」的情况（如禁用按钮）。
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._heading = None
+
+    def set_heading(self, heading):
+        self._heading = heading
+        self.setCursor(Qt.PointingHandCursor)
+
+    def mouseReleaseEvent(self, event):
+        heading = self._heading
+        if (event.button() == Qt.LeftButton and heading is not None
+                and self.childAt(event.pos()) is None):
+            heading.click()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
 
 # ========================================================================
 # 7. Stash 行控件
@@ -3164,7 +3189,7 @@ class GitPanelCard(QWidget):
 
 
     def _build_pane_header(self, root, title, kind):
-        bar = QFrame(self)
+        bar = _PaneHeaderBar(self)
         bar.setObjectName("scmHeader")
         row = QHBoxLayout(bar)
         row.setContentsMargins(3, 0, 8, 0)
@@ -3177,6 +3202,7 @@ class GitPanelCard(QWidget):
         heading.setAutoRaise(True)
         heading.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         heading.setArrowType(Qt.DownArrow)
+        bar.set_heading(heading)
         row.addWidget(heading)
         row.addStretch()
         root.addWidget(bar)
