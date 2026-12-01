@@ -117,6 +117,7 @@ class NullSignalWindow(QWidget):
             pos = area.bottomRight() - QPoint(self.width() + 28, self.height() + 20)
         self.move(fit_position(pos, self.size(), area))
         self.chat = None
+        self.menu = None
         self.bubble = NotificationStack(self)
         for flag in (Qt.WindowStaysOnTopHint, Qt.WindowTransparentForInput):
             self.bubble.setWindowFlag(flag, bool(flags & flag))
@@ -412,35 +413,38 @@ class NullSignalWindow(QWidget):
     def contextMenuEvent(self, event):
         from qfluentwidgets import Action, RoundMenu
 
-        menu = RoundMenu(parent=self)
+        if self.menu is None:
+            menu = RoundMenu(parent=self)
 
-        def add(text, handler, checkable=False, checked=False):
-            action = Action(text)
-            action.setCheckable(checkable)
-            action.setChecked(checked)
-            action.triggered.connect(handler)
-            menu.addAction(action)
-            return action
+            def add(text, handler, checkable=False):
+                action = Action(text)
+                action.setCheckable(checkable)
+                action.triggered.connect(handler)
+                menu.addAction(action)
+                return action
 
-        add("显示主窗口", lambda _checked: self.restore_main())
-        add("会话活动与快捷追问", lambda _checked: self.open_chat())
+            add("显示主窗口", lambda _checked: self.restore_main())
+            add("会话活动与快捷追问", lambda _checked: self.open_chat())
 
-        def toggle_notifications(checked):
-            save_option("notifications", checked)
-            self.set_notifications(checked)
-            self.bubble.refresh()
+            def toggle_notifications(checked):
+                save_option("notifications", checked)
+                self.set_notifications(checked)
+                self.bubble.refresh()
 
-        add("显示活动通知", toggle_notifications, True, self.notifications)
+            self.menu_notifications = add("显示活动通知", toggle_notifications, True)
 
-        def toggle_top(checked):
-            save_option("on_top", checked)
-            self.change_flag(Qt.WindowStaysOnTopHint, "on_top", checked)
+            def toggle_top(checked):
+                save_option("on_top", checked)
+                self.change_flag(Qt.WindowStaysOnTopHint, "on_top", checked)
 
-        add("窗口置顶", toggle_top, True, bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
-        menu.addSeparator()
-        add("收起伙伴", lambda _checked: self.dismiss())
-        menu.exec(event.globalPos())
-        menu.deleteLater()
+            self.menu_top = add("窗口置顶", toggle_top, True)
+            menu.addSeparator()
+            add("收起伙伴", lambda _checked: self.dismiss())
+            self.menu = menu
+
+        self.menu_notifications.setChecked(self.notifications)
+        self.menu_top.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
+        self.menu.exec(event.globalPos())
 
 
 def companion_window():

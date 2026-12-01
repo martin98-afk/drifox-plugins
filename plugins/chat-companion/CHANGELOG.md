@@ -2,6 +2,10 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.4.1] - 2026-12-01
+### 修复
+- 右键菜单弹出后立即消失：qfluentwidgets 的 `RoundMenu.exec` 是非阻塞的，移除紧随其后的 `deleteLater`，改为复用同一个菜单实例。
+
 ## [0.4.0] - 2026-12-01
 ### 修复
 - macOS 上主窗口最小化或切到其他应用后伙伴窗口跟着消失：为伙伴、通知栈和快捷聊天窗口设置 `WA_MacAlwaysShowToolWindow`，保持桌面常驻。
