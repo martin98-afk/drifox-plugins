@@ -146,27 +146,19 @@ class SessionBubble(QFrame):
         self.glyph = StatusGlyph()
         line.addWidget(self.glyph, 0, Qt.AlignVCenter)
         line.addWidget(self.body, 1)
-        self.close_button = IconButton("close", "关闭通知",
-                                      lambda: stack.pet.activity.dismiss(key), scale=0.82)
-        self.close_button.setObjectName("bubbleClose")
-        self.close_button.setParent(self)
-        self.close_button.setFixedSize(24, 24)
-        self.close_button.show()
         self.actions = []
         for glyph, name, callback in (
             ("reply", "快捷追问", lambda: stack.select_card(key)),
             ("stop", "停止回复", lambda: stack.stop_session(key)),
         ):
             button = IconButton(glyph, name, callback)
-            button.setParent(self)
-            button.setFixedSize(24, 24)
             self.actions.append(button)
+            line.addWidget(button)
             if glyph == "stop":
                 self.stop = button
         self.texts = ("", "")
         self.body.setFocusPolicy(Qt.StrongFocus)
         self.body.installEventFilter(self)
-        self.close_button.installEventFilter(self)
         QApplication.instance().focusChanged.connect(self.on_focus_changed)
         self.update_actions()
 
@@ -180,18 +172,6 @@ class SessionBubble(QFrame):
         for button in self.actions:
             button.setVisible(visible and (button is not self.stop or self.can_stop))
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.close_button.move(self.width() - 28, 1)
-        right = self.width() - 6
-        for button in reversed(self.actions):
-            right -= button.width()
-            button.move(right, self.height() - button.height() - 2)
-            right -= 2
-        self.close_button.raise_()
-        for button in self.actions:
-            button.raise_()
-
     def enterEvent(self, event):
         super().enterEvent(event)
         self.leave_timer.stop()
@@ -204,7 +184,7 @@ class SessionBubble(QFrame):
         self.leave_timer.start()
 
     def check_hover(self):
-        if self.underMouse() or self.close_button.underMouse():
+        if self.underMouse():
             return
         self.hovered = False
         self.update_actions()
@@ -315,15 +295,12 @@ class SessionBubble(QFrame):
 
 
     def elide(self):
-        width = max(1, self.body.contentsRect().width())
-        self.title.setText(self.title.fontMetrics().elidedText(self.texts[0], Qt.ElideRight, max(1, width - 28)))
-        self.detail.setText(self.detail.fontMetrics().elidedText(self.texts[1], Qt.ElideRight, width))
+        for label, text in zip((self.title, self.detail), self.texts):
+            label.setText(label.fontMetrics().elidedText(text, Qt.ElideRight, max(1, self.body.contentsRect().width())))
 
     def eventFilter(self, obj, event):
         if obj is self.body and event.type() == QEvent.Resize:
             self.elide()
-        elif obj is self.close_button and event.type() == QEvent.Leave:
-            self.leave_timer.start()
         return super().eventFilter(obj, event)
 
 
@@ -428,12 +405,6 @@ class NotificationStack(QFrame):
                 border-radius: 8px; padding: 2px 8px; {font_size_css(12)}
             }}
             QPushButton#bubbleAction:hover, QPushButton#bubbleAction:focus {{ border-color: {c.BORDER_ACCENT}; }}
-            QPushButton#bubbleClose {{
-                color: {c.TEXT_SECONDARY_HOVER}; background: transparent; border: none; border-radius: 12px;
-            }}
-            QPushButton#bubbleClose:hover, QPushButton#bubbleClose:focus {{
-                color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG};
-            }}
             QPushButton#companionIcon, QPushButton#stackToggle {{
                 color: {c.TEXT_PRIMARY}; border-radius: {self.toggle.sizeHint().height() // 2}px;
             }}
