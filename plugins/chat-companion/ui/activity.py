@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from PyQt5.QtCore import QObject, pyqtSignal
 
 PLUGIN = "chat-companion"
+STATE_LABELS = {"waiting": "需要输入", "review": "检查中", "running": "运行中", "failed": "失败"}
+PENDING_LABELS = {"question": "待回答", "permission": "待审批"}
 
 
 def capability(name):
@@ -33,7 +35,23 @@ class Conversation:
             return "可恢复"
         if self.state == "idle":
             return self.outcome or "空闲"
-        return {"waiting": "需要输入", "review": "检查中", "running": "运行中", "failed": "失败"}[self.state]
+        return STATE_LABELS[self.state]
+
+    @property
+    def marker(self):
+        """状态徽标的（色调, 文案）。色调供样式区分，文案为空表示不显示徽标。"""
+        if self.closed:
+            return "closed", "可恢复"
+        if self.pending:
+            kind = next(iter(self.pending.values()))
+            return kind, PENDING_LABELS.get(kind, "待处理")
+        if self.state in STATE_LABELS:
+            return self.state, STATE_LABELS[self.state]
+        if self.outcome == "已完成":
+            return "done", "已完成"
+        if self.outcome:
+            return "closed", self.outcome
+        return "", ""
 
 
 class Activity(QObject):

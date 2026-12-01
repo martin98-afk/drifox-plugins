@@ -498,10 +498,12 @@ class NullSignalWindow(QWidget):
             event.accept()
 
     def contextMenuEvent(self, event):
-        from qfluentwidgets import Action, RoundMenu
+        from qfluentwidgets import Action, CheckableMenu
 
         if self.menu is None:
-            menu = RoundMenu(parent=self)
+            # RoundMenu 的 item delegate 不画勾选，可勾选项看不出当前开关；
+            # CheckableMenu 才带 CHECK 指示器，状态一眼可见。
+            menu = CheckableMenu(parent=self)
 
             def add(text, handler, checkable=False):
                 action = Action(text)

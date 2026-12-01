@@ -2,6 +2,14 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.5.0] - 2026-12-01
+### 新增
+- 活动通知卡片增加状态徽标：待回答、待审批、运行中、检查中、已完成、失败、可恢复分别配色，已完成用绿色、失败用红色，扫一眼就能区分；待回答与待审批的卡片边框同时变成警示色。状态不再只混在灰色摘要行里。
+- 提问与审批在通知卡上直接给出操作：单问题单选时列出前两个选项一键作答，审批显示工具名与「允许一次／拒绝」；多问题、多选或需要自由输入时保留「展开回答」打开完整表单。提交失败会通过宿主通知提示请求已失效。
+
+### 修复
+- 右键菜单看不出「显示活动通知」「窗口置顶」当前是否生效：普通 `RoundMenu` 的 item delegate 不绘制勾选状态，改用 `CheckableMenu` 的 CHECK 指示器。
+
 ## [0.4.4] - 2026-12-01
 ### 修复
 - 热重载后桌宠在屏幕上重复出现两个完全相同的伙伴：伙伴窗口的存活状态原先只记在 `ui/pet.py` 的模块级 `_window` 上，热重载换掉整代模块后新模块判空必然再造一份，而旧窗口（连同挂在 `QApplication` 上的事件过滤器、`applicationStateChanged`、`screenAdded/Removed`、各屏 `availableGeometryChanged` 连接）仍在跑。现改用 `QApplication` 上的属性做跨代际登记，`companion_window()` 先认回存活窗口，`close_companion()` 走新增的 `release()` 断开应用级连接后销毁；配置项同步改为只作用于已存在的窗口（只有「显示伙伴」开关会按需建窗）。

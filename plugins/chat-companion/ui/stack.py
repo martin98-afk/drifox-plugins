@@ -10,10 +10,21 @@ from .activity import capability
 from .chat import ActivityDialog
 
 
+def repolish(widget):
+    """动态属性变了要重新匹配 QSS，否则徽标和卡片边框不换色。"""
+    style = widget.style()
+    style.unpolish(widget)
+    style.polish(widget)
+    widget.update()
+
+
 class SessionBubble(QFrame):
     def __init__(self, stack, key):
         super().__init__()
         self.setObjectName("sessionBubble")
+        self.stack = stack
+        self.key = key
+        self.request = None
         self.box = QVBoxLayout(self)
         self.box.setContentsMargins(10, 6, 10, 6)
         self.box.setSpacing(6)
@@ -22,6 +33,16 @@ class SessionBubble(QFrame):
         self.hovered = False
         self.can_stop = False
         self.box.addLayout(line)
+        self.note = QLabel()
+        self.note.setObjectName("bubbleNote")
+        self.note.setTextFormat(Qt.PlainText)
+        self.note.setWordWrap(True)
+        self.note.hide()
+        self.box.addWidget(self.note)
+        self.ops = QHBoxLayout()
+        self.ops.setContentsMargins(0, 0, 0, 0)
+        self.ops.setSpacing(4)
+        self.box.addLayout(self.ops)
         self.body = QPushButton()
         self.body.setObjectName("sessionBody")
         self.body.clicked.connect(lambda: stack.open_session(key))
@@ -39,6 +60,13 @@ class SessionBubble(QFrame):
             label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
             labels.addWidget(label)
         self.body.setCursor(Qt.PointingHandCursor)
+        self.badge = QLabel()
+        self.badge.setObjectName("sessionBadge")
+        self.badge.setTextFormat(Qt.PlainText)
+        self.badge.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.badge.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Preferred)
+        self.badge.hide()
+        line.addWidget(self.badge, 0, Qt.AlignVCenter)
         line.addWidget(self.body, 1)
         self.actions = []
         for glyph, name, callback in (
@@ -79,12 +107,106 @@ class SessionBubble(QFrame):
 
     def set_content(self, session, summary):
         self.body.setMinimumHeight(self.title.fontMetrics().height() + self.detail.fontMetrics().height() + 3)
-        self.texts = (session.title, " · ".join(filter(None, (session.status, summary.replace("\n", " ")))))
+        self.texts = (session.title, summary.replace("\n", " "))
+        tone, marker = session.marker
+        self.set_badge(tone, marker)
         self.body.setAccessibleName(f"打开 {session.title}")
-        self.body.setToolTip("\n".join(self.texts))
+        self.body.setToolTip("\n".join(filter(None, (session.status, self.texts[1]))))
         self.can_stop = not session.closed and session.state in {"running", "waiting", "review"}
+        self.sync_request(session)
         self.update_actions()
         self.elide()
+
+    def set_badge(self, tone, text):
+        self.badge.setText(text)
+        self.badge.setVisible(bool(text))
+        for widget, value in ((self.badge, tone), (self, tone or "idle")):
+            if widget.property("tone") != value:
+                widget.setProperty("tone", value)
+                repolish(widget)
+
+    def show_note(self, text):
+        self.note.setText(text)
+        self.note.setToolTip(text)
+        self.note.show()
+
+    def op_button(self, text, callback):
+        button = QPushButton()
+        button.setObjectName("bubbleAction")
+        button.setAutoDefault(False)
+        button.setCursor(Qt.PointingHandCursor)
+        button.setToolTip(text)
+        button.setAccessibleName(text)
+        limit = scale_font_size(14) * 5
+        button.setText(button.fontMetrics().elidedText(text, Qt.ElideRight, limit))
+        button.setMaximumWidth(limit + scale_font_size(14))
+        button.clicked.connect(lambda _checked=False: callback())
+        self.ops.addWidget(button)
+        return button
+
+    def sync_request(self, session):
+        """把待回答/待审批做成卡片内的直达操作，完整表单仍走「快捷追问」。"""
+        pending = next(iter(session.pending.items()), None) if not session.closed else None
+        request = (pending[1], pending[0]) if pending else None
+        if request == self.request:
+            return
+        self.request = request
+        self.note.hide()
+        while self.ops.count():
+            item = self.ops.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                widget.deleteLater()
+        if not request:
+            return
+        kind, call = request
+        api = capability("question.control" if kind == "question" else "permission.control")
+        snapshot = api.get("snapshot") if isinstance(api, dict) else None
+        if snapshot is None:
+            return
+        if kind == "question":
+            self.build_question(api, snapshot, call)
+        else:
+            self.build_permission(api, snapshot, call)
+
+    def build_permission(self, api, snapshot, call):
+        detail = snapshot(*self.key, call)
+        if not detail:
+            return
+        self.show_note(f"请求执行 {detail.get('tool_name') or '操作'}")
+        self.op_button("允许一次", lambda: self.resolve_permission(api, call, "allow"))
+        self.op_button("拒绝", lambda: self.resolve_permission(api, call, "deny"))
+
+    def build_question(self, api, snapshot, call):
+        detail = snapshot(*self.key)
+        if detail.get("tool_call_id") != call:
+            return
+        questions = detail.get("questions") or []
+        first = questions[0] if len(questions) == 1 and isinstance(questions[0], dict) else None
+        prompt = str(questions[0].get("question") or "等待回答") if questions else "等待回答"
+        self.show_note(prompt)
+        options = []
+        if first and not first.get("multiple"):
+            options = [str(o.get("label", "")) if isinstance(o, dict) else str(o) for o in (first.get("options") or [])]
+            options = [text for text in options if text]
+        if 0 < len(options) <= 2:
+            for option in options:
+                self.op_button(option, lambda text=option: self.answer_question(api, call, prompt, text))
+        else:
+            self.op_button("展开回答" if questions else "展开填写", lambda: self.stack.select_card(self.key))
+
+    def resolve_permission(self, api, call, decision):
+        answer = api.get("answer") if isinstance(api, dict) else None
+        if not answer or not answer(*self.key, call, decision):
+            self.stack.action_feedback("授权请求已失效")
+
+    def answer_question(self, api, call, prompt, text):
+        answer = api.get("answer") if isinstance(api, dict) else None
+        if not answer or not answer(f"问题「{prompt}」的回答：\n{text}",
+                                    window_id=self.key[0], session_id=self.key[1], call_id=call):
+            self.stack.action_feedback("提问已失效或会话已结束")
+
 
     def elide(self):
         for label, text in zip((self.title, self.detail), self.texts):
@@ -188,6 +310,22 @@ class NotificationStack(QFrame):
             }}
             QLabel#sessionTitle {{ font-weight: 600; }}
             QLabel#sessionDetail {{ color: {c.TEXT_SECONDARY}; {font_size_css(12)} }}
+            QFrame#sessionBubble[tone="question"], QFrame#sessionBubble[tone="permission"],
+            QFrame#sessionBubble[tone="waiting"] {{ border-color: {c.WARNING}; }}
+            QLabel#sessionBadge {{ border-radius: 7px; padding: 1px 6px; font-weight: 600; {font_size_css(11)} }}
+            QLabel#sessionBadge[tone="done"] {{ color: {c.SUCCESS}; background: rgba(34, 197, 94, 0.18); }}
+            QLabel#sessionBadge[tone="question"], QLabel#sessionBadge[tone="permission"],
+            QLabel#sessionBadge[tone="waiting"] {{ color: {c.WARNING}; background: rgba(245, 158, 11, 0.22); }}
+            QLabel#sessionBadge[tone="failed"] {{ color: {c.ERROR}; background: rgba(239, 68, 68, 0.22); }}
+            QLabel#sessionBadge[tone="running"] {{ color: {c.INFO}; background: rgba(59, 130, 246, 0.18); }}
+            QLabel#sessionBadge[tone="review"] {{ color: {c.TEXT_ACCENT}; background: {c.HOVER_BG}; }}
+            QLabel#sessionBadge[tone="closed"] {{ color: {c.TEXT_SECONDARY}; background: {c.CARD_BG_DIM}; }}
+            QLabel#bubbleNote {{ color: {c.TEXT_PRIMARY}; {font_size_css(12)} }}
+            QPushButton#bubbleAction {{
+                color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG}; border: 1px solid {c.BORDER};
+                border-radius: 8px; padding: 2px 8px; {font_size_css(12)}
+            }}
+            QPushButton#bubbleAction:hover, QPushButton#bubbleAction:focus {{ border-color: {c.BORDER_ACCENT}; }}
             QPushButton#companionIcon, QPushButton#stackToggle {{
                 color: {c.TEXT_PRIMARY}; border-radius: {self.toggle.sizeHint().height() // 2}px;
             }}
