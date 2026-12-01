@@ -114,10 +114,10 @@ class SessionBubble(QFrame):
         line.addWidget(self.glyph, 0, Qt.AlignVCenter)
         line.addWidget(self.body, 1)
         self.close_button = IconButton("close", "关闭通知",
-                                      lambda: stack.pet.activity.dismiss(key))
+                                      lambda: stack.pet.activity.dismiss(key), scale=0.82)
         self.close_button.setObjectName("bubbleClose")
         self.close_button.setParent(self)
-        self.close_button.setFixedSize(20, 20)
+        self.close_button.setFixedSize(24, 24)
         self.close_button.hide()
         self.actions = []
         for glyph, name, callback in (
@@ -148,7 +148,7 @@ class SessionBubble(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.close_button.move(self.width() - self.close_button.width() - 6, 2)
+        self.close_button.move(self.width() - self.close_button.width() - 4, 1)
         self.close_button.raise_()
 
     def enterEvent(self, event):
@@ -373,7 +373,7 @@ class NotificationStack(QFrame):
             }}
             QPushButton#bubbleAction:hover, QPushButton#bubbleAction:focus {{ border-color: {c.BORDER_ACCENT}; }}
             QPushButton#bubbleClose {{
-                color: {c.TEXT_SECONDARY}; background: transparent; border: none; border-radius: 10px;
+                color: {c.TEXT_SECONDARY_HOVER}; background: transparent; border: none; border-radius: 12px;
             }}
             QPushButton#bubbleClose:hover, QPushButton#bubbleClose:focus {{
                 color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG};

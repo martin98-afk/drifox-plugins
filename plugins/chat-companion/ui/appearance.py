@@ -41,9 +41,10 @@ class IconButton(QPushButton):
         "send": [[(12, 18), (12, 5)], [(6, 11), (12, 5), (18, 11)]],
     }
 
-    def __init__(self, glyph, label, callback):
+    def __init__(self, glyph, label, callback, scale=0.68):
         super().__init__()
         self.glyph = glyph
+        self.scale = scale
         self.setObjectName("companionIcon")
         self.setToolTip(label)
         self.setAccessibleName(label)
@@ -60,7 +61,7 @@ class IconButton(QPushButton):
         super().paintEvent(event)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        side = min(self.width(), self.height()) * 0.68
+        side = min(self.width(), self.height()) * self.scale
         painter.translate((self.width() - side) / 2, (self.height() - side) / 2)
         painter.scale(side / 24, side / 24)
         color = self.palette().color(QPalette.ButtonText)
