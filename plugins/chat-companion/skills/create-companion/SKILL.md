@@ -28,10 +28,22 @@ description: 为 DriFox 智能伙伴创建或修改可播放的透明桌宠图�
 
 - 全量清单：`GET https://petdex.dev/api/manifest`，一次约 2 MB，字段有 `slug`、`displayName`、`spritesheetUrl`、`petJsonUrl`、`zipUrl`、`spriteVersionNumber`。本地筛选最稳，别给它加查询参数，会 403。
 - 关键词搜索：`GET https://petdex.dev/api/pets/search?q=<关键词>`，返回 `pets`（含 `description`、`tags`、`vibes`、`featured`、`spritesheetPath`、`spriteVersionNumber`）、`total` 和 `nextCursor`。每页 60 条，翻页把游标带上。
-- 挑热门：认 `featured: true` 的官方精选；同名字有多个版本时选 `spriteVersionNumber` 与实际图集一致的那条。
+- 挑热门：认 `featured: true` 的官方精选；同名字有多个版本时以实测尺寸为准，别直接信 `spriteVersionNumber`。
 - 安装到 DriFox：把 `spritesheetPath` 下载成 `~/.drifox/pets/<slug>/spritesheet.webp`，同目录写 `pet.json`，`displayName` 和 `spriteVersionNumber` 照抄返回结果，`spritesheetPath` 填本地文件名。也可以 `npx petdex install <slug>` 装进 `~/.codex/pets/`，DriFox 角色库会一并读到。
 - 下载完仍按上表核对尺寸、行数和每行有效帧数。帧数不足的图集会卡在空帧，不要拿来当现成宠物用。
 - 版权：Petdex 是社区投稿，同人角色和商业 IP 占很大比例。个人本地使用可以；要随插件或仓库分发，只挑原创且作者明确许可的，并保留作者署名。
+
+## 质量评估
+
+图集好不好，不要只看首帧。按下面的顺序过一遍，机械核对在前，肉眼判断在后。
+
+1. **实测尺寸与行数**：1536 × 1872 是 9 行，1536 × 2288 是 11 行，单格 192 × 208。只有 11 行才带第 10、11 行的 16 方向注视帧，9 行图集鼠标靠近不会有任何反应。Petdex 的 `spriteVersionNumber` 经常与实际图集不符（标 1 的可能是 11 行），一律以读出来的像素尺寸为准。
+2. **逐行有效帧数**：按上表逐格判断该格是否非透明。任何一行少于应有帧数，播放到空帧会闪一下。待机 7 帧的图集可以用，播放器只取前 6 帧。
+3. **动作带拼图**：把 idle 与 running 两行的帧横向排开一次看完，比挑单帧可靠。重点看主体在格内是否漂移、左右跑是否反向、running 行有没有突然换形态或换配色。最后一种在 192 × 208 的实际尺寸下最刺眼。
+4. **帧间跳变**：同一行相邻帧的灰度差均值，取中位数与同批素材比。明显偏高（经验上 30 以上）通常混了硬切帧，动起来一顿一顿。数值低不一定好，可能根本没动。
+5. **边缘质量**：放大到 100% 看轮廓。半透明像素占比高、带白边或彩色杂边的，缩到实际尺寸会发灰发毛，先排除。
+
+同一角色的多个版本，先比行数（要 11 行），再比动作带，最后才比首帧画风。用户说「不好看」先按这套重新筛，不要凭首帧印象直接换。
 
 ## 交付与验证
 
