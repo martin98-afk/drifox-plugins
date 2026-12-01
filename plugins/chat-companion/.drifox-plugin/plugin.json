@@ -155,10 +155,16 @@
                 "type": "select",
                 "label": "桌面可见性",
                 "default": "always",
-                "options": {
-                    "always": "常驻桌面",
-                    "demand": "按需唤醒，点击其他窗口时收起"
-                }
+                "options": [
+                    {
+                        "value": "always",
+                        "label": "常驻桌面"
+                    },
+                    {
+                        "value": "demand",
+                        "label": "按需唤醒，点击其他窗口时收起"
+                    }
+                ]
             },
             {
                 "key": "wake_shortcut",
