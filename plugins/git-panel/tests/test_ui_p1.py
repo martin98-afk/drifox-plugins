@@ -390,23 +390,37 @@ class TestHeaderIcons(unittest.TestCase):
 
 
 class TestTabFont(P1UITestBase):
-    """源代码管理侧栏沿用系统 UI 字体，标题使用逻辑像素。"""
+    """侧栏字体跟随宿主 ctx.font_family，字号按像素语义（非磅值）。"""
 
-    def test_tab_font_not_theme_family(self):
+    def test_tab_font_follows_ctx_family(self):
+        from PyQt5.QtWidgets import QApplication
+        family = QApplication.font("QMenu").family()
         card = cards.GitPanelCard()
         card.set_context_provider(lambda: {"project_root": self.repo, "colors": {},
-                                           "font_family": "Xingkai SC", "font_size": 16})
+                                           "font_family": family, "font_size": 16})
         card._apply_latest_theme()
         card.show()
         _APP.processEvents()
-        from PyQt5.QtGui import QFontDatabase, QFontInfo
-        family = QFontDatabase.systemFont(QFontDatabase.GeneralFont).family()
         self.assertEqual(card.font().family(), family)
         self.assertEqual(card._changes_heading.font().family(), family)
+        # ctx.font_size 是像素：16px 基准 -1 → 15px，且不许退化成磅值
         self.assertEqual(card._changes_heading.font().pixelSize(), 15)
-        # 未显式声明 font-family 的控件也不能继承宿主主题字体（楷体/行楷等）
+        self.assertEqual(card._changes_heading.font().pointSize(), -1)
+        # 未显式声明 font-family 的控件也必须跟随 ctx，而不是各自继承
         for w in (card._summary_lb, card._path_filter, card._repo_name, card._status_lb):
-            self.assertEqual(QFontInfo(w.font()).family(), family)
+            self.assertEqual(w.font().family(), family)
+        card.deleteLater()
+        _APP.processEvents()
+
+    def test_tab_font_falls_back_to_system(self):
+        """ctx 不给 font_family 时回退系统 UI 字体（QMenu 口径，不是宋体）。"""
+        from PyQt5.QtWidgets import QApplication
+        expected = QApplication.font("QMenu").family()
+        card = cards.GitPanelCard()
+        card.set_context_provider(lambda: {"project_root": self.repo, "colors": {}})
+        card._apply_latest_theme()
+        self.assertEqual(card.font().family(), expected)
+        self.assertNotEqual(card.font().family(), "SimSun")
         card.deleteLater()
         _APP.processEvents()
 

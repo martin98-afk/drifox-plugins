@@ -267,10 +267,37 @@ def _diff_area_bg() -> str:
     return "rgba(0,0,0,0.2)" if isDarkTheme() else "rgba(0,0,0,0.04)"
 
 
+def _system_ui_font_family() -> str:
+    """系统界面字体族。
+
+    QFontDatabase.systemFont(GeneralFont) 在中文 Windows 上返回宋体（SimSun），
+    与宿主实际界面字体不符；宿主 design_tokens.system_font_family() 走 QMenu
+    字体（Microsoft YaHei UI），这里保持一致。无 QApplication 时退回 systemFont。
+    """
+    from PyQt5.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is not None:
+        try:
+            return QApplication.font("QMenu").family()
+        except Exception:  # noqa: BLE001
+            pass
+    return QFontDatabase.systemFont(QFontDatabase.GeneralFont).family()
+
 def _ctx_font(ctx: dict) -> Tuple[str, int]:
-    ff = ctx.get("font_family", "Microsoft YaHei")
+    ff = ctx.get("font_family") or _system_ui_font_family()
     fs = ctx.get("font_size", 14)
     return ff, fs
+
+def _pixel_font(family: str, pixel_size: int) -> QFont:
+    """按像素字号构造字体。
+
+    QFont(family, size) 的 size 是磅值（pointSize），而宿主 ctx.font_size 是
+    像素值：14pt ≈ 18.7px，直接用会放大约 33%。统一走 setPixelSize。
+    """
+    font = QFont(family)
+    font.setPixelSize(max(8, int(pixel_size)))
+    return font
 
 
 def _ctx_text_color(ctx: dict, secondary: bool = False) -> str:
@@ -2616,12 +2643,12 @@ class GitPanelCard(QWidget):
         self._cached_hover = _sem("hover", "hover_bg")
         self._cached_panel = _sem("panel", "card_bg_dim")
         self._cached_solid = _sem("solid", "card_bg_solid")
-        self._cached_ff = QFontDatabase.systemFont(QFontDatabase.GeneralFont).family()
+        self._cached_ff = font_family or _system_ui_font_family()
         self._cached_fs = font_size
 
-        ui_font = QFont(self._cached_ff)
-        ui_font.setPixelSize(max(11, font_size - 1))
-        self.setFont(ui_font)
+        ui_font = _pixel_font(self._cached_ff, max(11, font_size - 1))
+        if self.font().family() != ui_font.family() or self.font().pixelSize() != ui_font.pixelSize():
+            self.setFont(ui_font)
 
         theme_key = (isDarkTheme(), font_family, font_size, tc, tcs, border_c, repr(theme_colors))
         if theme_key != getattr(self, "_applied_theme_key", None):
@@ -2650,18 +2677,23 @@ class GitPanelCard(QWidget):
 
         # 应用插件图标（DriFox 注入 ctx["plugin_icon"] = {light, dark} 路径）
         # 与 plugin-marketplace 卡片同机制：IconWidget.setIcon(QIcon(path))
+        # 路径缓存：轮询每 5 秒走一次本方法，重复从磁盘解析 SVG 纯属浪费
         try:
             from PyQt5.QtGui import QIcon
             icon_info = ctx.get("plugin_icon", {}) or {}
             theme = "dark" if isDarkTheme() else "light"
             icon_path = icon_info.get(theme, "") or icon_info.get("light", "")
-            if icon_path:
+            if icon_path and icon_path != getattr(self, "_applied_icon_path", None):
+                self._applied_icon_path = icon_path
                 self._repo_icon.setIcon(QIcon(icon_path))
         except Exception as e:
             logger.debug(f"[git-panel] 插件图标应用失败: {e}")
 
-        # 更新 header 样式
-        self._header_widget.setStyleSheet("background: transparent;")
+        # 更新 header 样式（同串重复 setStyleSheet 会触发整棵子树 repolish，
+        # 轮询每 5 秒走一次这里，只在首次设置）
+        if not getattr(self, "_header_style_applied", False):
+            self._header_style_applied = True
+            self._header_widget.setStyleSheet("background: transparent;")
 
     def _apply_branch_badge_style(self):
         """分支徽章使用宿主面板色和正文字体。"""
@@ -2750,7 +2782,7 @@ class GitPanelCard(QWidget):
 
         # 提交描述框（正文与 placeholder 均跟随 widget 字体）
         try:
-            self._commit_input.setFont(QFont(ff, max(10, fs - 2)))
+            self._commit_input.setFont(_pixel_font(ff, max(10, fs - 2)))
             self._adjust_input_height()
         except RuntimeError:
             pass
@@ -2767,8 +2799,7 @@ class GitPanelCard(QWidget):
             "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
         )
 
-        heading_font = QFont(ff)
-        heading_font.setPixelSize(max(fs - 1, 11))
+        heading_font = _pixel_font(ff, max(fs - 1, 11))
         for heading in (self._changes_heading, self._graph_heading):
             heading.setFont(heading_font)
             heading.setMinimumHeight(max(22, heading.fontMetrics().height() + 3))
@@ -2826,7 +2857,7 @@ class GitPanelCard(QWidget):
             try:
                 from qfluentwidgets import FluentLabelBase
                 if isinstance(child, FluentLabelBase) and ff:
-                    child.setFont(QFont(ff, fs))
+                    child.setFont(_pixel_font(ff, fs))
 
                 ss = child.styleSheet()
                 if not ss:
@@ -4077,8 +4108,8 @@ class GitPanelCard(QWidget):
             "border-radius: 0px 6px 6px 0px; }"
             "#commitDrop:pressed { background: rgba(255,255,255,0.22); }"
         )
-        self._commit_btn.setFont(QFont(ff, max(10, fs - 2)))
-        self._commit_drop.setFont(QFont(ff, 12))
+        self._commit_btn.setFont(_pixel_font(ff, max(10, fs - 2)))
+        self._commit_drop.setFont(_pixel_font(ff, 12))
 
     def _show_commit_menu(self):
         """下拉箭头：菜单位于 ▾ 正下方，右缘对齐箭头右缘，宽度自适应内容"""
@@ -4427,24 +4458,28 @@ class GitPanelCard(QWidget):
     # ── InfoBar 提示 ──
 
     def _show_info_bar(self, kind: str, title: str, content: str = ""):
-        """在主程序窗口顶部显示悬浮 InfoBar（success 3s / error 5s / info 不自动消失）
+        """在主程序窗口底部显示悬浮 InfoBar（success 6s / error 8s / info 不自动消失）
 
-        InfoBar 不加入布局（避免占位），由 InfoBarManager 按 TOP 位置
-        悬浮定位在父窗口顶部，带动画，自动/手动关闭后清理。
+        InfoBar 不加入布局（避免占位），由 InfoBarManager 按 BOTTOM 位置
+        悬浮定位在父窗口底部，带动画，自动/手动关闭后清理。
         parent 经 _dialog_parent 挂到主程序窗口（TabManagerWindow），
         无宿主环境（测试/独立运行）回退调用方顶层窗口。
+
+        位置必须是 BOTTOM：TOP 中心位落在对话区第一条消息卡片上，
+        推送/拉取完成的提示会把消息卡片遮住 6~8 秒；宿主全部 InfoBar
+        （app/main_widget.py、能力池 ui.notify）都走 BOTTOM。
         """
         try:
             host = _dialog_parent(self)
             if kind == "success":
                 bar = InfoBar.success(title, content, parent=host, duration=6000,
-                                      position=InfoBarPosition.TOP)
+                                      position=InfoBarPosition.BOTTOM)
             elif kind == "error":
                 bar = InfoBar.error(title, content, parent=host, duration=8000,
-                                    position=InfoBarPosition.TOP)
+                                    position=InfoBarPosition.BOTTOM)
             else:
                 bar = InfoBar.info(title, content, parent=host, duration=0,
-                                   position=InfoBarPosition.TOP)
+                                   position=InfoBarPosition.BOTTOM)
             self._info_bar_layout.addWidget(bar)
             bar.closedSignal.connect(lambda: self._cleanup_info_bar(bar))
             bar.show()

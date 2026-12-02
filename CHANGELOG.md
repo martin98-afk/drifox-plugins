@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 🔧 git-panel 2.9.3：字体跟随宿主设置，推送/拉取提示不再压低消息卡片
+- **症状一（字体）**：侧栏文字明显不是系统界面字体，且部分控件字号偏大
+- **根因一**：`_cached_ff` 取 `QFontDatabase.systemFont(GeneralFont)`，中文 Windows 返回宋体（SimSun），而宿主界面走 `QApplication.font("QMenu")`（Microsoft YaHei UI）；另 `QFont(ff, fs)` 的第二参是磅值，`ctx.font_size` 是像素值，14pt≈18.7px 使 FuentLabel 等无 QSS 字号约束的控件放大约 33%
+- **修复一**：字体改为跟随 `ctx.font_family`（即宿主「界面字体」设置，未设置时回落 `QApplication.font("QMenu")`）；新增 `_pixel_font()` 统一走 `setPixelSize`，6 处 `QFont(ff, n)` 全部替换
+- **症状二（消息卡片）**：每次推送/拉取完成，主程序消息卡片样式错乱
+- **根因二**：宿主 `card_viewers._DialogEventFilter._POPUP_KEYWORDS` 含 `"InfoBar"`，InfoBar 一 show 就走 `lower()` 分支把消息卡片一路下移，而恢复逻辑只在 `_hidden_dialogs` 登记过时触发，InfoBar 不登记 → 卡片层级永久丢失（实测 z 序 1→0 且关闭后不回）
+- **修复二**：宿主侧从 `_POPUP_KEYWORDS` 移除 `"InfoBar"`（非模态通知本不需要防原生 HWND 穿透），新增 `tests/widgets/test_infobar_no_card_lower.py` 4 条回归；插件侧 InfoBar 位置由 `TOP` 改 `BOTTOM`，对齐宿主全部调用点，不再遮挡对话区首条消息卡
+- **性能**：轮询每 5 秒的 `_apply_latest_theme` 增加变化检测，重复不再重设 `setFont`、不再从磁盘重解析 icon SVG、不再重写 header 样式表
+- **验证**：`plugins/git-panel/tests` 72 passed（4 subtests）；宿主新增回归 4 passed；宿主 `test_mask_dialog_scroll_restore.py` 3 failed 为改动前既有失败，非本轮回归
+
 ### ✨ git-panel 2.9.2：标题行合并存储库区，同步按钮改为只读领先/落后标签
 - **标题行**：「存储库」折叠区（标题行 + 数据行）整体并入顶部标题行，一行内依次为仓库图标、仓库名、分支图标、分支名、领先/落后、更多、关闭；省出两行高度。原「源代码管理」标题位改由仓库名占用，无仓库时退回该标题文字（空状态下不隐藏这一位，避免整行只剩右侧按钮）
 - **同步按钮**：原 `_repo_sync` 是带刷新图标的 `QToolButton`，点击先拉后推；改为只读 `QLabel`，只显示 `N↓ N↑`，无差异时隐藏不占位。同步操作仍可从「图」标题栏的 fetch/pull/push/refresh 与「更多 → 同步更改」触发，功能无损失
