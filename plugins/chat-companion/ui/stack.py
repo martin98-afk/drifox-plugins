@@ -9,6 +9,7 @@ from PyQt5.QtWidgets import (
 from .appearance import Colors, IconButton, font_size_css, scale_font_size, track_surface, typography
 from .activity import capability
 from .chat import ActivityDialog
+from . import native
 
 
 class StatusGlyph(QWidget):
@@ -41,7 +42,6 @@ class StatusGlyph(QWidget):
             self.fade.stop()
             self.fade.start()
         self.tone = tone
-        self.setToolTip(label)
         self.setAccessibleName(label)
         self.setVisible(bool(tone))
         self.update()
@@ -194,11 +194,6 @@ class SessionBubble(QFrame):
         self.texts = (session.title, summary.replace("\n", " "))
         self.set_marker(*session.marker)
         self.body.setAccessibleName(f"打开 {session.title}")
-        tip = "\n".join(filter(None, (session.title, session.status)))
-        if self.texts[1]:
-            text = self.texts[1]
-            tip += "\n" + (text[:60] + "…" if len(text) > 60 else text)
-        self.body.setToolTip(tip)
         self.can_stop = not session.closed and session.state in {"running", "waiting", "review"}
         self.sync_request(session)
         self.update_actions()
@@ -213,7 +208,6 @@ class SessionBubble(QFrame):
 
     def show_note(self, text):
         self.note.setText(text)
-        self.note.setToolTip(text)
         self.note.show()
 
     def op_button(self, text, callback):
@@ -221,7 +215,6 @@ class SessionBubble(QFrame):
         button.setObjectName("bubbleAction")
         button.setAutoDefault(False)
         button.setCursor(Qt.PointingHandCursor)
-        button.setToolTip(text)
         button.setAccessibleName(text)
         limit = scale_font_size(14) * 5
         button.setText(button.fontMetrics().elidedText(text, Qt.ElideRight, limit))
@@ -301,7 +294,27 @@ class SessionBubble(QFrame):
     def eventFilter(self, obj, event):
         if obj is self.body and event.type() == QEvent.Resize:
             self.elide()
+        elif obj is self.body and event.type() == QEvent.ContextMenu:
+            self.contextMenuEvent(event)
+            return True
         return super().eventFilter(obj, event)
+
+    def contextMenuEvent(self, event):
+        from qfluentwidgets import Action, RoundMenu
+
+        menu = RoundMenu(parent=self)
+        action = Action("静音该会话通知")
+        action.triggered.connect(lambda _checked=False: self.mute())
+        menu.addAction(action)
+        menu.exec(event.globalPos())
+
+    def mute(self):
+        from .pet import settings
+
+        activity = self.stack.pet.activity
+        activity.muted.add(self.key)
+        activity.dismiss(self.key)
+        settings.setValue("muted", list(map(list, activity.muted)))
 
 
 class BubbleDeck(QWidget):
@@ -332,7 +345,6 @@ class BubbleDeck(QWidget):
         self.column.setContentsMargins(0, 0, 0, self.depth * self.step)
         label = f"展开其余 {count} 条会话通知"
         for index, layer in enumerate(self.layers):
-            layer.setToolTip(label)
             layer.setAccessibleName(label)
             layer.setVisible(index < self.depth)
         self.position_layers()
@@ -380,12 +392,21 @@ class NotificationStack(QFrame):
         self.editor = None
         self.widgets = {}
         self.content.installEventFilter(self)
+        self.expire_timer = QTimer(self, interval=60000)
+        self.expire_timer.timeout.connect(self.expire_cards)
         track_surface(self)
 
     def refresh_style(self):
         c = Colors
         self.setStyleSheet(typography() + f"""
             QScrollArea {{ background: transparent; }}
+            QScrollBar:vertical {{ background: transparent; width: 8px; margin: 2px; }}
+            QScrollBar::handle:vertical {{
+                background: {c.BORDER}; border-radius: 4px; min-height: 24px;
+            }}
+            QScrollBar::handle:vertical:hover {{ background: {c.TEXT_MUTED}; }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
             QFrame#sessionBubble, QPushButton#stackLayer, QPushButton#stackToggle {{
                 background-color: {c.CARD_BG_SOLID}; border: 1px solid {c.BORDER};
                 border-radius: {min(22, scale_font_size(18))}px;
@@ -455,7 +476,8 @@ class NotificationStack(QFrame):
         ):
             self.hide()
             return
-        keys = list(reversed(cards)) if self.expanded else [self.selected or next(reversed(cards))]
+        keys = (self.pet.activity.ordered_cards() if self.expanded
+                else [self.selected or next(reversed(cards))])
         if self.editor and not self.selected:
             self.editor.hide()
         for key in self.widgets.keys() - set(keys):
@@ -482,7 +504,6 @@ class NotificationStack(QFrame):
                 self.editor.show()
         label = f"{'收起' if self.expanded else '展开'}活动（{len(cards)}）"
         self.deck.set_hidden_count(len(cards) - len(keys))
-        self.toggle.setToolTip(label)
         self.toggle.setAccessibleName(label)
         self.toggle.glyph = "collapse" if self.expanded else "expand"
         self.toggle.setVisible(len(cards) > 1)
@@ -492,6 +513,21 @@ class NotificationStack(QFrame):
             self.show()
             self.pet.anchor(self)
             self.pet.pin()
+            # macOS 非激活时 Qt 的 tracking area 不投递鼠标进出，hover 按钮
+            # 要等点击激活应用才出现；换成 ActiveAlways 才能直接悬浮显示。
+            native.track_hover(self)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.expire_timer.start()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self.expire_timer.stop()
+
+    def expire_cards(self):
+        if self.pet.activity.expire_cards():
+            self.refresh()
 
     def eventFilter(self, obj, event):
         # 追问、附件和审批可在活动推送之后改变行高。

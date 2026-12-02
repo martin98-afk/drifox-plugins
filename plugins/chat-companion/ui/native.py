@@ -24,6 +24,16 @@ STATIONARY = 1 << 4
 IGNORES_CYCLE = 1 << 6
 FULL_SCREEN_AUXILIARY = 1 << 8
 STICKY = CAN_JOIN_ALL_SPACES | STATIONARY | IGNORES_CYCLE
+# NSTrackingAreaOptions
+TRACK_ENTER_EXIT = 1 << 0
+TRACK_MOUSE_MOVED = 1 << 1
+TRACK_CURSOR_UPDATE = 1 << 2
+TRACK_ACTIVE_ALWAYS = 1 << 7
+TRACK_IN_VISIBLE_RECT = 1 << 9
+
+class _NSRect(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double),
+                ("width", ctypes.c_double), ("height", ctypes.c_double)]
 
 _bridge = False
 
@@ -32,6 +42,8 @@ def _bind():
     lib = ctypes.CDLL(ctypes.util.find_library("objc"))
     lib.sel_registerName.restype = ctypes.c_void_p
     lib.sel_registerName.argtypes = [ctypes.c_char_p]
+    lib.objc_getClass.restype = ctypes.c_void_p
+    lib.objc_getClass.argtypes = [ctypes.c_char_p]
     raw = ctypes.cast(lib.objc_msgSend, ctypes.c_void_p).value
     pointer, number = ctypes.c_void_p, ctypes.c_ulong
     return (
@@ -45,6 +57,10 @@ def _bind():
         # BOOL 入参走 c_int：c_byte 与 c_bool 只占 1 字节，会越界写坏寄存器高位。
         ctypes.CFUNCTYPE(None, pointer, pointer, ctypes.c_int)(raw),
         ctypes.CFUNCTYPE(None, pointer, pointer)(raw),
+        lib.objc_getClass,
+        # initWithRect:options:owner:userInfo: 的 NSRect 按值传递。
+        ctypes.CFUNCTYPE(pointer, pointer, pointer, _NSRect, number, pointer, pointer)(raw),
+        ctypes.CFUNCTYPE(None, pointer, pointer, pointer)(raw),
     )
 
 
@@ -74,7 +90,7 @@ def pin(window, on_top):
     bridge = _load()
     if bridge is None:
         return False
-    select, send, send_number, send_byte, set_integer, set_number, set_boolean, send_void = bridge
+    select, send, send_number, send_byte, set_integer, set_number, set_boolean, send_void = bridge[:8]
     try:
         handle = int(window.winId())
     except RuntimeError:
@@ -98,4 +114,56 @@ def pin(window, on_top):
         set_integer(native, select(b"setLevel:"), FLOATING_LEVEL)
         behavior &= ~STICKY
     set_number(native, select(b"setCollectionBehavior:"), behavior)
+    return True
+
+def track_hover(window):
+    """应用不在前台时也让窗口投递鼠标进出事件，返回是否已生效。
+
+    Qt 5 的 cocoa 平台给 QNSView 挂的 NSTrackingArea 是
+    NSTrackingActiveInActiveApp，应用非激活时整个 area 不活动，hover 才
+    显示的按钮（活动气泡上的快捷追问、停止）要等点击激活应用后才出现。
+    这里用原 area 的 owner（Qt 的 QNSViewMouseMoveHelper）重建一个
+    ActiveAlways 的 area：owner 不变，事件仍由 Qt 自己分发到 QWidget。
+    """
+    bridge = _load()
+    if bridge is None:
+        return False
+    (select, send, send_number, _byte, _integer, _number, _boolean,
+     send_void, get_class, init_area, send_id) = bridge
+    try:
+        handle = int(window.winId())
+    except RuntimeError:
+        return False
+    if not handle:
+        return False
+    native = ctypes.c_void_p(send(ctypes.c_void_p(handle), select(b"window")))
+    if not native.value:
+        return False
+    view = ctypes.c_void_p(send(native, select(b"contentView")))
+    if not view.value:
+        return False
+    areas = ctypes.c_void_p(send(view, select(b"trackingAreas")))
+    if not areas.value:
+        return False
+    area = ctypes.c_void_p(send(areas, select(b"firstObject")))
+    if not area.value:
+        return False
+    if send_number(area, select(b"options")) & TRACK_ACTIVE_ALWAYS:
+        return True
+    owner = ctypes.c_void_p(send(area, select(b"owner")))
+    if not owner.value:
+        return False
+    klass = ctypes.c_void_p(get_class(b"NSTrackingArea"))
+    fresh = ctypes.c_void_p(send(klass, select(b"alloc")))
+    if not fresh.value:
+        return False
+    options = (TRACK_ENTER_EXIT | TRACK_MOUSE_MOVED | TRACK_CURSOR_UPDATE
+               | TRACK_ACTIVE_ALWAYS | TRACK_IN_VISIBLE_RECT)
+    fresh = ctypes.c_void_p(init_area(
+        fresh, select(b"initWithRect:options:owner:userInfo:"), _NSRect(), options, owner, None))
+    if not fresh.value:
+        return False
+    send_id(view, select(b"addTrackingArea:"), fresh)
+    send_id(view, select(b"removeTrackingArea:"), area)
+    send_void(fresh, select(b"release"))
     return True

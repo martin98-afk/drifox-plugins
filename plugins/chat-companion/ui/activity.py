@@ -1,11 +1,15 @@
 """按窗口和会话保存近期活动。草稿和交互始终按来源路由。"""
 
+import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
 PLUGIN = "chat-companion"
+# 通知在托盘里的存活时间：失败 1 小时、待输入 1 天、待检查 7 天；运行中不过期。
+NOTIFICATION_TTL = {"failed": 3600, "waiting": 86400, "review": 604800}
+STATUS_PRIORITY = {"waiting": 0, "failed": 1, "running": 2, "review": 3}
 STATE_LABELS = {"waiting": "需要输入", "review": "检查中", "running": "运行中", "failed": "失败"}
 PENDING_LABELS = {"question": "待回答", "permission": "待审批"}
 
@@ -65,6 +69,7 @@ class Activity(QObject):
         self.feed = None
         self.sessions = OrderedDict()
         self.cards = OrderedDict()
+        self.stamps = {}
         self.muted = set()
         self.limit = 50
         self.seen = deque(maxlen=256)
@@ -73,7 +78,7 @@ class Activity(QObject):
     @property
     def state(self):
         states = {row.state for row in self.sessions.values() if not row.closed}
-        return next((s for s in ("waiting", "review", "running", "failed") if s in states), "idle")
+        return next((s for s in ("waiting", "failed", "running", "review") if s in states), "idle")
 
     def connect_host(self):
         if self.connected:
@@ -114,6 +119,7 @@ class Activity(QObject):
                 row.pending or item["state"] in ("question", "streaming", "thinking")
             ):
                 self.cards[key] = row.entries[-1] if row.entries else ""
+                self.stamps[key] = time.time()
         for key, row in self.sessions.items():
             if key not in live:
                 row.closed = True
@@ -172,21 +178,45 @@ class Activity(QObject):
                              "tool_finished", "permission", "question"}):
             self.cards[key] = summary
             self.cards.move_to_end(key)
+            self.stamps[key] = time.time()
         self.trim()
         if not replay:
             self.changed.emit()
             if kind == "created":
                 self.session_created.emit(key)
 
+    def ordered_cards(self):
+        """按状态优先级排卡片，同级保持最新在前。"""
+        newest_first = list(reversed(self.cards))
+        return sorted(newest_first, key=lambda key: STATUS_PRIORITY.get(
+            self.sessions[key].state if key in self.sessions else "idle", 4))
+
+    def expire_cards(self, now=None):
+        """清掉超过存活时间的通知，返回是否有变化。"""
+        now = time.time() if now is None else now
+        stale = []
+        for key in self.cards:
+            row = self.sessions.get(key)
+            ttl = NOTIFICATION_TTL.get(row.state if row else "")
+            if ttl and now - self.stamps.get(key, now) > ttl:
+                stale.append(key)
+        for key in stale:
+            self.cards.pop(key, None)
+            self.stamps.pop(key, None)
+        return bool(stale)
+
     def trim(self):
         while len(self.cards) > self.limit:
-            self.cards.popitem(last=False)
+            key, _ = self.cards.popitem(last=False)
+            self.stamps.pop(key, None)
         while len(self.sessions) > max(200, self.limit):
             key, _ = self.sessions.popitem(last=False)
             self.cards.pop(key, None)
+            self.stamps.pop(key, None)
 
     def dismiss(self, key):
         self.cards.pop(key, None)
+        self.stamps.pop(key, None)
         self.changed.emit()
 
     def active_key(self):

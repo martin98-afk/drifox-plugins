@@ -326,6 +326,8 @@ class ActivityDialog(QDialog):
             accepted = api and api["answer"](*key, call, decision)
         if accepted:
             self.set_feedback("已提交")
+            if self.inline:
+                self.pet.bubble.select_card(None)
         elif decision == "allow" and api and api["snapshot"](*key, call):
             self.set_feedback("请确认操作详情，稍候再点允许")
         else:
@@ -356,6 +358,8 @@ class ActivityDialog(QDialog):
             self.input.clear()
             self.files.clear()
             self.files.hide()
+            if self.inline:
+                self.pet.bubble.select_card(None)
 
     def control(self, name, *args, **kwargs):
         handler = capability(name)

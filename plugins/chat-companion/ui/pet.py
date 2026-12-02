@@ -1,10 +1,12 @@
 """Null Signal 透明桌面伙伴与原始精灵帧播放器。"""
 
+import time
 from math import atan2, floor, pi
 from pathlib import Path
 
 from PyQt5 import sip
-from PyQt5.QtCore import QEvent, QPoint, QRect, QSettings, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import (QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRect, QSettings, Qt,
+                            QTimer, pyqtSignal)
 from PyQt5.QtGui import QCursor, QPainter, QPixmap
 from PyQt5.QtWidgets import QApplication, QWidget
 
@@ -107,6 +109,9 @@ class NullSignalWindow(QWidget):
         self.gaze = None
         self.press = None
         self.dragging = False
+        self.velocity = 0.0
+        self.last_move_at = 0.0
+        self.glide_anim = None
         self.timer = QTimer(self, singleShot=True)
         self.timer.timeout.connect(self.advance)
         self.gaze_timer = QTimer(self, interval=100)
@@ -421,6 +426,8 @@ class NullSignalWindow(QWidget):
         self.update_connection_timer()
         self.schedule()
         self.bubble.refresh()
+        # 应用非激活时也要收到 hover，悬停跳跃才有反应。
+        native.track_hover(self)
 
     def hideEvent(self, event):
         self.timer.stop()
@@ -452,8 +459,17 @@ class NullSignalWindow(QWidget):
         if restore and all(key):
             restore(*key)
 
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        # 鼠标移上来时跳一下；播完自动回当前状态，不打断活动跟随。
+        if not self.dragging:
+            self.play("jumping", 1)
+
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
+            if self.glide_anim is not None and self.glide_anim.state() == QPropertyAnimation.Running:
+                self.glide_anim.stop()
+                self.finish_glide()
             self.press = event.globalPos()
             self.origin = self.pos()
             self.previous_x = self.press.x()
@@ -469,6 +485,10 @@ class NullSignalWindow(QWidget):
             return
         self.click_timer.stop()
         self.dragging = True
+        now = time.monotonic()
+        if self.last_move_at:
+            self.velocity = (pos.x() - self.previous_x) / max(1e-3, now - self.last_move_at)
+        self.last_move_at = now
         if pos.x() != self.previous_x or self.state not in {"running-left", "running-right"}:
             self.play("running-left" if pos.x() < self.previous_x else "running-right")
         self.previous_x = pos.x()
@@ -480,14 +500,37 @@ class NullSignalWindow(QWidget):
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.LeftButton and self.press is not None:
             if self.dragging:
-                self.move(fit_position(self.pos(), self.size(), self.screen_area()))
-                settings.setValue("position", self.pos())
-                self.play(self.base_state())
+                self.glide()
             else:
                 self.click_timer.start(QApplication.doubleClickInterval())
             self.dragging = False
             self.press = None
+            self.last_move_at = 0.0
             event.accept()
+
+    def glide(self):
+        """松手后按拖动速度滑一小段，模拟惯性；结束后回活动状态。"""
+        target = self.pos()
+        distance = max(-96, min(96, self.velocity * 0.12))
+        if abs(distance) >= 6:
+            target = fit_position(self.pos() + QPoint(round(distance), 0), self.size(), self.screen_area())
+        if target == self.pos():
+            self.finish_glide()
+            return
+        if self.glide_anim is None:
+            self.glide_anim = QPropertyAnimation(self, b"pos", self)
+            self.glide_anim.setDuration(260)
+            self.glide_anim.setEasingCurve(QEasingCurve.OutCubic)
+            self.glide_anim.finished.connect(self.finish_glide)
+        self.glide_anim.stop()
+        self.glide_anim.setStartValue(self.pos())
+        self.glide_anim.setEndValue(target)
+        self.glide_anim.start()
+
+    def finish_glide(self):
+        self.move(fit_position(self.pos(), self.size(), self.screen_area()))
+        settings.setValue("position", self.pos())
+        self.play(self.base_state())
 
     def mouseDoubleClickEvent(self, event):
         if event.button() == Qt.LeftButton:

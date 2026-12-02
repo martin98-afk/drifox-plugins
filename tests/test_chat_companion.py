@@ -163,8 +163,10 @@ def test_inline_card_and_new_chat_target(pet, monkeypatch):
     editor.input.setText("就地回复")
     editor.send_message()
     send.assert_called_with("就地回复", window_id="wa", expected_session_id="a", attachments=[])
-    pet.bubble.select_card(a)
+    # 发送成功即收起，重新点开才再次展开。
     assert not editor.isVisible()
+    pet.bubble.select_card(a)
+    assert editor.isVisible()
     pet.open_chat(b)
     pet.chat.new_chat()
     deliver(pet, "created", key=("wa", "wrong"))
