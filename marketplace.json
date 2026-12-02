@@ -1249,7 +1249,7 @@
         {
             "name": "chat-companion",
             "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
-            "version": "0.5.4",
+            "version": "0.5.8",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later (code); pet artwork: see README.md",
             "categories": [
@@ -1285,9 +1285,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.4/chat-companion-0.5.4-all.tar.gz",
-                    "sha256": "80c7f411fb1c97bd400a42296c4c4c2efc5a0898167f95135dd04ce938d120ef",
-                    "size": 7978380
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.8/chat-companion-0.5.8-all.tar.gz",
+                    "sha256": "df4d2c0bafe07680265daa76b98ecca72b0f71ebb61d44d5424500f198abf984",
+                    "size": 14155125
                 }
             }
         },
