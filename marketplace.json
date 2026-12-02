@@ -1269,7 +1269,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 4,
+            "downloads": 18,
             "keywords": [
                 "companion",
                 "mascot",
@@ -5005,7 +5005,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 138,
+            "downloads": 145,
             "keywords": [
                 "git",
                 "source-control",
@@ -9303,7 +9303,7 @@
             "display_name": {
                 "zh": "软件服务AI 中转站"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "rjfw",
                 "软件服务AI",
@@ -10283,7 +10283,7 @@
             "display_name": {
                 "zh": "SSH 远程工具包"
             },
-            "downloads": 36,
+            "downloads": 37,
             "platforms": [
                 "windows",
                 "linux",
