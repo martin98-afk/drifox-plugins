@@ -2532,11 +2532,12 @@
         },
         {
             "name": "desktop-automation",
-            "description": "桌面自动化工具（ui_tree / mouse / keyboard / screenshot）—— 无障碍元素树定位 + pynput/mss 坐标控制，从 DriFox 主程序迁出（工具插件化）",
-            "version": "1.1.0",
+            "description": "电脑控制：单一 computer 工具操作任意桌面应用（读界面元素、点击、输入、按键滚动、启停应用、状态校验），内核为 Cua Driver，Windows/macOS/Linux 同一套语义。Linux 需 X11 会话，Wayland 下驱动不可用。",
+            "version": "2.0.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
+                "mcp",
                 "tool"
             ],
             "source": {
@@ -2546,7 +2547,8 @@
                 "ref": "main"
             },
             "components": {
-                "tools": true
+                "tools": true,
+                "mcp": true
             },
             "display_name": {
                 "zh": "桌面自动化"
@@ -2555,46 +2557,39 @@
             "keywords": [
                 "desktop",
                 "automation",
+                "computer-use",
                 "screenshot",
                 "mouse",
                 "keyboard",
                 "ui-automation",
                 "accessibility"
             ],
-            "dependencies": {
-                "pip": {
-                    "default": [
-                        "mss==10.2.0",
-                        "pynput==1.8.2",
-                        "six==1.17.0"
-                    ],
-                    "darwin": [
-                        "pyobjc-core==11.1",
-                        "pyobjc-framework-Quartz==11.1",
-                        "pyobjc-framework-ApplicationServices==11.1"
-                    ]
-                }
-            },
+            "platforms": [
+                "windows",
+                "linux",
+                "darwin"
+            ],
+            "min_host_version": "0.7.8",
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
             },
             "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v1.1.0/desktop-automation-1.1.0-darwin.tar.gz",
-                    "sha256": "dd8ec8db256439cb94fae0d3d695aceae0ae132104902d2ed1e5ee0e1e506823",
-                    "size": 1068703
-                },
                 "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v1.1.0/desktop-automation-1.1.0-linux.tar.gz",
-                    "sha256": "3b4437fe329a113cf0cc7f9169e3cc59d8694e8b93435a3e60e60dddd737c72a",
-                    "size": 168308
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.0/desktop-automation-2.0.0-linux.tar.gz",
+                    "sha256": "a715d475c56d59dac71d12cfc3be9517cab219eb340d7562f1a5da76814a62d2",
+                    "size": 30929875
                 },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v1.1.0/desktop-automation-1.1.0-win32.tar.gz",
-                    "sha256": "3b4437fe329a113cf0cc7f9169e3cc59d8694e8b93435a3e60e60dddd737c72a",
-                    "size": 168308
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.0/desktop-automation-2.0.0-win32.tar.gz",
+                    "sha256": "0a1bf9f1ce97f5061cb18493f00e456640e3219d68d7b0940ba1abb16efbd66b",
+                    "size": 33120405
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.0/desktop-automation-2.0.0-darwin.tar.gz",
+                    "sha256": "8d5a219bbdc1b39e1b77eee10a233dd22aee6a61e3a6347db55cef5c95546732",
+                    "size": 45696352
                 }
             }
         },
