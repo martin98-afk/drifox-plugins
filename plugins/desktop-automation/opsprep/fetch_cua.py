@@ -81,15 +81,25 @@ def _log(msg: str) -> None:
     print(f"[fetch_cua] {msg}", flush=True)
 
 
+def _headers() -> dict:
+    """请求头。CI 里带 GITHUB_TOKEN：未认证 API 限 60 次/小时，共享 runner
+    IP 极易被限流（实测 win32 构建因此拿不到 checksums.txt 而失败）。"""
+    h = {"User-Agent": USER_AGENT}
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return h
+
+
 def _http_get(url: str, timeout: int = 120) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    req = urllib.request.Request(url, headers=_headers())
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - 固定可信域名
         return resp.read()
 
 
 def _download(url: str, dest: Path, timeout: int = 900) -> None:
     _log(f"下载 {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    req = urllib.request.Request(url, headers=_headers())
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
         total = int(resp.headers.get("Content-Length") or 0)
         done = 0
@@ -116,18 +126,26 @@ def _sha256(path: Path) -> str:
 
 
 def _load_checksums(version: str) -> dict:
-    """取 release 的 checksums.txt，解析成 {文件名: sha256}。"""
+    """取 release 的 checksums.txt，解析成 {文件名: sha256}。
+
+    拿不到就抛异常，不返回空 dict：空 dict 会让上游误以为「这个版本没有
+    校验和」，而真实原因是网络/限流。两种情况的处置方式完全不同。
+    """
     url = f"{RELEASE_BASE.format(version=version)}/checksums.txt"
     try:
         text = _http_get(url).decode("utf-8", errors="replace")
     except Exception as e:  # noqa: BLE001
-        _log(f"警告：无法获取 checksums.txt（{e}），将跳过校验")
-        return {}
+        raise RuntimeError(
+            f"获取 checksums.txt 失败（{type(e).__name__}: {e}）。"
+            "常见原因：CI 未传 GITHUB_TOKEN 被限流，或本机无法直连 GitHub。"
+        ) from e
     out = {}
     for line in text.splitlines():
         parts = line.split()
         if len(parts) >= 2 and len(parts[0]) == 64:
             out[parts[-1].lstrip("*")] = parts[0].lower()
+    if not out:
+        raise RuntimeError("checksums.txt 解析结果为空，文件格式可能已变更。")
     _log(f"checksums.txt 解析到 {len(out)} 条")
     return out
 
