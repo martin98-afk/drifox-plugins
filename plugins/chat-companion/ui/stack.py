@@ -150,12 +150,15 @@ class SessionBubble(QFrame):
         for glyph, name, callback in (
             ("reply", "快捷追问", lambda: stack.select_card(key)),
             ("stop", "停止回复", lambda: stack.stop_session(key)),
+            ("close", "关闭通知", lambda: stack.dismiss_session(key)),
         ):
             button = IconButton(glyph, name, callback)
             self.actions.append(button)
             line.addWidget(button)
             if glyph == "stop":
                 self.stop = button
+            elif glyph == "close":
+                self.close_button = button
         self.texts = ("", "")
         self.body.setFocusPolicy(Qt.StrongFocus)
         self.body.installEventFilter(self)
@@ -170,7 +173,12 @@ class SessionBubble(QFrame):
         focused = QApplication.focusWidget()
         visible = self.hovered or bool(focused and self.isAncestorOf(focused))
         for button in self.actions:
-            button.setVisible(visible and (button is not self.stop or self.can_stop))
+            if button is self.stop:
+                button.setVisible(visible and self.can_stop)
+            elif button is self.close_button:
+                button.setVisible(visible and not self.can_stop)
+            else:
+                button.setVisible(visible)
 
     def enterEvent(self, event):
         super().enterEvent(event)
@@ -180,7 +188,7 @@ class SessionBubble(QFrame):
 
     def leaveEvent(self, event):
         super().leaveEvent(event)
-        # 关闭按钮在卡片右边缘外，鼠标穿过间隙时先离开卡片；留 140ms 让它能点中。
+        # 按钮行贴卡片内缘，鼠标移出时留 140ms 再收，避免掠过边缘反复闪。
         self.leave_timer.start()
 
     def check_hover(self):
@@ -451,6 +459,9 @@ class NotificationStack(QFrame):
         stop = capability("session.interrupt")
         if not stop or not stop(window_id=key[0], expected_session_id=key[1]):
             self.action_feedback("该会话已结束或已切换")
+
+    def dismiss_session(self, key):
+        self.pet.activity.dismiss(key)
 
     def select_card(self, key):
         self.selected = key if self.selected != key else None

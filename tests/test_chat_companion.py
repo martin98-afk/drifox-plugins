@@ -213,6 +213,25 @@ def test_clicks_focus_main_restore_and_stop_only_the_clicked_bubble(pet, monkeyp
     assert b not in pet.activity.cards and b not in bubble.widgets
 
 
+def test_inactive_bubble_swaps_stop_for_close(pet):
+    from PyQt5.QtCore import QEvent
+
+    app = QApplication.instance()
+    key, other = ("w1", "s1"), ("w2", "s2")
+    deliver(pet, "started", key=key)
+    deliver(pet, "finished", key=other)
+    row = pet.bubble.widgets[key]
+    app.sendEvent(row, QEvent(QEvent.Enter))
+    app.processEvents()
+    assert row.stop.isVisible() and row.close_button.isHidden()
+    deliver(pet, "finished", key=key)
+    app.sendEvent(row, QEvent(QEvent.Enter))
+    app.processEvents()
+    assert row.stop.isHidden() and row.close_button.isVisible()
+    row.close_button.click()
+    app.processEvents()
+    assert key not in pet.activity.cards and key not in pet.bubble.widgets
+
 def test_character_gallery_saves_through_schema_and_imports_manifest(pet, tmp_path, monkeypatch):
     import json
 
@@ -408,7 +427,7 @@ def test_compact_bubble_uses_text_width_until_hover_or_keyboard_focus(pet):
     compact_text = row.detail.text()
     app.sendEvent(row, QEvent(QEvent.Enter))
     app.processEvents()
-    assert all(button.isVisible() for button in row.actions)
+    assert row.stop.isVisible() and row.close_button.isHidden()
     assert stack.width() == width and row.body.width() < text_width
     assert len(row.detail.text()) < len(compact_text)
     app.sendEvent(row, QEvent(QEvent.Leave))
