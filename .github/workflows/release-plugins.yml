@@ -134,6 +134,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python tools/prepare_deps.py --plugins "${{ needs.detect.outputs.list }}" --platform ${{ matrix.deps_platform }}
 
+      - name: 准备失败时导出诊断
+        if: failure()
+        shell: bash
+        run: |
+          echo "=== python / platform ==="
+          python -c "import sys,platform; print(sys.version); print(platform.machine()); print(sys.platform)"
+          echo "=== deps tree ==="
+          find plugins -path '*/deps/*' -maxdepth 4 2>/dev/null | head -50 || true
+          echo "=== direct fetch attempt ==="
+          python plugins/desktop-automation/opsprep/fetch_cua.py --platform ${{ matrix.deps_platform }} --dest /tmp/cua_probe 2>&1 | tail -40 || true
+
       - name: 构建本平台 tarball
         id: build
         # 不用 continue-on-error：之前开着它，构建失败被标成绿色，只剩最后
