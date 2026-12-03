@@ -207,7 +207,7 @@
 |---|---|---|
 | [biaoqingbao](biaoqingbao/) | 养成系表情包插件 — 助手按自己的情绪挑图发表情，带频率门控、偏好学习与图库养成。移植自 DSH 社区插件（MIT）。 | tools |
 | [codegraph-tools](codegraph-tools/) | CodeGraph 语义级代码智能工具（codegraph_explore）：搜索/调用链/影响分析/索引管理，依赖 codegraph-py 库 | tools |
-| [desktop-automation](desktop-automation/) | 桌面自动化工具（ui_tree / mouse / keyboard / screenshot）—— 无障碍元素树定位 + pynput/mss 坐标控制，从 DriFox 主程序迁出（工具插件化） | tools |
+| [desktop-automation](desktop-automation/) | 电脑控制：单一 `computer` 工具（读界面元素、点击输入、启停应用、状态校验），内核为 Cua Driver，支持 Windows/macOS/Linux（Linux 需 X11） | tools, mcp |
 | [dsh-super-injector](dsh-super-injector/) | 会话审计与插件状态管理（源自 dsh-super-injector 的 DriFox 重写版）— SessionStart/PostToolUse/PostAssistantMessage/Stop 审计落盘 memory/ + 插件状态查询/自检工具。 | hooks, tools |
 | [git-runtime](git-runtime/) | 为没有安装 Git 的机器提供随包的 Git 运行时。插件加载时把自带 git 注入进程 PATH，工作树管理、回合改动、项目自动初始化等依赖 git 的功能立即可用，无需重启宿主。系统已有 git 时不覆盖。 | tools |
 | [gongwen](gongwen/) | 中文公文全流程处理 — 按 GB/T 9704 国家标准做格式检查与自动修复、Word 原生修订式内容优化、模板生成与样式学习、Markdown 转公文，覆盖 25 类公文。 | skills, tools |

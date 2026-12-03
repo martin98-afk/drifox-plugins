@@ -7,38 +7,45 @@
     "display_name": {
         "zh": "桌面自动化"
     },
-    "description": "桌面自动化工具（ui_tree / mouse / keyboard / screenshot）—— 无障碍元素树定位 + pynput/mss 坐标控制，从 DriFox 主程序迁出（工具插件化）",
-    "version": "1.1.0",
+    "description": "电脑控制：单一 computer 工具操作任意桌面应用（读界面元素、点击、输入、按键滚动、启停应用、状态校验），内核为 Cua Driver，Windows/macOS/Linux 同一套语义。Linux 需 X11 会话，Wayland 下驱动不可用。",
+    "version": "2.0.0",
     "author": {
         "name": "DriFox Contributors"
     },
     "homepage": "https://github.com/martin98-afk/DriFox",
     "license": "MIT",
     "type": "user",
+    "platforms": [
+        "windows",
+        "linux",
+        "darwin"
+    ],
     "keywords": [
         "desktop",
         "automation",
+        "computer-use",
         "screenshot",
         "mouse",
         "keyboard",
         "ui-automation",
         "accessibility"
     ],
+    "min_host_version": "0.7.8",
     "components": {
-        "tools": true
+        "tools": true,
+        "mcp": true
     },
-    "dependencies": {
-        "pip": {
-            "default": [
-                "mss==10.2.0",
-                "pynput==1.8.2",
-                "six==1.17.0"
-            ],
-            "darwin": [
-                "pyobjc-core==11.1",
-                "pyobjc-framework-Quartz==11.1",
-                "pyobjc-framework-ApplicationServices==11.1"
-            ]
+    "deps": {
+        "prepare": {
+            "win32": {
+                "script": "opsprep/fetch_cua.py"
+            },
+            "linux": {
+                "script": "opsprep/fetch_cua.py"
+            },
+            "darwin": {
+                "script": "opsprep/fetch_cua.py"
+            }
         }
     }
 }
