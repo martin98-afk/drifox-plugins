@@ -76,9 +76,32 @@ REQUIRED_BIN = {
 
 USER_AGENT = "drifox-desktop-automation-opsprep/1.0"
 
+#: 先把 stdout 切到 UTF-8：Windows runner（cp1252 / gbk）与重定向管道下
+#: 都可能不是 UTF-8，日志里的中文会直接崩。reconfigure 在 3.7+ 可用；
+#: 失败不致命，_log 里还有逐条兼容。
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
+except Exception:  # noqa: BLE001
+    pass
+
 
 def _log(msg: str) -> None:
-    print(f"[fetch_cua] {msg}", flush=True)
+    """输出日志。CI 的 Windows runner 默认 stdout 编码是 cp1252，直接 print
+    中文会抛 UnicodeEncodeError——而它恰好发生在异常处理里，会把真实错误
+    掩盖成「退出码 1」。这里先尝试把当前流切到 UTF-8，切不动就转义输出，
+    保证日志永远写得出去。"""
+    text = f"[fetch_cua] {msg}"
+    try:
+        print(text, flush=True)
+    except UnicodeEncodeError:
+        enc = (getattr(sys.stdout, "encoding", None) or "ascii")
+        try:
+            print(text.encode(enc, "backslashreplace").decode(enc, "replace"), flush=True)
+        except Exception:  # noqa: BLE001
+            pass
+    except Exception:  # noqa: BLE001 - 日志永远不能阻断主流程
+        pass
 
 
 def _headers() -> dict:

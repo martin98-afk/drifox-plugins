@@ -129,9 +129,14 @@ jobs:
         #
         # GITHUB_TOKEN：准备脚本要调 GitHub Releases API 查资产列表。runner
         # 出口 IP 共享，未认证限流 60 次/小时，带上 token 走 5000 次/小时。
+        #
+        # PYTHONIOENCODING：windows-latest runner 的 Python 默认 stdout 是
+        # cp1252，脚本里任何中文日志都会 UnicodeEncodeError（实测 win32 构建
+        # 因此失败，且异常发生在错误处理分支里，把真实原因盖成「退出码 1」）。
         if: needs.detect.outputs.list != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PYTHONIOENCODING: utf-8
         run: python tools/prepare_deps.py --plugins "${{ needs.detect.outputs.list }}" --platform ${{ matrix.deps_platform }}
 
       - name: 准备失败时导出诊断
