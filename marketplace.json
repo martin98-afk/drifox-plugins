@@ -1942,6 +1942,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.0/codex-acp-0.2.0-linux.tar.gz",
+                    "sha256": "6775fdc906b00d015b892988816aac5f9132cce68e6583a1dd255c8f2e6dab3d",
+                    "size": 219152462
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.0/codex-acp-0.2.0-win32.tar.gz",
+                    "sha256": "5c62ad46df2ee0cdba2df5322b277acb534480d3239242171dc42d91861c174e",
+                    "size": 236836480
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.0/codex-acp-0.2.0-darwin.tar.gz",
+                    "sha256": "918356093e7972c233486b0af66e2ae8c464149675de4b0cfcba3c2b45be55cf",
+                    "size": 197194748
+                }
             }
         },
         {
