@@ -8,7 +8,7 @@
         "zh": "桌面自动化"
     },
     "description": "电脑控制：单一 computer 工具操作任意桌面应用（读界面元素、点击、输入、按键滚动、启停应用、状态校验），内核为 Cua Driver，Windows/macOS/Linux 同一套语义。Linux 需 X11 会话，Wayland 下驱动不可用。",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "author": {
         "name": "DriFox Contributors"
     },

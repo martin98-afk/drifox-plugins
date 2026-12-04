@@ -247,6 +247,7 @@ def _impl(tool_ctx, **kwargs):
             target = str(kwargs.get("app") or "").strip()
             if not target:
                 return ToolResult(False, error="launch_app 需要 app（应用路径或名称）")
+            before = cu.window_keys()
             ok, text, _ = cu.split(cu.call("launch_app", {"path": target}, timeout=180))
             if ok:
                 # 启动返回里带 pid，按 pid 绑定最可靠：新窗口标题往往与可执行名无关
@@ -259,7 +260,7 @@ def _impl(tool_ctx, **kwargs):
                     cu.bind(pid_new, wid_new, target)
                     text = f"{text}\n目标窗口：pid {pid_new}" + (f", window_id {wid_new}" if wid_new else "")
                 else:
-                    bound_ok, bound_msg = cu.select_window("")
+                    bound_ok, bound_msg = cu.select_window("", exclude=before)
                     text = f"{text}\n{bound_msg}" if bound_ok else text
             return ToolResult(ok, content=text, error=None if ok else text)
 

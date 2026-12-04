@@ -142,7 +142,34 @@ class ComputerUse:
 
     def call(self, tool: str, args: Optional[dict] = None, timeout: float = 120.0):
         mgr = self._manager()
-        return mgr.call_tool_sync(f"mcp__{self.SERVER}__{tool}", args or {}, timeout=timeout)
+        name = f"mcp__{self.SERVER}__{tool}"
+        res = mgr.call_tool_sync(name, args or {}, timeout=timeout)
+        err = str(getattr(res, "error", "") or "")
+        if not getattr(res, "success", False) and "未连接" in err:
+            # 插件 .mcp.json 默认关闭后端：首次调用自动临时开启，
+            # 省掉手动 mcp_manage enable 这一步。
+            if self._auto_enable():
+                res = mgr.call_tool_sync(name, args or {}, timeout=timeout)
+        return res
+
+    def _auto_enable(self) -> bool:
+        """临时开启后端 MCP。enable_ephemeral 只建连接并登记 _ephemeral，
+        cua 的全部工具不进常驻工具列表，token 成本不增。"""
+        mgr = self._manager()
+        fn = getattr(mgr, "enable_ephemeral", None)
+        if not callable(fn):
+            return False
+        try:
+            ok, payload = fn(self.SERVER)
+        except Exception as e:  # noqa: BLE001
+            logger.debug(f"[desktop-automation] 自动开启 {self.SERVER} 失败: {e}")
+            return False
+        if ok:
+            logger.info(f"[desktop-automation] 已自动临时开启 {self.SERVER}")
+            return True
+        msg = str(payload or "")
+        # 已是常驻开启 / 正在连接：都按可用处理，真实结果交给重试暴露
+        return "已是常驻开启" in msg or "正在连接" in msg
 
     @staticmethod
     def split(res) -> Tuple[bool, str, list]:
@@ -183,8 +210,8 @@ class ComputerUse:
         """显式绑定目标窗口（供 launch_app 等已知 pid 的场景）。"""
         self._bind(pid, window_id, label)
 
-    def select_window(self, needle: str = "") -> Tuple[bool, str]:
-        """按名字挑目标窗口；needle 为空时取列表第一个。
+    def _list_rows(self) -> Tuple[bool, List[Tuple[int, int, str, str]], str]:
+        """读窗口列表，返回 (ok, rows, raw_text)。
 
         驱动的 list_windows 行格式：
             - notepad.exe (pid 13528) "无标题 - 记事本" [window_id: 2951560]
@@ -194,8 +221,7 @@ class ComputerUse:
         """
         ok, text, _ = self.split(self.call("list_windows", {}))
         if not ok:
-            return False, text
-
+            return False, [], text
         rows: List[Tuple[int, int, str, str]] = []
         for line in text.splitlines():
             m = re.search(r"(\S+?)\s+\(pid (\d+)\).*?\[window_id: (\d+)\]", line)
@@ -207,7 +233,43 @@ class ComputerUse:
             if tm:
                 title = tm.group(1)
             rows.append((int(m.group(2)), int(m.group(3)), title, proc))
+        return True, rows, text
 
+    def window_keys(self) -> set:
+        """当前窗口 (pid, window_id) 集合，供 launch_app 判断新增窗口。"""
+        ok, rows, _ = self._list_rows()
+        return {(r[0], r[1]) for r in rows} if ok else set()
+
+    def _resolve_pair(
+        self, pid: Optional[int], window_id: Optional[int]
+    ) -> Tuple[Optional[int], Optional[int], str]:
+        """补齐 pid / window_id：驱动要求二者成对，缺一个就按另一个反查。"""
+        if pid is not None and window_id is not None:
+            return pid, window_id, ""
+        if pid is None and window_id is None:
+            return pid, window_id, ""
+        ok, rows, _ = self._list_rows()
+        if not ok:
+            return pid, window_id, ""
+        for r_pid, r_wid, _title, _proc in rows:
+            if pid is not None and r_pid == pid:
+                return r_pid, r_wid, ""
+            if window_id is not None and r_wid == window_id:
+                return r_pid, r_wid, ""
+        if pid is not None:
+            return None, None, f"没找到 pid {pid} 的窗口（可能已关闭）。先 action=list_windows 确认目标。"
+        return None, None, f"没找到 window_id {window_id} 的窗口（可能已关闭）。先 action=list_windows 确认目标。"
+
+    def select_window(self, needle: str = "", exclude=None) -> Tuple[bool, str]:
+        """按名字挑目标窗口。
+
+        needle 为空时只在唯一候选上自动绑定（exclude 里的视为旧窗口，如
+        launch_app 之前的列表）；有多个候选就只列窗口、不绑定，避免静默选中
+        错误目标。
+        """
+        ok, rows, text = self._list_rows()
+        if not ok:
+            return False, text
         if not rows:
             return False, f"当前没有可操作窗口：\n{text[:800]}"
 
@@ -229,7 +291,17 @@ class ComputerUse:
             if key:
                 names = "\n".join(f"- {p or '?'} | {t} (pid {i})" for i, _, t, p in rows[:15])
                 return False, f"没找到匹配 “{needle}” 的窗口。当前窗口：\n{names}"
-            chosen = rows[0]
+            old = set(exclude or ())
+            fresh = [r for r in rows if (r[0], r[1]) not in old]
+            if len(fresh) == 1:
+                chosen = fresh[0]
+            elif len(rows) == 1:
+                chosen = rows[0]
+            else:
+                return True, (
+                    f"共 {len(rows)} 个窗口，未绑定目标。"
+                    '用 app="标题或进程名" 指定，或直接传 pid + window_id。'
+                )
 
         pid, wid, title, proc = chosen
         label = f"{title} ({proc})" if proc and proc.lower() not in title.lower() else (title or proc)
@@ -251,8 +323,12 @@ class ComputerUse:
         tgt = self.target
         pid = pid if pid is not None else tgt["pid"]
         window_id = window_id if window_id is not None else tgt["window_id"]
+        pid, window_id, lookup_err = self._resolve_pair(pid, window_id)
         if pid is None:
-            return False, "尚未选定窗口。先执行 action=list_windows 选一个，或 launch_app 打开应用。", []
+            return False, lookup_err or (
+                '尚未选定窗口。传 app="标题或进程名" 走 list_windows 绑定，'
+                "或直接给 pid + window_id。"
+            ), []
 
         args: Dict[str, Any] = {"pid": int(pid)}
         if window_id:
@@ -265,8 +341,7 @@ class ComputerUse:
             args["max_elements"] = int(max_elements)
         if max_depth:
             args["max_depth"] = int(max_depth)
-        if include_screenshot:
-            args["include_screenshot"] = True
+        args["include_screenshot"] = bool(include_screenshot)
 
         ok, text, imgs = self.split(self.call("get_window_state", args, timeout=180))
         if ok:

@@ -90,6 +90,10 @@ macOS 用 universal 包（一份覆盖 Intel 与 Apple Silicon）。
 
 首次连接时宿主会要求确认一次（非内置源），确认后绑定 command+args 指纹。
 
+驱动默认不随宿主启动：`.mcp.json` 里 `enabled` 为 false，避免 cua 的全部工具
+常驻占用上下文。`computer` 首次调用会自动临时开启后端（不写配置、不进常驻工具
+列表）并重试一次，无需手动执行 `mcp_manage`。
+
 ## 权限
 
 `computer` 标记为 `dangerous`，默认需要用户在权限卡片里显式开启。它读到的内容是整屏界面，
