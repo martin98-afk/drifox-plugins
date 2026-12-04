@@ -135,7 +135,6 @@ if __name__ == "__main__":
     if args.platform != sys.platform:
         parser.error("请在目标平台运行")
     node = args.dest / ("node.exe" if args.platform == "win32" else "node")
-    if args.check:
-        check(args.dest, node)
-    else:
+    if not args.check:
         prepare(args.dest, args.platform, node)
+    check(args.dest, node)
