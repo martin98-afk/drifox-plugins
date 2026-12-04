@@ -1269,7 +1269,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 20,
+            "downloads": 22,
             "keywords": [
                 "companion",
                 "mascot",
@@ -2610,7 +2610,7 @@
             "display_name": {
                 "zh": "桌面自动化"
             },
-            "downloads": 35,
+            "downloads": 38,
             "keywords": [
                 "desktop",
                 "automation",
@@ -5057,7 +5057,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 147,
+            "downloads": 148,
             "keywords": [
                 "git",
                 "source-control",
@@ -7275,7 +7275,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 19,
+            "downloads": 20,
             "keywords": [
                 "meeting",
                 "transcript",
