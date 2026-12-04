@@ -1,10 +1,10 @@
 {
-  "name": "acp-stdio",
+  "name": "codex-acp",
   "display_name": {
-    "zh": "ACP 外部子代理"
+    "zh": "Codex ACP 外部子代理"
   },
-  "version": "0.1.1",
-  "description": "通过 ACP v1 标准输入输出派发文本任务，附离线自检预设",
+  "version": "0.2.0",
+  "description": "通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设",
   "api_version": 2,
   "components": {
     "ui": true,
@@ -14,14 +14,14 @@
     "plugin.config.read"
   ],
   "config_schema": {
-    "title": "ACP 外部子代理",
+    "title": "Codex ACP 外部子代理",
     "fields": [
       {
         "key": "command",
         "type": "text",
-        "label": "ACP 程序路径",
+        "label": "Codex ACP 程序路径",
         "default": "",
-        "description": "留空使用随包的 Codex ACP。连接其他 ACP v1 stdio 服务时填写其可执行文件路径。"
+        "description": "留空使用随包的 Codex ACP。需要替换 Codex ACP 适配器时填写其可执行文件路径。普通 codex 命令不是 ACP 服务。"
       },
       {
         "key": "args",
@@ -45,8 +45,8 @@
   ],
   "keywords": [
     "acp",
-    "subagent",
-    "codex"
+    "codex",
+    "subagent"
   ],
   "deps": {
     "prepare": {
@@ -60,5 +60,9 @@
         "script": "opsprep/prepare.py"
       }
     }
+  },
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
   }
 }

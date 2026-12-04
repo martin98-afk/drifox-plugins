@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### ✨ codex-acp 0.2.0：独立 Codex ACP 子代理插件与主题图标
+- 插件标识从 acp-stdio 更名为 codex-acp，后续 Claude、DSH 等外部代理分别使用独立插件和独立配置。
+- 新增浅色与深色主题图标，两个预设改为 codex-check 与 codex-external。
+- 市场构建继续由三平台 CI 准备 Node.js、Codex ACP 和对应平台依赖，安装包不把第三方运行依赖提交到源码仓库。
+
+
 ### 🔧 git-panel 2.9.3：字体跟随宿主设置，推送/拉取提示不再压低消息卡片
 - **症状一（字体）**：侧栏文字明显不是系统界面字体，且部分控件字号偏大
 - **根因一**：`_cached_ff` 取 `QFontDatabase.systemFont(GeneralFont)`，中文 Windows 返回宋体（SimSun），而宿主界面走 `QApplication.font("QMenu")`（Microsoft YaHei UI）；另 `QFont(ff, fs)` 的第二参是磅值，`ctx.font_size` 是像素值，14pt≈18.7px 使 FuentLabel 等无 QSS 字号约束的控件放大约 33%

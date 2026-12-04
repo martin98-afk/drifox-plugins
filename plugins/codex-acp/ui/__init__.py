@@ -93,11 +93,11 @@ def launch_args(demo, config):
     if command:
         executable = shutil.which(os.path.expanduser(command))
         if not executable:
-            raise ValueError(f"找不到 ACP 程序 {command}")
+            raise ValueError(f"找不到 Codex ACP 程序 {command}")
         return [executable, *args]
     entry = runtime / "node_modules/@agentclientprotocol/codex-acp/dist/index.js"
     if not node.is_file() or not entry.is_file():
-        raise ValueError("插件缺少当前平台的运行依赖，请从插件市场重新安装 ACP 外部子代理")
+        raise ValueError("插件缺少当前平台的运行依赖，请从插件市场重新安装 Codex ACP 外部子代理")
     return [str(node), str(entry), *args]
 
 
@@ -109,7 +109,7 @@ class StdioExecutor(ExternalSubAgentExecutor):
         read = (
             None
             if demo
-            else caps_for("plugin.config.read", plugin="acp-stdio", surface="ui")
+            else caps_for("plugin.config.read", plugin="codex-acp", surface="ui")
         )
         self.argv = launch_args(demo, (read() or {}) if read else {})
 
@@ -133,7 +133,7 @@ class StdioExecutor(ExternalSubAgentExecutor):
                     "initialize",
                     protocolVersion=1,
                     clientCapabilities={},
-                    clientInfo={"name": "drifox-acp-stdio", "version": "0.1.1"},
+                    clientInfo={"name": "drifox-codex-acp", "version": "0.2.0"},
                 )
                 if hello.get("protocolVersion") != 1:
                     raise ValueError("外部程序不支持 ACP v1")
@@ -199,4 +199,4 @@ class StdioExecutor(ExternalSubAgentExecutor):
 
 
 def register_ui(registry):
-    registry.register_subagent_executor("acp-stdio", "acp-stdio", StdioExecutor)
+    registry.register_subagent_executor("codex-acp", "codex-acp", StdioExecutor)
