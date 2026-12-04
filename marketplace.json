@@ -1054,7 +1054,7 @@
             "display_name": {
                 "zh": "内置浏览器"
             },
-            "downloads": 107,
+            "downloads": 108,
             "keywords": [
                 "browser",
                 "web",
@@ -1305,7 +1305,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 18,
+            "downloads": 20,
             "keywords": [
                 "companion",
                 "mascot",
@@ -2589,7 +2589,7 @@
             "display_name": {
                 "zh": "桌面自动化"
             },
-            "downloads": 32,
+            "downloads": 35,
             "keywords": [
                 "desktop",
                 "automation",
@@ -5036,7 +5036,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 146,
+            "downloads": 147,
             "keywords": [
                 "git",
                 "source-control",
@@ -9004,7 +9004,7 @@
             "display_name": {
                 "zh": "提示词增强"
             },
-            "downloads": 87,
+            "downloads": 88,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -9334,7 +9334,7 @@
             "display_name": {
                 "zh": "软件服务AI 中转站"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "rjfw",
                 "软件服务AI",
