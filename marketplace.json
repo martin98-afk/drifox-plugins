@@ -2590,7 +2590,7 @@
         {
             "name": "desktop-automation",
             "description": "电脑控制：单一 computer 工具操作任意桌面应用（读界面元素、点击、输入、按键滚动、启停应用、状态校验），内核为 Cua Driver，Windows/macOS/Linux 同一套语义。Linux 需 X11 会话，Wayland 下驱动不可用。",
-            "version": "2.0.0",
+            "version": "2.0.1",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2634,19 +2634,19 @@
             },
             "tarball": {
                 "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.0/desktop-automation-2.0.0-linux.tar.gz",
-                    "sha256": "a715d475c56d59dac71d12cfc3be9517cab219eb340d7562f1a5da76814a62d2",
-                    "size": 30929875
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.1/desktop-automation-2.0.1-linux.tar.gz",
+                    "sha256": "033f9eab26c714742cefc53a6ea1fb08c75514c45f0b00914c5e5813333f5951",
+                    "size": 30932039
                 },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.0/desktop-automation-2.0.0-win32.tar.gz",
-                    "sha256": "0a1bf9f1ce97f5061cb18493f00e456640e3219d68d7b0940ba1abb16efbd66b",
-                    "size": 33120405
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.1/desktop-automation-2.0.1-win32.tar.gz",
+                    "sha256": "c3fcb5bd50ebbb99c762f150061f616e84347c2f6c9e1ee4d1606169f60cde0f",
+                    "size": 33122337
                 },
                 "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.0/desktop-automation-2.0.0-darwin.tar.gz",
-                    "sha256": "8d5a219bbdc1b39e1b77eee10a233dd22aee6a61e3a6347db55cef5c95546732",
-                    "size": 45696352
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-desktop-automation-v2.0.1/desktop-automation-2.0.1-darwin.tar.gz",
+                    "sha256": "62e03e1d37242152334030c66bb19bdf7d87e1f7a803c9870a9b58d1d791fe43",
+                    "size": 45697087
                 }
             }
         },
