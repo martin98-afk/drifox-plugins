@@ -37,7 +37,24 @@
                 "darwin"
             ],
             "min_host_version": "0.7.8",
-            "api_version": 2
+            "api_version": 2,
+            "tarball": {
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-acp-stdio-v0.1.1/acp-stdio-0.1.1-linux.tar.gz",
+                    "sha256": "61ccc870afbdb7ad84c92f147d9b3c42237d9615daa00fa3d0c055b5a0746d45",
+                    "size": 219152259
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-acp-stdio-v0.1.1/acp-stdio-0.1.1-win32.tar.gz",
+                    "sha256": "3fa35b7c1ca0c76e04147d2c938f7a21f314452c874a1e5ef5f1e9024c635302",
+                    "size": 236838763
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-acp-stdio-v0.1.1/acp-stdio-0.1.1-darwin.tar.gz",
+                    "sha256": "cda0eb27ad624a1ebc3f497aea7a3ebd86c30720f0ac2bf19cd64b1466dea0e2",
+                    "size": 197195129
+                }
+            }
         },
         {
             "name": "ai-image-gen",
