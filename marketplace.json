@@ -5546,6 +5546,42 @@
             }
         },
         {
+            "name": "group-channel",
+            "description": "多智能体群聊频道：新建频道、拉入现有智能体，像群聊一样与多个 Agent 讨论；消息本地持久化。",
+            "version": "0.1.0",
+            "author": "black",
+            "license": "MIT",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/group-channel",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "群聊频道",
+                "en": "Group Channels"
+            },
+            "keywords": [
+                "channel",
+                "group",
+                "chat",
+                "multi-agent",
+                "频道",
+                "群聊"
+            ],
+            "api_version": 2,
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            }
+        },
+        {
             "name": "guizang-ppt-skill",
             "description": "生成横向翻页网页 PPT（单 HTML 文件），含 WebGL 背景、章节幕封、数据大字报、图片网格等模板 + MiniMax TTS 逐页语音配音。两种风格可选：① 电子杂志 × 电子墨水 ② 瑞士国际主义。当用户需要制作分享/演讲/发布会风格的网页 PPT 时使用。",
             "version": "2.0.0",
