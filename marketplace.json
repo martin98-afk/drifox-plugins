@@ -11327,8 +11327,8 @@
         },
         {
             "name": "twin-chat",
-            "description": "并发对话 — 浮动卡片内嵌第二对话窗口实例（复制当前项目/模型配置、独立会话），与主对话并行生成互不阻塞",
-            "version": "0.1.0",
+            "description": "侧边聊天 — 右侧工作台常驻页内嵌第二对话窗口实例（复制当前项目/模型配置、独立会话），与主对话并行生成互不阻塞",
+            "version": "0.2.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11344,7 +11344,7 @@
                 "ui": true
             },
             "display_name": {
-                "zh": "并发对话"
+                "zh": "侧边聊天"
             },
             "downloads": 10,
             "keywords": [
@@ -11365,9 +11365,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-twin-chat-v0.1.0/twin-chat-0.1.0-all.tar.gz",
-                    "sha256": "898aa0fb9dc34294258238c7c5c7aa57bae73c06b007de6a333716038f2d5cb8",
-                    "size": 4171
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-twin-chat-v0.2.0/twin-chat-0.2.0-all.tar.gz",
+                    "sha256": "c9fb466af3d730be975b0370eb22b6fe04e81d99ac18b5e5a420483439b2e59d",
+                    "size": 5795
                 }
             }
         },
