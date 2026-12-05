@@ -7241,7 +7241,7 @@
         {
             "name": "meeting-notes",
             "description": "语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown",
-            "version": "0.2.1",
+            "version": "0.4.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7291,7 +7291,7 @@
                 "darwin",
                 "linux"
             ],
-            "min_host_version": "0.6.10",
+            "min_host_version": "0.7.9",
             "api_version": 2,
             "icon": {
                 "light": "icon.svg",
@@ -7299,9 +7299,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.2.1/meeting-notes-0.2.1-all.tar.gz",
-                    "sha256": "3d7d71591121cca8f585d53cbb06711aa61217181d31ca208ce7bc47f5652998",
-                    "size": 160841
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.4.0/meeting-notes-0.4.0-all.tar.gz",
+                    "sha256": "f6a38fbadff6117b39db6b62ed2c1cdca7ca8d74c0dea727e6984dd2a49d0a4e",
+                    "size": 164941
                 }
             }
         },
