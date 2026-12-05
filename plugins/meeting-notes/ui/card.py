@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from loguru import logger
-from PyQt5.QtCore import QEvent, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QEvent, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -31,6 +31,7 @@ from PyQt5.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QStackedWidget,
     QTextBrowser,
     QVBoxLayout,
@@ -100,6 +101,7 @@ class MeetingNotesCard(QWidget):
         # 会议状态
         self._meeting: Optional[Meeting] = None
         self._items: Dict[str, MeetingListItem] = {}
+        self._list_compact = False
 
         # 录音状态
         self._recorder = None
@@ -164,7 +166,44 @@ class MeetingNotesCard(QWidget):
     def show_card(self) -> None:
         self.apply_theme()
         self._reload_list()
+        if self._items and (self._meeting is None or self._meeting.id not in self._items):
+            self._on_item_clicked(next(iter(self._items)))
         self.setVisible(True)
+
+    def place_list(self, slot: Optional[QWidget], compact: bool = False) -> None:
+        """把同一份导航放进宿主插槽；离开时还原命令入口的双栏布局。"""
+        panel = self._side_panel
+        parent = slot if slot is not None else self._panel
+        moved = panel.parentWidget() is not parent
+        if moved:
+            if slot is None:
+                self._panel.layout().insertWidget(0, panel)
+                panel.setFixedWidth(284)
+            else:
+                slot.layout().addWidget(panel)
+                panel.setMinimumWidth(0)
+                panel.setMaximumWidth(16777215)
+            panel.show()
+        if moved or compact != self._list_compact:
+            self._list_compact = compact
+            self._new_btn.setVisible(not compact)
+            self._compact_new_btn.setVisible(compact)
+            self._new_btn.setAccessibleName("新建会议")
+            for widget in (self._search, self._import_btn):
+                widget.setVisible(not compact)
+            self._list_empty.setVisible(not compact and not self._items)
+            if compact:
+                # 46px 窄条：只放 40px 方块，滚动条一并关掉（否则会挤掉方块）
+                panel.layout().setContentsMargins(3, 6, 3, 6)
+                self._list_lay.setContentsMargins(0, 0, 0, 0)
+                self._list_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            else:
+                panel.layout().setContentsMargins(8, 8, 8, 8)
+                self._list_lay.setContentsMargins(0, 0, 4, 0)
+                self._list_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            for item in self._items.values():
+                item.set_compact(compact)
+            self._on_search("" if compact else self._search.text())
 
     def apply_theme(self) -> None:
         self._theme = Theme(self._ctx())
@@ -187,17 +226,11 @@ class MeetingNotesCard(QWidget):
         )
 
         self._title_edit.apply_theme(t)
-        self._side_title.setStyleSheet(
-            f"background: transparent; {t.font(3, 700)} {t.fg(t.text_primary)}"
-        )
         self._meta_lbl.setStyleSheet(
             f"background: transparent; {t.font(-2)} {t.fg(t.text_muted)}"
         )
         self._list_empty.setStyleSheet(
             f"background: transparent; {t.font(-1)} {t.fg(t.text_muted)}"
-        )
-        self._side_count.setStyleSheet(
-            f"background: transparent; {t.font(-3)} {t.fg(t.text_muted)}"
         )
         self._ctrl_card.setStyleSheet(
             "QFrame#ctrlCard {"
@@ -249,6 +282,19 @@ class MeetingNotesCard(QWidget):
             item.apply_theme(t)
         for row in self._find_rows():
             row.apply_theme(t)
+
+        # 收起态「+」：与会议方块同款圆角，虚线表示「空位」
+        self._compact_new_btn.setStyleSheet(
+            "QPushButton {"
+            f"background: {t.with_alpha(t.text_primary, 0.06)};"
+            f"border: 1px dashed {t.with_alpha(t.text_primary, 0.26)};"
+            "border-radius: 12px;"
+            "}"
+            "QPushButton:hover {"
+            f"background: {t.with_alpha(t.accent, 0.16)};"
+            f"border: 1px solid {t.with_alpha(t.accent, 0.5)};"
+            "}"
+        )
 
         self._render_meta()
 
@@ -312,15 +358,6 @@ class MeetingNotesCard(QWidget):
         lay.setContentsMargins(16, 14, 12, 12)
         lay.setSpacing(10)
 
-        head = QHBoxLayout()
-        head.setSpacing(6)
-        self._side_title = QLabel("会议", panel)
-        head.addWidget(self._side_title)
-        head.addStretch(1)
-        self._side_count = QLabel("", panel)
-        head.addWidget(self._side_count)
-        lay.addLayout(head)
-
         self._search = SearchLineEdit(panel)
         self._search.setPlaceholderText("搜索会议")
         self._search.setClearButtonEnabled(True)
@@ -342,8 +379,21 @@ class MeetingNotesCard(QWidget):
         btn_row.addWidget(self._import_btn, 1)
         lay.addLayout(btn_row)
 
+        # 收起态（46px 窄条）用：与会议方块同尺寸的「+」，只留图标
+        self._compact_new_btn = QPushButton(panel)
+        self._compact_new_btn.setFixedSize(40, 40)
+        self._compact_new_btn.setCursor(Qt.PointingHandCursor)
+        self._compact_new_btn.setToolTip("新建会议")
+        self._compact_new_btn.setAccessibleName("新建会议")
+        self._compact_new_btn.setIcon(FluentIcon.ADD.icon())
+        self._compact_new_btn.setIconSize(QSize(16, 16))
+        self._compact_new_btn.clicked.connect(self._on_new_meeting)
+        self._compact_new_btn.setVisible(False)
+        lay.addWidget(self._compact_new_btn, 0, Qt.AlignHCenter)
+
         self._list_scroll = SmoothScrollArea(panel)
         self._list_scroll.setWidgetResizable(True)
+        self._list_scroll.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
         self._list_scroll.setFrameShape(QFrame.NoFrame)
         self._list_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._list_scroll.enableTransparentBackground()
@@ -532,11 +582,12 @@ class MeetingNotesCard(QWidget):
             item.renamed.connect(self._on_item_renamed)
             item.context_requested.connect(self._on_item_menu)
             item.set_status(m.status, self._theme)
+            item.set_compact(self._list_compact)
             self._list_lay.insertWidget(self._list_lay.count() - 1, item)
             self._items[m.id] = item
 
-        self._list_empty.setVisible(not meetings)
-        self._side_count.setText(f"{len(meetings)} 场" if meetings else "")
+        self._on_search("" if self._list_compact else self._search.text())
+        self._list_empty.setVisible(not self._list_compact and not meetings)
         if self._meeting:
             self._mark_selected(self._meeting.id)
 

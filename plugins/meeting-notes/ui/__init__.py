@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """meeting-notes UI 注册：整页（full 容器）会议纪要卡片 + 标题栏入口。
 
-形态选择：full 卡不是浮层，而是整页替换内容区，左右分栏才能撑开；
-标题栏常驻 tab 作为主入口（primary_entry），点一下就唤起，命令 /meeting-notes 同义。
+标题栏常驻 tab 绑定详情卡片，并将会议导航挂入宿主侧栏。
 """
 
 from __future__ import annotations
@@ -40,8 +39,6 @@ def register_ui(registry) -> None:
         "full_card": True,
         # 已有标题栏入口，跳过侧栏兼容派生，避免重复条目
         "hide_sidebar": True,
-        # 主入口：框架按此派生标题栏 tab（点击唤起卡片）
-        "primary_entry": {"kind": "titlebar", "label": "会议", "priority": 20},
     }
     metadata.update(_icons())
 
@@ -54,8 +51,22 @@ def register_ui(registry) -> None:
         default_visible=False,
         metadata=metadata,
     )
+    from .sidebar_list import MeetingNotesSidebarList
+
+    registry.register_titlebar_list(
+        plugin_name=PLUGIN_NAME,
+        tab_id=CARD_ID,
+        label="会议",
+        widget_factory=lambda parent, context: MeetingNotesSidebarList(
+            parent, lambda: registry.get_floating_card_widget(CARD_ID, main_widget=context.get("main_widget"))
+        ),
+        card_id=CARD_ID,
+        priority=20,
+        icon_path=str(Path(__file__).resolve().parent.parent / "icon.svg"),
+    )
+
     _register_config_card(registry)
-    logger.info("[meeting-notes] 已注册 full 卡片（标题栏入口「会议」+ 命令 /meeting-notes）")
+    logger.info("[meeting-notes] 已注册会议列表槽位与 full 卡片（标题栏入口「会议」+ 命令 /meeting-notes）")
 
 
 def _register_config_card(registry) -> None:

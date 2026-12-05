@@ -42,14 +42,25 @@ class FakeRegistry:
     def register_floating_card(self, **kw):
         self.card.update(kw)
 
+    def get_floating_card_widget(self, card_id, main_widget=None):
+        return card
+
+    def register_titlebar_list(self, **kw):
+        self.titlebar_list = kw
+
+    def register_settings_card(self, *args, **kwargs):
+        self.settings_card = (args, kwargs)
+
 
 reg = FakeRegistry()
 ui.register_ui(reg)
 assert reg.card["plugin_name"] == "meeting-notes"
 assert reg.card["container"] == "full"
 assert reg.card["metadata"]["full_card"] is True
-assert reg.card["metadata"]["primary_entry"]["kind"] == "titlebar"
-print("注册参数 OK:", reg.card["card_id"], reg.card["container"], reg.card["metadata"]["primary_entry"])
+assert reg.titlebar_list["card_id"] == reg.card["card_id"]
+assert reg.titlebar_list["tab_id"] == "meeting-notes"
+assert reg.titlebar_list["label"] == "会议"
+print("注册参数 OK:", reg.card["card_id"], reg.card["container"], reg.titlebar_list["tab_id"])
 
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
@@ -83,9 +94,38 @@ m.speaker_names = {"2": "张三"}
 m.summary_md = "## 一句话概要\n过进度。\n\n## 待办\n- 压测 —— 张三 —— 本周五\n"
 store.save(m)
 
-card._reload_list()
-card._on_item_clicked(m.id)
+other = store.new_meeting("test")
+other.title = "另一场会议"
+other.status = "done"
+other.created_at = m.created_at - 3600
+store.save(other)
+card.show_card()
+assert card._meeting.id == m.id
+
+from PyQt5.QtCore import Qt  # noqa: E402
+from PyQt5.QtTest import QTest  # noqa: E402
+
+sidebar = reg.titlebar_list["widget_factory"](None, {"is_dark": True})
+sidebar.resize(210, 540)
+sidebar.show()
 app.processEvents()
+assert sidebar.isAncestorOf(card._side_panel)
+assert not card.isAncestorOf(card._side_panel)
+assert card._side_panel.acceptDrops()
+assert len(card._items) == 2
+QTest.mouseClick(card._items[other.id]._title._label, Qt.LeftButton)
+assert card._meeting.id == other.id and card._items[other.id]._selected
+sidebar.set_compact(True)
+sidebar.setFixedWidth(46)
+app.processEvents()
+assert card._side_panel.width() <= 46 and card._items[m.id].width() <= 46
+assert card._items[m.id]._title.text() == m.display_title()[:1]
+QTest.mouseClick(card._items[m.id], Qt.LeftButton)
+assert card._meeting.id == m.id and card._items[m.id]._selected
+sidebar.setFixedWidth(210)
+sidebar.set_compact(False)
+assert card._items[m.id]._title.text() == m.display_title()
+print("侧栏列表、详情联动、折叠/展开 OK")
 rows = card._find_rows()
 assert len(rows) == 3, f"转写行数应为 3，实际 {len(rows)}"
 assert card._items.get(m.id) is not None
@@ -103,7 +143,11 @@ ctx_light = dict(ctx_dark, is_dark=False)
 card.set_context_provider(lambda: ctx_light)
 card.apply_theme()
 app.processEvents()
-print("浅色主题切换 OK")
+label = card._items[m.id]._title._label
+assert label.palette().color(label.foregroundRole()).lightness() < 90
+sidebar.hide()
+assert card.isAncestorOf(card._side_panel)
+print("浅色主题和导航还原 OK")
 
 # 空状态
 card._meeting = None
@@ -111,5 +155,6 @@ card._render_current()
 app.processEvents()
 print("空状态渲染 OK")
 
+sidebar.deleteLater()
 card.deleteLater()
 print("SMOKE OK")

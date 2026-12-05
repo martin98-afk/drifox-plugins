@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PyQt5.QtCore import QEvent, QPointF, QRectF, Qt, pyqtSignal
+from PyQt5.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QPainter, QPen, QPolygonF
 from PyQt5.QtWidgets import (
     QFrame,
@@ -50,10 +50,9 @@ class EditableTitle(QWidget):
         self._weight = weight
         self._cancelling = False
 
-        self._label = QLabel(text, self)
+        self._label = ElidedLabel(text, self, font_delta, "text_primary", weight)
         self._label.setCursor(Qt.IBeamCursor)
         self._label.setToolTip("双击重命名")
-        self._label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
         self._label.installEventFilter(self)
 
         self._edit = QLineEdit(self)
@@ -73,7 +72,7 @@ class EditableTitle(QWidget):
     # ── 对外 ──
 
     def text(self) -> str:
-        return self._label.text()
+        return self._label.full_text()
 
     def setText(self, text: str) -> None:
         self._label.setText(text)
@@ -84,10 +83,7 @@ class EditableTitle(QWidget):
     def apply_theme(self, theme: Theme) -> None:
         self._theme = theme
         t = theme
-        self._label.setStyleSheet(
-            f"background: transparent; {t.font(self._font_delta, self._weight)} "
-            f"{t.fg(t.text_primary)}"
-        )
+        self._label.apply_theme(theme)
         self._edit.setStyleSheet(
             "QLineEdit {"
             f"background: {t.hover_bg}; color: {t.text_primary};"
@@ -112,7 +108,7 @@ class EditableTitle(QWidget):
         if self._lay.currentWidget() is self._edit:
             return
         self._cancelling = False
-        self._edit.setText(self._label.text())
+        self._edit.setText(self._label.full_text())
         width = max(self._label.width() + 80, 200)
         self._edit.setMinimumWidth(width)
         # 必须切 currentWidget：只 show() 会让输入框和标签叠在一起
@@ -132,7 +128,7 @@ class EditableTitle(QWidget):
             return
         new_text = self._edit.text().strip()
         self._lay.setCurrentWidget(self._label)
-        if new_text and new_text != self._label.text():
+        if new_text and new_text != self._label.full_text():
             self._label.setText(new_text)
             self.edited.emit(new_text)
 
@@ -308,6 +304,127 @@ class RecordButton(QPushButton):
         p.end()
 
 
+class ElidedLabel(QLabel):
+    """单行省略文本：宽度不足时以 … 截尾（QLabel 自身只会硬裁）。"""
+
+    def __init__(
+        self,
+        text: str = "",
+        parent: Optional[QWidget] = None,
+        font_delta: int = -2,
+        color_attr: str = "text_secondary",
+        weight: Optional[int] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._full_text = ""
+        self._font_delta = font_delta
+        self._color_attr = color_attr
+        self._weight = weight
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setText(text)
+
+    def setText(self, text: str) -> None:  # noqa: N802 — 覆盖 QLabel API
+        self._full_text = text or ""
+        self._apply_elide()
+
+    def full_text(self) -> str:
+        return self._full_text
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 — 覆盖 QLabel API
+        # 全文宽度不参与最小尺寸：否则长标题会把列表项撑到不可收缩
+        return QSize(0, super().minimumSizeHint().height())
+
+    def apply_theme(self, theme: Theme) -> None:
+        color = getattr(theme, self._color_attr, theme.text_secondary)
+        self.setStyleSheet(
+            f"background: transparent; {theme.font(self._font_delta, self._weight)} "
+            f"{theme.fg(color)}"
+        )
+        self._apply_elide()
+
+    def resizeEvent(self, event):  # noqa: N802 — Qt 命名
+        super().resizeEvent(event)
+        self._apply_elide()
+
+    def _apply_elide(self) -> None:
+        text = self._full_text
+        avail = max(0, self.width())
+        if text and avail > 0:
+            text = self.fontMetrics().elidedText(text, Qt.ElideRight, avail)
+        if text != super().text():
+            super().setText(text)
+
+
+class _MeetingChip(QWidget):
+    """折叠态的单条会议：首字方块 + 右上角状态点。"""
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("mnChip")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setAttribute(Qt.WA_Hover, True)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+
+        self._initial = QLabel(self)
+        self._initial.setAlignment(Qt.AlignCenter)
+        self._initial.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._dot = QLabel(self)
+        self._dot.setFixedSize(7, 7)
+        self._dot.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+
+    def resizeEvent(self, event):  # noqa: N802 — Qt 命名
+        super().resizeEvent(event)
+        self._initial.setGeometry(self.rect())
+        self._dot.move(self.width() - 12, 4)
+
+    def apply_state(
+        self,
+        text: str,
+        theme: Theme,
+        selected: bool,
+        status: str,
+        has_summary: bool,
+    ) -> None:
+        self._initial.setText(text)
+        self._initial.setStyleSheet(
+            f"background: transparent; {theme.font(2, 600)} "
+            f"{theme.fg(theme.accent if selected else theme.text_secondary)}"
+        )
+        if selected:
+            bg = theme.with_alpha(theme.accent, 0.2)
+            border = theme.with_alpha(theme.accent, 0.55)
+        else:
+            bg = theme.with_alpha(theme.text_primary, 0.06)
+            border = "transparent"
+        self.setStyleSheet(
+            "QWidget#mnChip {"
+            f"background: {bg}; border: 1px solid {border}; border-radius: 12px;"
+            "}"
+            "QWidget#mnChip:hover {"
+            f"background: {theme.with_alpha(theme.text_primary, 0.10)};"
+            "}"
+        )
+        if status == "recording":
+            self._dot.setStyleSheet(f"background: {theme.error}; border-radius: 3.5px;")
+        elif has_summary:
+            self._dot.setStyleSheet(f"background: {theme.success}; border-radius: 3.5px;")
+        else:
+            self._dot.setStyleSheet("background: transparent;")
+
+
+def _summary_line(summary_md: str) -> str:
+    """摘要首行：跳过标题与列表符号，取第一段有内容的正文。"""
+    for raw in (summary_md or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or line.startswith("```") or line.startswith("|"):
+            continue
+        line = line.lstrip("-*>+ ").strip()
+        if line:
+            return line
+    return ""
+
+
 class MeetingListItem(QFrame):
     """左侧会议列表的单条：双击标题就地改名，右键出快捷菜单。"""
 
@@ -315,47 +432,92 @@ class MeetingListItem(QFrame):
     renamed = pyqtSignal(str, str)  # (meeting_id, new_title)
     context_requested = pyqtSignal(str, object)  # (meeting_id, global_pos)
 
+    # 折叠态方块边长 / 收起摘要的窄宽阈值
+    _CHIP_SIZE = 40
+    _NARROW_WIDTH = 240
+
     def __init__(self, meeting: Meeting, theme: Theme, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.meeting_id = meeting.id
         self._selected = False
+        self._compact = False
+        self._narrow = False
         self._status = meeting.status
         self._has_summary = bool((meeting.summary_md or "").strip())
         self._theme = theme
+        self._full_title = meeting.display_title()
+        self._summary_text = _summary_line(meeting.summary_md)
         self.setCursor(Qt.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.setFixedHeight(66)
 
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 9, 12, 9)
+        # 折叠态：首字方块（与展开态正文互斥显示）
+        self._chip = _MeetingChip(self)
+        self._chip.setFixedSize(self._CHIP_SIZE, self._CHIP_SIZE)
+        self._chip.hide()
+
+        self._body = QWidget(self)
+        self._body.setStyleSheet("background: transparent;")
+        lay = QVBoxLayout(self._body)
+        lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(3)
 
         top = QHBoxLayout()
-        top.setSpacing(6)
-        self._title = EditableTitle(meeting.display_title(), theme, font_delta=0, weight=600, parent=self)
+        top.setSpacing(8)
+        self._title = EditableTitle(
+            meeting.display_title(), theme, font_delta=1, weight=600, parent=self._body
+        )
+        self._title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self._title.edited.connect(self._on_title_edited)
+        self._title.set_tooltip(self._full_title)
         # 搜索用的小写标题缓存：避免每次输入都去读磁盘上的会议文件
         self.search_text = meeting.display_title().lower()
         top.addWidget(self._title, 1)
-        self._dot = QLabel()
+        self._dot = QLabel(self._body)
         self._dot.setFixedSize(8, 8)
         top.addWidget(self._dot, 0, Qt.AlignVCenter)
         lay.addLayout(top)
 
+        # 元信息：时间 · 时长 · 段数，一行放不下就省略（字号跟随宿主档位，不能写死行高）
         meta_bits = [meeting.created_at and _fmt_date(meeting.created_at) or ""]
         if meeting.duration_sec:
             meta_bits.append(_fmt_clock(meeting.duration_sec))
-        self._meta = QLabel(" · ".join([b for b in meta_bits if b]))
+        if meeting.segments:
+            meta_bits.append(f"{len(meeting.segments)} 段")
+        self._meta = ElidedLabel(
+            " · ".join([b for b in meta_bits if b]),
+            self._body,
+            font_delta=-3,
+            color_attr="text_muted",
+        )
         lay.addWidget(self._meta)
 
+        self._summary: Optional[ElidedLabel] = None
+        if self._summary_text:
+            self._summary = ElidedLabel(self._summary_text, self._body)
+            lay.addWidget(self._summary)
+        lay.addStretch(1)
+
+        root = QVBoxLayout(self)
+        root.setSpacing(0)
+        root.addWidget(self._body, 1)
+        root.addWidget(self._chip, 0, Qt.AlignCenter)
+        self._root = root
+        self._apply_margins()
+
         self.apply_theme(theme)
+
+    def _apply_margins(self) -> None:
+        if self._compact:
+            self._root.setContentsMargins(0, 0, 0, 0)
+        else:
+            self._root.setContentsMargins(12, 10, 12, 10)
 
     def apply_theme(self, theme: Theme) -> None:
         self._theme = theme
         self._title.apply_theme(theme)
-        self._meta.setStyleSheet(
-            f"background: transparent; border: none; {theme.font(-3)} {theme.fg(theme.text_muted)}"
-        )
+        self._meta.apply_theme(theme)
+        if self._summary is not None:
+            self._summary.apply_theme(theme)
         if self._status == "recording":
             self._dot.setStyleSheet(f"background: {theme.error}; border-radius: 4px;")
         elif self._has_summary:
@@ -369,20 +531,80 @@ class MeetingListItem(QFrame):
         self.apply_theme(theme)
 
     def _on_title_edited(self, text: str) -> None:
+        self._full_title = text
         self.search_text = (text or "").lower()
         self.renamed.emit(self.meeting_id, text)
+        if self._compact:
+            self._title.setText(text[:1] or "会")
+            self._apply_state()
 
     def set_selected(self, selected: bool) -> None:
         self._selected = selected
         self._apply_state()
 
+    def set_compact(self, compact: bool) -> None:
+        """窄条模式切成首字方块；完整标题与时间保留在悬停提示中。"""
+        compact = bool(compact)
+        if self._compact == compact:
+            return
+        self._compact = compact
+        if compact:
+            tip = self._full_title
+            if self._meta.full_text():
+                tip = f"{tip}\n{self._meta.full_text()}"
+            self.setToolTip(tip)
+            self._title.setText(self._full_title[:1] or "会")
+            self._body.hide()
+            self._chip.show()
+            self._apply_margins()
+            self.setFixedHeight(self._CHIP_SIZE)
+        else:
+            self.setToolTip("")
+            self._title.setText(self._full_title)
+            self._chip.hide()
+            self._body.show()
+            self._apply_margins()
+            self.setMinimumHeight(0)
+            self.setMaximumHeight(16777215)
+            self._apply_height()
+        self._apply_state()
+
+    def _apply_height(self) -> None:
+        """三行（带摘要）与两行；窄侧栏里丢掉摘要优先保标题和元信息。"""
+        if self._compact:
+            return
+        show_summary = self._summary is not None and not self._narrow
+        if self._summary is not None:
+            self._summary.setVisible(show_summary)
+        self.updateGeometry()
+
+    def resizeEvent(self, event):  # noqa: N802 — Qt 命名
+        super().resizeEvent(event)
+        if self._compact:
+            return
+        narrow = self.width() < self._NARROW_WIDTH
+        if narrow != self._narrow:
+            self._narrow = narrow
+            self._apply_height()
+
     def _apply_state(self) -> None:
         theme = self._theme
+        if self._compact:
+            # 背景/边框交给方块自身，整条透明才不会在 46px 窄条里糊成一片
+            self.setStyleSheet("MeetingListItem { background: transparent; border: none; }")
+            self._chip.apply_state(
+                self._full_title[:1] or "会",
+                theme,
+                self._selected,
+                self._status,
+                self._has_summary,
+            )
+            return
         bg = theme.selected_bg if self._selected else "transparent"
         border = theme.dim(theme.accent, 0.45) if self._selected else "transparent"
         self.setStyleSheet(
             "MeetingListItem {"
-            f"background: {bg}; border: 1px solid {border}; border-radius: 10px;"
+            f"background: {bg}; border: 1px solid {border}; border-radius: 12px;"
             "}"
             f"MeetingListItem:hover {{ background: {theme.selected_bg if self._selected else theme.hover_bg}; }}"
         )

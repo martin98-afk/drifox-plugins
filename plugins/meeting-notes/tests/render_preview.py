@@ -26,8 +26,8 @@ import importlib  # noqa: E402
 
 store = importlib.import_module("meeting_notes_ui.store")
 tmp = Path(tempfile.mkdtemp(prefix="mn_preview_"))
-store.meetings_dir = lambda: tmp
-store.audio_dir = lambda: tmp
+store.data_root = lambda: tmp
+store._migrated = True
 
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
@@ -64,15 +64,26 @@ m2.duration_sec = 122
 m2.status = "done"
 store.save(m2)
 
+m3 = store.new_meeting("XingChenAGI/XingChenASR-Diarize-V3.0")
+m3.title = "客户需求澄清：浏览器插件与会议纪要的联动方案"
+m3.duration_sec = 2712
+m3.status = "recording"
+m3.segments = [store.Segment(t=0.0, speaker=str(i % 4 + 1), text="占位发言") for i in range(37)]
+store.save(m3)
 
-def shoot(dark: bool, name: str) -> None:
-    card = MeetingNotesCard()
-    ctx = {
+
+def _ctx(dark: bool, font_size: int = 14) -> dict:
+    return {
         "colors": {},
         "is_dark": dark,
         "font_family": "Microsoft YaHei",
-        "font_size": 14,
+        "font_size": font_size,
     }
+
+
+def shoot(dark: bool, name: str) -> None:
+    card = MeetingNotesCard()
+    ctx = _ctx(dark)
     card.set_context_provider(lambda: ctx)
     card.show_card()
     card._reload_list()
@@ -88,3 +99,28 @@ def shoot(dark: bool, name: str) -> None:
 
 shoot(True, "preview_dark.png")
 shoot(False, "preview_light.png")
+
+
+def shoot_sidebar(dark: bool, suffix: str, compact: bool, font_size: int = 14) -> None:
+    from meeting_notes_ui.sidebar_list import MeetingNotesSidebarList
+
+    card = MeetingNotesCard()
+    card.set_context_provider(lambda: _ctx(dark, font_size))
+    card.apply_theme()
+    card._reload_list()
+    side = MeetingNotesSidebarList(None, lambda: card)
+    side.set_compact(compact)
+    side.setFixedSize(46 if compact else 520, 620)
+    side.show()
+    app.processEvents()
+    name = f"preview_sidebar_{suffix}.png"
+    side.grab().save(str(HERE / name))
+    print("saved", name, side.size().width(), "x", side.size().height())
+    side.deleteLater()
+    card.deleteLater()
+
+
+shoot_sidebar(False, "light", False)
+shoot_sidebar(False, "light_compact", True)
+shoot_sidebar(False, "light_big", False, font_size=20)
+shoot_sidebar(False, "light_compact_big", True, font_size=20)
