@@ -5579,6 +5579,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-group-channel-v0.1.0/group-channel-0.1.0-all.tar.gz",
+                    "sha256": "d368a601e142fd71fbf478b7e68e62f2065ee90821a1537695aea16158fa0671",
+                    "size": 40197
+                }
             }
         },
         {
