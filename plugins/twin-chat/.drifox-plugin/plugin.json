@@ -1,14 +1,14 @@
 {
     "name": "twin-chat",
     "display_name": {
-        "zh": "并发对话"
+        "zh": "侧边聊天"
     },
-    "description": "并发对话 — 浮动卡片内嵌第二对话窗口实例（复制当前项目/模型配置、独立会话），与主对话并行生成互不阻塞",
+    "description": "侧边聊天 — 右侧工作台常驻页内嵌第二对话窗口实例（复制当前项目/模型配置、独立会话），与主对话并行生成互不阻塞",
+    "version": "0.2.0",
     "icon": {
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.1.0",
     "author": {
         "name": "DriFox Contributors"
     },
