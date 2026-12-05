@@ -1,0 +1,59 @@
+{
+    "name": "group-channel",
+    "display_name": {
+        "zh": "群聊频道",
+        "en": "Group Channels"
+    },
+    "description": "多智能体群聊频道：新建频道、拉入现有智能体，像群聊一样与多个 Agent 讨论；消息本地持久化。",
+    "version": "0.1.0",
+    "author": {
+        "name": "black"
+    },
+    "license": "MIT",
+    "type": "user",
+    "icon": {
+        "light": "icon.svg",
+        "dark": "icon_dark.svg"
+    },
+    "keywords": [
+        "channel",
+        "group",
+        "chat",
+        "multi-agent",
+        "频道",
+        "群聊"
+    ],
+    "api_version": 2,
+    "components": {
+        "ui": true
+    },
+    "capabilities": [
+        "agent.read",
+        "engine.session",
+        "model.config_for",
+        "provider.list",
+        "model.enumerate",
+        "storage.data_dir",
+        "plugin.config.read"
+    ],
+    "config_schema": {
+        "title": "群聊频道",
+        "fields": [
+            {
+                "key": "allow_tools",
+                "label": "允许成员使用工具",
+                "type": "bool",
+                "default": false,
+                "description": "关闭时成员只做纯文本讨论。开启后成员可调用其智能体配置里的工具并自动放行，请谨慎使用。"
+            },
+            {
+                "key": "default_model",
+                "label": "成员默认模型",
+                "type": "text",
+                "default": "",
+                "placeholder": "留空跟随当前会话；格式：配置ID:模型名",
+                "description": "成员没有单独指定模型时使用。留空则跟随当前会话模型。"
+            }
+        ]
+    }
+}

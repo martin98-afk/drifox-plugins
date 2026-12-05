@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 282 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 284 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -37,6 +37,7 @@
 | [calendar](calendar/) | 日历插件：在欢迎卡片注入日历 tab，支持上/下月切换、今天高亮与圆形时钟 | ui |
 | [chat-companion](chat-companion/) | 桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。 | ui, skills |
 | [chinese-chess](chinese-chess/) | 中国象棋 — 与大模型对弈的浮动卡片游戏 | ui |
+| [codex-acp](codex-acp/) | 通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设 | ui, agents |
 | [context-insight](context-insight/) | 上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令 | ui, hooks |
 | [context-stats](context-stats/) | 欢迎卡片用量统计 — 在欢迎卡片新增「📊 用量」tab，用 echarts 展示模型上下文（token）用量与消息量趋势 | ui |
 | [context-usage-stats](context-usage-stats/) | 对话上下文用量统计 — 展示最近对话的 token 用量、消息数量趋势、会话活跃度图表 | ui |
@@ -51,6 +52,7 @@
 | [gateway-wechat](gateway-wechat/) | 微信机器人适配器（iLink 官方接口）：设置卡扫码登录、长轮询收发单聊消息；无需公众号配置，复用宿主 httpx。 | gateways, ui |
 | [git-dashboard](git-dashboard/) | Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化 | ui |
 | [git-panel](git-panel/) | Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述 | ui |
+| [group-channel](group-channel/) | 多智能体群聊频道：新建频道、拉入现有智能体，像群聊一样与多个 Agent 讨论；消息本地持久化。 | ui |
 | [ip-switcher](ip-switcher/) | IP 切换监控 — 免费模型限流自动换 IP（429 检测 + 代理池轮换 + 仪表盘）。 | ui |
 | [live2d-mascot](live2d-mascot/) | 桌面看板：Qt 原生渲染 Live2D 模型（无边框透明悬浮窗），呼吸、眨眼、视线跟随、点击换表情全部实时。内置一个示例模型，放入任意 Cubism 3/4 模型目录即可替换。 | ui |
 | [marketplace-recommend](marketplace-recommend/) | 欢迎卡片插件推荐页签 — 随机推荐市场未安装热门插件，点击直接安装 | ui |
@@ -71,7 +73,7 @@
 | [taskboard](taskboard/) | 任务看板对话引擎 — todo/inprogress/review/done 四列流水线，每列绑定专属智能体并行处理任务，智能体自主决定任务去留 | ui, agents |
 | [tetris](tetris/) | 经典俄罗斯方块——在 DriFox 中直接玩的浮動卡片 | ui |
 | [token-usage](token-usage/) | 欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage | ui |
-| [twin-chat](twin-chat/) | 并发对话 — 浮动卡片内嵌第二对话窗口实例（复制当前项目/模型配置、独立会话），与主对话并行生成互不阻塞 | ui |
+| [twin-chat](twin-chat/) | 侧边聊天 — 右侧工作台常驻页内嵌第二对话窗口实例（复制当前项目/模型配置、独立会话），与主对话并行生成互不阻塞 | ui |
 | [vision-proxy](vision-proxy/) | 图片代理 — 当前模型不支持视觉时，把图片转发给配置的多模态模型，取回文字描述交给当前模型继续推理 | tools, ui |
 | [voice-input](voice-input/) | 输入框工具栏语音听写按钮：点击开始录音，再次点击结束并把识别文字插入输入框光标处。纯云端识别：硅基流动（免费模型，默认）与 MiniMax 双引擎可配，云端失败自动互为备用 | ui |
 | [voice-reply](voice-reply/) | 消息卡片页脚「朗读」按钮：点击播报本条 AI 回复。双引擎：本地系统语音（Windows SAPI5 / macOS say，免费零配置，默认）+ OpenAI 兼容在线 TTS API（默认预填硅基流动 CosyVoice2，可指向任意兼容服务） | ui |
@@ -140,6 +142,7 @@
 | [cloudflare-observability](cloudflare-observability/) | Cloudflare Observability — 查询 Cloudflare Workers 的日志与分析数据。 | mcp |
 | [context7](context7/) | Context7 — 实时拉取任意库的最新 API 文档与代码示例，省去贴文档链接。 | commands, skills, mcp |
 | [context7-remote](context7-remote/) | Context7 — 查询各类开源库与框架的最新文档和代码示例。 | mcp |
+| [desktop-automation](desktop-automation/) | 电脑控制：单一 computer 工具操作任意桌面应用（读界面元素、点击、输入、按键滚动、启停应用、状态校验），内核为 Cua Driver，Windows/macOS/Linux 同一套语义。Linux 需 X11 会话，Wayland 下驱动不可用。 | tools, mcp |
 | [dingtalk-ai-table](dingtalk-ai-table/) | 钉钉 AI 表格 — 读写钉钉 AI 表格中的数据。 | mcp |
 | [dingtalk-calendar](dingtalk-calendar/) | 钉钉日历 — 查看和创建钉钉日程。 | mcp |
 | [dingtalk-contacts](dingtalk-contacts/) | 钉钉通讯录 — 查询组织成员与部门。 | mcp |
@@ -207,7 +210,6 @@
 |---|---|---|
 | [biaoqingbao](biaoqingbao/) | 养成系表情包插件 — 助手按自己的情绪挑图发表情，带频率门控、偏好学习与图库养成。移植自 DSH 社区插件（MIT）。 | tools |
 | [codegraph-tools](codegraph-tools/) | CodeGraph 语义级代码智能工具（codegraph_explore）：搜索/调用链/影响分析/索引管理，依赖 codegraph-py 库 | tools |
-| [desktop-automation](desktop-automation/) | 电脑控制：单一 `computer` 工具（读界面元素、点击输入、启停应用、状态校验），内核为 Cua Driver，支持 Windows/macOS/Linux（Linux 需 X11） | tools, mcp |
 | [dsh-super-injector](dsh-super-injector/) | 会话审计与插件状态管理（源自 dsh-super-injector 的 DriFox 重写版）— SessionStart/PostToolUse/PostAssistantMessage/Stop 审计落盘 memory/ + 插件状态查询/自检工具。 | hooks, tools |
 | [git-runtime](git-runtime/) | 为没有安装 Git 的机器提供随包的 Git 运行时。插件加载时把自带 git 注入进程 PATH，工作树管理、回合改动、项目自动初始化等依赖 git 的功能立即可用，无需重启宿主。系统已有 git 时不覆盖。 | tools |
 | [gongwen](gongwen/) | 中文公文全流程处理 — 按 GB/T 9704 国家标准做格式检查与自动修复、Word 原生修订式内容优化、模板生成与样式学习、Markdown 转公文，覆盖 25 类公文。 | skills, tools |
