@@ -434,3 +434,8 @@ def get_computer(mcp_manager=None) -> ComputerUse:
         elif mcp_manager is not None:
             _INSTANCE._mgr = mcp_manager
         return _INSTANCE
+
+
+def register(registry):
+    """本文件是驱动内核，不直接暴露工具；对外工具注册在 computer.py。"""
+    return None
