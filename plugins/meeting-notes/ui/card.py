@@ -102,6 +102,7 @@ class MeetingNotesCard(QWidget):
         self._meeting: Optional[Meeting] = None
         self._items: Dict[str, MeetingListItem] = {}
         self._list_compact = False
+        self._search_open = False
 
         # 录音状态
         self._recorder = None
@@ -189,8 +190,12 @@ class MeetingNotesCard(QWidget):
             self._new_btn.setVisible(not compact)
             self._compact_new_btn.setVisible(compact)
             self._new_btn.setAccessibleName("新建会议")
-            for widget in (self._search, self._import_btn):
-                widget.setVisible(not compact)
+            self._import_btn.setVisible(not compact)
+            self._search_btn.setVisible(not compact)
+            if compact:
+                self._search_open = False
+                self._search.setVisible(False)
+                self._search.clear()
             self._list_empty.setVisible(not compact and not self._items)
             if compact:
                 # 46px 窄条：只放 40px 方块，滚动条一并关掉（否则会挤掉方块）
@@ -204,6 +209,32 @@ class MeetingNotesCard(QWidget):
             for item in self._items.values():
                 item.set_compact(compact)
             self._on_search("" if compact else self._search.text())
+            self._sync_search_btn()
+
+    def _toggle_search(self) -> None:
+        """搜索框按需展开：收起时清空关键字，避免隐藏状态下仍在过滤列表。"""
+        self._search_open = not self._search_open
+        self._search.setVisible(self._search_open)
+        if self._search_open:
+            self._search.setFocus()
+        else:
+            self._search.clear()
+        self._sync_search_btn()
+
+    def _sync_search_btn(self) -> None:
+        t = self._theme
+        active = self._search_open
+        self._search_btn.setIcon((FluentIcon.CANCEL if active else FluentIcon.SEARCH).icon())
+        self._search_btn.setToolTip("收起搜索" if active else "搜索会议")
+        bg = t.with_alpha(t.accent, 0.16) if active else "transparent"
+        border = t.with_alpha(t.accent, 0.5) if active else "transparent"
+        hover = t.with_alpha(t.accent, 0.12) if active else t.with_alpha(t.text_primary, 0.08)
+        self._search_btn.setStyleSheet(
+            "QPushButton {"
+            f"background: {bg}; border: 1px solid {border}; border-radius: 8px;"
+            "}"
+            f"QPushButton:hover {{ background: {hover}; }}"
+        )
 
     def apply_theme(self) -> None:
         self._theme = Theme(self._ctx())
@@ -295,6 +326,7 @@ class MeetingNotesCard(QWidget):
             f"border: 1px solid {t.with_alpha(t.accent, 0.5)};"
             "}"
         )
+        self._sync_search_btn()
 
         self._render_meta()
 
@@ -362,7 +394,7 @@ class MeetingNotesCard(QWidget):
         self._search.setPlaceholderText("搜索会议")
         self._search.setClearButtonEnabled(True)
         self._search.textChanged.connect(self._on_search)
-        lay.addWidget(self._search)
+        self._search.setVisible(False)
 
         # 新建会议 + 导入音频：两个入口并排，都不与「录音」混在一起
         btn_row = QHBoxLayout()
@@ -375,9 +407,18 @@ class MeetingNotesCard(QWidget):
         self._import_btn.setCursor(Qt.PointingHandCursor)
         self._import_btn.setToolTip("把已有录音（16bit WAV）导入成一场会议并识别")
         self._import_btn.clicked.connect(self._on_import_audio)
+        self._search_btn = QPushButton(panel)
+        self._search_btn.setFixedSize(32, 32)
+        self._search_btn.setCursor(Qt.PointingHandCursor)
+        self._search_btn.setAccessibleName("搜索会议")
+        self._search_btn.setIcon(FluentIcon.SEARCH.icon())
+        self._search_btn.setIconSize(QSize(16, 16))
+        self._search_btn.clicked.connect(self._toggle_search)
         btn_row.addWidget(self._new_btn, 1)
         btn_row.addWidget(self._import_btn, 1)
+        btn_row.addWidget(self._search_btn, 0)
         lay.addLayout(btn_row)
+        lay.addWidget(self._search)
 
         # 收起态（46px 窄条）用：与会议方块同尺寸的「+」，只留图标
         self._compact_new_btn = QPushButton(panel)

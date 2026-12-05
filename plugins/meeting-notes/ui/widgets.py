@@ -69,6 +69,16 @@ class EditableTitle(QWidget):
 
         self.apply_theme(theme)
 
+    # ── 尺寸 ──
+
+    def sizeHint(self) -> QSize:  # noqa: N802 — 覆盖 QWidget API
+        # QStackedLayout 会把隐藏的 QLineEdit 高度也算进 sizeHint，
+        # 列表里标题显示态只需要一行文字的高度
+        return self._label.sizeHint()
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802 — 覆盖 QWidget API
+        return self._label.minimumSizeHint()
+
     # ── 对外 ──
 
     def text(self) -> str:
@@ -113,11 +123,14 @@ class EditableTitle(QWidget):
         self._edit.setMinimumWidth(width)
         # 必须切 currentWidget：只 show() 会让输入框和标签叠在一起
         self._lay.setCurrentWidget(self._edit)
+        # 输入框比一行标题高，编辑时临时抬高自身，否则会被压扁
+        self.setMinimumHeight(self._edit.sizeHint().height())
         self._edit.setFocus()
         self._edit.selectAll()
 
     def cancel_edit(self) -> None:
         self._cancelling = True
+        self.setMinimumHeight(0)
         self._lay.setCurrentWidget(self._label)
 
     def _commit(self) -> None:
@@ -127,6 +140,7 @@ class EditableTitle(QWidget):
         if self._lay.currentWidget() is not self._edit:
             return
         new_text = self._edit.text().strip()
+        self.setMinimumHeight(0)
         self._lay.setCurrentWidget(self._label)
         if new_text and new_text != self._label.full_text():
             self._label.setText(new_text)
@@ -413,18 +427,6 @@ class _MeetingChip(QWidget):
             self._dot.setStyleSheet("background: transparent;")
 
 
-def _summary_line(summary_md: str) -> str:
-    """摘要首行：跳过标题与列表符号，取第一段有内容的正文。"""
-    for raw in (summary_md or "").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or line.startswith("```") or line.startswith("|"):
-            continue
-        line = line.lstrip("-*>+ ").strip()
-        if line:
-            return line
-    return ""
-
-
 class MeetingListItem(QFrame):
     """左侧会议列表的单条：双击标题就地改名，右键出快捷菜单。"""
 
@@ -432,21 +434,18 @@ class MeetingListItem(QFrame):
     renamed = pyqtSignal(str, str)  # (meeting_id, new_title)
     context_requested = pyqtSignal(str, object)  # (meeting_id, global_pos)
 
-    # 折叠态方块边长 / 收起摘要的窄宽阈值
+    # 折叠态方块边长
     _CHIP_SIZE = 40
-    _NARROW_WIDTH = 240
 
     def __init__(self, meeting: Meeting, theme: Theme, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.meeting_id = meeting.id
         self._selected = False
         self._compact = False
-        self._narrow = False
         self._status = meeting.status
         self._has_summary = bool((meeting.summary_md or "").strip())
         self._theme = theme
         self._full_title = meeting.display_title()
-        self._summary_text = _summary_line(meeting.summary_md)
         self.setCursor(Qt.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
@@ -464,7 +463,7 @@ class MeetingListItem(QFrame):
         top = QHBoxLayout()
         top.setSpacing(8)
         self._title = EditableTitle(
-            meeting.display_title(), theme, font_delta=1, weight=600, parent=self._body
+            meeting.display_title(), theme, font_delta=0, weight=600, parent=self._body
         )
         self._title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self._title.edited.connect(self._on_title_edited)
@@ -490,11 +489,6 @@ class MeetingListItem(QFrame):
             color_attr="text_muted",
         )
         lay.addWidget(self._meta)
-
-        self._summary: Optional[ElidedLabel] = None
-        if self._summary_text:
-            self._summary = ElidedLabel(self._summary_text, self._body)
-            lay.addWidget(self._summary)
         lay.addStretch(1)
 
         root = QVBoxLayout(self)
@@ -510,14 +504,12 @@ class MeetingListItem(QFrame):
         if self._compact:
             self._root.setContentsMargins(0, 0, 0, 0)
         else:
-            self._root.setContentsMargins(12, 10, 12, 10)
+            self._root.setContentsMargins(12, 7, 12, 7)
 
     def apply_theme(self, theme: Theme) -> None:
         self._theme = theme
         self._title.apply_theme(theme)
         self._meta.apply_theme(theme)
-        if self._summary is not None:
-            self._summary.apply_theme(theme)
         if self._status == "recording":
             self._dot.setStyleSheet(f"background: {theme.error}; border-radius: 4px;")
         elif self._has_summary:
@@ -566,26 +558,7 @@ class MeetingListItem(QFrame):
             self._apply_margins()
             self.setMinimumHeight(0)
             self.setMaximumHeight(16777215)
-            self._apply_height()
         self._apply_state()
-
-    def _apply_height(self) -> None:
-        """三行（带摘要）与两行；窄侧栏里丢掉摘要优先保标题和元信息。"""
-        if self._compact:
-            return
-        show_summary = self._summary is not None and not self._narrow
-        if self._summary is not None:
-            self._summary.setVisible(show_summary)
-        self.updateGeometry()
-
-    def resizeEvent(self, event):  # noqa: N802 — Qt 命名
-        super().resizeEvent(event)
-        if self._compact:
-            return
-        narrow = self.width() < self._NARROW_WIDTH
-        if narrow != self._narrow:
-            self._narrow = narrow
-            self._apply_height()
 
     def _apply_state(self) -> None:
         theme = self._theme
