@@ -19,7 +19,7 @@ import shutil
 import time
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 VALID_COMPONENTS = (
     "tools", "commands", "agents", "skills", "hooks", "mcp", "lsp", "themes",

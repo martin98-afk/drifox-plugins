@@ -27,13 +27,7 @@ from urllib.parse import quote
 
 from loguru import logger
 
-from app.gateway.base import (
-    BasePlatformAdapter,
-    ChatInfo,
-    MessageEvent,
-    MessageType,
-    SendResult,
-)
+from app.plugins.sdk import BasePlatformAdapter, ChatInfo, MessageEvent, MessageType, SendResult
 
 DEFAULT_API_BASE = "https://ilinkai.weixin.qq.com"
 # 图片 CDN（iLink 图片以 AES-128-ECB 加密存放，需 aeskey 解密）
@@ -356,7 +350,7 @@ class WechatAdapter(BasePlatformAdapter):
 
     # ── 游标持久化 ──────────────────────────────────────
     def _cursor_path(self) -> Path:
-        from app.gateway.base import get_cache_dir
+        from app.plugins.sdk import get_cache_dir
 
         d = get_cache_dir("wechat")
         return d / "cursor.json"
@@ -652,7 +646,7 @@ class WechatAdapter(BasePlatformAdapter):
 
     def _cache_dir(self) -> Path:
         """入站图片缓存目录（复用宿主 get_cache_dir）。"""
-        from app.gateway.base import get_cache_dir
+        from app.plugins.sdk import get_cache_dir
 
         return get_cache_dir("wechat")
 

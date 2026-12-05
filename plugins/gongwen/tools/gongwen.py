@@ -10,7 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 # 引擎根目录：<plugin>/skills/gongwen（gongwen 包、rules、prompts 都在它下面）
 _PKG_ROOT = Path(__file__).resolve().parent.parent / "skills" / "gongwen"

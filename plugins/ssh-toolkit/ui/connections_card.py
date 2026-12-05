@@ -83,7 +83,7 @@ def _theme_text_colors():
     return "#0f172a", "rgba(15, 23, 42, 0.60)"
 
 try:  # 跟随用户统一字体设置（宿主可选增强，失败回退应用字体）
-    from app.utils.utils import get_unified_font as _host_font
+    from app.plugins.sdk import get_unified_font as _host_font
 except Exception:  # noqa: BLE001
     _host_font = None
 

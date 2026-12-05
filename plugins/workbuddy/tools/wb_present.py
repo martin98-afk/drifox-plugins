@@ -27,8 +27,7 @@ _PLUGIN_ROOT = str(Path(__file__).resolve().parent.parent)
 if _PLUGIN_ROOT not in sys.path:
     sys.path.insert(0, _PLUGIN_ROOT)
 
-from app.tools.registry import make_summarize_from_preview  # noqa: E402
-from app.tools.result import ToolResult  # noqa: E402
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 import _state  # noqa: E402
 
 GROUP_PRESENT = "成果呈现"

@@ -26,7 +26,7 @@ if str(_PLUGIN_ROOT) not in sys.path:
 
 from loguru import logger  # noqa: E402
 
-from app.tools.result import ToolResult  # noqa: E402
+from app.plugins.sdk import ToolResult
 
 GROUP = "看屏幕"
 

@@ -18,7 +18,7 @@ def _on_gui_thread(callback):
     if QThread.currentThread() == app.thread():
         callback()
     else:
-        from app.utils.info_bar_guard import post_to_main
+        from app.plugins.sdk import post_to_main
 
         post_to_main(callback)
 

@@ -17,7 +17,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 _CANDIDATE_REPOS = (
     r"D:\work\drifox-plugins2",

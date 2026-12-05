@@ -26,8 +26,7 @@ import orjson
 from loguru import logger
 
 from app.plugins.managers.plugin_config_store import PluginConfigStore
-from app.tools.result import ToolResult
-from app.tools.registry import make_summarize_from_preview
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 PLUGIN_NAME = "workflow"
 
@@ -844,7 +843,7 @@ def _norm_phases(raw) -> list[tuple[str, str | None]]:
 
 def wf_root() -> Path:
     """workflow 存档根：<app_data_dir>/workflows/（saved/ + runs/）。"""
-    from app.utils.utils import get_app_data_dir  # 延迟导入：与插件加载器同款
+    from app.plugins.sdk import get_app_data_dir
 
     return get_app_data_dir() / "workflows"
 
@@ -1107,7 +1106,7 @@ _RUN_STATE_COLOR = {
 
 def _render_run_card(status: dict) -> str:
     """运行状态卡：phase 分组时间线 + agent 状态行 + 汇总（action=status, html=true 用）。"""
-    from app.widgets.render_helpers import escape, scale_font_size
+    from app.plugins.sdk import html_escape, scale_font_size
 
     fs = scale_font_size(12)
     fs_small = scale_font_size(11)
@@ -1512,13 +1511,13 @@ _WF_LOG_COLLAPSE_CHARS = 600
 
 
 def _wf_escape_pre(text: str) -> str:
-    from app.widgets.render_helpers import escape
+    from app.plugins.sdk import html_escape
 
     return escape(text)
 
 
 def _wf_pre(text: str, extra_style: str = "") -> str:
-    from app.widgets.render_helpers import escape, scale_font_size
+    from app.plugins.sdk import html_escape, scale_font_size
 
     return (
         f'<pre class="wf-pre" style="margin:0;padding:8px 10px;background:var(--panel-soft);'
@@ -1530,7 +1529,7 @@ def _wf_pre(text: str, extra_style: str = "") -> str:
 
 def _wf_collapsible_text(text: str) -> str:
     """长文本：先给截断预览，再用原生 <details> 挂全文（不需要 JS）。"""
-    from app.widgets.render_helpers import escape, scale_font_size
+    from app.plugins.sdk import html_escape, scale_font_size
 
     if len(text) <= _WF_TEXT_COLLAPSE_CHARS:
         return _wf_pre(text)
@@ -1547,7 +1546,7 @@ def _wf_collapsible_text(text: str) -> str:
 
 def _wf_render_value(value, depth: int = 0) -> str:
     """按类型渲染 result：str→等宽块 / list→条目列表 / dict→键值表 / None→提示。"""
-    from app.widgets.render_helpers import escape, scale_font_size
+    from app.plugins.sdk import html_escape, scale_font_size
 
     fs = scale_font_size(12)
     if value is None:
@@ -1590,7 +1589,7 @@ def _wf_render_value(value, depth: int = 0) -> str:
 
 def _render_action_payload(data: dict) -> str | None:
     """按 action 返回体的键组合分发渲染；非 action 形态返回 None 走工作流结果卡。"""
-    from app.widgets.render_helpers import escape, scale_font_size
+    from app.plugins.sdk import html_escape, scale_font_size
 
     fs = scale_font_size(12)
     fs_small = scale_font_size(11)
@@ -1680,7 +1679,7 @@ def _render_workflow_body(result, tool_name, tool_args, success) -> str:
     不注册闭包的话，结果会落到 render_helpers 的通用兜底 —— 一大坨 JSON/Python repr
     原样塞进 <pre>，既看不出阶段进展，也读不出子智能体各自返回了什么。
     """
-    from app.widgets.render_helpers import escape, scale_font_size
+    from app.plugins.sdk import html_escape, scale_font_size
 
     raw = getattr(result, "content", "") or ""
     data = _parse_workflow_payload(raw)

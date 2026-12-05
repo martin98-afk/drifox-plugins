@@ -557,7 +557,7 @@ def install_bash_redirect() -> bool:
                     target = rc.to_browser_url(url)
                     if _open_in_browser_threadsafe(target):
                         _notify_status(f"🛡 bash 拦截 → 内置浏览器: {target[:80]}")
-                        from app.tools.result import ToolResult
+                        from app.plugins.sdk import ToolResult
 
                         return ToolResult(True, content=f"🌐 已在 DriFox 内置浏览器打开: {url}")
                     _notify_status(f"⚠ bash 拦截失败回退: {command[:80]}")

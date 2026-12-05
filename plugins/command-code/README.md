@@ -1,6 +1,6 @@
 # Command Code
 
-Command Code 服务商插件，将 Command Code 聚合网关接入 DriFox。数据（icon / API URL / 默认参数 / 模型列表 / family 能力）全部由本插件声明，DriFox 运行时不再硬编码。
+Command Code 服务商插件，将 Command Code 聚合网关接入 DriFox。数据（icon / API URL / 默认参数 / 模型列表 / family 能力 / 用量查询）全部由本插件声明，DriFox 运行时不再硬编码。
 
 ## 是什么
 
@@ -15,8 +15,12 @@ Command Code 是一个模型聚合网关：把 Claude / GPT / Gemini / DeepSeek 
 
 ## 组件
 
-- `providers/command_code.py` — 注册 `Command Code` 服务商定义。
-- `icon.svg` / `icon_dark.svg` — 服务商图标（命令提示符风格）。
+- `providers/command_code.py` — 注册 `Command Code` 服务商定义，含用量/余额查询 fetcher。
+- `providers/icons/commandcode.svg` — 深色主题图标（官方 mark，白色描边）。
+- `providers/icons_light/commandcode.svg` — 浅色主题图标（黑色描边）。
+- `icon.svg` / `icon_dark.svg` — 插件市场卡片图标。
+
+图标取自官网内联 SVG（`/assets/icon-sidebar-*.js` 的 24×24 mark：左侧填充条 + 右侧圆角框内返回箭头），非重绘。
 
 ## 配置
 
@@ -38,7 +42,26 @@ Command Code 是一个模型聚合网关：把 Claude / GPT / Gemini / DeepSeek 
 
 `capabilities` 取聚合网关各旗舰模型的公共交集（vision / thinking 主流模型均支持）。个别模型的实际上下窗口与能力以官方为准。
 
+## 用量与余额查询
+
+走 `cmd` CLI 自己用的 alpha 接口（只读 `GET`，**不消耗额度**），同一把 `user_...` API key 鉴权：
+
+| 端点 | 用途 |
+|---|---|
+| `/alpha/whoami` | 账号身份；org 账号返回 `org.id`，其余计费查询带 `?orgId=` |
+| `/alpha/billing/credits` | `credits.{monthly,purchased,free}Credits` + `windowLimits.{fiveHour,weekly}` |
+| `/alpha/billing/subscriptions` | `data.planId`、`currentPeriodStart/End` |
+| `/alpha/usage/summary?since=<periodStart>` | 本计费周期 `totalCost` / `totalCount` / `totalTokens` |
+
+三层圆环映射：
+
+- **5小时** ← `windowLimits.fiveHour`，`used/cap` 百分比；`resetAt=0` 表示窗口未开启，不给倒计时
+- **每周** ← `windowLimits.weekly`，同上
+- **每月** ← 发放额由 `剩余(monthly+purchased+free) + 本周期 totalCost` 反推；summary 不可用时该层不显示，而不是恒 0%
+
+余额显示为三类 credit 之和（美元）。
+
 ## 说明
 
 - 本插件仅声明服务商接入，不缓存任何凭据。
-- 余额 / 用量查询（`balance_fetcher` / `coding_plan_fetcher`）暂未接入——Command Code 暂无公开的用量查询 API，后续版本可扩展。
+- 用量口径为 2026-12-05 真机校准（individual-goat 账号）；alpha 接口无版本承诺，官方若改字段需同步调整 fetcher。

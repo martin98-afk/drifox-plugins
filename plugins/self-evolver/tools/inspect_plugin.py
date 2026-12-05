@@ -11,7 +11,7 @@ evolution_inspect — 自进化工具 3：扫描分析已安装 DriFox 插件。
 import json
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 _MAX_TREE_DEPTH = 3
 _MAX_TREE_LINES = 80
@@ -20,14 +20,14 @@ _MAX_TREE_LINES = 80
 def _plugin_roots():
     roots = []
     try:
-        from app.plugins.loaders.plugin_tool_loader import _plugin_roots as _lr
+        from app.plugins.sdk import plugin_roots as _lr
 
         for p in _lr():
             roots.append((Path(p), "system"))
     except Exception:
         pass
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         roots.append((Path(get_app_data_dir()) / "plugins", "user"))
     except Exception:

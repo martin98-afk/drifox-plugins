@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 _SKILL_DIR = Path(__file__).resolve().parent.parent / "skills" / "ppt-deck"
 _SCRIPT = _SKILL_DIR / "scripts" / "build-deck.mjs"

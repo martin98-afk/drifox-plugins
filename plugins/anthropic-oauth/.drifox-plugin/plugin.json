@@ -8,13 +8,13 @@
         "zh": "Anthropic OAuth 登录"
     },
     "description": "Anthropic Claude 服务商（OAuth 登录制）— 用 claude.ai 账号浏览器授权登录，以 Pro/Max 订阅额度直连 Claude 系列模型，无需 API Key",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "author": {
         "name": "DriFox Contributors"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
-    "min_host_version": "0.5.12",
+    "min_host_version": "0.6.10",
     "keywords": [
         "Anthropic",
         "Claude",

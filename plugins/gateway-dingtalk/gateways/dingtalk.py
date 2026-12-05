@@ -20,14 +20,7 @@ from typing import Any, Dict, Optional
 
 from loguru import logger
 
-from app.gateway.base import (
-    BasePlatformAdapter,
-    ChatInfo,
-    MessageEvent,
-    MessageType,
-    SendResult,
-    get_cache_dir,
-)
+from app.plugins.sdk import BasePlatformAdapter, ChatInfo, MessageEvent, MessageType, SendResult, get_cache_dir
 
 # 钉钉 SDK 组件占位（真正延迟导入：见 check_dingtalk_requirements() 与 connect()）
 ChatbotHandler = None

@@ -13,8 +13,7 @@ from pathlib import Path
 # 宿主 tools 加载器不注插件根，先自注入再 import 本插件包
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.tools.registry import make_summarize_from_preview
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 from biaoqingbao_core import store
 from biaoqingbao_core.scoring import (

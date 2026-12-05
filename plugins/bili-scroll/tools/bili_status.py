@@ -10,7 +10,7 @@ from pathlib import Path
 # 宿主 tools 加载器不注插件根，先自注入再 import 本插件包
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 
 def _status_impl(tool_ctx, **_) -> ToolResult:

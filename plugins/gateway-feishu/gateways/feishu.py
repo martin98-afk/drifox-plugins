@@ -19,12 +19,7 @@ import logging
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.gateway.base import (
-    BasePlatformAdapter,
-    MessageEvent,
-    MessageType,
-    SendResult,
-)
+from app.plugins.sdk import BasePlatformAdapter, MessageEvent, MessageType, SendResult
 
 # 入站图片上限（超过直接跳过并记日志，不阻断整条消息）
 MAX_INBOUND_IMAGES = 10
@@ -34,7 +29,7 @@ MAX_INBOUND_IMAGE_BYTES = 30 * 1024 * 1024
 def _cache_dir():
     """入站图片缓存目录：优先宿主 get_cache_dir，缺失时退回默认数据目录。"""
     try:
-        from app.gateway.base import get_cache_dir
+        from app.plugins.sdk import get_cache_dir
 
         return get_cache_dir("feishu")
     except Exception:
@@ -668,7 +663,7 @@ class FeishuAdapter(BasePlatformAdapter):
     def _capture_group_message(self, **fields) -> None:
         """群消息留档到宿主存档（失败不影响消息处理）。"""
         try:
-            from app.gateway.group_history import get_group_history_store
+            from app.plugins.sdk import get_group_history_store
 
             get_group_history_store().capture(
                 "feishu", fields.pop("chat_id"), chat_type="group", **fields
@@ -846,7 +841,7 @@ class FeishuAdapter(BasePlatformAdapter):
         与手敲命令完全同路（_message_handler → 宿主 GatewayEngine.process），
         命令结果由宿主作为新消息发回会话。
         """
-        from app.gateway.base import MessageEvent, MessageType
+        from app.plugins.sdk import MessageEvent, MessageType
 
         try:
             event = getattr(data, "event", None)

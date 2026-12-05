@@ -25,7 +25,7 @@ import webbrowser
 from html import escape
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 # ── 常量 ──────────────────────────────────────────────────────────
 
@@ -1334,7 +1334,7 @@ def _dispatch(tool_ctx, **kw):
 
 def register(registry):
     """工具插件化注册入口（PluginToolLoader 调用）"""
-    from app.tools.registry import make_summarize_from_preview
+    from app.plugins.sdk import make_summarize_from_preview
 
     registry.register(
         "jimeng",

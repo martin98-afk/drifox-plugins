@@ -16,7 +16,7 @@ from loguru import logger
 def _main_window():
     """获取第一个存活的主窗口实例（团队操作以它为准）"""
     try:
-        from app.core.infra.window_registry import alive_window_instances
+        from app.plugins.sdk import alive_window_instances
 
         wins = alive_window_instances()
         for win in wins:
@@ -30,7 +30,7 @@ def _main_window():
 def _find_window(window_id: str):
     """按 window_id 查找存活窗口实例"""
     try:
-        from app.core.infra.window_registry import alive_window_instances
+        from app.plugins.sdk import alive_window_instances
 
         for win in alive_window_instances():
             if win is not None and getattr(win, "_window_id", "") == window_id:
@@ -41,7 +41,7 @@ def _find_window(window_id: str):
 
 
 def _team_manager():
-    from app.core.team.team_manager import TeamManager
+    from app.plugins.sdk import TeamManager
 
     return TeamManager.get_instance()
 
@@ -106,7 +106,7 @@ def switch_to_window(window_id: str) -> bool:
     if win is None:
         return False
     try:
-        from app.widgets.tab_manager_window import TabManagerWindow
+        from app.plugins.sdk import TabManagerWindow
 
         tmw = TabManagerWindow.get_instance()
         if tmw is None:
@@ -228,7 +228,7 @@ def list_agents() -> List[Dict[str, str]]:
 def list_templates() -> List[Dict[str, Any]]:
     """可用团队模板：[{name, description, agent_count, agent_names, source}]"""
     try:
-        from app.core.team.template_manager import TemplateManager
+        from app.plugins.sdk import TemplateManager
 
         return TemplateManager.get_instance().list_templates()
     except Exception as e:  # noqa: BLE001
@@ -270,7 +270,7 @@ def create_team_from_template(template_name: str) -> int:
     返回成功创建窗口数；失败返回 -1。
     """
     try:
-        from app.core.team.template_manager import TemplateManager
+        from app.plugins.sdk import TemplateManager
 
         template = TemplateManager.get_instance().load(template_name)
     except Exception as e:  # noqa: BLE001
@@ -384,7 +384,7 @@ def remove_member(window_id: str) -> bool:
         except Exception as e:  # noqa: BLE001
             logger.exception(f"[pixel-team-studio] 成员离开团队失败({window_id}): {e}")
         try:
-            from app.widgets.tab_manager_window import TabManagerWindow
+            from app.plugins.sdk import TabManagerWindow
 
             tmw = TabManagerWindow.get_instance()
             if tmw is not None:

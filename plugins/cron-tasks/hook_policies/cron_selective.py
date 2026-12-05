@@ -57,7 +57,7 @@ _DEFAULT_EVENTS = {"SessionStart": True, "PreToolUse": True, "PostToolUse": True
 
 
 def _config_path() -> Path:
-    from app.utils.utils import get_app_data_dir
+    from app.plugins.sdk import get_app_data_dir
 
     return get_app_data_dir() / "plugin_data" / "cron-tasks" / "hook_policy.json"
 

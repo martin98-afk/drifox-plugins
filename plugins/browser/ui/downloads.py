@@ -29,7 +29,7 @@ from PyQt5.QtWidgets import (
 
 from qfluentwidgets import FluentIcon
 
-from app.utils.design_tokens import Colors
+from app.plugins.sdk import Colors
 
 from .data import AsyncDataLoader, clear_downloads, update_download_state, upsert_download
 from .panel_base import _PanelMixin, apply_panel_theme, build_footer, build_header, show_singleton_panel

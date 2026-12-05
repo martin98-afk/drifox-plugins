@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### 🔧 58 个插件统一迁移到插件 SDK 契约面
+- **依赖面收敛**：把 57 个插件里分散的 `app.core.*` / `app.utils.*` / `app.tools.*` / `app.widgets.*` / `app.gateway.*` import 统一换成 `app.plugins.sdk`（`ToolResult`、`Colors`、`theme_manager`、`BasePlatformAdapter`、`PluginConfigStore` 等），主程序内部模块重构不再波及插件
+- **接口签名对齐**：provider/gateway/tools/ui 各类插件同步调整到新签名，`app.plugins.sdk` 新增的平台适配基类与工具注册入口全部接上
+- **最低宿主门槛**：用到仅存在于新版 `sdk.py` 符号（`BasePlatformAdapter`、`theme_manager`、`FunctionCommandHandlers`、`plugin_roots` 等）的 24 个插件把 `min_host_version` 抬到 `0.7.9`；其余 34 个抬到 `0.6.10`（`sdk.py` 首次进入发行版的版本）
+- **版本号**：58 个插件 `version` 统一 patch 递增（group-channel 保持 0.3.0，本批功能改动已单独升过）
+- **验证**：`tools/validate_plugins.py --strict` 的 schema 与组件校验全通过；`marketplace.json` 由 CI 的 tarball 发布链重新生成（本地生成会被 tarball 版本一致性守门拒绝）
+
+### ✨ command-code 0.2.0：接入官方用量与余额查询，图标换成官方 mark
+- **用量三环**：走 `cmd` CLI 自己用的 alpha 接口（`/alpha/billing/credits`、`/alpha/billing/subscriptions`、`/alpha/usage/summary`），只是只读 `GET`，不消耗额度。5小时/每周取 `windowLimits.{fiveHour,weekly}` 的 `used/cap`；每月发放额由「三类剩余 credit 之和 + 本周期 `totalCost`」反推，`summary` 不可用时该层隐藏，而不是恒定 0%
+- **余额**：`monthlyCredits + purchasedCredits + freeCredits` 之和，美元
+- **org 作用域**：`/alpha/whoami` 返回 `org.id` 时，计费查询自动带 `?orgId=`
+- **图标**：替换掉自绘的蓝色方块，改用官网内联 SVG 的真实 mark（左侧填充条 + 圆角框内返回箭头），深色/浅色两套分别出白版与黑版
+- **实测**：2026-12-05 individual-goat 账号真机校验，`monthly` 的 `reset_sec` 与 `currentPeriodEnd=2027-01-05` 一致，余额 $70
+
+### 群聊频道 0.3.0
+
+- 成员可自主沉默、发言、引用任意对话或邀请其他成员；用户插话后会按新消息继续讨论。
+- 用户和成员都可以在原消息上添加 emoji 反应，助手可以选择只回应表情，引用与反应按消息 ID 持久化。
+- 用户快速连续发送的消息会在 240 毫秒窗口内合并，纯表情回应不消耗文字发言配额，同轮成员可看到刚产生的引用和反应。
+- 定时主动讨论使用同一套发言规则。项目工具跟随当前窗口和频道权限，主动讨论最多使用只读工具。
+- 新增八张内置图片表情，插件设置可逐项启停，图片和引用保存在频道历史中。
+
 ### ✨ meeting-notes 0.4.0：列表压成两行 + 收起态首字方块，最低宿主提到 0.7.9
 - **列表项**：两行（标题 + 时间·时长·段数），长标题以 … 收尾；行高随宿主字号自适应，14px 档单条约 54px、20px 档约 69px
 - **搜索**：搜索框改为按需展开，导入音频右侧加放大镜按钮，点击才在下方露出搜索框；收起时清空关键字

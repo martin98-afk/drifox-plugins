@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Callable, Optional
 
 from PyQt5.QtCore import QPoint, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QFontMetrics, QIcon, QPainter, QPainterPath, QPixmap, QTextCursor
+from PyQt5.QtGui import QFontMetrics, QPainter, QPainterPath, QPixmap, QRegion, QTextCursor
 from PyQt5.QtWidgets import (
     QApplication,
     QFrame,
@@ -16,12 +16,15 @@ from PyQt5.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
+    QMenu,
     QPushButton,
+    QToolButton,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
+from . import stickers
 from .theme import Theme, avatar_color, emoji_qss, from_ctx, mention_qss, rgba
 
 
@@ -42,6 +45,13 @@ def _human_time(ts: str) -> str:
 
 
 def _circular_pixmap(pixmap: QPixmap, size: int) -> QPixmap:
+    pixmap.setDevicePixelRatio(1)
+    if pixmap.hasAlphaChannel():
+        # 部分助手头像在透明画布内只有一小块内容，先按可见区域取景。
+        bounds = QRegion(pixmap.mask()).boundingRect()
+        if bounds.isEmpty():
+            return QPixmap()
+        pixmap = pixmap.copy(bounds)
     scaled = pixmap.scaled(
         size, size, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation
     )
@@ -70,24 +80,28 @@ class Avatar(QLabel):
         super().__init__(parent)
         self.setFixedSize(size, size)
         self.setAlignment(Qt.AlignCenter)
-        if image_path:
-            pixmap = QIcon(str(image_path)).pixmap(size, size)
-            if not pixmap.isNull():
-                self.setPixmap(_circular_pixmap(pixmap, size))
-                self.setStyleSheet("QLabel { background: transparent; }")
-                return
-        label = (name or "?").strip()[:1].upper()
+        label = (name or "").strip()[:1].upper() or "?"
         self.setText(label)
+        self.setAccessibleName(name or "成员")
         color = avatar_color(name)
         self.setStyleSheet(
             "QLabel {"
             f"background: {color};"
             "color: #ffffff;"
+            "border: none; padding: 0; margin: 0;"
             f"border-radius: {size // 2}px;"
             f"font-size: {max(11, size // 2)}px;"
             "font-weight: 600;"
             "}"
         )
+        if image_path:
+            pixmap = QPixmap(str(image_path))
+            if not pixmap.isNull():
+                ratio = self.devicePixelRatioF()
+                portrait = _circular_pixmap(pixmap, round(size * ratio))
+                if not portrait.isNull():
+                    portrait.setDevicePixelRatio(ratio)
+                    self.setPixmap(portrait)
 
 
 class TimeDivider(QLabel):
@@ -100,6 +114,9 @@ class TimeDivider(QLabel):
 class MessageBubble(QWidget):
     """一条频道消息。role=user 右对齐，role=agent 左对齐。"""
 
+    quote_requested = pyqtSignal(str)
+    reaction_requested = pyqtSignal(str, str)
+
     def __init__(
         self,
         name: str,
@@ -109,6 +126,10 @@ class MessageBubble(QWidget):
         is_error: bool = False,
         avatar_path: str = "",
         parent: Optional[QWidget] = None,
+        sticker: str = "",
+        quote: str = "",
+        message_id: str = "",
+        reactions=None,
     ):
         super().__init__(parent)
         self._name = name
@@ -116,6 +137,10 @@ class MessageBubble(QWidget):
         self._ts = ts
         self._is_user = is_user
         self._is_error = is_error
+        self._sticker = sticker
+        self._quote = quote
+        self._message_id = message_id
+        self._reactions = reactions or {}
         self._avatar_path = avatar_path
         self._build()
 
@@ -133,30 +158,77 @@ class MessageBubble(QWidget):
         bubble.setMaximumWidth(660)
         bubble.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Minimum)
         inner = QVBoxLayout(bubble)
-        inner.setContentsMargins(12, 7, 12, 8)
-        inner.setSpacing(2)
+        inner.setContentsMargins(12, 6, 12, 10)
+        inner.setSpacing(4)
 
-        if not self._is_user:
-            meta = QHBoxLayout()
-            meta.setContentsMargins(0, 0, 0, 0)
-            meta.setSpacing(8)
-            name_label = QLabel(self._name or "成员", bubble)
-            name_label.setObjectName("gcMsgName")
-            meta.addWidget(name_label)
-            meta.addStretch()
-            inner.addLayout(meta)
+        actions = QHBoxLayout()
+        actions.setContentsMargins(0, 0, 0, 1)
+        name_label = QLabel("我" if self._is_user else self._name or "成员", bubble)
+        name_label.setObjectName("gcMsgName")
+        actions.addWidget(name_label)
+        actions.addStretch(1)
+        more = QToolButton(bubble)
+        more.setObjectName("gcMsgMore")
+        more.setText("⋯")
+        more.setAccessibleName("消息操作")
+        more.setToolTip("引用或回应这条消息")
+        menu = QMenu(more)
+        menu.addAction("引用消息", lambda: self.quote_requested.emit(self._message_id))
+        reaction_menu = menu.addMenu("表情回应")
+        for emoji in ("👍", "😂", "❤️", "👏", "👀", "🎉"):
+            action = reaction_menu.addAction(emoji)
+            action.triggered.connect(
+                lambda _checked, value=emoji: self.reaction_requested.emit(
+                    self._message_id, value
+                )
+            )
+        more.setMenu(menu)
+        more.setPopupMode(QToolButton.InstantPopup)
+        actions.addWidget(more)
+        inner.addLayout(actions)
 
-        text_label = QLabel(self._text or "", bubble)
-        text_label.setObjectName("gcMsgTextError" if self._is_error else "gcMsgText")
-        text_label.setWordWrap(True)
-        text_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        text_label.ensurePolished()
-        metrics = QFontMetrics(text_label.font())
-        natural = metrics.boundingRect(
-            0, 0, 620, 10000, Qt.TextWordWrap, self._text or ""
-        ).width()
-        text_label.setFixedWidth(max(64, min(620, natural + 6)))
-        inner.addWidget(text_label)
+        if self._quote:
+            quote = QLabel(self._quote, bubble)
+            quote.setTextFormat(Qt.PlainText)
+            quote.setWordWrap(True)
+            quote.setObjectName("gcQuotedText")
+            inner.addWidget(quote)
+        if self._text:
+            text_label = QLabel(self._text or "", bubble)
+            text_label.setObjectName("gcMsgTextError" if self._is_error else "gcMsgText")
+            text_label.setTextFormat(Qt.PlainText)
+            text_label.setWordWrap(True)
+            text_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            text_label.ensurePolished()
+            metrics = QFontMetrics(text_label.font())
+            natural = metrics.boundingRect(
+                0, 0, 620, 10000, Qt.TextWordWrap, self._text or ""
+            ).width()
+            text_label.setMaximumWidth(max(64, min(620, natural + 6)))
+            inner.addWidget(text_label)
+        if self._sticker:
+            path = stickers.image_path(self._sticker)
+            pixmap = QPixmap(str(path)) if path else QPixmap()
+            label = stickers.LABELS.get(self._sticker, "表情")
+            picture = QLabel(f"[{label}]", bubble)
+            picture.setAccessibleName(label)
+            if not pixmap.isNull():
+                picture.setPixmap(pixmap.scaled(104, 104, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            inner.addWidget(picture)
+
+        if self._reactions:
+            reaction_row = QHBoxLayout()
+            reaction_row.setContentsMargins(0, 3, 0, 0)
+            reaction_row.setSpacing(4)
+            for emoji, actors in self._reactions.items():
+                if not actors:
+                    continue
+                reaction = QLabel(f"{emoji} {len(actors)}", bubble)
+                reaction.setToolTip("、".join(str(name) for name in actors.values()))
+                reaction.setObjectName("gcReaction")
+                reaction_row.addWidget(reaction, 0, Qt.AlignLeft)
+            reaction_row.addStretch(1)
+            inner.addLayout(reaction_row)
 
         if self._is_user:
             outer.addStretch(1)
@@ -174,7 +246,7 @@ class MessageBubble(QWidget):
 class TypingBubble(QWidget):
     """成员正在回复的占位气泡（三个点）。"""
 
-    def __init__(self, name: str, parent: Optional[QWidget] = None):
+    def __init__(self, name: str, parent: Optional[QWidget] = None, avatar_path: str = ""):
         super().__init__(parent)
         self._dots = 0
         self._timer = QTimer(self)
@@ -197,7 +269,7 @@ class TypingBubble(QWidget):
         self._label.setObjectName("gcTyping")
         inner.addWidget(self._label)
 
-        outer.addWidget(Avatar(name, 42, self), 0, Qt.AlignTop)
+        outer.addWidget(Avatar(name, 42, image_path=avatar_path, parent=self), 0, Qt.AlignTop)
         outer.addWidget(bubble, 0, Qt.AlignLeft)
         outer.addStretch(1)
         self._timer.start()
@@ -217,7 +289,7 @@ class _MentionItem(QWidget):
         layout.setContentsMargins(6, 4, 6, 4)
         layout.setSpacing(8)
         name = member.display_name()
-        layout.addWidget(Avatar(name, 30, image_path=member.avatar or "", parent=self))
+        layout.addWidget(Avatar(name, max(38, theme.font_size * 2), image_path=member.avatar or "", parent=self))
         col = QVBoxLayout()
         col.setSpacing(0)
         self._theme = theme
@@ -229,7 +301,7 @@ class _MentionItem(QWidget):
             "assistant": "助手",
             "assistant_subagent": "助手子代理",
         }.get(source, "智能体")
-        self._meta_label = QLabel(f"{kind} · @{name}", self)
+        self._meta_label = QLabel(kind, self)
         self._meta_label.setObjectName("gcMentionItemMeta")
         col.addWidget(self._name_label)
         col.addWidget(self._meta_label)
@@ -303,23 +375,28 @@ class MemberPopup(QFrame):
         self.list.clear()
         needle = (query or "").strip().lower()
         shown = 0
+        rows_height = 0
         for member in members:
             name = member.display_name() or ""
             ref = str(getattr(member, "ref", "") or getattr(member, "agent", "") or "")
             if needle and needle not in name.lower() and needle not in ref.lower():
                 continue
             item = QListWidgetItem()
-            item.setSizeHint(QSize(0, 44))
+            row = _MentionItem(member, self._theme, self.list)
+            row.ensurePolished()
+            height = row.sizeHint().height() + 4
+            item.setSizeHint(QSize(0, height))
+            rows_height += height
             item.setData(Qt.UserRole, member)
             self.list.addItem(item)
-            self.list.setItemWidget(item, _MentionItem(member, self._theme, self.list))
+            self.list.setItemWidget(item, row)
             shown += 1
         if shown == 0:
             self.hide()
             return False
 
         width = min(320, max(240, anchor.width()))
-        height = min(300, shown * 46 + 18)
+        height = min(320, rows_height + 18)
         self.setFixedSize(width, height)
         origin = anchor.mapToGlobal(QPoint(0, 0))
         y = origin.y() - height - 6
@@ -468,11 +545,6 @@ class ChatInput(QFrame):
     def clear(self) -> None:
         self.edit.clear()
 
-    def set_busy(self, busy: bool) -> None:
-        self.edit.setEnabled(not busy)
-        self.send_btn.setEnabled(not busy)
-        self.send_btn.setText("…" if busy else "↑")
-
     def _mention_context(self):
         cursor = self.edit.textCursor()
         pos = cursor.position()
@@ -564,8 +636,8 @@ class MemberLine(QWidget):
         self.setObjectName("gcMemberLine")
         self.setAttribute(Qt.WA_StyledBackground, True)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(8)
+        layout.setContentsMargins(8, 5, 8, 5)
+        layout.setSpacing(10)
         layout.addWidget(
             Avatar(name, avatar_size, image_path=avatar, parent=self), 0, Qt.AlignVCenter
         )
@@ -587,4 +659,4 @@ class MemberLine(QWidget):
         remove.setFixedSize(remove_size, remove_size)
         remove.setToolTip("移出频道")
         remove.clicked.connect(lambda _checked=False: on_remove())
-        layout.addWidget(remove, 0, Qt.AlignTop)
+        layout.addWidget(remove, 0, Qt.AlignVCenter)

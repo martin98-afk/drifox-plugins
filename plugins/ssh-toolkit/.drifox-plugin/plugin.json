@@ -8,7 +8,8 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.4.5",
+    "version": "0.4.6",
+    "min_host_version": "0.6.10",
     "author": "马丁",
     "platforms": [
         "windows",

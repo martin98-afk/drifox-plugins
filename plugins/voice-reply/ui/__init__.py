@@ -80,7 +80,7 @@ def _icon_pair(playing: bool) -> tuple:
 
 def _is_light_theme() -> bool:
     try:
-        from app.utils.theme_manager import theme_manager
+        from app.plugins.sdk import theme_manager
 
         return bool(theme_manager.is_light_theme())
     except Exception:  # noqa: BLE001 — 主题不可用回退深色图标

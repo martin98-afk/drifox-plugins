@@ -15,8 +15,7 @@
 """
 from html import escape
 
-from app.tools.registry import make_summarize_from_preview
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 
 # ========== 示例 1：最简工具（重点演示「插件 icon 自包含」） ==========

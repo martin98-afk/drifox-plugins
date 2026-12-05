@@ -25,7 +25,7 @@ from PyQt5.QtWidgets import (
 )
 from loguru import logger
 
-from . import runtime, state
+from . import runtime, state, stickers
 from .dialogs import ChannelDialog
 from .store import Channel, get_store
 from .theme import Theme, from_ctx
@@ -112,7 +112,7 @@ def _summary(channel: Channel) -> str:
     last = get_store().last_message(channel.id)
     if last is None:
         return "还没有消息"
-    text = (last.text or "").replace("\n", " ").strip()
+    text = stickers.summary(last.text, last.sticker).replace("\n", " ").strip()
     if len(text) > _SUMMARY_LIMIT:
         text = text[:_SUMMARY_LIMIT] + "…"
     return f"{last.speaker()}：{text}" if text else "还没有消息"

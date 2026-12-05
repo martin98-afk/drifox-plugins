@@ -19,12 +19,7 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
-from app.gateway.base import (
-    BasePlatformAdapter,
-    MessageEvent,
-    MessageType,
-    SendResult,
-)
+from app.plugins.sdk import BasePlatformAdapter, MessageEvent, MessageType, SendResult
 
 MAX_INBOUND_IMAGES = 10
 
@@ -32,7 +27,7 @@ MAX_INBOUND_IMAGES = 10
 def _cache_dir():
     """入站图片缓存目录：优先宿主 get_cache_dir，缺失时退回默认数据目录。"""
     try:
-        from app.gateway.base import get_cache_dir
+        from app.plugins.sdk import get_cache_dir
 
         return get_cache_dir("discord")
     except Exception:
@@ -172,7 +167,7 @@ class DiscordAdapter(BasePlatformAdapter):
     def _capture_group_message(self, message) -> None:
         """群消息留档到宿主存档（失败不影响消息处理）。"""
         try:
-            from app.gateway.group_history import get_group_history_store
+            from app.plugins.sdk import get_group_history_store
 
             get_group_history_store().capture(
                 "discord",

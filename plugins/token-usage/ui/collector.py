@@ -211,7 +211,7 @@ def notify_refresh() -> None:
     set_welcome_mode（与 project-dashboard 同款兜底）。
     """
     try:
-        from app.core.infra.ui_event_bus import EV_WELCOME_TAB_REFRESHED, UIEventBus
+        from app.plugins.sdk import EV_WELCOME_TAB_REFRESHED, UIEventBus
 
         UIEventBus.get_instance().publish(
             EV_WELCOME_TAB_REFRESHED, mode_key=_MODE_KEY, plugin_name=_PLUGIN_NAME

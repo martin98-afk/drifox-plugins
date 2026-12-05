@@ -38,7 +38,7 @@ def register_ui(registry):
 
     # 3) 清理 function handlers 残留
     try:
-        from app.core.commands.builtin_commands import FunctionCommandHandlers
+        from app.plugins.sdk import FunctionCommandHandlers
 
         FunctionCommandHandlers._handlers.pop("file-designer", None)
     except Exception:

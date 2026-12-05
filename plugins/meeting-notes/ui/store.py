@@ -93,7 +93,7 @@ def data_root() -> Path:
     global _migrated
     base: Optional[Path] = None
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         base = Path(get_app_data_dir())
     except Exception:  # noqa: BLE001 — 脱离宿主（单测/脚本）时走回退

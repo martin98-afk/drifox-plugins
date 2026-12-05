@@ -162,7 +162,7 @@ def inject_path() -> bool:
 def invalidate_git_caches() -> None:
     """清掉宿主的 git 探测缓存（PATH 变了，旧结论作废）。"""
     try:
-        from app.utils.git_worktree import GitWorktreeDetector as D
+        from app.plugins.sdk import GitWorktreeDetector as D
     except Exception as e:
         _log(f"清理 git 缓存跳过（无法导入宿主模块）: {e}")
         return

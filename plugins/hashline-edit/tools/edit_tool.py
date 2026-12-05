@@ -27,7 +27,7 @@ _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from app.tools.result import ToolResult  # noqa: E402
+from app.plugins.sdk import ToolResult
 
 from file_io import (  # noqa: E402
     check_modified,
@@ -258,14 +258,8 @@ def _render_diff_body(result, tool_name, tool_args, success):
     """
     import os
 
-    from app.widgets.render_helpers import (
-        _get_global_font,
-        _render_diff_preview,
-        _summarize_diff,
-        escape,
-        get_font_family_css,
-        scale_font_size,
-    )
+    from app.widgets.render_helpers import _render_diff_preview, _summarize_diff
+    from app.plugins.sdk import get_font_family_css, global_font_family, html_escape, scale_font_size
 
     diff = getattr(result, "diff", None) or ""
     if not diff:

@@ -8,14 +8,14 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.9.0",
+    "version": "1.9.1",
     "author": {
         "name": "DriFox Contributors"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.6.10",
+    "min_host_version": "0.7.9",
     "capabilities": [
         "tool.read",
         "ui.notify",

@@ -12,7 +12,7 @@ dsh_plugin_status — 插件状态查询（源自 dsh-super-injector dev_plugin_
 import json
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 _STATUS_SCHEMA = {
     "type": "function",

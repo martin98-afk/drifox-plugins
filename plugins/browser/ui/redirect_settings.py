@@ -48,7 +48,7 @@ def _get_dialog_parent_backup() -> QWidget:
 def _dialog_parent(parent) -> QWidget:
     """返回对话框挂载父窗口：宿主 TabManagerWindow > 调用方顶层 > 活动窗口 > 兜底"""
     try:
-        from app.widgets.tab_manager_window import TabManagerWindow
+        from app.plugins.sdk import TabManagerWindow
 
         win = TabManagerWindow.get_instance()
         if win is not None:

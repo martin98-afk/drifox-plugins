@@ -40,8 +40,7 @@ import re
 import sys
 from typing import Any, Dict, Optional
 
-from app.tools.registry import make_summarize_from_preview
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 # 加载器以 `_plugin_tool_<plugin>_<stem>` 为名动态加载工具文件，没有包上下文，
 # 相对导入（from .cua import）会失败。把本目录加入 sys.path 后按裸名导入。

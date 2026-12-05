@@ -27,13 +27,7 @@ from dataclasses import dataclass, field
 import aiohttp
 from loguru import logger
 
-from app.gateway.base import (
-    BasePlatformAdapter,
-    ChatInfo,
-    MessageEvent,
-    MessageType,
-    SendResult,
-)
+from app.plugins.sdk import BasePlatformAdapter, ChatInfo, MessageEvent, MessageType, SendResult
 
 # QQ 开放平台地址
 DEFAULT_WS_URL = "wss://api.sgroup.qq.com/websocket"
@@ -64,7 +58,7 @@ MAX_INBOUND_IMAGES = 10
 def _cache_dir():
     """入站附件缓存目录：优先宿主 get_cache_dir，缺失时退回默认数据目录。"""
     try:
-        from app.gateway.base import get_cache_dir
+        from app.plugins.sdk import get_cache_dir
 
         return get_cache_dir("qq")
     except Exception:

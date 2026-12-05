@@ -114,7 +114,7 @@ class BrowserWindowCard(QWidget):
         self._new_tab()
         # 主题实时刷新：主程序 theme_manager reload 时回调 refresh_theme()
         try:
-            from app.utils.theme_manager import theme_manager
+            from app.plugins.sdk import theme_manager
 
             theme_manager.register_refresh_target(self)
         except Exception:
@@ -1108,7 +1108,7 @@ class BrowserWindowCard(QWidget):
             _CURRENT_CARD = None
         # 主题刷新目标注销（weakref 注册，显式移除避免脏引用）
         try:
-            from app.utils.theme_manager import theme_manager
+            from app.plugins.sdk import theme_manager
 
             theme_manager.unregister_refresh_target(self)
         except Exception:

@@ -46,7 +46,7 @@ from webdavbackup_core import engine
 
 # 主程序设计令牌缺失时回退到硬编码主题色（插件自包含保证）
 try:
-    from app.utils.design_tokens import Colors, font_size_css
+    from app.plugins.sdk import Colors, font_size_css
 except Exception:
     Colors = None
 
@@ -55,7 +55,7 @@ except Exception:
 
 
 try:
-    from app.utils.utils import get_font_family_css
+    from app.plugins.sdk import get_font_family_css
 except Exception:
     def get_font_family_css() -> str:  # type: ignore[misc]
         return "font-family: 'Microsoft YaHei';"

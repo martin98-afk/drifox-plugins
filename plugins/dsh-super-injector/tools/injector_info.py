@@ -5,7 +5,7 @@ dsh_injector_info — 注入器能力声明（源自 dsh-super-injector，DriFox
 返回能力声明文本：说明本环境已装配的运行时注入能力（插件安装/状态/自检路径）。
 """
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 CAPABILITY_TEXT = (
     "本环境装有 dsh-super-injector（dev_* 能力，DriFox 重写版）："

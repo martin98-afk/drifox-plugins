@@ -26,7 +26,7 @@ def _ctx_provider() -> dict:
     """卡片上下文：每次调用返回最新主题 token（深浅色切换后内容页重取色）。"""
     ctx: dict = {}
     try:
-        from app.utils.design_tokens import Colors
+        from app.plugins.sdk import Colors
 
         Colors.refresh()
         ctx["colors"] = {
@@ -131,4 +131,3 @@ def _register_agent_link_on_startup():
             logger.debug(f"[magpie] 启动期 agent 登记跳过: {e}")
 
     threading.Thread(target=work, daemon=True, name="magpie-agent-link-startup").start()
-

@@ -24,10 +24,7 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
-from app.gateway.base import (
-    BasePlatformAdapter,
-    SendResult,
-)
+from app.plugins.sdk import BasePlatformAdapter, SendResult
 
 
 class SlackAdapter(BasePlatformAdapter):

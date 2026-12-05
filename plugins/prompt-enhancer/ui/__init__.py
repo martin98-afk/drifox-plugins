@@ -818,7 +818,7 @@ def _show_progress(main_widget, window_id, text):
         from qfluentwidgets import InfoBar, InfoBarPosition
 
         try:
-            from app.widgets.tab_manager_window import TabManagerWindow
+            from app.plugins.sdk import TabManagerWindow
 
             parent = TabManagerWindow.get_instance() or main_widget
         except Exception:  # noqa: BLE001 — 旧宿主无多标签窗口时回退

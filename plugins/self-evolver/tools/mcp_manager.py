@@ -14,20 +14,20 @@ evolution_mcp — 自进化工具 4：管理 DriFox 插件的 MCP 服务器配�
 import json
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 
 def _plugin_roots():
     roots = []
     try:
-        from app.plugins.loaders.plugin_tool_loader import _plugin_roots as _lr
+        from app.plugins.sdk import plugin_roots as _lr
 
         for p in _lr():
             roots.append(Path(p))
     except Exception:
         pass
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         roots.append(Path(get_app_data_dir()) / "plugins")
     except Exception:

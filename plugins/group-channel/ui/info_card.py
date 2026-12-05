@@ -7,7 +7,7 @@ tab × 关闭即摘除。卡片内嵌 ChannelInfoPanel，频道切换经 state �
 
 from __future__ import annotations
 
-from typing import Any, Callable, Optional
+from typing import Callable, Optional
 
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QVBoxLayout, QWidget

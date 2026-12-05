@@ -27,8 +27,7 @@ import shutil
 import subprocess
 import sys
 
-from app.tools.registry import make_summarize_from_preview
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 
 # ── PowerShell 解释器自动检测（优先 PowerShell 7 pwsh，回退 Windows PowerShell 5.1）──

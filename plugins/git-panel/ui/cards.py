@@ -795,7 +795,7 @@ def _dialog_parent(parent) -> QWidget:
     插件无宿主（测试/独立运行）时依次回退：调用方顶层窗口 > 活动窗口 > 兜底。
     """
     try:
-        from app.widgets.tab_manager_window import TabManagerWindow
+        from app.plugins.sdk import TabManagerWindow
 
         win = TabManagerWindow.get_instance()
         if win is not None:
@@ -1296,7 +1296,7 @@ class _InputDialog(MaskDialogBase):
 def _confirm_ask(title: str, message: str, parent=None) -> bool:
     """统一确认弹窗：宿主环境用系统 ConfirmDialog，否则本地 _ConfirmDialog"""
     try:
-        from app.widgets.common_dialogs import ConfirmDialog
+        from app.plugins.sdk import ConfirmDialog
     except Exception:
         return _ConfirmDialog.ask(title, message, parent)
     holder = {"ok": False}
@@ -1315,7 +1315,7 @@ def _input_ask(title: str, hint: str = "", parent=None,
                confirm_text: str = "确认", cancel_text: str = "取消") -> str:
     """单输入弹窗：宿主环境用系统 SingleInputDialog，否则本地 _InputDialog"""
     try:
-        from app.widgets.common_dialogs import SingleInputDialog
+        from app.plugins.sdk import SingleInputDialog
     except Exception:
         SingleInputDialog = None
 

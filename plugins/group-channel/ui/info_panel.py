@@ -18,8 +18,11 @@ from PyQt5.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
+    QFileDialog,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -105,11 +108,18 @@ class ChannelInfoPanel(QWidget):
         root.setContentsMargins(14, 12, 14, 12)
         root.setSpacing(10)
 
-        self._body = QWidget(self)
+        scroll = QScrollArea(self)
+        scroll.setObjectName("gcInfoScroll")
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._body = QWidget(scroll)
+        self._body.setObjectName("gcInfoBody")
         self._body_layout = QVBoxLayout(self._body)
         self._body_layout.setContentsMargins(0, 0, 0, 0)
         self._body_layout.setSpacing(8)
-        root.addWidget(self._body, 1)
+        scroll.setWidget(self._body)
+        root.addWidget(scroll, 1)
 
     def _clear(self) -> None:
         while self._body_layout.count():
@@ -134,10 +144,17 @@ class ChannelInfoPanel(QWidget):
                 if sub is not None:
                     ChannelInfoPanel._clear_layout(sub)
 
-    def _section(self, text: str) -> QLabel:
-        label = QLabel(text, self._body)
+    def _section(self, text: str) -> QVBoxLayout:
+        card = QFrame(self._body)
+        card.setObjectName("gcSettingsGroup")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(12, 10, 12, 12)
+        layout.setSpacing(8)
+        label = QLabel(text, card)
         label.setObjectName("gcPanelSection")
-        return label
+        layout.addWidget(label)
+        self._body_layout.addWidget(card)
+        return layout
 
     def _label(self, text: str) -> QLabel:
         label = QLabel(text, self._body)
@@ -150,19 +167,17 @@ class ChannelInfoPanel(QWidget):
         line.setFixedHeight(1)
         return line
 
-    def _spin(self, low: int, high: int, value: int, width: int = 0) -> QSpinBox:
+    def _spin(self, low: int, high: int, value: int) -> QSpinBox:
         box = QSpinBox(self._body)
         box.setObjectName("gcSpin")
         box.setRange(low, high)
         box.setValue(max(low, min(high, int(value or 0))))
         box.setButtonSymbols(QSpinBox.NoButtons)
-        if width <= 0:
-            width = max(64, int(self._theme.font_size * 3.2))
-        box.setFixedWidth(width)
         return box
 
     def _rebuild(self) -> None:
         self._clear()
+        self._status_label = None
         channel = self._channel
         if channel is None:
             hint = QLabel("当前没有频道", self._body)
@@ -172,9 +187,9 @@ class ChannelInfoPanel(QWidget):
             self._body_layout.addStretch(1)
             return
 
-        self._body_layout.addWidget(self._section("成员"))
+        members = self._section(f"频道成员 · {len(channel.members)}")
         fs = self._theme.font_size
-        avatar_size = max(30, int(fs * 1.9))
+        avatar_size = max(42, int(fs * 2.1))
         remove_size = max(22, int(fs * 1.5))
         for member in channel.members:
             line = MemberLine(
@@ -188,19 +203,42 @@ class ChannelInfoPanel(QWidget):
                 remove_size=remove_size,
                 parent=self._body,
             )
-            self._body_layout.addWidget(line)
+            members.addWidget(line)
         add = QPushButton("+ 添加成员", self._body)
         add.setObjectName("gcAddMember")
         add.clicked.connect(self._add_members)
-        self._body_layout.addWidget(add)
+        members.addWidget(add)
 
-        self._body_layout.addWidget(self._divider())
-        self._body_layout.addWidget(self._section("群聊设置"))
+        workspace = self._section("项目工具")
 
-        self._body_layout.addWidget(self._label("工具权限"))
+        workspace.addWidget(self._label("工作目录"))
+        workdir_row = QHBoxLayout()
+        workdir_row.setSpacing(6)
+        workdir_edit = QLineEdit(self._body)
+        workdir_edit.setObjectName("gcPathEdit")
+        workdir_edit.setText(channel.workdir)
+        workdir_edit.setClearButtonEnabled(True)
+        workdir_edit.setCursorPosition(0)
+        workdir_edit.setPlaceholderText("留空继承当前项目目录")
+        workdir_edit.setToolTip(channel.workdir or "跟随当前窗口的项目目录")
+        workdir_edit.textChanged.connect(
+            lambda value: workdir_edit.setToolTip(value or "跟随当前窗口的项目目录")
+        )
+        workdir_edit.editingFinished.connect(
+            lambda: self._save(workdir=workdir_edit.text().strip())
+        )
+        workdir_row.addWidget(workdir_edit, 1)
+        browse = QPushButton("浏览", self._body)
+        browse.setObjectName("gcPathBrowse")
+        browse.setFixedWidth(54)
+        browse.clicked.connect(lambda: self._browse_workdir(workdir_edit))
+        workdir_row.addWidget(browse)
+        workspace.addLayout(workdir_row)
+
+        workspace.addWidget(self._label("工具权限"))
         seg = QHBoxLayout()
         seg.setSpacing(0)
-        self._tool_group = QButtonGroup(self)
+        self._tool_group = QButtonGroup(workspace.parentWidget())
         self._tool_group.setExclusive(True)
         for index, (value, text) in enumerate(
             (("off", "关闭"), ("read", "只读"), ("write", "写入"))
@@ -212,38 +250,37 @@ class ChannelInfoPanel(QWidget):
             self._tool_group.addButton(btn, index)
             btn.clicked.connect(lambda _checked, v=value: self._save(tool_mode=v))
             seg.addWidget(btn)
-        self._body_layout.addLayout(seg)
+        workspace.addLayout(seg)
         if not runtime.allow_tools():
             off_hint = QLabel("全局「允许成员使用工具」未开启，此处设置暂不生效", self._body)
             off_hint.setObjectName("gcPanelLabel")
             off_hint.setWordWrap(True)
-            self._body_layout.addWidget(off_hint)
+            workspace.addWidget(off_hint)
 
+        chat = self._section("群聊设置")
         rounds_row = QHBoxLayout()
         rounds_row.setSpacing(8)
         rounds_row.addWidget(self._label("单次回复上限"))
-        rounds_row.addStretch(1)
         rounds = self._spin(1, 12, channel.effective_max_rounds())
         rounds.valueChanged.connect(lambda value: self._save(max_rounds=value))
-        rounds_row.addWidget(rounds, 0, Qt.AlignVCenter)
-        self._body_layout.addLayout(rounds_row)
+        rounds_row.addWidget(rounds, 1)
+        chat.addLayout(rounds_row)
 
         chars_row = QHBoxLayout()
         chars_row.setSpacing(6)
         chars_row.addWidget(self._label("回复字数"))
-        chars_row.addStretch(1)
         min_box = self._spin(0, 2000, channel.reply_min_chars)
         max_box = self._spin(0, 2000, channel.reply_max_chars)
         min_box.valueChanged.connect(lambda value: self._save(reply_min_chars=value))
         max_box.valueChanged.connect(lambda value: self._save(reply_max_chars=value))
-        chars_row.addWidget(min_box, 0, Qt.AlignVCenter)
+        chars_row.addWidget(min_box, 1)
         dash = QLabel("–", self._body)
         dash.setObjectName("gcPanelLabel")
         chars_row.addWidget(dash)
-        chars_row.addWidget(max_box, 0, Qt.AlignVCenter)
-        self._body_layout.addLayout(chars_row)
+        chars_row.addWidget(max_box, 1)
+        chat.addLayout(chars_row)
 
-        self._body_layout.addWidget(self._label("覆写模型"))
+        chat.addWidget(self._label("频道模型"))
         model_row = QHBoxLayout()
         model_row.setSpacing(6)
         model_btn = QPushButton(_model_text(channel.model_override), self._body)
@@ -256,7 +293,7 @@ class ChannelInfoPanel(QWidget):
             clear.setObjectName("gcGhost")
             clear.clicked.connect(self._clear_channel_model)
             model_row.addWidget(clear)
-        self._body_layout.addLayout(model_row)
+        chat.addLayout(model_row)
 
         proactive_row = QHBoxLayout()
         proactive_row.setSpacing(8)
@@ -265,31 +302,32 @@ class ChannelInfoPanel(QWidget):
         self._proactive_check.setChecked(channel.proactive_enabled)
         self._proactive_check.toggled.connect(self._on_proactive_toggled)
         proactive_row.addWidget(self._proactive_check)
-        proactive_row.addStretch(1)
         self._interval_spin = self._spin(
             1,
             1440,
             channel.proactive_interval_minutes,
-            width=max(120, int(self._theme.font_size * 6)),
         )
         self._interval_spin.setSuffix(" 分钟")
         self._interval_spin.valueChanged.connect(
             lambda value: self._save(proactive_interval_minutes=value)
         )
-        proactive_row.addWidget(self._interval_spin, 0, Qt.AlignVCenter)
-        self._body_layout.addLayout(proactive_row)
+        self._interval_spin.setEnabled(channel.proactive_enabled)
+        self._proactive_check.toggled.connect(self._interval_spin.setEnabled)
+        proactive_row.addWidget(self._interval_spin, 1)
+        chat.addLayout(proactive_row)
 
         self._status_label = QLabel(self._proactive_text(), self._body)
         self._status_label.setObjectName("gcPanelLabel")
         self._status_label.setWordWrap(True)
-        self._body_layout.addWidget(self._status_label)
+        chat.addWidget(self._status_label)
 
         self._body_layout.addStretch(1)
         self._body_layout.addWidget(self._divider())
         delete = QPushButton("删除频道", self._body)
         delete.setObjectName("gcDanger")
+        delete.setFixedWidth(140)
         delete.clicked.connect(self._delete_channel)
-        self._body_layout.addWidget(delete)
+        self._body_layout.addWidget(delete, 0, Qt.AlignRight)
 
     # ── 设置保存 ─────────────────────────────────────────
     def _save(self, **settings: Any) -> None:
@@ -298,7 +336,17 @@ class ChannelInfoPanel(QWidget):
         updated = get_store().update_channel(self._channel.id, **settings)
         if updated is not None:
             self._channel = updated
+            self.refresh_status()
             self.changed.emit()
+
+    def _browse_workdir(self, edit: QLineEdit) -> None:
+        current = edit.text().strip() or runtime.project_directory({})
+        selected = QFileDialog.getExistingDirectory(self, "选择频道工作目录", current)
+        if not selected:
+            return
+        edit.setText(selected)
+        edit.setCursorPosition(0)
+        self._save(workdir=selected)
 
     def _on_proactive_toggled(self, checked: bool) -> None:
         if self._channel is None:

@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 from typing import Any, List, Tuple
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 # 扩展名 → kind。与宿主推断表保持一致，显式给出省得两边口径漂移。
 _KIND_BY_EXT = {

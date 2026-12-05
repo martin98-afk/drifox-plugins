@@ -74,7 +74,7 @@ class DocxWindowCard(QWidget):
         self._setup_webchannel()
         self.setAcceptDrops(True)
         try:
-            from app.utils.theme_manager import theme_manager
+            from app.plugins.sdk import theme_manager
 
             theme_manager.register_refresh_target(self)
         except Exception:
@@ -470,7 +470,7 @@ class DocxWindowCard(QWidget):
     def _confirm_clear(self, count):
         """宿主统一 ConfirmDialog（MaskDialogBase 风格）；不可用时回退 QMessageBox。"""
         try:
-            from app.widgets.common_dialogs import ConfirmDialog
+            from app.plugins.sdk import ConfirmDialog
 
             dialog = ConfirmDialog(
                 title="清空标注",

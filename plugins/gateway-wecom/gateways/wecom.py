@@ -19,14 +19,7 @@ from typing import Any, Dict, Optional
 import aiohttp
 from loguru import logger
 
-from app.gateway.base import (
-    BasePlatformAdapter,
-    ChatInfo,
-    MessageEvent,
-    MessageType,
-    SendResult,
-    get_cache_dir,
-)
+from app.plugins.sdk import BasePlatformAdapter, ChatInfo, MessageEvent, MessageType, SendResult, get_cache_dir
 
 # 企业微信 WebSocket 地址
 DEFAULT_WS_URL = "wss://openws.work.weixin.qq.com"

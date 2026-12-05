@@ -21,6 +21,7 @@ _BLOCKED_TOOLS = {
     "ask_user",
     "askuserquestion",
     "request_permission",
+    "tool_execute",
     "subagent_para",
     "subagent_status",
     "subagent",
@@ -34,6 +35,8 @@ _READONLY_TOOLS = {
     "read_file",
     "list_dir",
     "list_files",
+    "list",
+    "get_diagnostics",
     "glob",
     "grep",
     "search",
@@ -59,6 +62,23 @@ def _caps(name: str) -> Any:
     except Exception as e:  # noqa: BLE001
         logger.debug(f"[{PLUGIN_NAME}] 取能力 {name} 失败: {e}")
         return None
+
+
+def context_service(ctx, capability, legacy):
+    pool = ctx.get("capabilities") or {}
+    if capability in pool:
+        return pool[capability]
+    return (ctx.get("services") or {}).get(legacy) or _caps(capability)
+
+
+def project_directory(ctx) -> str:
+    get_workdir = context_service(ctx, "workdir.read", "get_workdir")
+    try:
+        path = get_workdir() if callable(get_workdir) else ""
+        return str(path) if path and Path(path).is_absolute() else ""
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"[{PLUGIN_NAME}] 取当前项目目录失败: {e}")
+        return ""
 
 
 def _agent_manager():
@@ -367,27 +387,25 @@ def tool_schema(
     mode: str = "write",
 ) -> List[Dict[str, Any]]:
     """指定智能体的工具 schema。mode=off 返回 []，read 只放行只读白名单。"""
-    if mode == "off":
+    if mode == "off" or not name:
         return []
-    tools: List[Any] = []
-    get_tools = (services or {}).get("get_tools_schema")
-    if callable(get_tools):
-        try:
-            tools = get_tools(name) or []
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"[{PLUGIN_NAME}] services.get_tools_schema({name}) 失败: {e}")
-    if not tools:
-        try:
-            mgr = _agent_manager()
-            fn = getattr(mgr, "get_agent_tools_schema", None)
-            if callable(fn):
-                try:
-                    tools = fn(name) or []
-                except TypeError:
-                    tools = fn(name, builtin_tools=None) or []
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"[{PLUGIN_NAME}] 取 {name} 工具失败: {e}")
-            return []
+    services = services or {}
+    try:
+        # 当前窗口决定可用工具，智能体管理器再按成员自己的权限裁剪。
+        schema = services.get("get_tools_schema")
+        get_manager = services.get("get_agent_manager")
+        manager = get_manager() if callable(get_manager) else _agent_manager()
+        member_schema = getattr(manager, "get_agent_tools_schema", None)
+        if callable(member_schema):
+            tools = member_schema(name) or []
+            if callable(schema) and tools:
+                allowed = {_tool_name(tool) for tool in tools}
+                tools = [tool for tool in schema(name) or [] if _tool_name(tool) in allowed]
+        else:
+            tools = (schema(name) or []) if callable(schema) else []
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"[{PLUGIN_NAME}] 取 {name} 工具失败: {e}")
+        return []
 
     out = []
     for tool in tools:
@@ -396,7 +414,7 @@ def tool_schema(
         fn_info = tool.get("function") if isinstance(tool.get("function"), dict) else tool
         tool_name = str(fn_info.get("name") or "").strip()
         key = tool_name.lower()
-        if key in _BLOCKED_TOOLS:
+        if not key or key in _BLOCKED_TOOLS:
             continue
         if mode == "read" and key not in _READONLY_TOOLS:
             continue
@@ -563,13 +581,15 @@ def _tool_name(tool: Any) -> str:
 
 def _filter_access(tools: List[Dict[str, Any]], access: str) -> List[Dict[str, Any]]:
     access = (access or "full").lower()
-    if access == "none":
-        return []
-    if access == "readonly":
-        return [tool for tool in tools if _tool_name(tool) in _READONLY_TOOLS]
-    if access == "search":
-        return [tool for tool in tools if _tool_name(tool) in _SEARCH_TOOLS]
-    return tools
+    if access == "full":
+        return tools
+    allowed = {
+        "readonly": _READONLY_TOOLS,
+        "search": _SEARCH_TOOLS,
+        "minimal": {"bash", "write", "edit"},
+        "coding": {"read", "grep", "glob", "list", "write", "edit", "multi_edit", "bash"},
+    }.get(access, set())
+    return [tool for tool in tools if _tool_name(tool) in allowed]
 
 
 def member_exists(member: Any) -> bool:
@@ -655,10 +675,13 @@ def member_profile(
                     system += "\n\n" + str(persona.prompt)
             except Exception as e:  # noqa: BLE001
                 logger.debug(f"[{PLUGIN_NAME}] 取子代理人格失败: {e}")
-        tools = tool_schema(ref, services, tool_mode)
-        if not tools:
-            baseline = "build" if agent_exists("build") else _first_primary_agent()
-            tools = tool_schema(baseline, services, tool_mode)
+        baseline = ref if agent_exists(ref) else _first_primary_agent()
+        tools = tool_schema(baseline, services, tool_mode) if baseline else []
+        permission = getattr(subagent, "permission", {}) or {}
+        if permission:
+            default = permission.get("*", "allow")
+            tools = [tool for tool in tools
+                     if permission.get(_tool_name(tool), default) in ("allow", True)]
         avatar = ""
         try:
             path = store.avatar_path(ref) if store is not None else None
@@ -672,6 +695,8 @@ def member_profile(
             "avatar": avatar or str(getattr(member, "avatar", "") or ""),
         }
 
+    if not agent_exists(ref):
+        return None
     return {
         "system": agent_prompt(ref, display, services=services),
         "model": agent_model(ref),

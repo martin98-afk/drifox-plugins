@@ -48,8 +48,13 @@ from qfluentwidgets import (
 )
 from qfluentwidgets.components.widgets.card_widget import CardSeparator
 
-from app.utils.design_tokens import Colors, font_size_css, scale_font_size, apply_font_size_to_widget
-from app.utils.utils import get_font_family_css
+from app.plugins.sdk import (
+    Colors,
+    apply_font_size_to_widget,
+    font_size_css,
+    get_font_family_css,
+    scale_font_size,
+)
 
 from crontasks_core.models import CronJob, WEEKDAY_CN
 
@@ -1527,7 +1532,7 @@ class CronTasksCard(QFrame):
         self._refresh_theme_style()
         # 主题实时刷新：主程序 theme_manager reload 时回调 refresh_theme()
         try:
-            from app.utils.theme_manager import theme_manager
+            from app.plugins.sdk import theme_manager
 
             theme_manager.register_refresh_target(self)
         except Exception:
@@ -1536,7 +1541,7 @@ class CronTasksCard(QFrame):
         # （修复：主程序主题切换时若卡片处于隐藏，主路径不调 hidden 卡片；
         # 用户再次打开卡片时基于旧主题颜色显示，现在补刷）
         try:
-            from app.utils.theme_manager import theme_manager
+            from app.plugins.sdk import theme_manager
 
             self._applied_theme_id = theme_manager.get_current_theme_id()
         except Exception:
@@ -1566,7 +1571,7 @@ class CronTasksCard(QFrame):
         # 0) 主题变化兜底：主程序主题切换瞬间若卡片处于隐藏，主路径会跳过；
         # 卡片再次显示前检测主题 ID 是否变更，变了就重刷样式（覆盖隐藏态被跳过场景）
         try:
-            from app.utils.theme_manager import theme_manager
+            from app.plugins.sdk import theme_manager
 
             current_id = theme_manager.get_current_theme_id()
             if current_id and current_id != getattr(self, "_applied_theme_id", None):
@@ -2027,7 +2032,7 @@ class CronTasksCard(QFrame):
         # 同步 qfluent 全局主题（ElevatedCardWidget 等自绘背景依赖它；主程序个别刷新路径可能未调 setTheme）
         try:
             from qfluentwidgets import Theme, setTheme
-            from app.utils.theme_manager import theme_manager as _tm
+            from app.plugins.sdk import theme_manager as _tm
 
             setTheme(Theme.LIGHT if _tm.is_light_theme() else Theme.DARK)
         except Exception:
@@ -2044,7 +2049,7 @@ class CronTasksCard(QFrame):
             pass
         # 同步刷新标记：让 showEvent 不再重复刷
         try:
-            from app.utils.theme_manager import theme_manager as _tm2
+            from app.plugins.sdk import theme_manager as _tm2
 
             self._applied_theme_id = _tm2.get_current_theme_id()
         except Exception:

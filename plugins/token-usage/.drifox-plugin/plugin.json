@@ -8,7 +8,7 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "0.1.6",
+    "version": "0.1.7",
     "capabilities": [
         "storage.data_dir"
     ],
@@ -18,7 +18,7 @@
     "homepage": "https://github.com/martin98-afk/DriFox",
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.5.0",
+    "min_host_version": "0.7.9",
     "keywords": [
         "welcome",
         "token",

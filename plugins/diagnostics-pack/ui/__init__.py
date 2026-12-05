@@ -44,7 +44,7 @@ def _register_settings_card(registry) -> None:
 
 def _register_command() -> None:
     try:
-        from app.core.commands.builtin_commands import FunctionCommandHandlers
+        from app.plugins.sdk import FunctionCommandHandlers
 
         from .command_export import run
 

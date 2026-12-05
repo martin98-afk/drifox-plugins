@@ -33,7 +33,7 @@ import uuid
 from pathlib import Path
 
 from app.plugins.registries.provider_registry import ProviderDef
-from app.utils.utils import get_app_data_dir
+from app.plugins.sdk import get_app_data_dir
 
 _ENDPOINT = "https://www.codebuddy.ai"
 _CACHE_DIR = get_app_data_dir() / "codebuddy_intl" / "cache"

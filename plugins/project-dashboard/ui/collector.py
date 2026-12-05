@@ -178,7 +178,7 @@ def notify_refresh() -> None:
     worker 线程触发时跳过（缓存已写好，下次打开页签 get_cached() 命中即有数据）。
     """
     try:
-        from app.core.infra.ui_event_bus import EV_WELCOME_TAB_REFRESHED, UIEventBus
+        from app.plugins.sdk import EV_WELCOME_TAB_REFRESHED, UIEventBus
 
         UIEventBus.get_instance().publish(
             EV_WELCOME_TAB_REFRESHED, mode_key=_MODE_KEY, plugin_name=_PLUGIN_NAME

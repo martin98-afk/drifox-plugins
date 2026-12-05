@@ -8,14 +8,14 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "0.10.0",
+    "version": "0.10.1",
     "author": {
         "name": "black"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.6.10",
+    "min_host_version": "0.7.9",
     "capabilities": [],
     "keywords": [
         "self-evolve",

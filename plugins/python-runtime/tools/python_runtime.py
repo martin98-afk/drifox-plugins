@@ -189,7 +189,7 @@ def invalidate_host_caches() -> None:
     try:
         # MCP：launcher 白名单校验在建立连接时读 PATH，重插一次让已配置的
         # uvx 服务下次重连时能命中
-        from app.core.services.local_mcp_gateway import get_gateway
+        from app.plugins.sdk import get_gateway
 
         gw = get_gateway()
         if gw is not None and hasattr(gw, "refresh_launcher_paths"):

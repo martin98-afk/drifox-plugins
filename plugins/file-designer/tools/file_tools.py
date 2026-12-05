@@ -11,7 +11,7 @@ from pathlib import Path
 import importlib
 import importlib.util
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 
 def _load_formats():

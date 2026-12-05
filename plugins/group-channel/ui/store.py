@@ -25,7 +25,7 @@ import os
 import threading
 import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -35,6 +35,7 @@ PLUGIN_NAME = "group-channel"
 _STORE_FILE = "channels.json"
 _MAX_MESSAGES_PER_CHANNEL = 2000
 _CHANNEL_SETTING_FIELDS = {
+    "workdir",
     "tool_mode",
     "max_rounds",
     "reply_min_chars",
@@ -114,9 +115,11 @@ class Channel:
     created_at: str = field(default_factory=_now)
     updated_at: str = field(default_factory=_now)
     members: List[Member] = field(default_factory=list)
+    # 留空时继承当前 DriFox 窗口的工作目录。
+    workdir: str = ""
     # 群聊设置（对应 HanaAgent 右侧「频道信息」面板）
     tool_mode: str = "off"  # off / read / write
-    max_rounds: int = 0  # 一次用户消息最多触发多少条成员回复；0 = 成员数
+    max_rounds: int = 0  # 一次用户消息最多触发多少条成员回复；0 = 取成员数，最少 3 条、最多 12 条
     reply_min_chars: int = 0
     reply_max_chars: int = 300
     model_override: str = ""  # 频道级模型覆写；成员自己的指定优先
@@ -129,7 +132,7 @@ class Channel:
 
     def effective_max_rounds(self) -> int:
         value = int(self.max_rounds or 0)
-        return value if value > 0 else max(1, len(self.members))
+        return min(12, value if value > 0 else max(3, len(self.members)))
 
 
 @dataclass
@@ -142,6 +145,13 @@ class Message:
     ts: str = field(default_factory=_now)
     error: bool = False
     avatar: str = ""
+    # 模型可选的表情 id。旧数据没有此字段时自动为空。
+    sticker: str = ""
+    quote: str = ""
+    # 被回复消息的稳定 id。quote 保留为快照，兼容旧版数据和已清理的历史消息。
+    reply_to: str = ""
+    # emoji -> actor id -> actor display name
+    reactions: Dict[str, Dict[str, str]] = field(default_factory=dict)
 
     def speaker(self) -> str:
         if self.role == "user":
@@ -174,10 +184,11 @@ def _channel_from_dict(raw: dict) -> Channel:
         created_at=str(raw.get("created_at") or _now()),
         updated_at=str(raw.get("updated_at") or _now()),
         members=[_member_from_dict(m) for m in raw.get("members") or [] if isinstance(m, dict)],
+        workdir=str(raw.get("workdir") or ""),
         tool_mode=tool_mode,
         max_rounds=max(0, int(raw.get("max_rounds") or 0)),
         reply_min_chars=max(0, int(raw.get("reply_min_chars") or 0)),
-        reply_max_chars=max(0, int(raw.get("reply_max_chars") or 300)),
+        reply_max_chars=max(0, int(raw.get("reply_max_chars", 300) or 0)),
         model_override=str(raw.get("model_override") or ""),
         proactive_enabled=bool(raw.get("proactive_enabled")),
         proactive_interval_minutes=max(1, int(raw.get("proactive_interval_minutes") or 30)),
@@ -186,6 +197,9 @@ def _channel_from_dict(raw: dict) -> Channel:
 
 
 def _message_from_dict(raw: dict) -> Message:
+    raw_reactions = raw.get("reactions")
+    if not isinstance(raw_reactions, dict):
+        raw_reactions = {}
     return Message(
         id=str(raw.get("id") or _new_id()),
         role=str(raw.get("role") or "agent"),
@@ -194,6 +208,17 @@ def _message_from_dict(raw: dict) -> Message:
         text=str(raw.get("text") or ""),
         ts=str(raw.get("ts") or _now()),
         error=bool(raw.get("error")),
+        sticker=str(raw.get("sticker") or ""),
+        quote=str(raw.get("quote") or ""),
+        reply_to=str(raw.get("reply_to") or ""),
+        reactions={
+            str(emoji): {
+                str(actor): str(name or actor)
+                for actor, name in (items.items() if isinstance(items, dict) else [])
+            }
+            for emoji, items in raw_reactions.items()
+            if isinstance(items, dict)
+        },
         avatar=str(raw.get("avatar") or ""),
     )
 
@@ -304,7 +329,9 @@ class ChannelStore:
             for key, value in settings.items():
                 if key not in _CHANNEL_SETTING_FIELDS:
                     continue
-                if key == "tool_mode":
+                if key == "workdir":
+                    channel.workdir = str(value or "").strip()
+                elif key == "tool_mode":
                     channel.tool_mode = value if value in ("off", "read", "write") else "off"
                 elif key in ("max_rounds", "reply_min_chars", "reply_max_chars"):
                     setattr(channel, key, max(0, int(value or 0)))
@@ -355,6 +382,9 @@ class ChannelStore:
             channel = self._channels.get(channel_id)
             if channel is not None:
                 channel.updated_at = message.ts
+                if channel.proactive_enabled and not message.error:
+                    next_at = datetime.now() + timedelta(minutes=channel.proactive_interval_minutes)
+                    channel.next_proactive_at = next_at.isoformat(timespec="seconds")
             self._save_locked()
             return message
 
@@ -367,6 +397,49 @@ class ChannelStore:
     def last_message(self, channel_id: str) -> Optional[Message]:
         msgs = self.messages(channel_id)
         return msgs[-1] if msgs else None
+
+    def message(self, channel_id: str, message_id: str) -> Optional[Message]:
+        """按频道和稳定 id 取消息，避免同文或同名消息引用错目标。"""
+        if not message_id:
+            return None
+        with _lock:
+            self._load_locked()
+            return next(
+                (item for item in self._messages.get(channel_id, []) if item.id == message_id),
+                None,
+            )
+
+    def set_reaction(
+        self,
+        channel_id: str,
+        message_id: str,
+        emoji: str,
+        actor_id: str,
+        actor_name: str = "",
+        toggle: bool = True,
+    ) -> bool:
+        """给当前频道的消息增加或切换一个反应，返回消息是否存在。"""
+        emoji = str(emoji or "").strip()
+        actor_id = str(actor_id or "").strip()
+        if not emoji or not actor_id:
+            return False
+        with _lock:
+            self._load_locked()
+            target = next(
+                (item for item in self._messages.get(channel_id, []) if item.id == message_id),
+                None,
+            )
+            if target is None:
+                return False
+            bucket = target.reactions.setdefault(emoji, {})
+            if toggle and actor_id in bucket:
+                del bucket[actor_id]
+                if not bucket:
+                    target.reactions.pop(emoji, None)
+            else:
+                bucket[actor_id] = str(actor_name or actor_id)
+            self._save_locked()
+            return True
 
 
 def get_store() -> ChannelStore:

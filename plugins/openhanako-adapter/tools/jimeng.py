@@ -17,7 +17,7 @@ import sys
 from html import escape
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 IMAGE_RATIOS = ["21:9", "16:9", "3:2", "4:3", "1:1", "3:4", "2:3", "9:16"]
 VIDEO_RATIOS = ["1:1", "3:4", "16:9", "4:3", "9:16", "21:9"]
@@ -372,7 +372,7 @@ def _preview(args: dict) -> str:
 
 def register(registry):
     """工具插件化注册入口（PluginToolLoader 调用）"""
-    from app.tools.registry import make_summarize_from_preview
+    from app.plugins.sdk import make_summarize_from_preview
 
     def _dispatch(tool_ctx, **kw):
         if kw.get("action") == "submit":

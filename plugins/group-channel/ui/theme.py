@@ -121,7 +121,10 @@ class Theme:
     font-weight: 700;
 }}
 #gcChannelHash {{
-    color: {self.text_secondary};
+    color: {self.accent};
+    background: {rgba(self.accent, 0.12)};
+    border-radius: 10px;
+    padding: 4px 10px;
     font-size: {fs + 6}px;
     font-weight: 600;
 }}
@@ -169,6 +172,35 @@ class Theme:
     color: {self.text_secondary};
     font-size: {fs - 1}px;
     font-weight: 600;
+}}
+#gcMsgMore {{
+    border: none;
+    border-radius: 5px;
+    padding: 0 5px;
+    color: {self.text_secondary};
+    background: transparent;
+    font-size: {fs}px;
+}}
+#gcMsgMore::menu-indicator {{ image: none; }}
+#gcMsgMore:hover {{ background: {self.hover}; }}
+#gcQuotedText, #gcQuoteBar {{
+    border-left: 3px solid {self.accent};
+    background: {rgba(self.accent, 0.09)};
+    padding: 4px 7px;
+    color: {self.text_secondary};
+    font-size: {fs - 1}px;
+}}
+#gcReaction {{
+    border-radius: 8px;
+    padding: 2px 6px;
+    background: {rgba(self.accent, 0.12)};
+    color: {self.text};
+    font-size: {fs - 1}px;
+}}
+#gcBubbleUser QLabel, #gcBubbleUser #gcMsgMore {{ color: {self.accent_text}; }}
+#gcBubbleUser #gcQuotedText, #gcBubbleUser #gcReaction {{
+    background: {rgba(self.accent_text, 0.14)};
+    border-color: {rgba(self.accent_text, 0.65)};
 }}
 #gcMsgText {{
     color: {self.text};
@@ -277,9 +309,16 @@ class Theme:
     font-family: '{ff}';
     font-size: {fs}px;
 }}
+#gcInfoScroll, #gcInfoBody, #gcInfoScroll > QWidget {{ background: transparent; border: none; }}
+#gcInfoPanel QLabel, #gcInfoPanel QPushButton {{ font-family: '{ff}'; }}
+#gcSettingsGroup {{
+    background: {self.card_bg};
+    border: 1px solid {self.border};
+    border-radius: 12px;
+}}
 #gcPanelSection {{
-    color: {self.text_secondary};
-    font-size: {fs - 1}px;
+    color: {self.text};
+    font-size: {fs + 1}px;
     font-weight: 600;
 }}
 #gcPanelLabel {{
@@ -300,6 +339,7 @@ class Theme:
 #gcMemberLineName {{
     color: {self.text};
     font-size: {fs}px;
+    font-weight: 600;
 }}
 #gcMemberLineModel {{
     background: transparent;
@@ -364,6 +404,31 @@ class Theme:
 }}
 #gcSpin:focus {{
     border-color: {self.accent};
+}}
+#gcPathEdit {{
+    background: {self.card_bg};
+    border: 1px solid {self.border};
+    border-radius: 6px;
+    color: {self.text};
+    padding: 5px 7px;
+    font-family: '{ff}';
+    font-size: {max(11, fs - 1)}px;
+}}
+#gcPathEdit:focus {{
+    border-color: {self.accent};
+}}
+#gcPathBrowse {{
+    background: transparent;
+    border: 1px solid {self.border};
+    border-radius: 6px;
+    color: {self.text_secondary};
+    padding: 5px 7px;
+    font-family: '{ff}';
+    font-size: {max(11, fs - 1)}px;
+}}
+#gcPathBrowse:hover {{
+    background: {self.hover};
+    color: {self.text};
 }}
 #gcCheck {{
     color: {self.text_secondary};
@@ -445,7 +510,7 @@ QListWidget#gcMentionList {{
 }}
 QListWidget#gcMentionList::item {{
     border-radius: 7px;
-    padding: 2px 4px;
+    padding: 0;
 }}
 QListWidget#gcMentionList::item:selected,
 QListWidget#gcMentionList::item:selected:active,

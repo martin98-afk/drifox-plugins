@@ -8,13 +8,13 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "0.2.0",
+    "version": "0.2.1",
     "author": {
         "name": "martin"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
-    "min_host_version": "0.5.0",
+    "min_host_version": "0.7.9",
     "keywords": [
         "tool",
         "locator",

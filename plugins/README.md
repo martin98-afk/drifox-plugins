@@ -52,7 +52,7 @@
 | [gateway-wechat](gateway-wechat/) | 微信机器人适配器（iLink 官方接口）：设置卡扫码登录、长轮询收发单聊消息；无需公众号配置，复用宿主 httpx。 | gateways, ui |
 | [git-dashboard](git-dashboard/) | Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化 | ui |
 | [git-panel](git-panel/) | Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述 | ui |
-| [group-channel](group-channel/) | 多智能体群聊频道：新建频道、拉入现有智能体，像群聊一样与多个 Agent 讨论；消息本地持久化。 | ui |
+| [group-channel](group-channel/) | 与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。 | ui |
 | [ip-switcher](ip-switcher/) | IP 切换监控 — 免费模型限流自动换 IP（429 检测 + 代理池轮换 + 仪表盘）。 | ui |
 | [live2d-mascot](live2d-mascot/) | 桌面看板：Qt 原生渲染 Live2D 模型（无边框透明悬浮窗），呼吸、眨眼、视线跟随、点击换表情全部实时。内置一个示例模型，放入任意 Cubism 3/4 模型目录即可替换。 | ui |
 | [marketplace-recommend](marketplace-recommend/) | 欢迎卡片插件推荐页签 — 随机推荐市场未安装热门插件，点击直接安装 | ui |

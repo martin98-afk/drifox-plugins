@@ -91,7 +91,7 @@ class TwinChatCard(QWidget):
         """
         try:
             from app.main_widget import OpenAIChatToolWindow
-            from app.widgets.tab_manager_window import TabManagerWindow
+            from app.plugins.sdk import TabManagerWindow
 
             tm = TabManagerWindow.get_instance()
             source = tm.get_current_window() if tm is not None else None
