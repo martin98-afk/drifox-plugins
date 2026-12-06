@@ -1249,7 +1249,7 @@
         {
             "name": "chat-companion",
             "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
-            "version": "0.5.11",
+            "version": "0.5.12",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later (code); pet artwork: see README.md",
             "categories": [
@@ -1285,9 +1285,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.11/chat-companion-0.5.11-all.tar.gz",
-                    "sha256": "751a6fb84f830916926883787806d8751318b141dc7ca7e5c33d9828b046b344",
-                    "size": 14156355
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.12/chat-companion-0.5.12-all.tar.gz",
+                    "sha256": "0d94e6ec984c27095d4dd2d427df532d6c7f546edced33080dbccfc715c422f8",
+                    "size": 14156637
                 }
             }
         },
@@ -8616,6 +8616,54 @@
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-omml-docx-v1.2.0/omml-docx-1.2.0-all.tar.gz",
                     "sha256": "79c93d178b5673e4b08c51c7fcc17ed2a7cefdb83f98d5adeb66d8bd6d2b4631",
                     "size": 25031
+                }
+            }
+        },
+        {
+            "name": "onetake",
+            "description": "一镜到底的连贯动效短片：单个 HTML 合成 + 逐帧渲染带真实运动模糊，44 个镜头动作库、7 套 look、参考片数字拆解、节奏与承接验收 oracle。做产品发布片/预告/功能演示/UI reel，或诊断动效为什么像 PPT 时使用。",
+            "version": "1.0.0",
+            "author": "Patrick",
+            "license": "PolyForm-Noncommercial-1.0.0",
+            "categories": [
+                "workflow"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/onetake",
+                "ref": "main"
+            },
+            "components": {
+                "skills": true
+            },
+            "display_name": {
+                "zh": "一镜到底动效片"
+            },
+            "keywords": [
+                "video",
+                "motion",
+                "motion-graphics",
+                "launch-video",
+                "ui-reel",
+                "playwright",
+                "ffmpeg",
+                "动效",
+                "宣传片",
+                "一镜到底",
+                "skills"
+            ],
+            "min_host_version": "0.5.0",
+            "homepage": "https://github.com/feitangyuan/onetake",
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-onetake-v1.0.0/onetake-1.0.0-all.tar.gz",
+                    "sha256": "ec411c731e9c213fa814f578146e4c9bede66be95f5aaab337880c8d2b83f9a4",
+                    "size": 2730636
                 }
             }
         },
