@@ -1,0 +1,98 @@
+{
+  "name": "music-player",
+  "display_name": {
+    "zh": "音乐播放器",
+    "en": "Music Player"
+  },
+  "description": "按需打开的音乐工作区，内置小花沉浸播放器与 OpenHanako 黑胶 / 歌词 PV 播放器。",
+  "version": "1.2.0",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "AGPL-3.0-only",
+  "type": "user",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon.svg"
+  },
+  "keywords": [
+    "music",
+    "player",
+    "netease",
+    "音乐",
+    "播放器",
+    "歌单"
+  ],
+  "components": {
+    "tools": true,
+    "ui": true,
+    "commands": true,
+    "hooks": true
+  },
+  "api_version": 2,
+  "capabilities": [
+    "storage.data_dir",
+    "plugin.config.read",
+    "plugin.config.write"
+  ],
+  "config_schema": {
+    "title": "音乐播放器",
+    "fields": [
+      {
+        "key": "player_style",
+        "type": "select",
+        "label": "播放器界面",
+        "default": "simple",
+        "description": "关闭播放器页签后再次打开生效。",
+        "options": [
+          {
+            "label": "小花 · 封面沉浸",
+            "value": "simple"
+          },
+          {
+            "label": "OpenHanako · 黑胶与 PV",
+            "value": "classic"
+          }
+        ]
+      },
+      {
+        "key": "default_server",
+        "type": "select",
+        "label": "默认音源",
+        "default": "netease",
+        "options": [
+          {
+            "label": "网易云",
+            "value": "netease"
+          },
+          {
+            "label": "B站",
+            "value": "bilibili"
+          },
+          {
+            "label": "QQ 音乐",
+            "value": "tencent"
+          },
+          {
+            "label": "酷狗",
+            "value": "kugou"
+          }
+        ]
+      },
+      {
+        "key": "default_volume",
+        "type": "number",
+        "label": "默认音量",
+        "default": 70,
+        "description": "0~100"
+      },
+      {
+        "key": "auto_play",
+        "type": "bool",
+        "label": "搜歌工具自动播放第一首",
+        "default": true,
+        "description": "仅在播放器已打开时生效"
+      }
+    ]
+  }
+}
