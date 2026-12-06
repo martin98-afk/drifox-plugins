@@ -851,7 +851,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 51,
+            "downloads": 52,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -1269,7 +1269,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 27,
+            "downloads": 29,
             "keywords": [
                 "companion",
                 "mascot",
@@ -1328,7 +1328,7 @@
             "display_name": {
                 "zh": "中国象棋"
             },
-            "downloads": 13,
+            "downloads": 14,
             "keywords": [
                 "chinese",
                 "evolved",
@@ -2401,7 +2401,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 63,
+            "downloads": 64,
             "keywords": [
                 "cron",
                 "schedule",
@@ -5145,7 +5145,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 153,
+            "downloads": 154,
             "keywords": [
                 "git",
                 "source-control",
@@ -7409,7 +7409,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 28,
+            "downloads": 29,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -8032,6 +8032,7 @@
                 "zh": "音乐播放器",
                 "en": "Music Player"
             },
+            "downloads": 1,
             "keywords": [
                 "music",
                 "player",
@@ -9254,7 +9255,7 @@
             "display_name": {
                 "zh": "提示词增强"
             },
-            "downloads": 93,
+            "downloads": 94,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -11951,7 +11952,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 51,
+            "downloads": 52,
             "keywords": [
                 "voice",
                 "dictation",
@@ -12014,7 +12015,7 @@
             "display_name": {
                 "zh": "语音朗读"
             },
-            "downloads": 27,
+            "downloads": 28,
             "keywords": [
                 "voice",
                 "tts",
