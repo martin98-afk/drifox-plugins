@@ -1,0 +1,83 @@
+{
+  "name": "downloader",
+  "display_name": {
+    "zh": "下载器",
+    "en": "Downloader"
+  },
+  "description": "任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。",
+  "version": "1.0.0",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "MIT",
+  "type": "user",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon.svg"
+  },
+  "keywords": [
+    "download",
+    "downloader",
+    "aria2",
+    "下载",
+    "下载器",
+    "任务管理"
+  ],
+  "components": {
+    "tools": true,
+    "ui": true
+  },
+  "api_version": 2,
+  "capabilities": [
+    "storage.data_dir",
+    "plugin.config.read",
+    "plugin.config.write",
+    "ui.notify"
+  ],
+  "config_schema": {
+    "title": "下载器",
+    "fields": [
+      {
+        "key": "download_dir",
+        "type": "text",
+        "label": "默认下载目录",
+        "default": "",
+        "description": "留空则用系统下载目录下的 Drifox 文件夹"
+      },
+      {
+        "key": "max_concurrent",
+        "type": "number",
+        "label": "最大并发下载数",
+        "default": 3,
+        "description": "同时进行的 URL 下载任务上限，1~8"
+      },
+      {
+        "key": "speed_limit_kb",
+        "type": "number",
+        "label": "单任务限速（KB/s）",
+        "default": 0,
+        "description": "0 表示不限速"
+      },
+      {
+        "key": "chunk_kb",
+        "type": "number",
+        "label": "读写块大小（KB）",
+        "default": 256,
+        "description": "越大越省 CPU，越小进度越平滑，一般不用改"
+      },
+      {
+        "key": "keep_days",
+        "type": "number",
+        "label": "历史任务保留天数",
+        "default": 7,
+        "description": "已完成/失败的任务记录保留多久，0 表示不自动清理"
+      },
+      {
+        "key": "notify_on_done",
+        "type": "bool",
+        "label": "完成时弹通知",
+        "default": true
+      }
+    ]
+  }
+}
