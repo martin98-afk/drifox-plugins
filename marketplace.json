@@ -1249,7 +1249,7 @@
         {
             "name": "chat-companion",
             "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
-            "version": "0.5.10",
+            "version": "0.5.11",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later (code); pet artwork: see README.md",
             "categories": [
@@ -1285,9 +1285,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.10/chat-companion-0.5.10-all.tar.gz",
-                    "sha256": "7074e3618b083b70e8bb15dc09a24cb5765ce899e15d22fae166dbc0d6fc2d77",
-                    "size": 14155239
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.11/chat-companion-0.5.11-all.tar.gz",
+                    "sha256": "751a6fb84f830916926883787806d8751318b141dc7ca7e5c33d9828b046b344",
+                    "size": 14156355
                 }
             }
         },
@@ -8044,6 +8044,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-player-v1.2.0/music-player-1.2.0-all.tar.gz",
+                    "sha256": "ac88efbcc5816ec36d074dbf4d390a3bb216b26235ca1db4463472677c50c941",
+                    "size": 1030316
+                }
             }
         },
         {
