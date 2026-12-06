@@ -14,7 +14,7 @@ PLUGIN_NAME = "downloader"
 
 
 def register_ui(registry):
-    """注册下载器卡片（full 覆盖对话区，/downloader 或侧边栏插件列表打开）。"""
+    """注册下载器卡片（挂在右侧容器，/downloader 或侧边栏插件列表打开）。"""
     # 热重载：清本插件 ui 子模块缓存，避免旧 __pycache__ 持有旧类
     prefix = "ui_plugin_downloader."
     for k in [k for k in sys.modules if k.startswith(prefix)]:
@@ -26,7 +26,7 @@ def register_ui(registry):
         plugin_name=PLUGIN_NAME,
         card_id="downloader",
         widget_class=DownloaderCard,
-        container="full",
+        container="right",
         title="下载器",
         default_visible=False,
     )
