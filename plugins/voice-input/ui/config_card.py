@@ -19,7 +19,7 @@ from typing import Any, List, Tuple
 
 from loguru import logger
 
-from .host_source import HOST_PROVIDER_KEY, host_options, resolve_override
+from .host_source import HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
 
 _UI_AVAILABLE = False
 try:  # 宿主必然装有 qfluentwidgets；缺失时降级不注册卡
@@ -184,7 +184,7 @@ if _UI_AVAILABLE:
             # ── 配置来源（宿主服务商，排识别链首位） ──
             self._source_combo = ComboBox(self.view)
             self._source_combo.addItem("不使用（只用下面的 Key）", userData="")
-            for config_id, label in host_options(PLUGIN_NAME):
+            for config_id, label in host_providers(PLUGIN_NAME):
                 self._source_combo.addItem(label, userData=config_id)
             self._source_combo.setToolTip(
                 "选主程序「服务商设置」里的语音识别实例：它的端点/Key/模型排识别链第一位；\n"
@@ -192,6 +192,12 @@ if _UI_AVAILABLE:
             )
             self._source_combo.currentIndexChanged.connect(self._on_source_changed)
             self.viewLayout.addWidget(_FieldRow("配置来源", self._source_combo, self.view))
+
+            self._source_model_combo = ComboBox(self.view)
+            self._source_model_combo.setToolTip("所选语音识别实例的具体模型；不使用宿主实例时不可用。")
+            self._source_model_combo.currentIndexChanged.connect(self._on_source_model_changed)
+            self._source_model_row = _FieldRow("实例模型", self._source_model_combo, self.view)
+            self.viewLayout.addWidget(self._source_model_row)
 
             # ── 识别引擎 ──
             self._provider_combo = ComboBox(self.view)
@@ -295,7 +301,11 @@ if _UI_AVAILABLE:
             self._sf_model.blockSignals(False)
             self._move_cursor_to_start(self._sf_model)
 
+            # 宿主语音实例（两级）：兼容旧值 `config_id:model` → 拆成实例 + 模型
             host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
+            host_model = str(read(HOST_MODEL_KEY, "") or "").strip()
+            if not host_model and ":" in host_provider:
+                host_provider, host_model = host_provider.split(":", 1)
             source_index = self._source_combo.findData(host_provider) if host_provider else 0
             if host_provider and source_index < 0:
                 self._source_combo.addItem(
@@ -305,8 +315,25 @@ if _UI_AVAILABLE:
             self._source_combo.blockSignals(True)
             self._source_combo.setCurrentIndex(source_index if source_index >= 0 else 0)
             self._source_combo.blockSignals(False)
+            self._refill_source_models(str(self._source_combo.currentData() or ""), host_model)
 
             self._apply_engine_state()
+
+        def _refill_source_models(self, config_id: str, selected: str = "") -> None:
+            """按语音实例重填模型下拉；不使用宿主实例（config_id 空）时置灰。"""
+            self._source_model_combo.blockSignals(True)
+            self._source_model_combo.clear()
+            for name, is_current in host_models(PLUGIN_NAME, config_id):
+                label = f"{name}（当前）" if is_current else name
+                self._source_model_combo.addItem(label, userData=name)
+            if selected:
+                idx = self._source_model_combo.findData(selected)
+                if idx < 0:
+                    self._source_model_combo.insertItem(0, selected, userData=selected)
+                    idx = 0
+                self._source_model_combo.setCurrentIndex(idx)
+            self._source_model_combo.blockSignals(False)
+            self._source_model_row.setEnabled(bool(config_id) and self._source_model_combo.count() > 0)
 
         @staticmethod
         def _move_cursor_to_start(combo) -> None:
@@ -335,7 +362,15 @@ if _UI_AVAILABLE:
         # ── 事件 ────────────────────────────────────────────
 
         def _on_source_changed(self, _index: int) -> None:
-            self._save(HOST_PROVIDER_KEY, str(self._source_combo.currentData() or ""))
+            config_id = str(self._source_combo.currentData() or "")
+            self._save(HOST_PROVIDER_KEY, config_id)
+            # 换实例后模型清单全变，清空实例模型避免指向别的实例
+            self._save(HOST_MODEL_KEY, "")
+            self._refill_source_models(config_id)
+
+        def _on_source_model_changed(self, _index: int) -> None:
+            model = str(self._source_model_combo.currentData() or "")
+            self._save(HOST_MODEL_KEY, model)
 
         def _on_provider_changed(self, _index: int) -> None:
             self._save("provider", str(self._provider_combo.currentData() or "auto"))
@@ -360,8 +395,10 @@ if _UI_AVAILABLE:
             provider = str(self._provider_combo.currentData() or "auto")
             chain: List[Tuple[str, str, str, str]] = []
             host_query = str(self._source_combo.currentData() or "").strip()
+            host_model = str(self._source_model_combo.currentData() or "").strip()
             if host_query:
-                host = resolve_override(PLUGIN_NAME, host_query)
+                full_query = f"{host_query}:{host_model}" if host_model else host_query
+                host = resolve_override(PLUGIN_NAME, full_query)
                 if host:
                     chain.append(
                         (
@@ -408,7 +445,7 @@ if _UI_AVAILABLE:
             from app.plugins.sdk import caps_for
 
             write = caps_for("plugin.config.write")
-            for key in ("provider", "siliconflow_model", "siliconflow_api_key", "minimax_api_key", HOST_PROVIDER_KEY):
+            for key in ("provider", "siliconflow_model", "siliconflow_api_key", "minimax_api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY):
                 write(key, "")  # api_key 是 password 字段，存储层自动清密钥库
             self._test_result.setText("")
             self._echo()

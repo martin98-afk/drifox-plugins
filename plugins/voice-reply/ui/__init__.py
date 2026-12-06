@@ -29,7 +29,7 @@ from typing import Any, Dict
 
 from loguru import logger
 
-from .host_source import HOST_PROVIDER_KEY, resolve_override
+from .host_source import HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
 from .tts_text import build_speakable_text
 from .voice_presets import (
     DEFAULT_API_URL,
@@ -221,11 +221,10 @@ def _read_config() -> Dict[str, str]:
             or _DEFAULT_API_VOICE,
             "api_key": str(read("api_key", "") or "").strip(),
         }
-        override = resolve_override(
-            PLUGIN_NAME,
-            str(read(HOST_PROVIDER_KEY, "") or ""),
-            cfg["api_voice"],
-        )
+        host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
+        host_model = str(read(HOST_MODEL_KEY, "") or "").strip()
+        host_query = f"{host_provider}:{host_model}" if host_provider and host_model else host_provider
+        override = resolve_override(PLUGIN_NAME, host_query, cfg["api_voice"])
         if override:
             cfg.update(override)
         return cfg

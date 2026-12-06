@@ -41,8 +41,6 @@ from .llm_config import (
 
 _CONFIG_CARD_BASE = ExpandSettingCard if ExpandSettingCard is not None else object  # type: ignore
 
-_CURRENT_MODEL_LABEL = "当前模型"
-_CURRENT_MODEL_VALUE = ""
 _MAX_MODEL_VISIBLE_ITEMS = 8
 # 标签列宽度（与主程序 PluginConfigCard._FieldRow 一致，全卡字段名对齐）
 _LABEL_MIN_WIDTH = 120
@@ -140,10 +138,11 @@ class _CommitConfigCard(_CONFIG_CARD_BASE):
 
             self._provider_combo = ComboBox(self.view)
             self._provider_combo.setMaxVisibleItems(_MAX_MODEL_VISIBLE_ITEMS)
+            self._provider_combo.addItem("跟随当前会话", userData="")
             for label, pid in self._providers:
                 self._provider_combo.addItem(label, userData=pid)
             self._provider_combo.setToolTip(
-                "生成提交描述用的服务商。选「当前模型」表示沿用当前窗口 provider/model。"
+                "生成提交描述用的服务商。选「跟随当前会话」表示完全沿用当前窗口的模型和配置。"
             )
             self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
             self.viewLayout.addWidget(_field_row("服务商", self._provider_combo, self.view))
@@ -151,10 +150,11 @@ class _CommitConfigCard(_CONFIG_CARD_BASE):
             self._model_combo = ComboBox(self.view)
             self._model_combo.setMaxVisibleItems(_MAX_MODEL_VISIBLE_ITEMS)
             self._model_combo.setToolTip(
-                "生成提交描述用的模型（清单随上方服务商联动）。"
+                "生成提交描述用的模型（清单随上方服务商联动）。服务商选「跟随当前会话」时不可用。"
             )
             self._model_combo.currentIndexChanged.connect(self._on_model_changed)
-            self.viewLayout.addWidget(_field_row("模型", self._model_combo, self.view))
+            self._model_row = _field_row("模型", self._model_combo, self.view)
+            self.viewLayout.addWidget(self._model_row)
 
         self._reset_btn = PushButton("恢复默认", self.view) if PushButton is not None else QPushButton("恢复默认", self.view)
         self._reset_btn.clicked.connect(self._on_reset)
@@ -226,21 +226,23 @@ class _CommitConfigCard(_CONFIG_CARD_BASE):
         self._fill_models(current_pid, stored_model)
 
     def _fill_models(self, provider_id: str, selected: str = "") -> None:
-        """按服务商重填模型下拉；首项「当前模型」= 空（沿用该服务商默认/当前窗口）。"""
+        """按服务商重填模型下拉；只列具体模型，跟随态（provider_id 空）置灰。"""
         if self._model_combo is None:
             return
         self._model_combo.blockSignals(True)
         self._model_combo.clear()
-        self._model_combo.addItem(_CURRENT_MODEL_LABEL, userData=_CURRENT_MODEL_VALUE)
-        for name in load_models_by_tree(provider_id):
-            self._model_combo.addItem(name, userData=name)
+        for name, is_current in load_models_by_tree(provider_id):
+            label = f"{name}（当前）" if is_current else name
+            self._model_combo.addItem(label, userData=name)
         idx = self._model_combo.findData(selected)
         if idx < 0 and selected:
-            # 已存模型不在清单里（服务商模型变更）：插到「当前模型」之后保住它
-            self._model_combo.insertItem(1, selected, userData=selected)
-            idx = 1
+            # 已存模型不在清单里（服务商模型变更）：插到首位保住它
+            self._model_combo.insertItem(0, selected, userData=selected)
+            idx = 0
         self._model_combo.setCurrentIndex(max(0, idx))
         self._model_combo.blockSignals(False)
+        # 跟随态 = 完全沿用当前会话模型，模型下拉置灰
+        self._model_row.setEnabled(bool(provider_id) and self._model_combo.count() > 0)
 
     def _on_prompt_changed(self) -> None:
         self._save({"commit_prompt": self._edit.toPlainText().strip()})
@@ -257,7 +259,7 @@ class _CommitConfigCard(_CONFIG_CARD_BASE):
     def _on_model_changed(self, _index: int) -> None:
         if self._model_combo is None:
             return
-        value = self._model_combo.currentData() or _CURRENT_MODEL_VALUE
+        value = self._model_combo.currentData() or ""
         self._save({"commit_model": str(value)})
 
     def _on_reset(self) -> None:
@@ -265,7 +267,7 @@ class _CommitConfigCard(_CONFIG_CARD_BASE):
             {
                 "commit_prompt": DEFAULT_COMMIT_PROMPT,
                 "commit_provider": "",
-                "commit_model": _CURRENT_MODEL_VALUE,
+                "commit_model": "",
             }
         )
         self._echo()

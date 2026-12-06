@@ -57,8 +57,8 @@ def load_provider_entries() -> List[Dict[str, Any]]:
     return [p for p in items if isinstance(p, dict)]
 
 
-def load_models_of(provider_id: str) -> List[str]:
-    """指定服务商的模型名列表（model.enumerate 能力）；不可用返回 []。"""
+def load_models_of(provider_id: str) -> List[Tuple[str, bool]]:
+    """指定服务商的模型列表 [(name, is_current)]（model.enumerate 能力）；不可用返回 []。"""
     if not provider_id:
         return []
     fn = _caps("model.enumerate")
@@ -69,7 +69,10 @@ def load_models_of(provider_id: str) -> List[str]:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[git-panel] model.enumerate 调用失败: {e}")
         return []
-    return [str(m.get("name") or "") for m in items if isinstance(m, dict) and m.get("name")]
+    return [
+        (str(m.get("name")), bool(m.get("is_current")))
+        for m in items if isinstance(m, dict) and m.get("name")
+    ]
 
 
 def load_provider_tree() -> List[Tuple[str, str]]:
@@ -90,8 +93,8 @@ def load_provider_tree() -> List[Tuple[str, str]]:
     return out
 
 
-def load_models_by_tree(provider_id: str) -> List[str]:
-    """服务商两级下拉的第二级选项：模型名列表（model.enumerate 能力）。
+def load_models_by_tree(provider_id: str) -> List[Tuple[str, bool]]:
+    """服务商两级下拉的第二级选项：[(模型名, 是否当前)]（model.enumerate 能力）。
 
     能力不可用返回 []，由设置卡回显逻辑保住已存值。
     """
@@ -168,9 +171,10 @@ def resolve_model(provider_raw: str, model_raw: str) -> Optional[Tuple[str, str]
         # 旧格式兼容：「Provider:Model」合并值
         provider, model = model.split(":", 1)
         provider, model = provider.strip(), model.strip()
-    if provider or model:
-        return provider, model
-    return None
+    if not provider:
+        # 跟随态：完全沿用当前会话模型，忽略可能残留的 model 键
+        return None
+    return provider, model
 
 
 def strip_thinking(text: str) -> str:

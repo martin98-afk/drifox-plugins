@@ -30,6 +30,7 @@ DIARIZE_MODELS = {
 
 DEFAULTS: Dict[str, Any] = {
     "host_provider": "",
+    "host_model": "",
     "siliconflow_api_key": "",
     "reuse_voice_input_key": True,
     "asr_model": DEFAULT_MODEL,
@@ -126,6 +127,9 @@ def resolve_host_provider(cfg: Dict[str, Any]) -> Dict[str, str]:
     行为与接入前完全一致。
     """
     query = str(cfg.get(HOST_PROVIDER_KEY) or "").strip()
+    host_model = str(cfg.get("host_model") or "").strip()
+    if host_model and query:
+        query = f"{query}:{host_model}"
     if not query:
         return {}
     try:

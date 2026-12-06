@@ -32,8 +32,6 @@ PLUGIN_NAME = "vision-proxy"
 
 _CARD_BASE = ExpandSettingCard if ExpandSettingCard is not None else object  # type: ignore
 
-_CURRENT_LABEL = "当前模型（跟随窗口）"
-_CURRENT_VALUE = ""
 _MAX_VISIBLE_ITEMS = 10
 # 标签列宽度（与主程序 PluginConfigCard._FieldRow 一致，全卡字段名对齐）
 _LABEL_MIN_WIDTH = 120
@@ -64,7 +62,7 @@ def _load_providers() -> List[Dict[str, Any]]:
 
 
 def _load_models(provider_id: str) -> List[Dict[str, Any]]:
-    """指定服务商的模型列表；能力不可用返回空列表。"""
+    """指定服务商的模型列表；只保留声明支持视觉的模型，能力不可用返回空列表。"""
     if not provider_id:
         return []
     fn = _caps("model.enumerate")
@@ -75,7 +73,10 @@ def _load_models(provider_id: str) -> List[Dict[str, Any]]:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[vision-proxy] model.enumerate 调用失败: {e}")
         return []
-    return [m for m in items if isinstance(m, dict)]
+    return [
+        m for m in items
+        if isinstance(m, dict) and m.get("name") and m.get("supports_vision")
+    ]
 
 
 def _read_config(key: str, default: str = "") -> str:
@@ -150,14 +151,9 @@ def _field_row(label_text: str, control: QWidget, parent=None) -> QWidget:
 
 
 def _model_text(item: Dict[str, Any]) -> str:
-    """模型显示名：视觉能力标记 + 当前标记（看不出能力的模型也照列，用户自己判断）。"""
+    """模型显示名：候选已过滤为支持视觉，此处只标「当前」。"""
     name = str(item.get("name") or "")
-    marks = []
-    if item.get("supports_vision"):
-        marks.append("👁 视觉")
-    if item.get("is_current"):
-        marks.append("当前")
-    return f"{name}（{'/'.join(marks)}）" if marks else name
+    return f"{name}（当前）" if item.get("is_current") else name
 
 
 class _VisionConfigCard(_CARD_BASE):
@@ -181,7 +177,8 @@ class _VisionConfigCard(_CARD_BASE):
         if self._provider_combo is not None:
             self.viewLayout.addWidget(_field_row("视觉服务商", self._provider_combo, self.view))
         if self._model_combo is not None:
-            self.viewLayout.addWidget(_field_row("视觉模型", self._model_combo, self.view))
+            self._model_row = _field_row("视觉模型", self._model_combo, self.view)
+            self.viewLayout.addWidget(self._model_row)
 
         if not self._providers:
             hint = BodyLabel(
@@ -204,9 +201,10 @@ class _VisionConfigCard(_CARD_BASE):
             return None
         combo = ComboBox(self.view)
         combo.setMaxVisibleItems(_MAX_VISIBLE_ITEMS)
+        combo.addItem("跟随当前会话", userData="")
         for p in self._providers:
             combo.addItem(str(p.get("display_name") or p.get("id") or ""), userData=str(p.get("id") or ""))
-        combo.setToolTip("承接图片理解的服务商。选「当前服务商」表示沿用窗口当前选中的服务商。")
+        combo.setToolTip("承接图片理解的服务商。选「跟随当前会话」表示不指定，由插件自动挑选支持视觉的模型。")
         combo.currentIndexChanged.connect(self._on_provider_changed)
         return combo
 
@@ -216,8 +214,7 @@ class _VisionConfigCard(_CARD_BASE):
         combo = ComboBox(self.view)
         combo.setMaxVisibleItems(_MAX_VISIBLE_ITEMS)
         combo.setToolTip(
-            "承接图片理解的模型。👁 视觉 = 该模型声明支持图像输入；"
-            "不带标记的模型看图大概率失败。"
+            "承接图片理解的模型（只列声明支持视觉的模型）。服务商选「跟随当前会话」时不可用。"
         )
         combo.currentIndexChanged.connect(self._on_model_changed)
         return combo
@@ -239,32 +236,32 @@ class _VisionConfigCard(_CARD_BASE):
                 self._provider_combo.insertItem(0, stored_provider, userData=stored_provider)
                 idx = 0
             else:
-                idx = self._provider_combo.findData(_CURRENT_VALUE)
-                if idx < 0:
-                    idx = 0
+                # 跟随当前会话项 = 首项（userData=""）
+                idx = 0
         self._provider_combo.setCurrentIndex(max(0, idx))
         self._provider_combo.blockSignals(False)
 
         self._fill_models(str(self._provider_combo.currentData() or ""), stored_model)
 
     def _fill_models(self, provider_id: str, selected: str = "") -> None:
-        """按服务商重填模型下拉；selected 不在列表时插到首位保住已存值。"""
+        """按服务商重填模型下拉；只列支持视觉的具体模型，跟随态置灰。"""
         if self._model_combo is None:
             return
         self._model_combo.blockSignals(True)
         self._model_combo.clear()
-        self._model_combo.addItem(_CURRENT_LABEL, userData=_CURRENT_VALUE)
         for m in _load_models(provider_id):
             name = str(m.get("name") or "")
-            if not name:
-                continue
             self._model_combo.addItem(_model_text(m), userData=name)
         idx = self._model_combo.findData(selected)
         if idx < 0 and selected:
-            self._model_combo.insertItem(1, selected, userData=selected)
-            idx = 1
+            # 已存模型不在清单里：插到首位保住它
+            self._model_combo.insertItem(0, selected, userData=selected)
+            idx = 0
         self._model_combo.setCurrentIndex(max(0, idx if idx >= 0 else 0))
         self._model_combo.blockSignals(False)
+        model_row = getattr(self, "_model_row", None)
+        if model_row is not None:
+            model_row.setEnabled(bool(provider_id) and self._model_combo.count() > 0)
 
     # ── 保存 ──
 

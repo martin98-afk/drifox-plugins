@@ -5,7 +5,7 @@
         "en": "Group Channels"
     },
     "description": "与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "min_host_version": "0.6.10",
     "author": {
         "name": "black"

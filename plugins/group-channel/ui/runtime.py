@@ -477,34 +477,10 @@ def provider_tree() -> List[Dict[str, Any]]:
                 "id": config_id,
                 "name": name,
                 "capability_type": cap_type,
+                "is_current": bool(item.get("is_current")),
                 "models": models,
             }
         )
-    return out
-
-
-def model_options() -> List[Dict[str, str]]:
-    """平铺的模型选项（兼容旧调用）：[{value, label, capability_type}]。"""
-    out: List[Dict[str, str]] = []
-    for provider in provider_tree():
-        config_id = provider["id"]
-        name = provider["name"]
-        cap_type = provider.get("capability_type") or ""
-        out.append(
-            {
-                "value": config_id,
-                "label": f"{name}（实例默认模型）",
-                "capability_type": cap_type,
-            }
-        )
-        for model_name in provider.get("models") or []:
-            out.append(
-                {
-                    "value": f"{config_id}:{model_name}",
-                    "label": f"{name} · {model_name}",
-                    "capability_type": cap_type,
-                }
-            )
     return out
 
 

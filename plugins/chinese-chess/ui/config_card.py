@@ -72,8 +72,8 @@ def _load_provider_entries() -> List[Dict[str, Any]]:
     return [p for p in items if isinstance(p, dict)]
 
 
-def _load_models_of(provider_id: str) -> List[str]:
-    """指定服务商的模型名列表（model.enumerate 能力）；不可用返回 []。"""
+def _load_models_of(provider_id: str) -> List[tuple]:
+    """指定服务商的模型列表 [(name, is_current)]（model.enumerate 能力）；不可用返回 []。"""
     if not provider_id:
         return []
     fn = _caps("model.enumerate")
@@ -84,7 +84,10 @@ def _load_models_of(provider_id: str) -> List[str]:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[chinese-chess] model.enumerate 调用失败: {e}")
         return []
-    return [str(m.get("name") or "") for m in items if isinstance(m, dict) and m.get("name")]
+    return [
+        (str(m.get("name")), bool(m.get("is_current")))
+        for m in items if isinstance(m, dict) and m.get("name")
+    ]
 
 
 def _load_provider_tree() -> List[tuple]:
@@ -105,8 +108,8 @@ def _load_provider_tree() -> List[tuple]:
     return out
 
 
-def _load_models_by_tree(provider_key: str) -> List[str]:
-    """服务商两级下拉第二级选项：模型名列表（model.enumerate 能力）。
+def _load_models_by_tree(provider_key: str) -> List[tuple]:
+    """服务商两级下拉第二级选项：[(模型名, 是否当前)]（model.enumerate 能力）。
 
     能力不可用返回 []，由回显逻辑保住已存值。
     """
@@ -222,15 +225,16 @@ class _ChessConfigCard(_CardBase):
         self._black_provider_combo = ComboBox(self.view)
         self._black_model_combo = ComboBox(self.view)
         for combo, tip in (
-            (self._red_provider_combo, "红方 AI 服务商。两键均空 = 沿用主程序当前会话模型。"),
-            (self._red_model_combo, "红方 AI 模型（清单随上方服务商联动）。"),
-            (self._black_provider_combo, "黑方 AI 服务商。两键均空 = 沿用主程序当前会话模型。"),
-            (self._black_model_combo, "黑方 AI 模型（清单随上方服务商联动）。"),
+            (self._red_provider_combo, "红方 AI 服务商。选「跟随当前会话」表示完全沿用当前会话模型。"),
+            (self._red_model_combo, "红方 AI 模型（清单随上方服务商联动）。跟随态下不可用。"),
+            (self._black_provider_combo, "黑方 AI 服务商。选「跟随当前会话」表示完全沿用当前会话模型。"),
+            (self._black_model_combo, "黑方 AI 模型（清单随上方服务商联动）。跟随态下不可用。"),
         ):
             combo.setMaxVisibleItems(10)
             combo.setToolTip(tip)
         for combo in (self._red_provider_combo, self._black_provider_combo):
             with QSignalBlocker(combo):
+                combo.addItem("跟随当前会话", userData="")
                 for label, key in self._providers:
                     combo.addItem(label, userData=key)
         self._red_provider_combo.currentIndexChanged.connect(self._on_red_provider_changed)
@@ -239,9 +243,11 @@ class _ChessConfigCard(_CardBase):
         self._black_model_combo.currentIndexChanged.connect(self._on_black_model_changed)
 
         self.viewLayout.addWidget(_field_row("我方服务商（红方）", self._red_provider_combo, self.view))
-        self.viewLayout.addWidget(_field_row("我方模型（红方）", self._red_model_combo, self.view))
+        self._red_model_row = _field_row("我方模型（红方）", self._red_model_combo, self.view)
+        self.viewLayout.addWidget(self._red_model_row)
         self.viewLayout.addWidget(_field_row("对方服务商（黑方）", self._black_provider_combo, self.view))
-        self.viewLayout.addWidget(_field_row("对方模型（黑方）", self._black_model_combo, self.view))
+        self._black_model_row = _field_row("对方模型（黑方）", self._black_model_combo, self.view)
+        self.viewLayout.addWidget(self._black_model_row)
 
         # 能力不可用（旧宿主/无活跃窗口）时下拉为空：空态说明（已存值仍保留）
         if not self._providers:
@@ -330,21 +336,26 @@ class _ChessConfigCard(_CardBase):
         except Exception as e:  # noqa: BLE001
             logger.debug(f"[chinese-chess] 设置卡回显失败: {e}")
 
-    @staticmethod
-    def _fill_models(model_combo, provider_key: str, selected: str = "") -> None:
-        """按服务商重填模型下拉；首项「当前模型」= 空。selected 不在清单时插到其后保住。"""
+    def _fill_models(self, model_combo, provider_key: str, selected: str = "") -> None:
+        """按服务商重填模型下拉；只列具体模型，跟随态（provider_key 空）置灰。"""
         from PyQt5.QtCore import QSignalBlocker
 
         with QSignalBlocker(model_combo):
             model_combo.clear()
-            model_combo.addItem("当前模型", userData="")
-            for name in _load_models_by_tree(provider_key):
-                model_combo.addItem(name, userData=name)
+            for name, is_current in _load_models_by_tree(provider_key):
+                label = f"{name}（当前）" if is_current else name
+                model_combo.addItem(label, userData=name)
             idx = model_combo.findData(selected)
             if idx < 0 and selected:
-                model_combo.insertItem(1, selected, userData=selected)
-                idx = 1
+                # 已存模型不在清单里：插到首位保住它
+                model_combo.insertItem(0, selected, userData=selected)
+                idx = 0
             model_combo.setCurrentIndex(max(0, idx))
+        # 跟随态 = 完全沿用当前会话模型，模型下拉置灰
+        row_attr = "_red_model_row" if model_combo is self._red_model_combo else "_black_model_row"
+        model_row = getattr(self, row_attr, None)
+        if model_row is not None:
+            model_row.setEnabled(bool(provider_key) and model_combo.count() > 0)
 
     def _save(self, partial: Dict[str, Any]) -> None:
         """落盘 + 通知外部回调。"""

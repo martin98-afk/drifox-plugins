@@ -44,7 +44,6 @@ except Exception:  # noqa: BLE001 — headless 环境不阻断插件加载
 
 PLUGIN_NAME = "bili-scroll"
 _LABEL_MIN_WIDTH = 120
-_FOLLOW_CURRENT = "__current__"
 _NAV_URL = "https://api.bilibili.com/x/web-interface/nav"
 _UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -271,10 +270,16 @@ class BiliSettingsCard(QWidget):
         self._account_group = account
         root.addWidget(account)
 
-        # 值班模型
+        # 值班模型（服务商 + 模型两级联动，跟随只在服务商层）
         model_group, model_layout = _group("值班模型", self)
+        self._model_provider_combo = ComboBox(self)
+        self._model_provider_combo.currentIndexChanged.connect(self._on_model_provider_changed)
+        model_layout.addWidget(_row(
+            "使用服务商", self._model_provider_combo, self,
+            "选「跟随当前会话」表示沿用当前会话模型；其余为已配置的服务商",
+        ))
         self._model_combo = EditableComboBox(self)
-        self._model_combo.setPlaceholderText("跟随当前对话模型")
+        self._model_combo.setPlaceholderText("选择具体模型")
         self._model_combo.currentIndexChanged.connect(self._on_model_changed)
         self._model_combo.textChanged.connect(self._on_model_text)
         refresh_models = PushButton("刷新列表", self)
@@ -291,7 +296,7 @@ class BiliSettingsCard(QWidget):
                 "使用模型",
                 model_box,
                 self,
-                "留空则跟随当前对话模型；下拉项来自已配置的服务商，也支持手填「服务商:模型名」",
+                "只列所选服务商的具体模型，也支持手填；跟随态下不可用",
             )
         )
         root.addWidget(model_group)
@@ -514,17 +519,18 @@ class BiliSettingsCard(QWidget):
             self._login_btn.setText("扫码登录")
 
     # ── 模型下拉 ────────────────────────────────────────
-    def _models_from_host(self) -> List[Tuple[str, str]]:
+    def _models_from_host(self) -> List[Dict[str, Any]]:
+        """已配置服务商及其具体模型（chat 实例），供两级下拉填充。"""
         try:
             from app.plugins.sdk import pool_for
 
             pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
             if pool is None or "provider.list" not in pool or "model.enumerate" not in pool:
                 return []
-            out: List[Tuple[str, str]] = []
+            out: List[Dict[str, Any]] = []
             for provider in pool["provider.list"]() or []:
                 pid = str(provider.get("id") or "")
-                if not pid:
+                if not pid or str(provider.get("capability_type") or "chat") != "chat":
                     continue
                 pname = str(provider.get("display_name") or provider.get("provider_name") or pid)
                 try:
@@ -535,42 +541,85 @@ class BiliSettingsCard(QWidget):
                 for model in models:
                     name = str(model.get("name") or "")
                     if name:
-                        out.append((f"{pid}:{name}", f"{pname} · {name}"))
+                        out.append({
+                            "provider_id": pid,
+                            "provider_label": pname,
+                            "model_name": name,
+                            "is_current": bool(provider.get("is_current") and model.get("is_current")),
+                        })
             return out
         except Exception as e:  # noqa: BLE001 — 拉取失败退化为手填
             logger.debug(f"[bili-scroll] 拉取模型列表失败: {e}")
             return []
 
     def _fill_models(self, *_args):
-        current = str(_load_all().get("duty_model") or "")
+        """回显 duty_model（格式「服务商:模型名」）；跟随态落到服务商首项并置灰模型。"""
+        current = str(_load_all().get("duty_model") or "").strip()
+        provider_id, _, model_name = current.partition(":")
+        self._model_entries = self._models_from_host()
+
+        providers: list = []
+        seen = set()
+        for item in self._model_entries:
+            pid = str(item.get("provider_id") or "")
+            if pid and pid not in seen:
+                seen.add(pid)
+                providers.append((pid, str(item.get("provider_label") or pid)))
+        self._model_provider_combo.blockSignals(True)
+        self._model_provider_combo.clear()
+        self._model_provider_combo.addItem("跟随当前会话", userData="")
+        for pid, label in providers:
+            self._model_provider_combo.addItem(label, userData=pid)
+        # 存量值可能是配置 ID / 服务商名，findData 找不到时保持跟随态不丢配置
+        pidx = self._model_provider_combo.findData(provider_id)
+        self._model_provider_combo.setCurrentIndex(pidx if pidx >= 0 else 0)
+        self._model_provider_combo.blockSignals(False)
+
+        self._refill_models(str(self._model_provider_combo.currentData() or ""), model_name)
+        if pidx < 0 and current:
+            # 存量字符串（配置 ID / 服务商名 / 手填值）保住显示，不丢配置
+            self._model_combo.blockSignals(True)
+            self._model_combo.setText(current)
+            self._model_combo.blockSignals(False)
+
+    def _refill_models(self, provider_id: str, selected_model: str = "") -> None:
+        """按服务商重填模型下拉；跟随态置灰，保留手填兜底。"""
         self._model_combo.blockSignals(True)
         self._model_combo.clear()
-        self._model_combo.addItem("跟随当前对话模型", userData=_FOLLOW_CURRENT)
-        for value, label in self._models_from_host():
-            self._model_combo.addItem(label, userData=value)
-        index = self._model_combo.findData(current)
-        if index >= 0:
-            self._model_combo.setCurrentIndex(index)
-        elif current:
-            # 存的是「配置ID:模型名」时，尽量显示成可读的服务商名
-            self._model_combo.setText(current)
-        else:
-            self._model_combo.setCurrentIndex(0)
+        for item in getattr(self, "_model_entries", []):
+            if str(item.get("provider_id") or "") != provider_id:
+                continue
+            name = str(item.get("model_name") or "")
+            label = f"{name}（当前）" if item.get("is_current") else name
+            self._model_combo.addItem(label, userData=name)
+        self._model_combo.setEnabled(bool(provider_id))
+        if selected_model:
+            idx = self._model_combo.findData(selected_model)
+            if idx < 0:
+                self._model_combo.insertItem(0, selected_model, userData=selected_model)
         self._model_combo.blockSignals(False)
-        try:
-            self._model_combo.setCursorPosition(0)
-        except Exception:  # noqa: BLE001 — 不可编辑时无光标
-            pass
+
+    def _on_model_provider_changed(self, _index: int) -> None:
+        """切换服务商：重填模型并立即落盘（跟随态清空 duty_model）。"""
+        provider_id = str(self._model_provider_combo.currentData() or "")
+        self._refill_models(provider_id)
+        if not provider_id:
+            _save({"duty_model": ""})
+        elif self._model_combo.count() > 0:
+            _save({"duty_model": f"{provider_id}:{self._model_combo.currentData()}"})
 
     def _on_model_changed(self, _index: int):
         data = self._model_combo.currentData()
-        if data is None:
+        provider_id = str(self._model_provider_combo.currentData() or "")
+        if data is None or not provider_id:
             return
-        _save({"duty_model": "" if data == _FOLLOW_CURRENT else str(data)})
+        _save({"duty_model": f"{provider_id}:{data}"})
 
     def _on_model_text(self, text: str):
-        if self._model_combo.currentData() in (None, _FOLLOW_CURRENT):
-            _save({"duty_model": (text or "").strip()})
+        # 手填兜底：仅当选中项无 userData（纯手输）时拼回完整字符串
+        provider_id = str(self._model_provider_combo.currentData() or "")
+        if provider_id and self._model_combo.currentData() is None and text:
+            _save({"duty_model": f"{provider_id}:{text.strip()}"})
 
     # ── 线程 ────────────────────────────────────────────
     def _start(self, fn, on_done):

@@ -21,7 +21,7 @@ from typing import Any, List
 
 from loguru import logger
 
-from .host_source import HOST_PROVIDER_KEY, host_options, resolve_override
+from .host_source import HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
 from .voice_presets import (
     DEFAULT_API_URL,
     DEFAULT_MODEL,
@@ -193,7 +193,7 @@ if _UI_AVAILABLE:
             # ── 配置来源（宿主服务商 / 插件内手填） ──
             self._source_combo = ComboBox(self.view)
             self._source_combo.addItem("插件内手填（下面自己填）", userData="")
-            for config_id, label in host_options("voice-reply"):
+            for config_id, label in host_providers("voice-reply"):
                 self._source_combo.addItem(label, userData=config_id)
             self._source_combo.setToolTip(
                 "选「语音合成 · xxx」则直接用主程序服务商设置里那条实例的端点与 Key；\n"
@@ -201,6 +201,12 @@ if _UI_AVAILABLE:
             )
             self._source_combo.currentIndexChanged.connect(self._on_source_changed)
             self.viewLayout.addWidget(_FieldRow("配置来源", self._source_combo, self.view))
+
+            self._source_model_combo = ComboBox(self.view)
+            self._source_model_combo.setToolTip("所选语音合成实例的具体模型；插件内手填时不可用。")
+            self._source_model_combo.currentIndexChanged.connect(self._on_source_model_changed)
+            self._source_model_row = _FieldRow("实例模型", self._source_model_combo, self.view)
+            self.viewLayout.addWidget(self._source_model_row)
 
             # ── 服务商（界面辅助：填地址 + 决定 Key 链接） ──
             self._provider_combo = ComboBox(self.view)
@@ -318,7 +324,11 @@ if _UI_AVAILABLE:
             self._key_edit.blockSignals(False)
 
             host_provider = str(store.get("voice-reply", HOST_PROVIDER_KEY) or "").strip()
+            host_model = str(store.get("voice-reply", HOST_MODEL_KEY) or "").strip()
+            if not host_model and ":" in host_provider:
+                host_provider, host_model = host_provider.split(":", 1)
             self._echo_source(host_provider)
+            self._refill_source_models(str(self._source_combo.currentData() or ""), host_model)
 
             self._apply_engine_state()
 
@@ -333,6 +343,22 @@ if _UI_AVAILABLE:
             self._source_combo.blockSignals(True)
             self._source_combo.setCurrentIndex(index if index >= 0 else 0)
             self._source_combo.blockSignals(False)
+
+        def _refill_source_models(self, config_id: str, selected: str = "") -> None:
+            """按语音合成实例重填模型下拉；插件内手填（config_id 空）时置灰。"""
+            self._source_model_combo.blockSignals(True)
+            self._source_model_combo.clear()
+            for name, is_current in host_models("voice-reply", config_id):
+                label = f"{name}（当前）" if is_current else name
+                self._source_model_combo.addItem(label, userData=name)
+            if selected:
+                idx = self._source_model_combo.findData(selected)
+                if idx < 0:
+                    self._source_model_combo.insertItem(0, selected, userData=selected)
+                    idx = 0
+                self._source_model_combo.setCurrentIndex(idx)
+            self._source_model_combo.blockSignals(False)
+            self._source_model_row.setEnabled(bool(config_id) and self._source_model_combo.count() > 0)
 
         @staticmethod
         def _select_or_set_text(combo, value: str) -> None:
@@ -418,8 +444,15 @@ if _UI_AVAILABLE:
             self._test_btn.setEnabled(online)
 
         def _on_source_changed(self, _index: int) -> None:
-            self._save(HOST_PROVIDER_KEY, str(self._source_combo.currentData() or ""))
+            config_id = str(self._source_combo.currentData() or "")
+            self._save(HOST_PROVIDER_KEY, config_id)
+            # 换实例后模型清单全变，清空实例模型避免指向别的实例
+            self._save(HOST_MODEL_KEY, "")
+            self._refill_source_models(config_id)
             self._apply_engine_state()
+
+        def _on_source_model_changed(self, _index: int) -> None:
+            self._save(HOST_MODEL_KEY, str(self._source_model_combo.currentData() or ""))
 
         # ── 事件 ────────────────────────────────────────────
 
@@ -508,8 +541,10 @@ if _UI_AVAILABLE:
             voice = self._current_voice()
             key = self._key_edit.text().strip()
             host_provider = str(self._source_combo.currentData() or "").strip()
+            host_model = str(self._source_model_combo.currentData() or "").strip()
             if host_provider:
-                override = resolve_override("voice-reply", host_provider, voice)
+                full_query = f"{host_provider}:{host_model}" if host_model else host_provider
+                override = resolve_override("voice-reply", full_query, voice)
                 if not override:
                     self._show_probe(False, "宿主服务商配置不可用：确认该实例已填 API Key")
                     return
@@ -543,7 +578,7 @@ if _UI_AVAILABLE:
             from app.plugins.sdk import caps_for
 
             write = caps_for("plugin.config.write")
-            for key in ("engine", "api_url", "api_model", "api_voice", "api_key", HOST_PROVIDER_KEY):
+            for key in ("engine", "api_url", "api_model", "api_voice", "api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY):
                 write(key, "")  # api_key 是 password 字段，存储层自动清密钥库
             self._source_combo.blockSignals(True)
             self._source_combo.setCurrentIndex(0)

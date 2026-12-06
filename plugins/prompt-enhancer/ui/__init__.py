@@ -67,8 +67,7 @@ DEFAULT_ENHANCE_PROMPT = (
     "不要输出 <think> 等思考过程内容。"
 )
 
-# 「提示词增强模型」配置项的空值 = 当前模型（下拉第一项文案）
-DEFAULT_ENHANCE_MODEL_LABEL = "当前模型"
+# 模型配置空值 = 跟随当前会话（该语义只在服务商下拉表达，模型下拉无空值项）
 DEFAULT_ENHANCE_MODEL_VALUE = ""
 
 # 预设下拉最多直接展示的项数（超出滚动查看，对齐主程序子智能体模板下拉）
@@ -114,8 +113,8 @@ def _load_provider_entries() -> List[Dict[str, Any]]:
     return [p for p in items if isinstance(p, dict)]
 
 
-def _load_models_of(provider_id: str) -> List[str]:
-    """指定服务商的模型名列表（model.enumerate 能力）；不可用返回 []。"""
+def _load_models_of(provider_id: str) -> List[Tuple[str, bool]]:
+    """指定服务商的模型列表 [(name, is_current)]（model.enumerate 能力）；不可用返回 []。"""
     if not provider_id:
         return []
     fn = _caps("model.enumerate")
@@ -126,7 +125,10 @@ def _load_models_of(provider_id: str) -> List[str]:
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[PromptEnhancer] model.enumerate 调用失败: {e}")
         return []
-    return [str(m.get("name") or "") for m in items if isinstance(m, dict) and m.get("name")]
+    return [
+        (str(m.get("name")), bool(m.get("is_current")))
+        for m in items if isinstance(m, dict) and m.get("name")
+    ]
 
 
 def _load_provider_tree() -> List[Tuple[str, str]]:
@@ -147,8 +149,8 @@ def _load_provider_tree() -> List[Tuple[str, str]]:
     return out
 
 
-def _load_models_by_tree(provider_id: str) -> List[str]:
-    """服务商两级下拉第二级选项：模型名列表（model.enumerate 能力）。
+def _load_models_by_tree(provider_id: str) -> List[Tuple[str, bool]]:
+    """服务商两级下拉第二级选项：[(模型名, 是否当前)]（model.enumerate 能力）。
 
     能力不可用返回 []，由设置卡回显逻辑保住已存值。
     """
@@ -385,12 +387,12 @@ def _stop_button_spinner(window_id: str):
 
 
 class _EnhanceConfigCard(_ConfigCardBase):
-    """提示词增强配置卡：多行编辑增强指令 + 提示词增强模型下拉 + 恢复默认。
+    """提示词增强配置卡：多行编辑增强指令 + 服务商/模型两级下拉 + 恢复默认。
 
     构造签名 (parent=None) 满足 register_settings_card 的 widget_class 约定；
     保存语义与 PluginConfigStore 一致：空内容=清除→回默认。
-    下拉选项「当前模型」= 空值（沿用调用方当前 provider/model），
-    其余选项为「ProviderName:ModelName」（与主程序标题生成/子智能体一致）。
+    服务商首项「跟随当前会话」= 空值；模型下拉只列具体模型，
+    跟随态下置灰（完全沿用当前会话模型）。
     """
 
     def __init__(self, parent=None):
@@ -427,14 +429,14 @@ class _EnhanceConfigCard(_ConfigCardBase):
             self._model_combo = ComboBox(self.view)
             self._model_combo.setMaxVisibleItems(MAX_MODEL_VISIBLE_ITEMS)
             self._model_combo.setToolTip(
-                "执行提示词优化的模型（清单随上方服务商联动）。"
+                "执行提示词优化的模型（清单随上方服务商联动）。服务商选「跟随当前会话」时不可用。"
             )
             self._model_combo.currentIndexChanged.connect(self._on_model_changed)
             self._model_row = _field_row("模型", self._model_combo, self.view)
             self.viewLayout.addWidget(self._model_row)
 
         self._reset_btn = PushButton("恢复默认设置", self.view)
-        self._reset_btn.setToolTip("恢复内置指令，并跟随当前会话的模型")
+        self._reset_btn.setToolTip("恢复内置指令，并跟随当前会话的模型（服务商选「跟随当前会话」）")
         self._reset_btn.clicked.connect(self._on_reset)
         self.viewLayout.addWidget(_reset_row(self._reset_btn, self.view))
 
@@ -497,22 +499,23 @@ class _EnhanceConfigCard(_ConfigCardBase):
         self._fill_models(str(self._provider_combo.currentData() or ""), stored_model)
 
     def _fill_models(self, provider_id: str, selected: str = "") -> None:
-        """按服务商重填模型下拉；首项「当前模型」= 空（沿用该服务商默认/当前窗口）。"""
+        """按服务商重填模型下拉；只列具体模型，跟随态（provider_id 空）置灰。"""
         if self._model_combo is None:
             return
         self._model_combo.blockSignals(True)
         self._model_combo.clear()
-        self._model_combo.addItem(DEFAULT_ENHANCE_MODEL_LABEL, userData=DEFAULT_ENHANCE_MODEL_VALUE)
-        for name in _load_models_by_tree(provider_id):
-            self._model_combo.addItem(name, userData=name)
+        for name, is_current in _load_models_by_tree(provider_id):
+            label = f"{name}（当前）" if is_current else name
+            self._model_combo.addItem(label, userData=name)
         idx = self._model_combo.findData(selected)
         if idx < 0 and selected:
-            # 已存模型不在清单里（服务商模型变更）：插到「当前模型」之后保住它
-            self._model_combo.insertItem(1, selected, userData=selected)
-            idx = 1
+            # 已存模型不在清单里（服务商模型变更）：插到首位保住它
+            self._model_combo.insertItem(0, selected, userData=selected)
+            idx = 0
         self._model_combo.setCurrentIndex(max(0, idx))
         self._model_combo.blockSignals(False)
-        self._model_row.setEnabled(self._model_combo.count() > 1)
+        # 跟随态 = 完全沿用当前会话模型，模型下拉置灰
+        self._model_row.setEnabled(bool(provider_id) and self._model_combo.count() > 0)
 
     def _on_changed(self) -> None:
         PluginConfigStore().set_values(PLUGIN_NAME, {"enhance_prompt": self._edit.toPlainText().strip()})
@@ -615,9 +618,10 @@ def _resolve_enhance_model() -> Optional[Tuple[str, str]]:
         parsed_old = _parse_enhance_model(model)
         if parsed_old is not None:
             provider, model = parsed_old
-    if provider or model:
-        return provider, model
-    return None
+    if not provider:
+        # 跟随态：完全沿用当前会话模型，忽略可能残留的 model 键
+        return None
+    return provider, model
 
 
 def _on_enhance_clicked(context: Dict[str, Any]) -> None:

@@ -108,10 +108,13 @@ def _read_config() -> Dict[str, Any]:
     try:
         from app.plugins.sdk import caps_for
 
-        from .host_source import HOST_PROVIDER_KEY, resolve_override
+        from .host_source import HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
 
         read = caps_for("plugin.config.read")
-        host = resolve_override(PLUGIN_NAME, str(read(HOST_PROVIDER_KEY, "") or ""))
+        host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
+        host_model = str(read(HOST_MODEL_KEY, "") or "").strip()
+        host_query = f"{host_provider}:{host_model}" if host_provider and host_model else host_provider
+        host = resolve_override(PLUGIN_NAME, host_query)
         host_chain = None
         if host:
             host_chain = (

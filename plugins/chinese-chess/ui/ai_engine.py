@@ -281,6 +281,9 @@ def _resolve_side_config(
         # 旧格式兼容：「Provider:Model」合并值
         provider, model = model.split(":", 1)
         provider, model = provider.strip(), model.strip()
+    if not provider:
+        # 跟随态：完全沿用当前会话模型，忽略可能残留的 model 键
+        model = ""
     cfg = _get_llm_config(provider, model)
     if not cfg:
         return None

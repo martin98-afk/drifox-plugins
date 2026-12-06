@@ -139,35 +139,42 @@ class ModelPickerDialog(QDialog):
     def _fill_providers(self) -> None:
         current_provider = self._spec.partition(":")[0] if self._spec else ""
         current_model = self._spec.partition(":")[2] if ":" in self._spec else ""
+        # 服务商首项 = 跟随默认（当前会话）；模型层不再有空值项
+        follow = QListWidgetItem("跟随默认（当前会话）")
+        follow.setData(Qt.UserRole, None)
+        self._provider_list.addItem(follow)
         target_row = 0
-        for index, provider in enumerate(self._providers):
+        for provider in self._providers:
             name = str(provider.get("name") or provider.get("id") or "")
             count = len(provider.get("models") or [])
             item = QListWidgetItem(f"{name}  ({count})")
             item.setData(Qt.UserRole, provider)
             self._provider_list.addItem(item)
             if provider.get("id") == current_provider:
-                target_row = index
-        if self._providers:
-            self._provider_list.setCurrentRow(target_row)
-            if current_model:
-                for row in range(self._model_list.count()):
-                    item = self._model_list.item(row)
-                    if item and item.data(Qt.UserRole) == self._spec:
-                        self._model_list.setCurrentRow(row)
-                        break
+                target_row = self._provider_list.count() - 1
+        self._provider_list.setCurrentRow(target_row if current_provider else 0)
+        if current_model:
+            for row in range(self._model_list.count()):
+                item = self._model_list.item(row)
+                if item and item.data(Qt.UserRole) == self._spec:
+                    self._model_list.setCurrentRow(row)
+                    break
 
     def _on_provider_changed(self, row: int) -> None:
         self._model_list.clear()
-        if row < 0 or row >= len(self._providers):
+        item = self._provider_list.item(row)
+        provider = item.data(Qt.UserRole) if item is not None else None
+        if not isinstance(provider, dict):
+            # 跟随默认：模型层置灰不可用，完全沿用上一层设置
+            self._model_list.setEnabled(False)
             return
-        provider = self._providers[row]
+        self._model_list.setEnabled(True)
         config_id = str(provider.get("id") or "")
-        default_item = QListWidgetItem("实例默认模型")
-        default_item.setData(Qt.UserRole, config_id)
-        self._model_list.addItem(default_item)
+        # 只列具体模型，跟随/默认语义由服务商首项表达
+        is_current = bool(provider.get("is_current"))
         for model_name in provider.get("models") or []:
-            item = QListWidgetItem(str(model_name))
+            label = f"{model_name}（当前）" if is_current else str(model_name)
+            item = QListWidgetItem(label)
             item.setData(Qt.UserRole, f"{config_id}:{model_name}")
             self._model_list.addItem(item)
 

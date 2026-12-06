@@ -907,15 +907,18 @@ class JobEditPanel(QWidget):
         self._preview_label.setStyleSheet(self._preview_style())
         s2l.addWidget(self._preview_label)
 
-        # 执行模型 + 智能体（横向两列节省垂直空间）
+        # 执行服务商 + 模型 + 智能体（服务商/模型两级联动，模型去占位置灰）
+        self._model_provider_combo = ElidedComboBox()
         self._model_combo = ElidedComboBox()
         self._agent_combo = ElidedComboBox()
         exec_row = QHBoxLayout()
         exec_row.setSpacing(10)
+        exec_row.addLayout(_labeled("执行服务商", self._model_provider_combo), 1)
         exec_row.addLayout(_labeled("执行模型", self._model_combo), 1)
         exec_row.addLayout(_labeled("执行智能体", self._agent_combo), 1)
         s2l.addLayout(exec_row)
         s2l.addStretch(1)  # 卡片被拉伸时内部吸收余量
+        self._model_provider_combo.currentIndexChanged.connect(self._on_model_provider_changed)
 
         # === Section 3: 通知与目录 ===
         s3, s3l = _section("通知与目录")
@@ -1161,11 +1164,48 @@ class JobEditPanel(QWidget):
             self._agent_combo.addItem(name, userData=name)
 
     def load_models(self, model_options: List[Dict[str, str]]):
-        """灌入模型选项：[{key: provider配置名, label: 显示名}]，首项为默认"""
-        self._model_combo.clear()
-        self._model_combo.addItem("默认（跟随当前会话模型）", userData="")
+        """灌入服务商/模型两级选项。每项 {provider_id, provider_label, model_name, is_current}。
+
+        服务商首项「跟随当前会话」= 空；模型只列具体值，跟随态置灰。
+        """
+        providers: list = []
+        seen = set()
         for opt in model_options:
-            self._model_combo.addItem(opt.get("label") or opt.get("key", "?"), userData=opt.get("key", ""))
+            pid = str(opt.get("provider_id") or "")
+            if pid and pid not in seen:
+                seen.add(pid)
+                providers.append((pid, str(opt.get("provider_label") or pid)))
+        self._model_options = list(model_options)
+        self._model_provider_combo.blockSignals(True)
+        self._model_provider_combo.clear()
+        self._model_provider_combo.addItem("跟随当前会话", userData="")
+        for pid, label in providers:
+            self._model_provider_combo.addItem(label, userData=pid)
+        self._model_provider_combo.setCurrentIndex(0)
+        self._model_provider_combo.blockSignals(False)
+        self._refill_models_by_provider("", "")
+
+    def _on_model_provider_changed(self, _index: int) -> None:
+        """切换服务商：重填模型下拉（跟随态置灰）。"""
+        self._refill_models_by_provider(str(self._model_provider_combo.currentData() or ""), "")
+
+    def _refill_models_by_provider(self, provider_id: str, selected_model: str = "") -> None:
+        """按服务商重填模型下拉；跟随态（provider_id 空）置灰。"""
+        self._model_combo.blockSignals(True)
+        self._model_combo.clear()
+        for opt in getattr(self, "_model_options", []):
+            if str(opt.get("provider_id") or "") != provider_id:
+                continue
+            name = str(opt.get("model_name") or "")
+            label = f"{name}（当前）" if opt.get("is_current") else name
+            self._model_combo.addItem(label, userData=name)
+        idx = self._model_combo.findData(selected_model)
+        if idx < 0 and selected_model:
+            self._model_combo.insertItem(0, selected_model, userData=selected_model)
+            idx = 0
+        self._model_combo.setCurrentIndex(max(0, idx if idx >= 0 else 0))
+        self._model_combo.blockSignals(False)
+        self._model_combo.setEnabled(bool(provider_id) and self._model_combo.count() > 0)
 
     def begin_create(self, default_workdir: str = ""):
         self._job = None
@@ -1177,9 +1217,10 @@ class JobEditPanel(QWidget):
         idx = self._agent_combo.findData("")
         if idx >= 0:
             self._agent_combo.setCurrentIndex(idx)
-        midx = self._model_combo.findData("")
-        if midx >= 0:
-            self._model_combo.setCurrentIndex(midx)
+        pidx = self._model_provider_combo.findData("")
+        if pidx >= 0:
+            self._model_provider_combo.setCurrentIndex(pidx)
+        self._refill_models_by_provider("", "")
         self._workdir_edit.setText(default_workdir)
         self._max_rounds_spin.setValue(60)
         self._timeout_spin.setValue(1200)
@@ -1218,8 +1259,10 @@ class JobEditPanel(QWidget):
         self._apply_draft_to_ui(self._draft)
         idx = self._agent_combo.findData(job.agent)
         self._agent_combo.setCurrentIndex(idx if idx >= 0 else 0)
-        midx = self._model_combo.findData(job.model_key)
-        self._model_combo.setCurrentIndex(midx if midx >= 0 else 0)
+        config_id, _, model_name = str(job.model_key or "").partition("||")
+        pidx = self._model_provider_combo.findData(config_id)
+        self._model_provider_combo.setCurrentIndex(pidx if pidx >= 0 else 0)
+        self._refill_models_by_provider(str(self._model_provider_combo.currentData() or ""), model_name)
         self._workdir_edit.setText(job.workdir or "")
         self._max_rounds_spin.setValue(job.max_rounds or 60)
         self._timeout_spin.setValue(job.timeout_seconds or 1200)
@@ -1291,7 +1334,9 @@ class JobEditPanel(QWidget):
         job.label = self._label_edit.text().strip()
         job.prompt = prompt
         job.agent = self._agent_combo.currentData() or ""
-        job.model_key = self._model_combo.currentData() or ""
+        provider_id = str(self._model_provider_combo.currentData() or "")
+        model_name = str(self._model_combo.currentData() or "") if provider_id else ""
+        job.model_key = f"{provider_id}||{model_name}" if provider_id and model_name else provider_id
         job.workdir = self._workdir_edit.text().strip()
         job.max_rounds = self._max_rounds_spin.value()
         job.timeout_seconds = self._timeout_spin.value()
@@ -1655,10 +1700,12 @@ class CronTasksCard(QFrame):
                     name = str(m.get("name") or "")
                     if not name:
                         continue
-                    label = f"{display} · {name}"
-                    if p.get("is_current") and m.get("is_current"):
-                        label += "（当前）"
-                    options.append({"key": f"{pid}||{name}", "label": label})
+                    options.append({
+                        "provider_id": pid,
+                        "provider_label": display,
+                        "model_name": name,
+                        "is_current": bool(p.get("is_current") and m.get("is_current")),
+                    })
         self._edit_panel.load_models(options)
 
     # ---------- UI ----------

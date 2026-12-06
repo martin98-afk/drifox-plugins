@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from typing import Any, List, Tuple
+from typing import Any, Dict, List, Tuple
 
 from loguru import logger
 
@@ -50,8 +50,6 @@ _ASR_MODELS: List[Tuple[str, str]] = [
     ("FunAudioLLM/SenseVoiceSmall", "SenseVoice Small（免费，无说话人）"),
     ("Qwen/Qwen3-ASR-1.7B", "Qwen3-ASR（约 0.79 元/小时）"),
 ]
-
-_FOLLOW_CURRENT = "__current__"
 
 
 def _save(values: dict) -> None:
@@ -110,19 +108,23 @@ if _UI_AVAILABLE:
             self.viewLayout.setContentsMargins(48, 8, 48, 8)
             self.viewLayout.setSpacing(4)
 
-            # ── 配置来源（宿主语音识别实例，优先于下面的 Key） ──
+            # ── 配置来源（宿主语音识别实例，两级：实例 + 模型） ──
             self._source = ComboBox(self.view)
             self._source.addItem("不使用（用下面的 Key）", userData="")
-            for config_id, label in _host_options():
+            for config_id, label in _host_providers():
                 self._source.addItem(label, userData=config_id)
             self._source.setToolTip(
                 "选主程序「服务商设置」里的语音识别实例：端点/Key/模型以它为准；\n"
                 "不选或实例失效时用下面的自填或复用 Key（行为与旧版一致）"
             )
-            self._source.currentIndexChanged.connect(
-                lambda: _save({"host_provider": str(self._source.currentData() or "")})
-            )
+            self._source.currentIndexChanged.connect(self._on_source_changed)
             self.viewLayout.addWidget(_FieldRow("配置来源", self._source, self.view))
+
+            self._source_model = ComboBox(self.view)
+            self._source_model.setToolTip("所选语音识别实例的具体模型；不使用宿主实例时不可用。")
+            self._source_model.currentIndexChanged.connect(self._on_source_model_changed)
+            self._source_model_row = _FieldRow("实例模型", self._source_model, self.view)
+            self.viewLayout.addWidget(self._source_model_row)
 
             # ── 硅基流动 Key ──
             self._key = PasswordLineEdit(self.view)
@@ -185,19 +187,22 @@ if _UI_AVAILABLE:
             )
             self.viewLayout.addWidget(_FieldRow("保留录音文件", self._keep_audio, self.view))
 
-            # ── 纪要模型（动态枚举服务商/模型）──
+            # ── 纪要模型（服务商 + 模型两级，跟随只在服务商层）──
+            self._summary_provider_combo = ComboBox(self.view)
+            self._summary_provider_combo.currentIndexChanged.connect(self._on_summary_provider_changed)
+            self.viewLayout.addWidget(_FieldRow("纪要服务商", self._summary_provider_combo, self.view))
+
             self._summary_model = EditableComboBox(self.view)
-            self._summary_model.setPlaceholderText("留空 = 跟随当前对话模型")
+            self._summary_model.setPlaceholderText("选择具体模型")
             self._summary_model.currentIndexChanged.connect(self._on_summary_model_changed)
             self._summary_model.textChanged.connect(self._on_summary_model_text)
             refresh = PushButton("刷新", self.view)
             refresh.setFixedWidth(72)
             refresh.clicked.connect(self._fill_models)
-            self.viewLayout.addWidget(
-                _FieldRow(
-                    "纪要模型", _InlineRow(self._summary_model, refresh, self.view), self.view
-                )
+            self._summary_model_row = _FieldRow(
+                "纪要模型", _InlineRow(self._summary_model, refresh, self.view), self.view
             )
+            self.viewLayout.addWidget(self._summary_model_row)
 
             # ── 纪要提示词 ──
             self._prompt = TextEdit(self.view)
@@ -227,6 +232,9 @@ if _UI_AVAILABLE:
             from .summary import DEFAULT_PROMPT_TEMPLATE
 
             host_provider = str(_load("host_provider", "") or "").strip()
+            host_model = str(_load("host_model", "") or "").strip()
+            if not host_model and ":" in host_provider:
+                host_provider, host_model = host_provider.split(":", 1)
             source_index = self._source.findData(host_provider) if host_provider else 0
             if host_provider and source_index < 0:
                 self._source.addItem(
@@ -236,6 +244,7 @@ if _UI_AVAILABLE:
             self._source.blockSignals(True)
             self._source.setCurrentIndex(source_index if source_index >= 0 else 0)
             self._source.blockSignals(False)
+            self._refill_source_models(str(self._source.currentData() or ""), host_model)
 
             self._key.blockSignals(True)
             self._key.setText(str(_load("siliconflow_api_key", "")))
@@ -282,37 +291,47 @@ if _UI_AVAILABLE:
         # ── 纪要模型下拉 ──
 
         def _fill_models(self) -> None:
-            current = str(_load("summary_model", "") or "")
-            self._summary_model.blockSignals(True)
-            self._summary_model.clear()
-            self._summary_model.addItem("跟随当前对话模型", userData=_FOLLOW_CURRENT)
-            for value, label in self._models_from_host():
-                self._summary_model.addItem(label, userData=value)
-            idx = self._summary_model.findData(current)
-            if idx >= 0:
-                self._summary_model.setCurrentIndex(idx)
-            elif current:
-                self._summary_model.setText(current)
-            else:
-                self._summary_model.setCurrentIndex(0)
-            self._summary_model.blockSignals(False)
-            self._move_cursor(self._summary_model)
+            """回显 summary_model（格式「服务商:模型」）；跟随态落到服务商首项。"""
+            current = str(_load("summary_model", "") or "").strip()
+            provider_id, _, model_name = current.partition(":")
+            self._summary_entries = self._models_from_host()
 
-        def _models_from_host(self) -> List[Tuple[str, str]]:
-            """列宿主已配置的服务商与模型（失败返回空，不影响手填）。"""
+            providers: list = []
+            seen = set()
+            for item in self._summary_entries:
+                pid = str(item.get("provider_id") or "")
+                if pid and pid not in seen:
+                    seen.add(pid)
+                    providers.append((pid, str(item.get("provider_label") or pid)))
+            self._summary_provider_combo.blockSignals(True)
+            self._summary_provider_combo.clear()
+            self._summary_provider_combo.addItem("跟随当前会话", userData="")
+            for pid, label in providers:
+                self._summary_provider_combo.addItem(label, userData=pid)
+            pidx = self._summary_provider_combo.findData(provider_id)
+            self._summary_provider_combo.setCurrentIndex(pidx if pidx >= 0 else 0)
+            self._summary_provider_combo.blockSignals(False)
+
+            self._refill_summary_models(str(self._summary_provider_combo.currentData() or ""), model_name)
+            if pidx < 0 and current:
+                # 存量值（配置 ID / 手填值）保住显示，不丢配置
+                self._summary_model.blockSignals(True)
+                self._summary_model.setText(current)
+                self._summary_model.blockSignals(False)
+
+        def _models_from_host(self) -> List[Dict[str, Any]]:
+            """列宿主已配置的 chat 服务商及其具体模型，供两级下拉填充。"""
             try:
                 from app.plugins.sdk import pool_for
 
                 pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
                 if pool is None or "provider.list" not in pool or "model.enumerate" not in pool:
                     return []
-                out: List[Tuple[str, str]] = []
+                out: List[Dict[str, Any]] = []
                 for provider in pool["provider.list"]() or []:
                     pid = str(provider.get("id") or "")
-                    if not pid:
+                    if not pid or str(provider.get("capability_type") or "chat") != "chat":
                         continue
-                    # 展示名优先：display_name 是用户自定义名称，provider_name 是厂商名，
-                    # 都拿不到才退回 id（不能直接把 id 摆给用户看）
                     pname = str(
                         provider.get("display_name")
                         or provider.get("provider_name")
@@ -326,12 +345,33 @@ if _UI_AVAILABLE:
                     for m in models:
                         name = str(m.get("name") or "")
                         if name:
-                            label = f"{pname} · {name}"
-                            out.append((f"{pid}:{name}", label))
+                            out.append({
+                                "provider_id": pid,
+                                "provider_label": pname,
+                                "model_name": name,
+                                "is_current": bool(provider.get("is_current") and m.get("is_current")),
+                            })
                 return out
             except Exception as e:  # noqa: BLE001
                 logger.debug(f"[meeting-notes] 拉取模型列表失败: {e}")
                 return []
+
+        def _refill_summary_models(self, provider_id: str, selected_model: str = "") -> None:
+            """按服务商重填纪要模型下拉；跟随态置灰，保留手填兜底。"""
+            self._summary_model.blockSignals(True)
+            self._summary_model.clear()
+            for item in getattr(self, "_summary_entries", []):
+                if str(item.get("provider_id") or "") != provider_id:
+                    continue
+                name = str(item.get("model_name") or "")
+                label = f"{name}（当前）" if item.get("is_current") else name
+                self._summary_model.addItem(label, userData=name)
+            self._summary_model.setEnabled(bool(provider_id))
+            if selected_model:
+                idx = self._summary_model.findData(selected_model)
+                if idx < 0:
+                    self._summary_model.insertItem(0, selected_model, userData=selected_model)
+            self._summary_model.blockSignals(False)
 
         @staticmethod
         def _move_cursor(combo) -> None:
@@ -340,21 +380,55 @@ if _UI_AVAILABLE:
             except Exception:  # noqa: BLE001 — 不可编辑下拉无光标
                 return
 
+        def _refill_source_models(self, config_id: str, selected: str = "") -> None:
+            """按语音识别实例重填模型下拉；不使用宿主实例（config_id 空）时置灰。"""
+            self._source_model.blockSignals(True)
+            self._source_model.clear()
+            for name, is_current in _host_models(config_id):
+                label = f"{name}（当前）" if is_current else name
+                self._source_model.addItem(label, userData=name)
+            if selected:
+                idx = self._source_model.findData(selected)
+                if idx < 0:
+                    self._source_model.insertItem(0, selected, userData=selected)
+                    idx = 0
+                self._source_model.setCurrentIndex(idx)
+            self._source_model.blockSignals(False)
+            self._source_model_row.setEnabled(bool(config_id) and self._source_model.count() > 0)
+
+        def _on_source_changed(self) -> None:
+            config_id = str(self._source.currentData() or "")
+            _save({"host_provider": config_id, "host_model": ""})
+            self._refill_source_models(config_id)
+
+        def _on_source_model_changed(self, _index: int) -> None:
+            _save({"host_model": str(self._source_model.currentData() or "")})
+
         def _on_asr_model_changed(self, _index: int) -> None:
             data = self._asr_model.currentData()
             if data:
                 _save({"asr_model": str(data)})
 
+        def _on_summary_provider_changed(self, _index: int) -> None:
+            provider_id = str(self._summary_provider_combo.currentData() or "")
+            self._refill_summary_models(provider_id)
+            if not provider_id:
+                _save({"summary_model": ""})
+            elif self._summary_model.count() > 0:
+                _save({"summary_model": f"{provider_id}:{self._summary_model.currentData()}"})
+
         def _on_summary_model_changed(self, _index: int) -> None:
             data = self._summary_model.currentData()
-            if data is None:
+            provider_id = str(self._summary_provider_combo.currentData() or "")
+            if data is None or not provider_id:
                 return
-            _save({"summary_model": "" if data == _FOLLOW_CURRENT else str(data)})
+            _save({"summary_model": f"{provider_id}:{data}"})
 
         def _on_summary_model_text(self, text: str) -> None:
-            # 手填模型名时也落盘（可编辑下拉）
-            if self._summary_model.currentData() in (None, _FOLLOW_CURRENT):
-                _save({"summary_model": (text or "").strip()})
+            # 手填兜底：仅当选中项无 userData（纯手输）时拼回完整字符串
+            provider_id = str(self._summary_provider_combo.currentData() or "")
+            if provider_id and self._summary_model.currentData() is None and text:
+                _save({"summary_model": f"{provider_id}:{text.strip()}"})
 
         # ── 提示词 ──
 
@@ -373,20 +447,14 @@ if _UI_AVAILABLE:
             self._prompt.blockSignals(False)
             _save({"summary_prompt": ""})
 
-def _host_options() -> List[Tuple[str, str]]:
-    """主程序里 capability_type=speech_recognition 的实例与其模型。
-
-    query 直接交给 `model.config_for`：`<配置ID>` 走实例默认模型，
-    `<配置ID>:<模型名>` 选到具体模型。先给默认项再逐模型展开，
-    老配置里存的纯配置 ID 仍能回显。
-    """
+def _host_providers() -> List[Tuple[str, str]]:
+    """主程序里 capability_type=speech_recognition 的实例（两级下拉第一级）。"""
     try:
         from app.plugins.sdk import pool_for
 
         pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
         if pool is None or "provider.list" not in pool:
             return []
-        can_enumerate = "model.enumerate" in pool
         out: List[Tuple[str, str]] = []
         for item in pool["provider.list"]() or []:
             if str(item.get("capability_type") or "") != "speech_recognition":
@@ -395,21 +463,28 @@ def _host_options() -> List[Tuple[str, str]]:
             if not config_id:
                 continue
             name = str(item.get("display_name") or item.get("provider_name") or config_id)
-            out.append((config_id, f"语音识别 · {name}（实例默认模型）"))
-            if not can_enumerate:
-                continue
-            try:
-                models = pool["model.enumerate"](config_id) or []
-            except Exception as e:  # noqa: BLE001 — 单个实例失败不影响其他
-                logger.debug(f"[meeting-notes] 枚举 {config_id} 模型失败: {e}")
-                continue
-            for model in models:
-                model_name = str((model or {}).get("name") or "").strip()
-                if not model_name:
-                    continue
-                out.append((f"{config_id}:{model_name}", f"语音识别 · {name} · {model_name}"))
+            out.append((config_id, f"语音识别 · {name}"))
         return out
     except Exception as e:  # noqa: BLE001 — 宿主不可用不影响配置卡渲染
         logger.debug(f"[meeting-notes] 列宿主语音识别服务商失败: {e}")
+        return []
+
+def _host_models(config_id: str) -> List[Tuple[str, bool]]:
+    """指定语音识别实例的具体模型 [(name, is_current)]（两级下拉第二级）。"""
+    if not config_id:
+        return []
+    try:
+        from app.plugins.sdk import pool_for
+
+        pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
+        if pool is None or "model.enumerate" not in pool:
+            return []
+        models = pool["model.enumerate"](config_id) or []
+        return [
+            (str((m or {}).get("name") or ""), bool((m or {}).get("is_current")))
+            for m in models if (m or {}).get("name")
+        ]
+    except Exception as e:  # noqa: BLE001 — 单个实例失败不影响其他
+        logger.debug(f"[meeting-notes] 枚举 {config_id} 模型失败: {e}")
         return []
 
