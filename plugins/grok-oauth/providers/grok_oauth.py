@@ -28,7 +28,7 @@ import uuid
 from pathlib import Path
 
 from app.plugins.registries.provider_registry import ProviderDef
-from app.utils.utils import get_app_data_dir
+from app.plugins.sdk import get_app_data_dir
 
 # OAuth 订阅通道（.cli 代理）；api.x.ai/v1 仅接受 API Key，不用于本插件
 _API_ENDPOINT = "https://cli-chat-proxy.grok.com/v1"

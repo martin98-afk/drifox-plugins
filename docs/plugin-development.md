@@ -43,6 +43,7 @@ cp -r plugins/example-plugin plugins/your-plugin
 - [themes.md](themes.md)
 - [mcp.md](mcp.md)
 - [lsp.md](lsp.md)
+- [settings-card.md](settings-card.md)：往「设置」页注册配置卡的布局与交互口径
 - ui 组件：见 [architecture.md](architecture.md#ui-组件) 与 [`plugins/git-panel/`](../plugins/git-panel/) 示例
 
 ## 4. 本地测试
@@ -51,18 +52,23 @@ cp -r plugins/example-plugin plugins/your-plugin
 # 1. 校验 manifest
 python tools/validate_plugins.py
 
-# 2. 复制到 DriFox 插件目录
-cp -r plugins/your-plugin ~/.drifox/plugins/  # Linux/macOS
-xcopy plugins\your-plugin %USERPROFILE%\.drifox\plugins\your-plugin /E /I /Y  # Windows
-
-# 3. 启动 DriFox，观察加载日志
+# 2. 检查插件索引
+python tools/generate_marketplace.py --plugin-index --check
 ```
+
+手动试用时，将插件复制到[当前实例的插件目录](plugin-registry.md)，启动 DriFox 并在插件管理页确认启用状态。
 
 ## 5. 调试
 
 ### 钩子单独调试
 
-钩子 Python 文件支持 `--event` 参数独立运行：
+可用宿主的 HookManager 加载并触发指定插件的钩子：
+
+```bash
+python tools/validate_hooks.py --drifox /path/to/DriFox plugins/your-plugin
+```
+
+自行提供了 `--event` 调试入口的钩子还可以独立运行：
 
 ```bash
 python plugins/your-plugin/hooks/your-plugin_hook.py --event=SessionStart < test_input.json

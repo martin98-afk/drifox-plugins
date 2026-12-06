@@ -284,7 +284,11 @@ def _redirect_os_startfile(filepath):
     """
     if _try_intercept(filepath):
         return None  # 已拦截：吞掉 os.startfile 调用
-    return _orig_os_startfile(filepath)
+    if _orig_os_startfile is not None:
+        return _orig_os_startfile(filepath)
+    # 原始入口丢失（热重载接管链断裂）：系统级兜底，别让调用方炸
+    _shell_open(str(filepath))
+    return None
 
 
 def _recover_orig(prev: Any, attr_key: str, global_key: str) -> Any:
@@ -331,8 +335,9 @@ def install_redirect() -> bool:
     # 1) patch webbrowser.open（首次安装 or 接管旧模块代理）
     prev_open = webbrowser.open
     if prev_open is not _redirect_webbrowser_open:
-        if getattr(prev_open, "_drifox_redirect", False):
-            _orig_webbrowser_open = _recover_orig(prev_open, "_drifox_orig_open", "_orig_webbrowser_open")
+        if _is_redirect_proxy(prev_open):
+            candidate = _recover_orig(prev_open, "_drifox_orig_open", "_orig_webbrowser_open")
+            _orig_webbrowser_open = _strip_proxy_chain(candidate or prev_open, "_drifox_orig_open")
             logger.info("[browser-redirect] 接管热重载遗留的 webbrowser.open 代理")
         elif _orig_webbrowser_open is None:
             _orig_webbrowser_open = prev_open
@@ -344,10 +349,13 @@ def install_redirect() -> bool:
     if _qtgui is not None:
         prev_qds = _qtgui.QDesktopServices
         if prev_qds is not _RedirectDesktopServices:
-            if getattr(prev_qds, "_drifox_redirect", False):
+            if _is_redirect_proxy(prev_qds):
                 # prev_qds.openUrl：staticmethod 类属性访问 → 底层函数（__globals__ 即旧模块命名空间）
-                _orig_qdesktop_openurl = _recover_orig(
+                candidate = _recover_orig(
                     prev_qds.openUrl, "_drifox_orig_openurl", "_orig_qdesktop_openurl"
+                )
+                _orig_qdesktop_openurl = _strip_proxy_chain(
+                    candidate or prev_qds.openUrl, "_drifox_orig_openurl"
                 )
                 logger.info("[browser-redirect] 接管热重载遗留的 QDesktopServices 代理")
             elif _orig_qdesktop_openurl is None:
@@ -359,8 +367,9 @@ def install_redirect() -> bool:
     if hasattr(os, "startfile"):
         prev_sf = os.startfile
         if prev_sf is not _redirect_os_startfile:
-            if getattr(prev_sf, "_drifox_redirect", False):
-                _orig_os_startfile = _recover_orig(prev_sf, "_drifox_orig_startfile", "_orig_os_startfile")
+            if _is_redirect_proxy(prev_sf):
+                candidate = _recover_orig(prev_sf, "_drifox_orig_startfile", "_orig_os_startfile")
+                _orig_os_startfile = _strip_proxy_chain(candidate or prev_sf, "_drifox_orig_startfile")
                 logger.info("[browser-redirect] 接管热重载遗留的 os.startfile 代理")
             elif _orig_os_startfile is None:
                 _orig_os_startfile = prev_sf
@@ -428,7 +437,7 @@ def _extract_start_url(command: str) -> Optional[str]:
     - start D:\\report.html / explorer report.html  # 本地 html（走 intercept_html）
     非 URL 且非 html 文件（start notepad.exe / explorer D:\\folder）→ None，不拦截。
     """
-    from .redirect_config import _is_local_html
+    from .redirect_config import _HTML_SUFFIX_RE, _is_local_doc
 
     m = _START_RE.match(command.strip())
     if not m:
@@ -445,7 +454,7 @@ def _extract_start_url(command: str) -> Optional[str]:
     if re.search(r"\.(?:exe|bat|cmd|msi|lnk|dll|ps1|vbs|jar)$", tok, re.IGNORECASE):
         return None
     # 本地 html 文件（D:/a.html、/tmp/a.html、file:///a.html）→ 直接返回
-    if _is_local_html(tok):
+    if _is_local_doc(tok, _HTML_SUFFIX_RE):
         return tok
     # 规范化：localhost/裸域名补 scheme；非 URL（本地路径/可执行文件）→ 空
     try:
@@ -548,7 +557,7 @@ def install_bash_redirect() -> bool:
                     target = rc.to_browser_url(url)
                     if _open_in_browser_threadsafe(target):
                         _notify_status(f"🛡 bash 拦截 → 内置浏览器: {target[:80]}")
-                        from app.tools.result import ToolResult
+                        from app.plugins.sdk import ToolResult
 
                         return ToolResult(True, content=f"🌐 已在 DriFox 内置浏览器打开: {url}")
                     _notify_status(f"⚠ bash 拦截失败回退: {command[:80]}")
@@ -563,26 +572,67 @@ def install_bash_redirect() -> bool:
     return True
 
 
-def open_url_external(url: str) -> bool:
-    """绕过全部拦截补丁，强制用系统默认浏览器/程序打开 URL
+# ── 代理链解析 / 系统级打开 ───────────────────────
 
-    供浏览器卡片「在外部浏览器打开」按钮使用 —— 修复回环 bug：
-    该按钮原来直接 os.startfile(url)，而 os.startfile 已被本模块 patch，
-    http URL 会被再次拦截回内置浏览器（按钮点了等于没点）。
-    通过代理函数属性取回原始 os.startfile（热重载后依然可取）。
-    """
-    if not url:
+# 本插件各代理函数的 __name__。旧版代理可能没有 _drifox_redirect 标记，
+# 只看标记会把代理当成原生入口返回（2026-11-03 实证：resolved 仍是代理）。
+_PROXY_FUNC_NAMES = frozenset(
+    {"_redirect_os_startfile", "_redirect_webbrowser_open", "_redirect_execute_bash"}
+)
+
+def _is_redirect_proxy(fn: Any) -> bool:
+    """判定是否本插件的拦截代理（标记优先，函数名 / 类身份兜底）"""
+    if fn is None:
         return False
-    try:
-        if hasattr(os, "startfile"):
-            orig = getattr(os.startfile, "_drifox_orig_startfile", None)
-            (orig or os.startfile)(url)  # type: ignore[operator]
-            return True
-        import subprocess
-        import sys as _sys
+    if getattr(fn, "_drifox_redirect", False):
+        return True
+    if getattr(fn, "__name__", "") in _PROXY_FUNC_NAMES:
+        return True
+    return fn is _RedirectDesktopServices
 
-        opener = "open" if _sys.platform == "darwin" else "xdg-open"
+def _strip_proxy_chain(fn: Any, attr: str) -> Any:
+    """沿 attr 逐层剥掉拦截代理，返回真正的系统入口（剥不干净返回 None）"""
+    cur = fn
+    for _ in range(8):
+        if cur is None or not _is_redirect_proxy(cur):
+            return cur
+        cur = getattr(cur, attr, None)
+    return None
+
+def _shell_open(url: str) -> bool:
+    """系统级打开：不经过 webbrowser / QDesktopServices / os.startfile 任何 patch"""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            rc = ctypes.windll.shell32.ShellExecuteW(None, "open", url, None, None, 1)
+            if rc > 32:
+                return True
+            logger.warning(f"[browser-external] ShellExecuteW 失败 rc={rc}: {url[:80]}")
+            return False
+        import subprocess
+
+        opener = "open" if sys.platform == "darwin" else "xdg-open"
         subprocess.Popen([opener, url])
         return True
     except Exception:
+        logger.exception(f"[browser-external] 系统级打开失败: {url[:80]}")
         return False
+
+def open_url_external(url: str) -> bool:
+    """强制用系统默认浏览器/程序打开 URL（绕开全部拦截补丁）
+
+    供浏览器卡片「在外部浏览器打开」按钮使用。原实现经
+    ``getattr(os.startfile, "_drifox_orig_startfile")`` 取回原始入口，
+    但热重载接管会把「无标记的旧代理」当成原始入口存下，取回后仍是代理
+    （2026-11-03 日志：resolved 仍是 _redirect_os_startfile），调用即重新
+    走拦截 → 内置浏览器新标签。
+
+    改为直接走系统级 ShellExecuteW / open / xdg-open：不依赖代理链是否干净，
+    也不受 os.startfile 已被 patch 的影响。
+    """
+    if not url:
+        return False
+    ok = _shell_open(url)
+    logger.info(f"[browser-external] system-open ok={ok} url={url[:80]}")
+    return ok

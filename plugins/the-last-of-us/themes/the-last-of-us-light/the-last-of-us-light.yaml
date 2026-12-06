@@ -1,0 +1,155 @@
+# 最后生还者 · 林间晨光（浅色）
+# colors 需覆盖宿主标准 token 全集（对齐 system-themes/crema 的浅色派生口径），
+# 否则 design_tokens.refresh() 不会重置缺失键，切换主题后残留上一主题配色。
+name: '最后生还者 · 林间晨光'
+id: the-last-of-us-light
+mode: light
+
+window:
+  gradient_start: rgba(223, 233, 208, 255)
+  gradient_end: rgba(203, 217, 184, 255)
+
+backgrounds:
+  window:
+    image: scene.png
+    opacity: 0.55
+    blur: 6
+    dim: rgba(228, 238, 212, 0.42)
+    enabled: true
+
+  sidebar:
+    color: rgba(222, 238, 202, 145)
+    enabled: true
+
+  scene:
+    color: rgba(0, 0, 0, 0)
+    enabled: true
+
+  music:
+    tracks:
+      - ../../assets/01-gustavo-santaolalla-the-path-a-new-begin.mp3
+      - ../../assets/02-gustavo-santaolalla-the-last-of-us.mp3
+      - ../../assets/03-gustavo-santaolalla-left-behind.mp3
+      - ../../assets/01-the-last-of-us-theme-song.mp3
+    volume: 0.45
+    loop: true
+    fade_ms: 420
+    enabled: true
+
+colors:
+  card_bg: rgba(238, 246, 230, 246)
+  card_bg_solid: rgba(238, 246, 230, 252)
+  content_bg: '#eef4e2'
+  border: '#a8b49a'
+  border_accent: '#8a6428'
+  text_primary: '#26301f'
+  text_secondary: rgba(38, 48, 31, 0.78)
+  text_muted: '#5f6a52'
+  accent: '#9c7326'
+  search_highlight: '#a67c1e'
+  accent_warm: '#4a6e2e'
+  hover_bg: rgba(156, 115, 38, 0.10)
+  selected_bg: rgba(156, 115, 38, 0.20)
+  capsule_bg: rgba(236, 245, 228, 220)
+  capsule_border: rgba(168, 180, 154, 210)
+
+  # ── 全局 UI 基底 ──────────────────────────────────
+  toolbar_bg: rgba(74, 110, 46, 0.07)
+  divider_color: rgba(38, 48, 31, 0.08)
+  hover_bg_strong: rgba(156, 115, 38, 0.12)
+  scrollbar_handle_bg: rgba(38, 48, 31, 0.16)
+  scrollbar_handle_hover_bg: rgba(156, 115, 38, 0.40)
+  card_placeholder_text: '#7d886e'
+
+  # ── 卡片级语义色 ──────────────────────────────────
+  button_text_on_accent: '#fff8ec'
+  status_info: '#2e7d8f'
+  status_danger_bg: rgba(180, 60, 50, 0.82)
+  status_archive_bg: rgba(150, 110, 50, 0.82)
+  card_bg_dim: rgba(74, 110, 46, 0.05)
+  archived_card_bg: rgba(156, 115, 38, 0.08)
+  archived_card_border: rgba(156, 115, 38, 0.20)
+
+  # ── 语法高亮色（浅底深字保证对比） ────────────────
+  syntax_step: '#2e7d5b'
+  syntax_tool: '#8a6428'
+  syntax_success: '#4a6e2e'
+  syntax_error: '#a03d33'
+  syntax_result: '#6e5a3a'
+
+  # ── 标签色 ────────────────────────────────────────
+  tag_accent: '#9c7326'
+  tag_accent_text: '#6e5015'
+  tag_purple: '#6b4fa0'
+  tag_purple_text: '#513a7d'
+  tag_orange: '#a0662a'
+  tag_orange_text: '#7d4d1d'
+  user_card_bg: rgba(230, 242, 216, 215)
+  user_card_accent: '#9c7326'
+  user_card_text: '#26301f'
+  user_card_muted: '#5f6a52'
+  assistant_card_bg: rgba(240, 247, 232, 160)
+  assistant_card_accent: '#4a6e2e'
+  assistant_card_text: '#2e3626'
+  assistant_card_muted: '#5f6a52'
+  agent_btn_text: '#5f6a52'
+  agent_btn_text_active: '#9c7326'
+  agent_btn_bg_active: rgba(156, 115, 38, 0.12)
+  agent_btn_separator: rgba(168, 180, 154, 160)
+
+  input_bg_start: rgba(244, 250, 238, 235)
+  input_bg_end: rgba(234, 244, 224, 235)
+  input_focus_bg_start: rgba(246, 252, 240, 242)
+  input_focus_bg_end: rgba(236, 246, 226, 242)
+  input_text: '#26301f'
+  input_focus_text: '#141a10'
+  input_border: '#a8b49a'
+  input_focus_border: '#9c7326'
+  input_placeholder: rgba(38, 48, 31, 0.35)
+  # 柔金微光，显式 token 不写 preset（preset 会覆盖单键强度）
+  glow_primary_alpha: 120
+  glow_primary_blur: 22
+  glow_ambient_alpha: 60
+  glow_ambient_blur: 30
+
+  # 底部工具栏条
+  toolbar_strip_bg: rgba(234, 244, 224, 225)
+  toolbar_strip_border: '#a8b49a'
+  realtime_border: '#9c7326'
+  realtime_accent: '#5a8238'
+  realtime_accent_warm: '#9c7326'
+  realtime_success: '#4a6e2e'
+  realtime_error: '#a03d33'
+  realtime_bg: rgba(240, 246, 232, 250)
+  realtime_text: '#26301f'
+  realtime_text_secondary: rgba(38, 48, 31, 0.70)
+  realtime_tag_bg: rgba(156, 115, 38, 0.10)
+  realtime_tag_border: rgba(156, 115, 38, 0.24)
+  system_border: '#a8b49a'
+  system_accent: '#9c7326'
+  send_btn_start: '#9c7326'
+  send_btn_end: '#74521a'
+  send_btn_hover_start: '#b08630'
+  send_btn_hover_end: '#8a6428'
+  send_btn_radius: 17
+  timeline_node: '#b0bfa0'
+  timeline_node_hover: '#9c7326'
+  timeline_node_visible: '#4a6e2e'
+  timeline_node_selected: '#9c7326'
+  timeline_line: '#c3cead'
+  timeline_line_progress: '#4a6e2e'
+  ring_normal: '#9c7326'
+  ring_warning: '#a0662a'
+  ring_danger: '#a03d33'
+  ring_compacted: '#6b4fa0'
+  branch_label_bg: rgba(156, 115, 38, 0.10)
+  branch_label_border: rgba(156, 115, 38, 0.24)
+  window_bg: rgba(156, 115, 38, 0.04)
+  titlebar_scrim: rgba(255, 255, 255, 0.60)
+  tool_title: '#FFA500'
+  tool_title_mcp: '#00BCD4'
+  tool_title_subagent: '#9C27B0'
+  status_danger_bg_dark: '#8B4A4A'
+  success_dark: '#10b981'
+  tag_green: '#10b981'
+  tag_green_text: '#059669'

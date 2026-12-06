@@ -29,7 +29,7 @@ def default_store_dir() -> Path:
     安装目录时任务与运行历史不丢失。
     """
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         return Path(get_app_data_dir()) / "plugin_data" / "cron-tasks"
     except Exception:
@@ -39,7 +39,7 @@ def default_store_dir() -> Path:
 def _legacy_store_dir() -> Path:
     """旧版存储目录（v0.2.3 及之前：插件安装目录内，重装即丢）"""
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         return Path(get_app_data_dir()) / "plugins" / "cron-tasks"
     except Exception:

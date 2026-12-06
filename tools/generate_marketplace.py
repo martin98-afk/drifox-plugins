@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,8 @@ MARKETPLACE_PATH = REPO_ROOT / "marketplace.json"
 MANIFEST_PATH = Path(".drifox-plugin") / "plugin.json"
 # 下载量缓存（由 tools/fetch_downloads.py 定时拉取计数服务生成）
 DOWNLOADS_CACHE_PATH = REPO_ROOT / "downloads_cache.json"
+# tarball 构建产物索引（tools/build_plugin_tarballs.py 生成；不入库，缺失时保留现有清单字段）
+TARBALL_INDEX_PATH = REPO_ROOT / "dist" / "tarball_index.json"
 
 # 仓库元信息（硬编码，与 README 中的 GitHub 链接一致）
 REPO_NAME = "drifox-official"
@@ -181,7 +184,39 @@ def infer_categories(manifest: dict) -> list[str]:
 # ============================================================
 
 
-def build_plugin_entry(plugin_dir: Path, manifest: dict) -> dict:
+def load_tarball_index() -> dict:
+    """读取 tarball 构建索引：{插件名: {"version":..., "tarball": {...}}}
+
+    索引缺失（未跑构建 / CI checkout 无 dist）时返回空字典——调用方应回退
+    到旧 marketplace.json 里的 tarball 字段，避免一次生成就把已发布的
+    tarball 信息清掉。
+    """
+    if not TARBALL_INDEX_PATH.is_file():
+        return {}
+    try:
+        data = json.loads(TARBALL_INDEX_PATH.read_text(encoding="utf-8"))
+        return data.get("plugins") or {}
+    except Exception as e:
+        print(_yellow(f"[warn] tarball 索引读取失败（忽略）: {e}"))
+        return {}
+
+
+def load_existing_tarballs() -> dict:
+    """旧 marketplace.json 里的 tarball 字段：{插件名: tarball}"""
+    if not MARKETPLACE_PATH.is_file():
+        return {}
+    try:
+        data = json.loads(MARKETPLACE_PATH.read_text(encoding="utf-8"))
+        return {
+            p.get("name"): p.get("tarball")
+            for p in data.get("plugins", [])
+            if p.get("name") and p.get("tarball")
+        }
+    except Exception:
+        return {}
+
+
+def build_plugin_entry(plugin_dir: Path, manifest: dict, tarball_entry: dict | None = None) -> dict:
     """从 plugin.json 构建一条 marketplace 插件条目。"""
     entry: dict = {
         "name": manifest["name"],
@@ -198,6 +233,8 @@ def build_plugin_entry(plugin_dir: Path, manifest: dict) -> dict:
         },
         "components": manifest.get("components", {}),
     }
+    if manifest.get("display_name"):
+        entry["display_name"] = manifest["display_name"]
 
     # 下载量：从本地缓存读取（无缓存/未知插件则不写字段，保持向后兼容）
     downloads = _downloads_cache.get("downloads", {}).get(manifest["name"])
@@ -233,13 +270,107 @@ def build_plugin_entry(plugin_dir: Path, manifest: dict) -> dict:
     if icon_value:
         entry["icon"] = icon_value
 
+    # tarball 按平台分发（工具出库后的主通道，含 deps）；无产物则字段缺失，
+    # 老客户端继续走 source=git-subdir，新客户端走 tarball——双轨兼容。
+    if tarball_entry:
+        tb = tarball_entry.get("tarball") if isinstance(tarball_entry, dict) else None
+        if tb:
+            entry["tarball"] = tb
+
     return entry
 
+
+def _published_version(tarball: dict) -> str:
+    """从清单的 tarball 字段反推已发布版本（取任一平台 URL 里的版本号）。"""
+    if not isinstance(tarball, dict):
+        return ""
+    for key, meta in tarball.items():
+        if key == "mirrors" or not isinstance(meta, dict):
+            continue
+        m = re.search(r"/download/plugin-[^/]+?-v(\d+\.\d+\.\d+)", str(meta.get("url") or ""))
+        if m:
+            return m.group(1)
+    return ""
+
+# URL 版本校验：tag 段（/download/<tag>/ 里的 -vX.Y.Z）与 asset 文件名段
+# （<name>-X.Y.Z-<plat>.tar.gz）各提取一次，两处都必须等于清单 version。
+_TAG_VERSION_RE = re.compile(r"/download/[^/]*?-v(\d+(?:\.\d+)+)/")
+_FILENAME_VERSION_RE = re.compile(r"^(.+?)-(\d+(?:\.\d+)+)-")
+
+def _tarball_version_mismatch(version: str, tarball: Any) -> list[str]:
+    """校验 tarball 各 URL 内嵌版本与清单 version 一致，返回问题列表。
+
+    历史上 tag 与 asset 文件名曾脱钩（tag v1.2.0 下挂着 1.1.2-all 产物），
+    客户端按清单 version 比对判定「无更新」，下载到的却是旧包，形成
+    「点更新永远是旧版本」死循环（2026-11 gateway-qq 实证，装 3 次全是
+    1.1.2 裸包）。此校验让混合清单在生成/检查阶段直接失败。
+    """
+    problems: list[str] = []
+    if not isinstance(tarball, dict) or not version:
+        return problems
+    urls: list[tuple[str, str]] = []  # (定位键, url)
+    for key, meta in tarball.items():
+        if not isinstance(meta, dict):
+            continue  # mirrors 键是列表，单独处理
+        if str(meta.get("url") or ""):
+            urls.append((f"tarball.{key}", str(meta["url"])))
+        for i, m in enumerate(meta.get("mirrors") or []):
+            if str(m or ""):
+                urls.append((f"tarball.{key}.mirrors[{i}]", str(m)))
+    for where, url in urls:
+        tag_ver = ""
+        m = _TAG_VERSION_RE.search(url)
+        if m:
+            tag_ver = m.group(1)
+        file_ver = ""
+        m = _FILENAME_VERSION_RE.match(url.rsplit("/", 1)[-1])
+        if m:
+            file_ver = m.group(2)
+        if tag_ver and tag_ver != version:
+            problems.append(f"{where} release tag 版本 v{tag_ver} ≠ 清单版本 v{version}: {url}")
+        if file_ver and file_ver != version:
+            problems.append(f"{where} 产物文件名版本 {file_ver} ≠ 清单版本 v{version}: {url}")
+    return problems
+
+def _version_lt(a: str, b: str) -> bool:
+    """a < b 的语义版本比较（只处理点分数字，解析失败视为不小于）。"""
+    def _parts(v: str) -> list[int]:
+        return [int(x) for x in re.findall(r"\d+", v)]
+
+    pa, pb = _parts(a), _parts(b)
+    if not pa or not pb:
+        return False
+    # 补齐长度后逐段比较
+    width = max(len(pa), len(pb))
+    pa += [0] * (width - len(pa))
+    pb += [0] * (width - len(pb))
+    return pa < pb
+
+def _same_tarball(a: dict, b: dict) -> bool:
+    """两份 tarball 字段是否等价（比 url + sha256：url 同但 sha 异视为两批不同构建）。
+
+    url 由插件名+版本拼出，本地重建永远产相同 url，只比 url 会漏掉
+    「同版本不同构建平台导致 sha 不同」的场景（2026-11 本机 Windows 构建
+    vs CI Linux 构建实测触发），指纹必须包含 sha256。
+    """
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        return a == b
+
+    def _fingerprint(t: dict) -> dict:
+        return {
+            k: (v.get("url"), v.get("sha256"))
+            for k, v in t.items()
+            if k != "mirrors" and isinstance(v, dict)
+        }
+
+    return _fingerprint(a) == _fingerprint(b)
 
 def generate_marketplace() -> dict:
     """扫描所有插件，生成完整的 marketplace.json 结构。"""
     global _downloads_cache
     _downloads_cache = load_downloads_cache(DOWNLOADS_CACHE_PATH)
+    tarball_index = load_tarball_index()
+    existing_tarballs = load_existing_tarballs()
     plugins = discover_plugins()
     entries: list[dict] = []
 
@@ -251,7 +382,36 @@ def generate_marketplace() -> dict:
         if manifest.get("name") in DRIFOX_BUILTIN_PLUGINS:
             print(f"  {_yellow('SKIP')} {plugin_dir.name} — DriFox 运行时内置插件，不进市场")
             continue
-        entries.append(build_plugin_entry(plugin_dir, manifest))
+        name = manifest.get("name") or plugin_dir.name
+        # 优先级：本次构建产物 > 旧清单保留字段（避免无 dist 的生成把产物信息抹掉）
+        # 但本地 dist/ 可能是几小时前的旧构建，直接采信会把远端已发布的新版本
+        # 回退成旧版本（实测：本地索引里 bili-scroll 仍是 0.2.2，而清单已发布 0.2.4，
+        # 一次 generate 就把清单退回 0.2.2）。因此要求索引版本不低于已发布版本。
+        tb_entry = tarball_index.get(name)
+        if tb_entry:
+            idx_ver = str(tb_entry.get("version") or "")
+            pub_tb = existing_tarballs.get(name) or {}
+            pub_ver = _published_version(pub_tb)
+            if pub_ver and _version_lt(idx_ver, pub_ver):
+                print(
+                    f"  {_yellow('KEEP')} {name} — 本地索引 {idx_ver} 低于已发布 "
+                    f"{pub_ver}，保留清单现值（dist/ 是旧构建？）"
+                )
+                tb_entry = None
+            elif pub_ver and idx_ver == pub_ver and not _same_tarball(
+                tb_entry.get("tarball") or {}, pub_tb
+            ):
+                # 同版本但产物指纹不同：本地 dist/ 与远端已发布的是两批不同构建。
+                # 已发布的是既成事实，本地旧索引不该改写清单（否则 sha 与线上 asset
+                # 对不上，客户端校验必然失败）。
+                print(
+                    f"  {_yellow('KEEP')} {name} — 本地索引与已发布同版本但内容不同，"
+                    f"保留清单现值"
+                )
+                tb_entry = None
+        if not tb_entry and existing_tarballs.get(name):
+            tb_entry = {"tarball": existing_tarballs[name]}
+        entries.append(build_plugin_entry(plugin_dir, manifest, tb_entry))
 
     return {
         "name": REPO_NAME,
@@ -259,6 +419,32 @@ def generate_marketplace() -> dict:
         "homepage": REPO_URL,
         "plugins": entries,
     }
+
+
+def render_plugin_index(manifests: list[dict]) -> str:
+    """按主要组件分组，每个插件保留一个入口。"""
+    groups = {
+        "providers": "模型服务商", "ui": "界面与交互", "themes": "主题",
+        "mcp": "MCP 连接器", "gateways": "消息网关", "tools": "工具", "agents": "智能体",
+        "skills": "技能", "commands": "命令", "hooks": "事件钩子",
+    }
+    sections: dict[str, list[str]] = {}
+    for plugin in manifests:
+        components = [key for key, enabled in plugin["components"].items() if enabled]
+        group = next((title for key, title in groups.items() if key in components), "其他组件")
+        name = plugin["name"]
+        description = " ".join(plugin["description"].splitlines()).replace("|", r"\|")
+        sections.setdefault(group, []).append(
+            f"| [{name}]({name}/) | {description} | {', '.join(components)} |"
+        )
+    lines = ["# 官方插件索引", "",
+             f"共 {len(manifests)} 个插件。点击插件名查看使用说明、依赖和设置方法。", "",
+             "[安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)", ""]
+    for title in [*groups.values(), "其他组件"]:
+        if title in sections:
+            lines.extend([f"## {title}", "", "| 插件 | 用途 | 组件 |", "|---|---|---|",
+                          *sections[title], ""])
+    return "\n".join(lines)
 
 
 # ============================================================
@@ -275,6 +461,9 @@ def check_consistency(generated: dict, existing: dict) -> list[str]:
 
     gen_plugins = {p["name"]: p for p in generated.get("plugins", [])}
     ex_plugins = {p["name"]: p for p in existing.get("plugins", [])}
+
+    if len(ex_plugins) != len(existing.get("plugins", [])):
+        diffs.append("marketplace.json 含重复插件名")
 
     # 检查缺失的插件
     for name in gen_plugins:
@@ -293,20 +482,17 @@ def check_consistency(generated: dict, existing: dict) -> list[str]:
         gen_p = gen_plugins[name]
         ex_p = ex_plugins[name]
 
-        for field in ("name", "description", "version", "author", "license", "components"):
+        for field in sorted(gen_p.keys() | ex_p.keys()):
             if gen_p.get(field) != ex_p.get(field):
-                diffs.append(
-                    f"插件 {name} 字段 {field} 不一致: "
-                    f"marketplace={ex_p.get(field)!r} vs plugin.json={gen_p.get(field)!r}"
-                )
+                diffs.append(f"插件 {name} 字段 {field} 与生成结果不一致")
 
-        # source.path 应为 plugins/<name>
-        ex_source = ex_p.get("source", {})
-        if ex_source.get("path") != f"plugins/{name}":
-            diffs.append(
-                f"插件 {name} source.path 应为 'plugins/{name}'，"
-                f"当前为 {ex_source.get('path')!r}"
+        # tarball URL 内嵌版本必须与清单 version 一致（防「版本号新+产物旧」混合清单）
+        diffs.extend(
+            f"插件 {name} {p}"
+            for p in _tarball_version_mismatch(
+                str(ex_p.get("version") or ""), ex_p.get("tarball")
             )
+        )
 
     return diffs
 
@@ -325,7 +511,24 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="仅检查 marketplace.json 是否与实际一致，不写文件",
     )
+    parser.add_argument("--plugin-index", action="store_true", help="生成插件目录 README，可配合 --check")
     args = parser.parse_args(argv if argv is not None else None)
+    if args.plugin_index:
+        paths = sorted(PLUGINS_DIR.glob(f"*/{MANIFEST_PATH.as_posix()}"))
+        manifests = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+        if not manifests:
+            print("未发现插件清单")
+            return 2
+        index = render_plugin_index([m for m in manifests if m["name"] not in DRIFOX_BUILTIN_PLUGINS])
+        path = PLUGINS_DIR / "README.md"
+        if args.check:
+            if not path.is_file() or path.read_text(encoding="utf-8") != index:
+                print("插件索引已过期，请运行 python tools/generate_marketplace.py --plugin-index")
+                return 1
+        else:
+            path.write_text(index, encoding="utf-8")
+        print("插件索引已同步")
+        return 0
 
     print(_bold("DriFox marketplace generator"))
     print(f"  repo:         {REPO_ROOT}")
@@ -369,6 +572,28 @@ def main(argv: list[str] | None = None) -> int:
             return 0
     else:
         # 生成模式
+        # tarball 版本一致性守门：version 与 URL 内嵌版本（tag + 文件名）不一致
+        # 的清单直接拒绝写出（回退逻辑保留旧 tarball 字段 + plugin.json 新版本
+        # 的组合正是混合清单的来源）。
+        bad = [
+            f"{p.get('name')}: {m}"
+            for p in generated["plugins"]
+            for m in _tarball_version_mismatch(
+                str(p.get("version") or ""), p.get("tarball")
+            )
+        ]
+        if bad:
+            print(_red(f"✗ 生成的清单存在 tarball 版本不一致（{len(bad)} 处），拒绝写出："))
+            for b in bad:
+                print(f"        {_red('✗')}: {b}")
+            print()
+            print(
+                _yellow(
+                    "请先构建并发布对应版本的 tarball（build/publish_plugin_tarballs.py），"
+                    "再运行本脚本"
+                )
+            )
+            return 1
         output = json.dumps(generated, indent=4, ensure_ascii=False) + "\n"
         MARKETPLACE_PATH.write_text(output, encoding="utf-8")
         print(_green(f"✓ 已生成 {MARKETPLACE_PATH.relative_to(REPO_ROOT)}（{plugin_count} 个插件）"))

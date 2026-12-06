@@ -2,37 +2,53 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/martin98-afk/drifox-plugins/schemas/plugin.schema.json",
   "title": "DriFox Plugin Manifest",
-  "description": "plugin.json 字段定义。所有 DriFox 插件必须遵循此 schema。权威参考见 DriFox 运行时内置的 plugins/system/。",
+  "description": "plugin.json 字段定义。所有 DriFox 插件必须遵循此 schema。宿主内置组件见 DriFox 主仓库的 plugins/ 目录。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "description", "version", "components"],
+  "required": [
+    "name",
+    "description",
+    "version",
+    "components"
+  ],
   "properties": {
     "name": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,63}$",
       "description": "插件名，小写 kebab-case，必须与插件目录名一致"
     },
+    "display_name": {
+      "type": "object",
+      "description": "语言码→展示名映射（如 {\"zh\": \"插件市场\", \"en\": \"Plugin Marketplace\"}）。宿主按界面语言取值，缺失回退 name。name 仍是插件标识主键",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minProperties": 1
+    },
     "icon": {
       "oneOf": [
         {
           "type": "string",
           "minLength": 1,
-          "description": "图标文件路径，相对 manifest（plugin.json）所在目录"
+          "description": "图标文件路径，相对插件根目录"
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["light"],
+          "required": [
+            "light"
+          ],
           "properties": {
             "light": {
               "type": "string",
               "minLength": 1,
-              "description": "浅色主题图标路径，相对 manifest 所在目录"
+              "description": "浅色主题图标路径，相对插件根目录"
             },
             "dark": {
               "type": "string",
               "minLength": 1,
-              "description": "深色主题图标路径，相对 manifest 所在目录"
+              "description": "深色主题图标路径，相对插件根目录"
             }
           },
           "description": "按主题分别指定图标：{ \"light\": \"icon.svg\", \"dark\": \"icon_dark.svg\" }"
@@ -53,22 +69,42 @@
     },
     "author": {
       "oneOf": [
-        { "type": "string", "minLength": 1 },
+        {
+          "type": "string",
+          "minLength": 1
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["name"],
+          "required": [
+            "name"
+          ],
           "properties": {
-            "name": { "type": "string", "minLength": 1 },
-            "email": { "type": "string", "format": "email" },
-            "url": { "type": "string", "format": "uri" }
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "email": {
+              "type": "string",
+              "format": "email"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         }
       ],
       "description": "作者信息，字符串或对象"
     },
-    "homepage": { "type": "string", "format": "uri" },
-    "repository": { "type": "string", "format": "uri" },
+    "homepage": {
+      "type": "string",
+      "format": "uri"
+    },
+    "repository": {
+      "type": "string",
+      "format": "uri"
+    },
     "license": {
       "type": "string",
       "minLength": 1,
@@ -76,13 +112,19 @@
     },
     "type": {
       "type": "string",
-      "enum": ["user", "system"],
+      "enum": [
+        "user",
+        "system"
+      ],
       "default": "user",
       "description": "user=用户插件（默认）；system=系统级，需签名"
     },
     "keywords": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 },
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
       "uniqueItems": true
     },
     "min_host_version": {
@@ -98,33 +140,118 @@
     },
     "capabilities": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 },
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
       "uniqueItems": true,
       "description": "声明的能力清单（仅 api_version>=2 时参与裁剪），如 [\"session.read\", \"ui.notify\"]。支持通配 \"tool.*\" 与 \"*\"。可用能力见 DriFox docs/plugins/capabilities.md。"
+    },
+    "module_prefixes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+      },
+      "uniqueItems": true,
+      "description": "插件自有的共享顶层模块命名空间（如 [\"biliscroll_core\"]）。插件经 sys.path 注入后以顶层名 import 的自有包必须在此声明：AST 安全网据此放行 sys.modules 写入，热重载/卸载据此统一摘除 sys.modules 旧缓存，消除热重载盲区。未声明时宿主按最严口径拒绝该类写入。"
     },
     "components": {
       "type": "object",
       "additionalProperties": false,
       "description": "启用的组件，至少启用一个",
       "anyOf": [
-        { "required": ["commands"] },
-        { "required": ["hooks"] },
-        { "required": ["skills"] },
-        { "required": ["agents"] },
-        { "required": ["themes"] },
-        { "required": ["mcp"] },
-        { "required": ["lsp"] },
-        { "required": ["ui"] },
-        { "required": ["tools"] },
-        { "required": ["providers"] },
-        { "required": ["storages"] },
-        { "required": ["serializers"] },
-        { "required": ["engines"] },
-        { "required": ["gateways"] },
-        { "required": ["loop_policies"] },
-        { "required": ["hook_policies"] },
-        { "required": ["model_adapters"] },
-        { "required": ["team_templates"] }
+        {
+          "required": [
+            "commands"
+          ]
+        },
+        {
+          "required": [
+            "hooks"
+          ]
+        },
+        {
+          "required": [
+            "skills"
+          ]
+        },
+        {
+          "required": [
+            "agents"
+          ]
+        },
+        {
+          "required": [
+            "themes"
+          ]
+        },
+        {
+          "required": [
+            "mcp"
+          ]
+        },
+        {
+          "required": [
+            "lsp"
+          ]
+        },
+        {
+          "required": [
+            "ui"
+          ]
+        },
+        {
+          "required": [
+            "tools"
+          ]
+        },
+        {
+          "required": [
+            "providers"
+          ]
+        },
+        {
+          "required": [
+            "storages"
+          ]
+        },
+        {
+          "required": [
+            "serializers"
+          ]
+        },
+        {
+          "required": [
+            "engines"
+          ]
+        },
+        {
+          "required": [
+            "gateways"
+          ]
+        },
+        {
+          "required": [
+            "loop_policies"
+          ]
+        },
+        {
+          "required": [
+            "hook_policies"
+          ]
+        },
+        {
+          "required": [
+            "model_adapters"
+          ]
+        },
+        {
+          "required": [
+            "team_templates"
+          ]
+        }
       ],
       "properties": {
         "tools": {
@@ -198,6 +325,22 @@
         "team_templates": {
           "type": "boolean",
           "description": "启用 team_templates/*.md 团队模板"
+        },
+        "transports": {
+          "type": "boolean",
+          "description": "启用 transports/ 协议传输层（契约 app.plugins.contracts.protocol_transport）"
+        },
+        "stream_sinks": {
+          "type": "boolean",
+          "description": "启用 stream_sinks/ 流式输出落点（契约 app.plugins.contracts.stream_sink）"
+        },
+        "context_tiers": {
+          "type": "boolean",
+          "description": "启用 context_tiers/ 系统上下文分层（契约 app.plugins.contracts.context_policy）"
+        },
+        "budget_resolvers": {
+          "type": "boolean",
+          "description": "启用 budget_resolvers/ 上下文预算解析器（与 context_tiers 配套）"
         }
       }
     },
@@ -237,7 +380,9 @@
     "config_schema": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["fields"],
+      "required": [
+        "fields"
+      ],
       "description": "插件配置表单 Schema，供 UI 渲染配置项",
       "properties": {
         "title": {
@@ -254,23 +399,44 @@
           "items": {
             "type": "object",
             "additionalProperties": true,
-            "required": ["key", "label", "type"],
+            "required": [
+              "key",
+              "label",
+              "type"
+            ],
             "properties": {
-              "key": { "type": "string", "minLength": 1 },
-              "label": { "type": "string", "minLength": 1 },
-              "type": { "type": "string" },
+              "key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string"
+              },
               "default": {},
-              "placeholder": { "type": "string" },
-              "description": { "type": "string" },
+              "placeholder": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
               "rows": {},
               "options": {
                 "type": "array",
                 "items": {
                   "type": "object",
                   "additionalProperties": true,
-                  "required": ["label", "value"],
+                  "required": [
+                    "label",
+                    "value"
+                  ],
                   "properties": {
-                    "label": { "type": "string" },
+                    "label": {
+                      "type": "string"
+                    },
                     "value": {}
                   }
                 }
@@ -294,8 +460,15 @@
             "description": "pip 依赖声明（保留 key pip）：default + 平台 key（win32/linux/darwin），值为规格字符串或数组。运行时见 app/plugins/deps_loader.py resolve_pip_deps",
             "additionalProperties": {
               "oneOf": [
-                { "type": "string" },
-                { "type": "array", "items": { "type": "string" } }
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
               ]
             }
           }
@@ -307,9 +480,55 @@
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["windows", "win32", "linux", "darwin", "macos", "mac"]
+        "enum": [
+          "windows",
+          "win32",
+          "linux",
+          "darwin",
+          "macos",
+          "mac"
+        ]
       },
       "description": "支持平台声明（缺省=全平台兼容）。友好名映射见 app/plugins/deps_loader.py PLATFORM_DIR_MAP"
+    },
+    "deps": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "运行环境二进制准备声明（构建期由 tools/prepare_deps.py 执行，产物落 deps/<platform>/ 且不入库）。无此字段=纯源码插件",
+      "properties": {
+        "prepare": {
+          "type": "object",
+          "description": "按平台的准备脚本；键为 deps 目录名（win32/linux/darwin）",
+          "propertyNames": {
+            "enum": [
+              "win32",
+              "linux",
+              "darwin"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "script"
+            ],
+            "properties": {
+              "script": {
+                "type": "string",
+                "minLength": 1,
+                "description": "相对插件根的准备脚本路径，如 opsprep/win_minigit.py"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "追加给脚本的参数（不经 shell）"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

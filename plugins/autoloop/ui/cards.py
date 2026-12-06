@@ -51,8 +51,7 @@ from qfluentwidgets.components.widgets.card_widget import CardSeparator
 from qfluentwidgets.components.widgets.flyout import IconWidget
 
 from autoloop_core.config import AutoLoopConfig
-from app.utils.design_tokens import Colors, font_size_css, scale_font_size
-from app.utils.utils import get_font_family_css, get_icon
+from app.plugins.sdk import Colors, font_size_css, get_font_family_css, get_icon, scale_font_size
 
 FONT_CSS = get_font_family_css()
 
@@ -65,7 +64,7 @@ FONT_CSS = get_font_family_css()
 def _state_path() -> Path:
     """autoloop 自己的配置文件路径：<app_data_dir>/plugins/autoloop/config.json"""
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         return Path(get_app_data_dir()) / "plugins" / "autoloop" / "config.json"
     except Exception:
@@ -204,7 +203,7 @@ class AutoLoopConfigCard(QFrame):
 
     def _refresh_theme_style(self):
         """刷新主题色，响应全局主题切换"""
-        from app.utils.design_tokens import Colors
+        from app.plugins.sdk import Colors
 
         Colors.refresh()
         self.setStyleSheet(f"""
@@ -562,7 +561,7 @@ class AutoLoopRunningCard(QFrame):
 
     def _refresh_theme_style(self):
         """刷新主题色，响应全局主题切换"""
-        from app.utils.design_tokens import Colors
+        from app.plugins.sdk import Colors
 
         Colors.refresh()
         self.setStyleSheet(f"""
@@ -834,7 +833,7 @@ class AutoLoopRunningCard(QFrame):
         # 浅色模式降饱和、降透明度，避免彩虹边框过于突兀
         is_light = False
         try:
-            from app.utils.theme_manager import theme_manager
+            from app.plugins.sdk import theme_manager
 
             is_light = theme_manager.is_light_theme()
         except Exception:
@@ -1082,7 +1081,7 @@ class AutoLoopFullPage(QFrame):
 
     def _refresh_theme_style(self):
         """刷新主题色"""
-        from app.utils.design_tokens import Colors
+        from app.plugins.sdk import Colors
 
         Colors.refresh()
         self.setStyleSheet(f"""

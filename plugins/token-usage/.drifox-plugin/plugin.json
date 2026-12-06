@@ -1,18 +1,24 @@
 {
     "name": "token-usage",
+    "display_name": {
+        "zh": "Token 用量统计"
+    },
     "description": "欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage",
     "icon": {
-        "light": "icon.svg",
-        "dark": "icon_dark.svg"
+        "light": "icon.png",
+        "dark": "icon_dark.png"
     },
-    "version": "0.1.5",
+    "version": "0.1.7",
+    "capabilities": [
+        "storage.data_dir"
+    ],
     "author": {
         "name": "DriFox Contributors"
     },
     "homepage": "https://github.com/martin98-afk/DriFox",
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.5.0",
+    "min_host_version": "0.7.9",
     "keywords": [
         "welcome",
         "token",

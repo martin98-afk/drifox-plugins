@@ -44,7 +44,7 @@ from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 from qfluentwidgets import isDarkTheme  # noqa: E402
 
-_APP = QApplication([])
+_APP = QApplication.instance() or QApplication([])
 
 
 def wait_until(cond, timeout_ms=8000, interval=40):
@@ -128,6 +128,45 @@ class TestWordLevelDiff(P1UITestBase):
         dlg.close()
         dlg.deleteLater()
         _APP.processEvents()
+
+    def test_apply_hunk_via_card_dialog(self):
+        from PySide6.QtWidgets import QPushButton
+        self._write("base.txt", "left\n" + "context\n" * 24 + "right\n")
+        self.g.stage_paths(["base.txt"])
+        self.g.commit("prepare independent changes")
+        self._write("base.txt", "first\n" + "context\n" * 24 + "second\n")
+        card = cards.GitPanelCard()
+        card.set_context_provider(lambda: {"project_root": self.repo, "colors": {}})
+        card.show_card()
+        self.assertTrue(wait_until(lambda: bool(card._snapshot.get("status"))))
+        clicked = []
+        def click():
+            dialog = next((w for w in QApplication.allWidgets()
+                           if isinstance(w, cards._DiffDialog) and w.isVisible()), None)
+            if dialog and dialog._hunks.count() == 2:
+                dialog._hunks.setCurrentIndex(1)
+                button = dialog._hunk_tools.findChild(QPushButton)
+                clicked.append(button.text())
+                button.click()
+            elif timer.isActive():
+                QTimer.singleShot(20, click)
+        timer = QTimer(card)
+        timer.setSingleShot(True)
+        def close_on_timeout():
+            for dialog in QApplication.allWidgets():
+                if isinstance(dialog, cards._DiffDialog) and dialog.isVisible():
+                    dialog.reject()
+        timer.timeout.connect(close_on_timeout)
+        timer.start(5000)
+        QTimer.singleShot(0, click)
+        card._on_diff_request("base.txt", False, "M")
+        timer.stop()
+        self.assertEqual(clicked, ["暂存此块"])
+        self.assertTrue(wait_until(lambda: not card._runner.busy))
+        staged = self.g.diff("base.txt", staged=True)
+        self.assertIn("+second", staged)
+        self.assertNotIn("+first", staged)
+        card.deleteLater()
 
     def test_untracked_file_preview(self):
         """未跟踪文件（??）双击预览：显示全新增 diff，而非"(无差异)" """
@@ -320,6 +359,99 @@ class TestContextMenu(P1UITestBase):
         _APP.processEvents()
 
 
+class TestHeaderIcons(unittest.TestCase):
+    def test_more_and_close_follow_theme_foreground(self):
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QImage, QPainter
+
+        card = cards.GitPanelCard()
+        self.addCleanup(card.deleteLater)
+        colors = {}
+        card.set_context_provider(lambda: {"colors": colors})
+        for value, rgb, alpha in [
+            ("rgba(255, 255, 255, 0.66)", (255, 255, 255), 168),
+            ("rgba(10, 24, 48, 0.60)", (10, 24, 48), 153),
+        ]:
+            colors["text_secondary"] = value
+            card._apply_latest_theme()
+            for button in (card._more_btn, card._close_btn):
+                with self.subTest(theme=value, button=button.toolTip()):
+                    image = QImage(48, 48, QImage.Format_ARGB32_Premultiplied)
+                    image.fill(Qt.transparent)
+                    painter = QPainter(image)
+                    button.icon().paint(painter, image.rect())
+                    painter.end()
+                    # 取描边内部像素；边缘有抗锯齿，叉号交点有两笔叠色。
+                    expected = (*rgb, alpha)
+                    self.assertTrue(any(
+                        all(abs(a - b) <= 1 for a, b in zip(image.pixelColor(x, y).getRgb(), expected))
+                        for y in range(image.height()) for x in range(image.width())
+                    ))
+
+
+class TestTabFont(P1UITestBase):
+    """侧栏字体跟随宿主 ctx.font_family，字号按像素语义（非磅值）。"""
+
+    def test_tab_font_follows_ctx_family(self):
+        from PySide6.QtWidgets import QApplication
+        family = QApplication.font("QMenu").family()
+        card = cards.GitPanelCard()
+        card.set_context_provider(lambda: {"project_root": self.repo, "colors": {},
+                                           "font_family": family, "font_size": 16})
+        card._apply_latest_theme()
+        card.show()
+        _APP.processEvents()
+        self.assertEqual(card.font().family(), family)
+        self.assertEqual(card._changes_heading.font().family(), family)
+        # ctx.font_size 是像素：16px 基准 -1 → 15px，且不许退化成磅值
+        self.assertEqual(card._changes_heading.font().pixelSize(), 15)
+        self.assertEqual(card._changes_heading.font().pointSize(), -1)
+        # 未显式声明 font-family 的控件也必须跟随 ctx，而不是各自继承
+        for w in (card._summary_lb, card._path_filter, card._repo_name, card._status_lb):
+            self.assertEqual(w.font().family(), family)
+        card.deleteLater()
+        _APP.processEvents()
+
+    def test_tab_font_falls_back_to_system(self):
+        """ctx 不给 font_family 时回退系统 UI 字体（QMenu 口径，不是宋体）。"""
+        from PySide6.QtWidgets import QApplication
+        expected = QApplication.font("QMenu").family()
+        card = cards.GitPanelCard()
+        card.set_context_provider(lambda: {"project_root": self.repo, "colors": {}})
+        card._apply_latest_theme()
+        self.assertEqual(card.font().family(), expected)
+        self.assertNotEqual(card.font().family(), "SimSun")
+        card.deleteLater()
+        _APP.processEvents()
+
+
+class TestChangesTooltip(P1UITestBase):
+    """文件行 tooltip 走插件自绘气泡：原生 QToolTip 字号被宿主放大且底色不受控"""
+
+    def test_viewport_tooltip_uses_bubble(self):
+        from PySide6.QtCore import QEvent, QPoint
+        from PySide6.QtGui import QHelpEvent
+
+        view = cards.ChangesView()
+        view.resize(420, 240)
+        view.set_tooltip_theme("#ffffff", "#303032", "#3d3d3d", "Microsoft YaHei", 15)
+        view.set_items([
+            {"path": "plugins/git-panel/ui/cards.py", "status": "M", "staged": False},
+        ])
+        view.show()
+        index = view.file_indexes()[0]
+        pos = view.visualRect(index).center()
+        ev = QHelpEvent(QEvent.ToolTip, pos, view.viewport().mapToGlobal(pos))
+        # 拦下原生 tooltip，改由自绘气泡显示
+        self.assertTrue(view.viewportEvent(ev))
+        self.assertEqual(view._tip.text(),
+                         "plugins/git-panel/ui/cards.py\n工作区 · M")
+        self.assertEqual(view._tip.font().pixelSize(), 15)
+        view._tip.hide()
+        view.deleteLater()
+        _APP.processEvents()
+
+
 class TestInfoBar(P1UITestBase):
     def test_info_bar_success(self):
         card = cards.GitPanelCard()
@@ -361,6 +493,180 @@ class TestWorkerErrorRecovery(P1UITestBase):
         self.assertTrue(recovered, "异常后同步按钮未恢复（B1）")
         card.deleteLater()
         _APP.processEvents()
+
+
+class TestCommitPromptAssembly(P1UITestBase):
+    """AI 生成提交描述的 prompt 拼装：按文件截断、清单、风格样例、总预算"""
+
+    def _stage_changes(self):
+        self._write("base.txt", "line1\nline2-mod\nline3\n")
+        self._write("small.txt", "x\n")
+        big = "\n".join(f"line {i}" for i in range(1500))
+        self._write("big.py", big + "\n")
+        self.g.add(["."])
+
+    def test_file_list_and_context_present(self):
+        self._stage_changes()
+        card = cards.GitPanelCard()
+        card._repo_path = self.repo
+        files = self.g.staged_file_diffs(2000)
+        prompt = card._build_commit_user_prompt(self.g, files)
+        # 范围硬约束置顶：防模型把工作区未暂存改动写进描述
+        self.assertIn("# 提交范围（硬约束）", prompt)
+        self.assertIn("都不属于本次提交", prompt)
+        self.assertLess(prompt.index("# 提交范围（硬约束）"), prompt.index("# 仓库详情"))
+        self.assertIn("# 仓库详情", prompt)
+        self.assertIn(f"仓库名：{os.path.basename(self.repo)}", prompt)
+        self.assertIn("# 变更文件", prompt)
+        self.assertIn("big.py", prompt)
+        self.assertIn("# 最近提交", prompt)
+        card.deleteLater()
+        _APP.processEvents()
+
+    def test_per_file_truncation_marked(self):
+        self._stage_changes()
+        files = self.g.staged_file_diffs(800)
+        big = next(f for f in files if f["path"] == "big.py")
+        self.assertTrue(big["truncated"], "超过单文件上限应标记 truncated")
+        self.assertLessEqual(len(big["diff"]), 800 + 120, "截断后不应显著超出限额")
+        self.assertIn("此文件 diff 已截断", big["diff"])
+        small = next(f for f in files if f["path"] == "small.txt")
+        self.assertFalse(small["truncated"])
+
+    def test_files_sorted_by_change_volume(self):
+        self._stage_changes()
+        files = self.g.staged_file_diffs(20000)
+        volumes = [f["add"] + f["del"] for f in files]
+        self.assertEqual(volumes, sorted(volumes, reverse=True), "应按改动量降序")
+
+    def test_total_budget_drops_oversized_file_without_starving_small_ones(self):
+        """超大文件装不进总预算时应降级为清单条目，小文件 diff 保留"""
+        self._stage_changes()
+        card = cards.GitPanelCard()
+        card._repo_path = self.repo
+        orig = cards._AI_TOTAL_DIFF_BUDGET
+        try:
+            cards._AI_TOTAL_DIFF_BUDGET = 400
+            files = self.g.staged_file_diffs(20000)
+            prompt = card._build_commit_user_prompt(self.g, files)
+            self.assertIn("diff 未包含", prompt)
+            self.assertIn("small.txt", prompt)
+            # 小文件 diff 仍应出现，超大文件不被强制塞入
+            self.assertNotIn("## big.py", prompt)
+        finally:
+            cards._AI_TOTAL_DIFF_BUDGET = orig
+            card.deleteLater()
+            _APP.processEvents()
+
+    def test_returns_single_code_section_when_nothing_fits(self):
+        """预算极小时兜底：至少给一个文件的截断 diff"""
+        self._stage_changes()
+        card = cards.GitPanelCard()
+        card._repo_path = self.repo
+        orig = cards._AI_TOTAL_DIFF_BUDGET
+        try:
+            cards._AI_TOTAL_DIFF_BUDGET = 100
+            files = self.g.staged_file_diffs(20000)
+            prompt = card._build_commit_user_prompt(self.g, files)
+            self.assertIn("# 代码改动", prompt)
+            self.assertIn("因总预算截断", prompt)
+        finally:
+            cards._AI_TOTAL_DIFF_BUDGET = orig
+            card.deleteLater()
+            _APP.processEvents()
+
+
+class TestTreeDirStaging(P1UITestBase):
+    """文件树模式：目录节点聚合子文件，支持整目录暂存/取消暂存"""
+
+    def setUp(self):
+        # set_mode 会把模式持久化到 QSettings，污染其他用例（如切换按钮文案断言）
+        from PySide6.QtCore import QSettings
+        self._settings = QSettings("DriFox", "git-panel")
+        self._saved_mode = self._settings.value("changes_view", "list")
+
+    def tearDown(self):
+        self._settings.setValue("changes_view", self._saved_mode)
+        super().tearDown()
+
+    def _make_tree(self):
+        import ui_plugin_git_panel.changes_view as cv
+        self.cv = cv
+        view = cv.ChangesView()
+        view.set_mode("tree")
+        view.set_items([
+            {"path": "alpha/a.txt", "status": "??", "staged": False},
+            {"path": "alpha/beta/b.txt", "status": "??", "staged": False},
+            {"path": "gamma/g.txt", "status": "??", "staged": False},
+        ])
+        return view
+
+    def test_dir_node_aggregates_nested_files(self):
+        view = self._make_tree()
+        dirs = {i.data(self.cv.DIR_ROLE)["path"]: i.data(self.cv.DIR_ROLE)
+                for i in view._all_indexes() if i.data(self.cv.DIR_ROLE)}
+        self.assertIn("alpha", dirs)
+        self.assertIn("alpha/beta", dirs)
+        # 父目录必须包含嵌套子目录下的文件
+        self.assertEqual(sorted(dirs["alpha"]["files"]),
+                         ["alpha/a.txt", "alpha/beta/b.txt"])
+        view.deleteLater()
+        _APP.processEvents()
+
+    def test_dir_action_is_stage_when_children_unstaged(self):
+        view = self._make_tree()
+        idx = next(i for i in view._all_indexes()
+                   if (i.data(self.cv.DIR_ROLE) or {}).get("path") == "alpha")
+        info = idx.data(self.cv.DIR_ROLE)
+        self.assertEqual(view._action_for(info), "stage")
+        view.deleteLater()
+        _APP.processEvents()
+
+    def test_dir_action_is_unstage_when_all_children_staged(self):
+        import ui_plugin_git_panel.changes_view as cv
+        view = cv.ChangesView()
+        view.set_mode("tree")
+        view.set_items([
+            {"path": "alpha/a.txt", "status": "M", "staged": True},
+            {"path": "alpha/b.txt", "status": "M", "staged": True},
+        ])
+        idx = next(i for i in view._all_indexes()
+                   if (i.data(cv.DIR_ROLE) or {}).get("path") == "alpha")
+        self.assertEqual(view._action_for(idx.data(cv.DIR_ROLE)), "unstage")
+        view.deleteLater()
+        _APP.processEvents()
+
+    def test_batch_stage_and_unstage_via_repo(self):
+        """目录批量路径真实落到 git add / restore --staged"""
+        os.makedirs(os.path.join(self.repo, "alpha", "beta"), exist_ok=True)
+        self._write("alpha/a.txt", "a\n")
+        self._write("alpha/beta/b.txt", "b\n")
+        paths = ["alpha/a.txt", "alpha/beta/b.txt"]
+        self.assertTrue(self.g.add(paths).ok)
+        staged = {i["path"] for i in self.g.status_items() if i["staged"]}
+        self.assertTrue(set(paths).issubset(staged), "批量暂存未生效")
+        self.assertTrue(self.g.restore_staged(paths).ok)
+        staged_after = {i["path"] for i in self.g.status_items() if i["staged"]}
+        self.assertFalse(set(paths) & staged_after, "批量取消暂存未生效")
+
+    def test_restore_staged_falls_back_on_empty_repo(self):
+        """空仓库（无 HEAD）取消暂存回退 rm --cached"""
+        import tempfile
+        tmp = tempfile.mkdtemp(prefix="gp_empty_repo_")
+        try:
+            _git(tmp, "init", "-b", "main")
+            _git(tmp, "config", "user.email", "t@t.t")
+            _git(tmp, "config", "user.name", "T")
+            with open(os.path.join(tmp, "x.txt"), "w", encoding="utf-8") as f:
+                f.write("x\n")
+            repo = GitRepo(tmp)
+            self.assertTrue(repo.add(["x.txt"]).ok)
+            res = repo.restore_staged(["x.txt"])
+            self.assertTrue(res.ok, f"空仓库取消失败: {res.stderr}")
+            statuses = {i["path"]: i["status"] for i in repo.status_items()}
+            self.assertEqual(statuses.get("x.txt"), "??")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

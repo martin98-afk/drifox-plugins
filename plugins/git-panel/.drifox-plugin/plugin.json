@@ -1,11 +1,14 @@
 {
     "name": "git-panel",
-    "description": "Git 控制面板 — 文件变更、暂存/取消暂存、提交、Stash、分支管理、提交历史、Diff 预览、AI 生成提交描述",
+    "display_name": {
+        "zh": "Git 控制面板"
+    },
+    "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
     "icon": {
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "2.1.2",
+    "version": "2.9.4",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -13,10 +16,14 @@
     "license": "MIT",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.6.10",
+    "min_host_version": "0.7.9",
     "capabilities": [
+        "file.open",
         "engine.session",
-        "model.config"
+        "model.config",
+        "model.config_for",
+        "provider.list",
+        "model.enumerate"
     ],
     "keywords": [
         "git",
@@ -36,17 +43,25 @@
                 "label": "提交描述生成提示词",
                 "type": "textarea",
                 "rows": 8,
-                "default": "你是一名资深软件工程师。请根据暂存区的代码变更生成一条简洁专业的 Git 提交描述：使用中文；第一行概括本次变更的目的与要点（格式可参考 feat/fix/docs/chore: 范围 - 摘要）；如有关键改动点可用短句补充；不要用 Markdown 代码块包裹、不要解释，只输出提交描述本身。",
+                "default": "你是一名资深软件工程师。请根据暂存区的代码变更生成一条简洁专业的 Git 提交描述：使用中文；第一行概括本次变更的目的与要点（格式可参考 feat/fix/docs/chore: 范围 - 摘要）；如有关键改动点可用短句补充；不要用 Markdown 代码块包裹、不要解释，只输出提交描述本身。\n输入包含变更文件清单（含状态与增删行数）与逐文件 diff；标注「diff 已截断」或「diff 未包含」的文件只有清单信息，请依据文件名、状态与行数合理概括其改动，不要假装读过未提供的 diff。\n描述范围严格限定在所提供的文件清单与 diff 之内：工作区中未暂存的改动、未跟踪文件、清单外的内容都未提供给你，禁止描述或提及。\n「最近提交」部分仅用于学习本仓库的书写风格，不要照抄其中的内容。",
                 "placeholder": "用于根据暂存变更生成提交描述的 system 指令",
                 "description": "点击提交栏「AI 生成」按钮时，此指令作为 system prompt，根据暂存区 diff 生成提交描述。"
             },
             {
+                "key": "commit_provider",
+                "label": "提交服务商",
+                "type": "text",
+                "default": "",
+                "placeholder": "留空则跟随当前窗口服务商",
+                "description": "生成提交描述的服务商（config_id / 显示名均可）。留空表示跟随当前窗口，模型字段也留空时用当前模型。"
+            },
+            {
                 "key": "commit_model",
-                "label": "提交描述模型",
+                "label": "提交模型",
                 "type": "text",
                 "default": "",
                 "placeholder": "留空使用调用方当前模型",
-                "description": "用于生成提交描述的 LLM。格式「服务商:模型名」（与主程序标题生成/子智能体一致）。留空时沿用当前窗口正在使用的模型。"
+                "description": "用于生成提交描述的模型名。与服务商分开选（正常情况用设置卡两级下拉，此字段仅供旧宿主降级手填）；单独填「服务商:模型名」旧格式也可识别。留空时用上方服务商的默认模型，两者都空则沿用当前窗口模型。"
             }
         ]
     }

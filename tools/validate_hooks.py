@@ -127,12 +127,12 @@ class HookCheckResult:
 
 
 def resolve_drifox(override: str | None = None) -> Path | None:
-    """定位 DriFox 仓库根目录（含 app/core/hook_manager.py）。"""
+    """定位 DriFox 仓库根目录（含 app/core/hooks/hook_manager.py）。"""
     for cand in ([override] if override else []) + DRIFOX_CANDIDATES:
         if not cand:
             continue
         p = Path(cand)
-        if (p / "app" / "core" / "hook_manager.py").exists():
+        if any((p / path).is_file() for path in ("app/core/hooks/hook_manager.py", "app/core/hook_manager.py")):
             return p.resolve()
     return None
 
@@ -178,7 +178,10 @@ def check_one(plugin_dir: Path, drifox_root: Path) -> HookCheckResult:
     tmp_hooks = copy_hooks_to_temp(plugin_dir)
     tmp_file = tmp_hooks / "hooks.json"
     try:
-        from app.core.hook_manager import HookManager
+        if (drifox_root / "app/core/hooks/hook_manager.py").is_file():
+            from app.core.hooks.hook_manager import HookManager
+        else:
+            from app.core.hook_manager import HookManager
 
         hm = HookManager()
         registered = hm.register_hooks_from_json(
@@ -193,17 +196,14 @@ def check_one(plugin_dir: Path, drifox_root: Path) -> HookCheckResult:
         for event_name, rules in raw_hooks.items():
             if event_name not in SUPPORTED_EVENTS:
                 result.warnings.append(f"事件 {event_name} 不在 DriFox SUPPORTED_EVENTS 中")
-            seen_rules: set[int] = set()
-            for rule_idx, rule in enumerate(rules):
-                if rule_idx in seen_rules:
-                    continue
-                seen_rules.add(rule_idx)
+            for rule in rules:
                 # 每个规则独立触发：用其 matcher 构造命中上下文
                 matcher = rule.get("matcher")
                 ctx = _matcher_context(event_name, matcher)
                 results = hm.trigger_event(event_name, context=ctx, trigger_async=False)
-                matched = [r for r in results if r.success or r.output]
-                for r in matched:
+                if not results:
+                    result.warnings.append(f"{event_name} 未返回执行结果（matcher={matcher!r}）")
+                for r in results:
                     result.total += 1
                     if r.success:
                         result.executed += 1
@@ -268,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
 
     drifox_root = resolve_drifox(args.drifox)
     if drifox_root is None:
-        print(f"  {_red('致命')}: 未找到 DriFox 仓库（需含 app/core/hook_manager.py）")
+        print(f"  {_red('致命')}: 未找到 DriFox 仓库（需含 app/core/hooks/hook_manager.py）")
         print("        设置环境变量 DRIFOX_ROOT 或 --drifox 指定路径")
         return 2
     print(f"  drifox: {drifox_root}")

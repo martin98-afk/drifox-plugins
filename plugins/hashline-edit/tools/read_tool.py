@@ -22,8 +22,7 @@ _TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from app.tools.registry import make_summarize_from_preview  # noqa: E402
-from app.tools.result import ToolResult  # noqa: E402
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 from file_io import (  # noqa: E402
     IMAGE_EXTENSIONS,

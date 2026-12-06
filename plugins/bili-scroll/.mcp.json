@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "bili": {
+      "type": "http",
+      "url": "${LOCAL_MCP}/bili",
+      "env": {},
+      "enabled": true,
+      "headers": {},
+      "auth": {},
+      "credential": {}
+    }
+  }
+}

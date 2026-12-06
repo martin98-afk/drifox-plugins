@@ -91,7 +91,7 @@ def _import_general_tokens():
         Animations = type("A", (), {"FAST_MS": 150, "NORMAL_MS": 200, "SLOW_MS": 300})()
 
     try:
-        from app.utils.design_tokens import Animations, BorderRadius  # type: ignore
+        from app.plugins.sdk import Animations, BorderRadius
     except Exception:
         BorderRadius = _FallbackTokens.BorderRadius
         Animations = _FallbackTokens.Animations

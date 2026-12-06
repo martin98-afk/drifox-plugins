@@ -43,7 +43,7 @@ _ONE_SHOT_ARG_PREFIXES = (
 
 def get_app_data_dir() -> Path:
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         return Path(get_app_data_dir())
     except Exception:
@@ -118,7 +118,7 @@ def restart_app() -> tuple:
     主程序模块缺失/改名时走下方自包含实现，行为等价。
     """
     try:
-        from app.utils.app_restart import restart_application
+        from app.plugins.sdk import restart_application
 
         if restart_application():
             return True, ""

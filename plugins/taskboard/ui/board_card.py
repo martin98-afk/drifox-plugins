@@ -34,8 +34,7 @@ from qfluentwidgets import (
     TransparentToolButton,
 )
 
-from app.utils.design_tokens import Colors, scale_font_size
-from app.utils.utils import get_font_family_css
+from app.plugins.sdk import Colors, get_font_family_css, scale_font_size
 
 from taskboard_core.config import COLUMNS, COLUMN_META
 from taskboard_core.models import Task

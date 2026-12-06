@@ -17,18 +17,17 @@ from pathlib import Path
 
 from loguru import logger
 
-# tools/ 目录注入 sys.path：与 conn_mgmt.py 使用同一套顶层模块名（_store/_pool），
-# 工具已加载时命中 sys.modules 同一实例，POOL 才是同一个，断连才有效。
-_TOOLS_DIR = str(Path(__file__).resolve().parent.parent / "tools")
-if _TOOLS_DIR not in sys.path:
-    sys.path.insert(0, _TOOLS_DIR)
-
 try:  # qfluentwidgets 由 DriFox 运行时提供
-    from qfluentwidgets import ExpandSettingCard
-except Exception:  # noqa: BLE001
+    from qfluentwidgets import ExpandSettingCard, isDarkTheme, qconfig
+except Exception:  # noqa: BLE001  测试/裸环境回退：按浅色处理，无主题切换订阅
     ExpandSettingCard = None  # type: ignore
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
+    def isDarkTheme():  # type: ignore
+        return False
+
+    qconfig = None  # type: ignore
+
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Property, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -40,6 +39,12 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+# tools/ 目录注入 sys.path：与 conn_mgmt.py 使用同一套顶层模块名（_store/_pool），
+# 工具已加载时命中 sys.modules 同一实例，POOL 才是同一个，断连才有效。
+_TOOLS_DIR = str(Path(__file__).resolve().parent.parent / "tools")
+if _TOOLS_DIR not in sys.path:
+    sys.path.insert(0, _TOOLS_DIR)
 
 try:
     import _pool  # noqa: E402  tools 连接池（删除联动断连）
@@ -67,8 +72,18 @@ _DOT_STATES = {
     "unknown": (_DOT_IDLE, "未连接"),
 }
 
+def _theme_text_colors():
+    """按当前深浅主题返回 (主文字色, 次要文字色)。
+
+    插件禁 import app/（Colors token 不可达），色值对齐宿主内置主题口径：
+    深色 #ffffff / rgba(255,255,255,0.6)，浅色取 lumia 口径 #0f172a / 0.60 alpha。
+    """
+    if isDarkTheme():
+        return "#ffffff", "rgba(255, 255, 255, 0.6)"
+    return "#0f172a", "rgba(15, 23, 42, 0.60)"
+
 try:  # 跟随用户统一字体设置（宿主可选增强，失败回退应用字体）
-    from app.utils.utils import get_unified_font as _host_font
+    from app.plugins.sdk import get_unified_font as _host_font
 except Exception:  # noqa: BLE001
     _host_font = None
 
@@ -84,6 +99,45 @@ def _ui_font(size=11, bold=False):
     f.setPointSize(size)
     f.setBold(bold)
     return f
+
+
+class _CardHeightDriver(QObject):
+    """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
+
+    def __init__(self, card):
+        super().__init__(card)
+        self._card = card
+        self._value = 0
+
+    def _get_value(self) -> int:
+        return self._value
+
+    def _set_value(self, value) -> None:
+        self._value = int(value)
+        try:
+            self._card.setFixedHeight(self._value)
+        except RuntimeError:  # 卡片已销毁（设置面板关闭）
+            pass
+
+    value = Property(int, _get_value, _set_value)
+
+
+def _animate_card_height(card, target: int, duration: int = 180) -> None:
+    """展开/折叠高度动画：逐帧写 fixedHeight，避免高度瞬移。"""
+    from PySide6.QtCore import QEasingCurve, QPropertyAnimation
+
+    ani = getattr(card, "_expand_height_ani", None)
+    if ani is None:
+        driver = _CardHeightDriver(card)
+        ani = QPropertyAnimation(driver, b"value", card)
+        ani.setDuration(duration)
+        ani.setEasingCurve(QEasingCurve.OutCubic)
+        card._expand_height_driver = driver
+        card._expand_height_ani = ani
+    ani.stop()
+    ani.setStartValue(int(card.height()))
+    ani.setEndValue(max(0, int(target)))
+    ani.start()
 
 
 class _StatusDot(QLabel):
@@ -137,6 +191,46 @@ class _ElidedLabel(QLabel):
         super().setText(self.fontMetrics().elidedText(self._full, Qt.ElideMiddle, w))
 
 
+def _hint_label(text, color=None):
+    """空态/错误态提示：一行灰字或红字，自动换行，不弹窗。
+
+    color 缺省按当前主题次要文字色（旧写死 gray 在深色主题下发暗）。
+    """
+    if color is None:
+        color = _theme_text_colors()[1]
+    lb = QLabel(text)
+    lb.setFont(_ui_font(10))
+    lb.setWordWrap(True)
+    lb.setStyleSheet(f"color: {color};")
+    return lb
+
+
+def _humanize_since(iso):
+    """ISO 时间戳 → 「刚刚 / 3 分钟前 / 2 小时前 / 昨天 / 5 天前 / 2026-01-02」。"""
+    import datetime
+
+    if not iso:
+        return "未知"
+    try:
+        ts = datetime.datetime.fromisoformat(str(iso))
+    except ValueError:
+        return str(iso)
+    secs = int((datetime.datetime.now() - ts).total_seconds())
+    if secs < 0:
+        return ts.strftime("%Y-%m-%d %H:%M")
+    if secs < 60:
+        return "刚刚"
+    if secs < 3600:
+        return f"{secs // 60} 分钟前"
+    if secs < 86400:
+        return f"{secs // 3600} 小时前"
+    if secs < 86400 * 2:
+        return "昨天"
+    if secs < 86400 * 30:
+        return f"{secs // 86400} 天前"
+    return ts.strftime("%Y-%m-%d")
+
+
 # ── 可达性探测（展开设置卡时对未保持连接的条目后台 TCP 探测） ────────
 
 
@@ -187,7 +281,9 @@ def _pool_active(name):
         return False
     try:
         for handle, client in list(_pool.POOL.items()):
-            if handle.split(":", 1)[0] != name:
+            # handle = "<连接名>:<uuid>"，连接名可能自带冒号（user@host:port），
+            # 必须从右侧切掉 uuid 才能还原名字
+            if handle.rsplit(":", 1)[0] != name:
                 continue
             transport = None
             try:
@@ -247,35 +343,65 @@ class _ConnectionsCard(_CARD_BASE):
 
         self._list_layout = QVBoxLayout()
         self._list_layout.setContentsMargins(0, 0, 0, 0)
-        self._list_layout.setSpacing(4)
+        self._list_layout.setSpacing(6)
+
+        # 顶部摘要：总数 + 活跃数（展开时刷新）
+        self._summary = QLabel("")
+        self._summary.setFont(_ui_font(10))
+        self._apply_summary_style()
+        self.viewLayout.addWidget(self._summary)
         self.viewLayout.addLayout(self._list_layout)
 
+        # 主题深浅切换：重建列表行并重刷摘要样式（行样式按 isDarkTheme 分支取色）。
+        # 宿主对插件设置卡无 refresh_style 派发链（只覆盖浮动卡），卡片自理；
+        # qconfig.themeChanged 仅深↔浅真切换时发射，同深/同浅主题互切不发射
+        # （isDarkTheme 结果不变，无需刷新），接收者销毁时 Qt 自动断连。
+        if qconfig is not None:
+            qconfig.themeChanged.connect(self._on_theme_switched)
+
+        self._reload()
+
+    def _apply_summary_style(self):
+        self._summary.setStyleSheet(f"color: {_theme_text_colors()[1]};")
+
+    def _on_theme_switched(self, *args):
+        self._apply_summary_style()
         self._reload()
 
     # ── 数据渲染 ──
 
     def _reload(self):
-        """清空重建列表。展开时调用，保证 AI 增删后打开设置即是最新。"""
+        """清空重建列表。展开时调用，保证 AI 增删/新连接后打开设置即是最新。"""
         while self._list_layout.count():
             item = self._list_layout.takeAt(0)
             w = item.widget()
             if w is not None:
+                # 必须立即 setParent(None)：deleteLater 要等事件循环，期间旧行
+                # 仍挂在父级上照常绘制，与新行叠成重影（展开时 _reload 会再跑一次）
+                w.setParent(None)
                 w.deleteLater()
         self._dots.clear()  # 旧行 dot 随 deleteLater 销毁，引用一并清理
 
         conns, error = _load_conns()
         if error:
-            hint = QLabel(error)
-            hint.setFont(_ui_font(11))
-            hint.setStyleSheet("color: #e5484d;")
+            self._summary.setText("")
+            hint = _hint_label(error, "#e5484d")
             self._list_layout.addWidget(hint)
             return
         if not conns:
-            hint = QLabel("（暂无已保存连接 — 让 AI 用 ssh_add_connection 添加）")
-            hint.setFont(_ui_font(11))
-            hint.setStyleSheet("color: gray;")
+            self._summary.setText("")
+            hint = _hint_label(
+                "还没有保存的连接。直接对 AI 说「连到 root@1.2.3.4」，连上后会自动出现在这里。",
+            )
             self._list_layout.addWidget(hint)
             return
+
+        active = sum(1 for c in conns if _pool_active(c.get("name") or ""))
+        summary = f"共 {len(conns)} 个连接"
+        if active:
+            summary += f" · {active} 个活跃中"
+        self._summary.setText(summary)
+
         for c in conns:
             self._list_layout.addWidget(self._build_row(c))
         self._refresh_status(conns)
@@ -341,49 +467,84 @@ class _ConnectionsCard(_CARD_BASE):
             host=c.get("host") or "?",
             port=c.get("port", 22),
         )
+        last = _humanize_since(c.get("last_connected"))
+        count = int(c.get("connect_count") or 0)
+        note = (c.get("note") or "").strip()
 
         w = QWidget()
+        w.setObjectName("sshConnRow")
+        w.setAttribute(Qt.WA_StyledBackground, True)
+        w.setStyleSheet(
+            "#sshConnRow { background: rgba(128,128,128,0.07); border-radius: 6px; }"
+            "#sshConnRow:hover { background: rgba(128,128,128,0.13); }"
+        )
+        primary, secondary = _theme_text_colors()
         lay = QHBoxLayout(w)
-        lay.setContentsMargins(12, 6, 12, 6)
+        lay.setContentsMargins(12, 8, 10, 8)
         lay.setSpacing(10)
 
         # 状态指示灯（CSS 圆点，矢量绘制不发虚不裁切）
         dot = _StatusDot(10, color=_DOT_IDLE)
         dot.setToolTip("未连接")
         self._dots[c.get("name") or ""] = dot
-        lay.addWidget(dot)
+        lay.addWidget(dot, 0, Qt.AlignTop)
 
+        # 两行信息：名称 + 右侧「时间 · 次数」/ 地址（名字已含地址时省略）+ 认证 + 备注
+        text_col = QVBoxLayout()
+        text_col.setContentsMargins(0, 0, 0, 0)
+        text_col.setSpacing(2)
+
+        title_row = QHBoxLayout()
+        title_row.setContentsMargins(0, 0, 0, 0)
+        title_row.setSpacing(8)
         name_label = QLabel(name)
         name_label.setFont(_ui_font(11, bold=True))
+        name_label.setStyleSheet(f"color: {primary};")
         name_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        lay.addWidget(name_label)
+        title_row.addWidget(name_label, 0)
+        title_row.addStretch(1)
+        # 右侧一行化：「3 分钟前 · 2 次」，没有次数就只留时间，不占额外行
+        brief = " · ".join(x for x in (last, f"{count} 次" if count else "") if x)
+        brief_label = QLabel(brief)
+        brief_label.setFont(_ui_font(9))
+        brief_label.setStyleSheet(f"color: {secondary};")
+        title_row.addWidget(brief_label, 0)
+        text_col.addLayout(title_row)
 
-        addr_label = _ElidedLabel(addr)
-        addr_label.setFont(_ui_font(11))
-        addr_label.setStyleSheet("color: gray;")
-        addr_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        lay.addWidget(addr_label, 0)
+        parts = []
+        if addr != name:  # 名字就是 user@host:port 时不重复平铺
+            parts.append(addr)
+        parts.append(self._describe(c))
+        if note:
+            parts.append(note)
+        meta = _ElidedLabel(" · ".join(parts))
+        meta.setFont(_ui_font(10))
+        meta.setStyleSheet(f"color: {secondary};")
+        meta.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        text_col.addWidget(meta)
 
-        note = (c.get("note") or "").strip()
-        summary = self._describe(c) + (f" · {note}" if note else "")
-        note_label = _ElidedLabel(summary)
-        note_label.setFont(_ui_font(11))
-        note_label.setStyleSheet("color: gray;")
-        lay.addWidget(note_label, 1)
+        lay.addLayout(text_col, 1)
 
         btn = QPushButton("删除")
-        btn.setFont(_ui_font(11))
+        btn.setFont(_ui_font(10))
         btn.setFixedHeight(26)
         btn.setCursor(Qt.PointingHandCursor)
         btn.setStyleSheet(
-            "QPushButton { background: transparent;"
-            " border: 1px solid rgba(128,128,128,0.35); border-radius: 4px;"
-            " padding: 2px 14px; color: gray; }"
+            f"QPushButton {{ background: transparent;"
+            f" border: 1px solid rgba(128,128,128,0.35); border-radius: 4px;"
+            f" padding: 2px 14px; color: {secondary}; }}"
             "QPushButton:hover { border-color: #e5484d; color: #e5484d;"
             " background: rgba(229,72,77,0.08); }"
         )
         btn.clicked.connect(lambda _=False, n=c.get("name"): self._on_remove(n))
-        lay.addWidget(btn, 0, Qt.AlignRight)
+        lay.addWidget(btn, 0, Qt.AlignVCenter)
+
+        tips = [f"{name}  {addr}", f"认证：{self._describe(c)}", f"最后连接：{last}"]
+        if count:
+            tips.append(f"累计连接 {count} 次")
+        if note:
+            tips.append(f"备注：{note}")
+        w.setToolTip("\n".join(tips))
         return w
 
     # ── 删除（联动断开活跃连接） ──
@@ -421,39 +582,54 @@ class _ConnectionsCard(_CARD_BASE):
     # ── 展开几何（qfluentwidgets ExpandSettingCard 占位坑，同 git-panel 处理） ──
 
     def _measure_content_height(self):
-        """内容区应有高度：手工累加，不依赖 viewLayout.sizeHint 汇总。
+        """内容区应有高度：递归手工累加，不依赖 viewLayout.sizeHint 汇总。
 
         展开时列表刚重建，新行 widget 尚未 show，QBoxLayout 汇总会跳过它们
-        （viewLayout.sizeHint 只剩 margins 16px），据此锁高会把内容压成一条缝。
-        行 widget 自身的 sizeHint 与 show 状态无关，累加可得精确高度。
+        （viewLayout.sizeHint 会漏算），据此锁高会把内容压扁、文字互相重叠。
+        行 widget 自身的 sizeHint 与 show 状态无关，递归累加可得精确高度；
+        顶部摘要行与嵌套的 _list_layout 都要算进去。
         """
-        m = self.viewLayout.contentsMargins()
-        h = m.top() + m.bottom()
-        n = self._list_layout.count()
-        for i in range(n):
-            item = self._list_layout.itemAt(i)
+
+        def measure(item):
             w = item.widget()
-            h += w.sizeHint().height() if w is not None else item.sizeHint().height()
+            if w is not None:
+                return w.sizeHint().height()
+            lay = item.layout()
+            if lay is None:
+                return 0
+            m = lay.contentsMargins()
+            n = lay.count()
+            h = m.top() + m.bottom()
+            for i in range(n):
+                h += measure(lay.itemAt(i))
+            if n > 1:
+                h += lay.spacing() * (n - 1)
+            return h
+
+        m = self.viewLayout.contentsMargins()
+        n = self.viewLayout.count()
+        total = m.top() + m.bottom()
+        for i in range(n):
+            total += measure(self.viewLayout.itemAt(i))
         if n > 1:
-            h += self._list_layout.spacing() * (n - 1)
-        return h
+            total += self.viewLayout.spacing() * (n - 1)
+        return total
 
     def _adjustViewSize(self):
-        """spaceWidget 占位归零 + 按手工测量高度直切展开/折叠。
-
-        原版 _adjustViewSize 把 spaceWidget 设为内容等高，展开高度 = 内容 + 等高空白，
-        且折叠动画依赖占位高度导致收不回去；归零后牺牲折叠动画换取正确几何。"""
+        """内容尺寸变化后直接定格（不动画）：删行/重建后用。"""
         try:
             self.spaceWidget.setFixedHeight(0)
         except Exception:  # noqa: BLE001
             pass
-        if self.isExpand:
-            self.setFixedHeight(self.card.height() + self._measure_content_height())
-        else:
-            self.setFixedHeight(self.card.height())
+        h = self._measure_content_height() if self.isExpand else 0
+        self.setFixedHeight(self.card.height() + h)
 
     def setExpand(self, isExpand: bool):
-        """覆写：不用原版滚动动画；展开前先重载数据（AI 改动后即为最新）。"""
+        """覆写：展开前先重载数据（AI 改动后即为最新），高度走动画。
+
+        列表是动态重建的，目标高度必须用 _measure_content_height 实测
+        （viewLayout.sizeHint 会跳过尚未 show 的新行）。
+        """
         if isExpand:
             self._reload()
         if self.isExpand == isExpand:
@@ -462,7 +638,12 @@ class _ConnectionsCard(_CARD_BASE):
         self.setProperty("isExpand", isExpand)
         self.setStyle(QApplication.style())
         self.card.expandButton.setExpand(isExpand)
-        self._adjustViewSize()
+        try:
+            self.spaceWidget.setFixedHeight(0)
+        except Exception:  # noqa: BLE001
+            pass
+        target = self.card.height() + (self._measure_content_height() if isExpand else 0)
+        _animate_card_height(self, target)
 
 
 def register_connections_card(registry):

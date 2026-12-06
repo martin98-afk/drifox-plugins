@@ -3,15 +3,19 @@
     "tencent-docs": {
       "type": "http",
       "url": "https://docs.qq.com/openapi/mcp",
-      "enabled": false,
+      "enabled": true,
       "command": "",
       "args": [],
       "env": {},
       "headers": {},
-      "auth": {
-        "type": "oauth",
-        "client_name": "DriFox",
-        "scope": ""
+      "credential": {
+        "label": "MCP Token",
+        "placeholder": "腾讯文档空间 MCP Token",
+        "getUrl": "https://docs.qq.com/scenario/open-claw.html?authType=2",
+        "inject": {
+          "type": "header",
+          "name": "Authorization"
+        }
       }
     }
   }

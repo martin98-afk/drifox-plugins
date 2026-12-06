@@ -17,7 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        # 单版本 3.14：与宿主运行时（PIP_PY_VERSION=3.14）和本机开发环境对齐，
+        # 避免「本机绿 CI 红」的解释器语义差异（PEP 649 注解求值等）
+        python-version: ["3.14"]
       fail-fast: false
 
     steps:
@@ -27,11 +29,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-
       - name: 安装依赖
         run: |
           python -m pip install --upgrade pip
-          pip install jsonschema ruff
+          # ruff 必须锁版本：CI 不锁时，上游发新版新增的规则会静默打穿存量代码，
+          # 表现为「昨天绿今天红」的假故障（2026-11 曾被 F541 新规则击中）。
+          # 升级 ruff 是显式动作：本地跑通 tools/ 与 hooks/ 后再改这里的版本号。
+          pip install jsonschema ruff==0.15.20 pytest loguru psutil httpx cryptography
 
       - name: 校验插件 manifest 与组件完整性
         run: python tools/validate_plugins.py --strict
@@ -58,6 +62,11 @@ jobs:
 
       - name: Python 代码 lint（ruff）
         run: ruff check tools/ plugins/*/hooks/
+
+      - name: 运行测试套件（pytest）
+        # 平台专属/缺依赖的用例自行 importorskip 跳过（PyQt5/compression 等），
+        # 门禁只拦真失败；测试集中放 tests/，插件内测试不在此跑
+        run: python -m pytest tests/ -q --tb=short
 
       - name: 检查文档内部链接
         run: |
@@ -134,7 +143,7 @@ jobs:
       - name: 设置 Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
       - name: 重新生成 marketplace.json
         run: |

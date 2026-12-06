@@ -24,6 +24,10 @@ def create_page(view, profile, new_page_callback=None, is_dark=True):
     settings.setAttribute(QWebEngineSettings.LocalStorageEnabled, True)
     settings.setAttribute(QWebEngineSettings.PluginsEnabled, True)
     settings.setAttribute(QWebEngineSettings.FullScreenSupportEnabled, True)
+    # 内嵌 PDF 查看器（Qt 5.13+ 枚举；缺失时 PDF 导航会走下载，防御性跳过）
+    _pdf_viewer = getattr(QWebEngineSettings, "PdfViewerEnabled", None)
+    if _pdf_viewer is not None:
+        settings.setAttribute(_pdf_viewer, True)
 
     thumb = "rgba(255,255,255,.55)" if is_dark else "rgba(60,70,85,.55)"
     hover = "rgba(100,150,230,.78)"
@@ -65,8 +69,8 @@ def create_page(view, profile, new_page_callback=None, is_dark=True):
     page.scripts().insert(nav_script)
 
     def show_context_menu(pos):
-        data = page.contextMenuData()
-        link_url = QUrl(data.linkUrl())
+        data = view.lastContextMenuRequest()
+        link_url = data.linkUrl() if data else QUrl()
         menu = QMenu(view)
 
         # A1 blind spot：右键菜单走主题 token（card 底 + 主程序 QMenu 规格）
@@ -80,6 +84,10 @@ def create_page(view, profile, new_page_callback=None, is_dark=True):
             owner = w
         _c = theme_colors(owner)
         menu.setStyleSheet(menu_style(_c["ff"], _c["fs"], _c["card"], _c["border"], _c["hover"], _c["text"]))
+
+        if owner is not None and hasattr(owner, "_toggle_design_mode"):
+            menu.addAction("选取此元素", owner._toggle_design_mode)
+            menu.addSeparator()
 
         if link_url.isValid() and not link_url.isEmpty():
             menu.addAction("在当前标签打开", lambda: view.setUrl(link_url))

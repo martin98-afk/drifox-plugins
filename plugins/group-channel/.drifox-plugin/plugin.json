@@ -1,0 +1,110 @@
+{
+    "name": "group-channel",
+    "display_name": {
+        "zh": "群聊频道",
+        "en": "Group Channels"
+    },
+    "description": "与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。",
+    "version": "0.3.0",
+    "min_host_version": "0.6.10",
+    "author": {
+        "name": "black"
+    },
+    "license": "MIT",
+    "type": "user",
+    "icon": {
+        "light": "icon.svg",
+        "dark": "icon_dark.svg"
+    },
+    "keywords": [
+        "channel",
+        "group",
+        "chat",
+        "multi-agent",
+        "频道",
+        "群聊"
+    ],
+    "api_version": 2,
+    "components": {
+        "ui": true
+    },
+    "capabilities": [
+        "agent.read",
+        "engine.session",
+        "model.config_for",
+        "model.schema",
+        "provider.list",
+        "model.enumerate",
+        "storage.data_dir",
+        "plugin.config.read",
+        "workdir.read"
+    ],
+    "config_schema": {
+        "title": "群聊频道",
+        "fields": [
+            {
+                "key": "allow_tools",
+                "label": "允许成员使用工具",
+                "type": "bool",
+                "default": false,
+                "description": "开启后，成员可在频道选定的权限内调用宿主工具，工具调用自动放行。"
+            },
+            {
+                "key": "default_model",
+                "label": "成员默认模型",
+                "type": "text",
+                "default": "",
+                "placeholder": "留空跟随当前会话；格式：配置ID:模型名",
+                "description": "成员没有单独指定模型时使用。留空则跟随当前会话模型。"
+            },
+            {
+                "key": "sticker_happy",
+                "label": "表情包 · 开心",
+                "type": "bool",
+                "default": true
+            },
+            {
+                "key": "sticker_confused",
+                "label": "表情包 · 困惑",
+                "type": "bool",
+                "default": true
+            },
+            {
+                "key": "sticker_surprised",
+                "label": "表情包 · 惊讶",
+                "type": "bool",
+                "default": true
+            },
+            {
+                "key": "sticker_like",
+                "label": "表情包 · 喜欢",
+                "type": "bool",
+                "default": true
+            },
+            {
+                "key": "sticker_meow",
+                "label": "表情包 · 卖萌",
+                "type": "bool",
+                "default": true
+            },
+            {
+                "key": "sticker_sleep",
+                "label": "表情包 · 困了",
+                "type": "bool",
+                "default": true
+            },
+            {
+                "key": "sticker_sad",
+                "label": "表情包 · 难过",
+                "type": "bool",
+                "default": true
+            },
+            {
+                "key": "sticker_sigh",
+                "label": "表情包 · 无奈",
+                "type": "bool",
+                "default": true
+            }
+        ]
+    }
+}

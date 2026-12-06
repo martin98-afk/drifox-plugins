@@ -1,17 +1,20 @@
 {
     "name": "workbuddy",
+    "display_name": {
+        "zh": "WorkBuddy 专家模式"
+    },
     "description": "把 WorkBuddy「专家全能模式」的问答体验完整搬进 DriFox：BuildSystemPrompt 钩子注入专家提示词；present_files 产物呈现 + Tab 式产物面板；Stop 钩子记忆更新提醒 + wb_memory 记忆读写工具，还原 WorkBuddy 的记忆与产物体验。",
     "icon": {
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.4.2",
+    "version": "1.4.3",
     "author": {
         "name": "DriFox Contributors"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
-    "min_host_version": "0.6.2",
+    "min_host_version": "0.7.9",
     "keywords": [
         "workbuddy",
         "问答模式",

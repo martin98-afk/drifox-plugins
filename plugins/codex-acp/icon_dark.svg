@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Codex ACP">
+  <defs>
+    <linearGradient id="bg" x1="10" y1="10" x2="118" y2="118" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a99aff"/>
+      <stop offset="1" stop-color="#5b47c8"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="118" height="118" rx="30" fill="url(#bg)"/>
+  <path d="M64 24 99 44v40l-35 20-35-20V44l35-20Z" fill="none" stroke="#17142d" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M79 48a22 22 0 1 0 0 32" fill="none" stroke="#17142d" stroke-width="9" stroke-linecap="round"/>
+  <path d="M86 42v16M86 70v16" stroke="#332878" stroke-width="7" stroke-linecap="round"/>
+</svg>

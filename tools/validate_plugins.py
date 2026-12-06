@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
+from generate_marketplace import DRIFOX_BUILTIN_PLUGINS
+
 # ============================================================
 # 路径定位
 # ============================================================
@@ -46,19 +48,6 @@ SUPPORTED_EVENTS = {
     "PostAssistantMessage",
     "PreToolUse",
     "PostToolUse",
-}
-
-# DriFox 运行时内置插件（D:/work/DriFox/plugins/ 下的插件）。
-# 它们随 DriFox 分发，不进入本仓库插件市场，marketplace 一致性检查时跳过。
-DRIFOX_BUILTIN_PLUGINS = {
-    "context-usage-stats",
-    "file-tree",
-    "plugin-manager",
-    "plugin-marketplace",
-    "share-history",
-    "shortcut-manager",
-    "system",
-    "system-cleaner",
 }
 
 VALID_COMMAND_TYPES = {"prompt", "function", "agent"}
@@ -153,10 +142,14 @@ def basic_manifest_check(manifest: dict) -> list[str]:
             )
 
         comps = manifest.get("components", {})
+        # 与 schemas/plugin.schema.json 的 components.properties 对齐（22 类）。
+        # 这条是「未安装 jsonschema 时的兜底」，少了任何一类都会把合法插件误判成未知键。
         valid_comps = {
             "commands", "agents", "skills", "themes", "hooks", "mcp", "lsp",
             "ui", "tools", "providers", "storages", "serializers", "engines",
-            "gateways", "loop_policies", "model_adapters", "team_templates",
+            "gateways", "loop_policies", "hook_policies", "model_adapters",
+            "team_templates", "transports", "stream_sinks", "context_tiers",
+            "budget_resolvers",
         }
         extra = set(comps) - valid_comps
         if extra:
@@ -268,6 +261,54 @@ def _parse_mapping(lines: list[str], indent: int) -> tuple[dict, int]:
             sub_value, sub_consumed = _parse_block(sub_lines, indent + 2)
             result[key] = sub_value
             i += 1 + sub_consumed
+        elif rest[0] in ">|":
+            # 块标量（YAML block scalar）：`>` 折叠为空格，`|` 保留换行。
+            # 支持 chomping 修饰符 -/+，例如 `>-`、`|+`。
+            # 常见写法 description: > 换行缩进的多行描述，必须整体读出原文，
+            # 否则会被当成字面量 ">"，导致「description 过短」等误报。
+            style = rest[0]
+            chomp = rest[1:].strip()
+            body: list[str] = []
+            j = i + 1
+            block_indent: int | None = None
+            while j < len(lines):
+                nxt = lines[j]
+                if not nxt.strip():
+                    body.append("")
+                    j += 1
+                    continue
+                nxt_indent = len(nxt) - len(nxt.lstrip())
+                if nxt_indent <= indent:
+                    break
+                if block_indent is None:
+                    block_indent = nxt_indent
+                body.append(nxt[block_indent:])
+                j += 1
+
+            # 去掉尾部空行（除 `+` 保留全部）
+            while body and not body[-1].strip() and chomp != "+":
+                body.pop()
+
+            if style == ">":
+                # 折叠：相邻非空行拼成一行，空行转成换行段落
+                paragraphs: list[str] = []
+                buf: list[str] = []
+                for line in body:
+                    if line.strip():
+                        buf.append(line.strip())
+                    else:
+                        if buf:
+                            paragraphs.append(" ".join(buf))
+                            buf = []
+                        paragraphs.append("")
+                if buf:
+                    paragraphs.append(" ".join(buf))
+                text = "\n".join(paragraphs)
+            else:
+                text = "\n".join(body)
+
+            result[key] = text.strip() if chomp != "+" else text
+            i = j
         else:
             result[key] = _parse_scalar(rest)
             i += 1
@@ -900,6 +941,18 @@ def check_providers_dir(
             )
 
 
+def uses_hooks(plugin_dir: Path, manifest: dict) -> bool:
+    """插件是否以包内模块方式加载钩子（决定 __init__.py 是否必需）。
+
+    判据与 check_hooks_dir 保持一致：manifest 声明 components.hooks，
+    或目录里已有 hooks/hooks.json（历史插件如 superclaude 未在
+    manifest 里声明但实际带钩子配置）。
+    """
+    if manifest.get("components", {}).get("hooks"):
+        return True
+    return (plugin_dir / "hooks" / "hooks.json").is_file()
+
+
 def check_consistency(
     plugin_dir: Path, manifest: dict, errors: list[str], warnings: list[str]
 ) -> None:
@@ -908,10 +961,19 @@ def check_consistency(
             f"plugin.json name={manifest['name']!r} 与目录名 {plugin_dir.name!r} 不一致"
         )
 
+    icon = manifest.get("icon")
+    icons = icon.values() if isinstance(icon, dict) else [icon]
+    for filename in icons:
+        if isinstance(filename, str) and not (plugin_dir / filename).is_file():
+            errors.append(f"清单声明的插件图标不存在: {filename}")
+
     if not (plugin_dir / "README.md").exists():
         warnings.append("缺少 README.md")
 
-    if not (plugin_dir / "__init__.py").exists():
+    # 只有声明了 hooks（或有 hooks/ 目录）的插件才需要 __init__.py：
+    # 宿主的钩子模块以包内相对路径导入，缺 __init__.py 会让 hooks/*.py 导入失败。
+    # 纯 ui / commands / tools 等插件不加载包内模块，不该要求这个文件。
+    if uses_hooks(plugin_dir, manifest) and not (plugin_dir / "__init__.py").exists():
         warnings.append("缺少 __init__.py（影响钩子模块导入）")
 
 
@@ -932,6 +994,51 @@ def check_dependencies(
             continue
         if dep_name not in available:
             errors.append(f"dependencies 引用的插件不存在: {dep_name}")
+
+
+def check_module_prefixes(
+    plugin_dir: Path, manifest: dict, errors: list[str], warnings: list[str]
+) -> None:
+    """校验 module_prefixes：每段须为合法 Python 标识符，且首段在插件内真实存在。
+
+    该字段是宿主热重载契约：声明后插件以顶层名 import 的自有包会在热重载/卸载时
+    被统一摘除 sys.modules（PluginHostService._purge_module_prefixes），AST 安全网
+    据此放行。声明了不存在于插件根或 deps/ 的模块名，说明写错了名字，热重载
+    不会清到任何东西，盲区原样存在——直接报错。
+    """
+    prefixes = manifest.get("module_prefixes")
+    if not prefixes:
+        return
+    if not isinstance(prefixes, list):
+        errors.append("module_prefixes 必须是字符串数组")
+        return
+    # 搜索范围：插件根 + deps/（含平台目录）——vendored 顶层包也可能被声明清理
+    search_dirs = [plugin_dir]
+    deps_dir = plugin_dir / "deps"
+    if deps_dir.is_dir():
+        search_dirs.append(deps_dir)
+        search_dirs.extend(p for p in deps_dir.iterdir() if p.is_dir())
+    for pref in prefixes:
+        if not isinstance(pref, str) or not pref.strip():
+            errors.append(f"module_prefixes 含非字符串或空项: {pref!r}")
+            continue
+        segs = pref.split(".")
+        bad = [s for s in segs if not s.isidentifier()]
+        if bad:
+            errors.append(
+                f"module_prefixes 项 {pref!r} 含非法 Python 标识符段: {bad}"
+            )
+            continue
+        first = segs[0]
+        found = any(
+            (d / first).is_dir() or (d / f"{first}.py").is_file()
+            for d in search_dirs
+        )
+        if not found:
+            errors.append(
+                f"module_prefixes 声明的 {first!r} 在插件根/deps/ 下不存在"
+                f"（热重载将清不到任何模块）"
+            )
 
 
 def check_marketplace_consistency(
@@ -981,7 +1088,7 @@ def check_marketplace_consistency(
         if mp_entry is None:
             continue
 
-        for field_name in ("description", "version", "license"):
+        for field_name in ("description", "version", "license", "display_name"):
             if (
                 manifest.get(field_name)
                 and mp_entry.get(field_name)
@@ -1039,6 +1146,7 @@ def validate_one(plugin_dir: Path) -> CheckResult:
 
     check_consistency(plugin_dir, manifest, result.errors, result.warnings)
     check_dependencies(plugin_dir, manifest, result.errors, result.warnings)
+    check_module_prefixes(plugin_dir, manifest, result.errors, result.warnings)
     check_commands_dir(plugin_dir, manifest, result.errors, result.warnings)
     check_hooks_dir(plugin_dir, manifest, result.errors, result.warnings)
     check_skills_dir(plugin_dir, manifest, result.errors, result.warnings)
@@ -1063,9 +1171,17 @@ def discover_plugins(targets: list[Path] | None = None) -> list[Path]:
     if not PLUGINS_DIR.exists():
         return []
 
-    return sorted(
-        d for d in PLUGINS_DIR.iterdir() if d.is_dir() and not d.name.startswith(".")
-    )
+    plugins = []
+    for directory in sorted(PLUGINS_DIR.iterdir()):
+        if not directory.is_dir() or directory.name.startswith("."):
+            continue
+        if not (directory / MANIFEST_PATH).exists():
+            # 切换分支后，Git 可能留下只有字节码的目录。含源码但缺清单仍须报错。
+            files = [p for p in directory.rglob("*") if p.is_file()]
+            if files and all(p.suffix == ".pyc" and p.parent.name == "__pycache__" for p in files):
+                continue
+        plugins.append(directory)
+    return plugins
 
 
 def print_result(r: CheckResult) -> None:
@@ -1112,6 +1228,10 @@ def main(argv: Iterable[str] | None = None) -> int:
         )
     print()
 
+    for target in args.targets:
+        if not target.is_dir():
+            print(_red(f"插件目录不存在: {target}"))
+            return 2
     targets = discover_plugins(args.targets or None)
     if not targets:
         print(_yellow("未发现任何插件目录。"))

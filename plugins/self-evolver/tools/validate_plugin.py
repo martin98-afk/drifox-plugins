@@ -20,7 +20,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 _NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,63}$")
 _SEMVER_RE = re.compile(
@@ -31,8 +31,9 @@ _SEMVER_RE = re.compile(
 )
 _VALID_COMPS = (
     "commands", "agents", "skills", "themes", "hooks", "mcp", "lsp",
-    "ui", "tools", "providers", "team_templates",
-    "model_adapters", "loop_policies", "storages", "serializers", "gateways", "engines",
+    "ui", "tools", "providers", "team_templates", "hook_policies",
+    "model_adapters", "loop_policies", "storages", "serializers", "gateways",
+    "transports", "stream_sinks", "context_tiers", "budget_resolvers", "engines",
 )
 _CMD_RE = re.compile(r"^[a-z][a-z0-9-]*\.md$")
 
@@ -41,7 +42,7 @@ def _plugin_roots():
     """system 根 + user 根（与主加载器一致）"""
     roots = []
     try:
-        from app.plugins.loaders.plugin_tool_loader import _plugin_roots as _lr
+        from app.plugins.sdk import plugin_roots as _lr
 
         for p in _lr():
             roots.append(Path(p))
@@ -59,7 +60,7 @@ def _plugin_roots():
         except Exception:
             pass
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         roots.append(Path(get_app_data_dir()) / "plugins")
     except Exception:
@@ -293,7 +294,8 @@ def _check_plugin_dir(base: Path, manifest: dict, name: str) -> tuple[list, list
                     errors.append(f"team_templates/{y.name} 缺 agents 列表")
 
     # 运行时组件（与 tools/providers 对称：目录 + *.py + register 入口）
-    for kind in ("model_adapters", "loop_policies", "storages", "serializers", "gateways", "engines"):
+    for kind in ("model_adapters", "loop_policies", "hook_policies", "storages", "serializers",
+                 "gateways", "transports", "stream_sinks", "context_tiers", "budget_resolvers", "engines"):
         if comps.get(kind):
             d = base / kind
             if not d.is_dir():

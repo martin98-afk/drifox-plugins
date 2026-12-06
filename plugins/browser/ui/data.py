@@ -2,11 +2,11 @@
 """数据层 — SQLite 存储（收藏/历史/下载）+ QThread 异步 Worker
 
 表结构：
-- bookmarks(url PK, title, created_at, folder)
+- bookmarks(url PK, title, created_at, folder, icon)
 - history(url, title, visited_at, visit_count)
 - downloads(id, url, path, state, bytes_received, bytes_total, created_at)
 
-数据目录：~/.drifox/plugins/browser/data/browser.db
+数据目录：<app_data>/plugin_data/browser/browser.db（v1.5.3 起；旧版在插件安装目录）
 
 设计约束（闭包）：
 - 不导入 app.core 或 app.widgets 内部的任何模块
@@ -24,10 +24,13 @@ from typing import Callable, List, Optional, Tuple
 from PySide6.QtCore import QObject, Signal
 from loguru import logger
 
-# ── 路径常量 ──────────────────────────────────────────────
+from .paths import data_dir
 
-_DATA_DIR = Path.home() / ".drifox" / "plugins" / "browser" / "data"
-_DB_PATH = _DATA_DIR / "browser.db"
+# ── 路径 ────────────────────────────────────────────────
+
+def _db_path() -> Path:
+    """数据库文件路径（延迟解析：能力池就绪与旧数据迁移都在首次使用时完成）"""
+    return data_dir() / "browser.db"
 
 # ── 数据库初始化 ──────────────────────────────────────────
 
@@ -38,7 +41,8 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     url         TEXT PRIMARY KEY,
     title       TEXT NOT NULL DEFAULT '',
     created_at  TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
-    folder      TEXT NOT NULL DEFAULT ''
+    folder      TEXT NOT NULL DEFAULT '',
+    icon        TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS history (
     url         TEXT PRIMARY KEY,
@@ -64,9 +68,15 @@ def _ensure_db() -> None:
     """确保数据库文件与表结构存在（线程安全，幂等）"""
     with _lock:
         try:
-            _DATA_DIR.mkdir(parents=True, exist_ok=True)
-            conn = sqlite3.connect(str(_DB_PATH), timeout=5)
+            data_dir().mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(str(_db_path()), timeout=5)
             conn.executescript(_SCHEMA)
+            # 轻量迁移：旧库补 icon 列（收藏栏 favicon）
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(bookmarks)")}
+            if "icon" not in cols:
+                conn.execute(
+                    "ALTER TABLE bookmarks ADD COLUMN icon TEXT NOT NULL DEFAULT ''"
+                )
             conn.commit()
             conn.close()
         except Exception as e:
@@ -75,7 +85,7 @@ def _ensure_db() -> None:
 
 def _get_conn() -> sqlite3.Connection:
     """获取数据库连接（row_factory=sqlite3.Row）"""
-    conn = sqlite3.connect(str(_DB_PATH), timeout=5)
+    conn = sqlite3.connect(str(_db_path()), timeout=5)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -85,15 +95,19 @@ def _get_conn() -> sqlite3.Connection:
 # ══════════════════════════════════════════════════════════
 
 
-def add_bookmark(url: str, title: str = "", folder: str = "") -> bool:
-    """添加/更新收藏（url 为主键，upsert），返回是否成功。"""
+def add_bookmark(url: str, title: str = "", folder: str = "", icon: str = "") -> bool:
+    """添加/更新收藏（url 为主键，upsert），返回是否成功。
+
+    icon 为 favicon 的 base64 PNG；空值时保留已有图标（避免旧收藏被清空）。
+    """
     _ensure_db()
     try:
         conn = _get_conn()
         conn.execute(
-            "INSERT INTO bookmarks(url, title, folder) VALUES(?, ?, ?) "
-            "ON CONFLICT(url) DO UPDATE SET title=excluded.title, folder=excluded.folder",
-            (url, title, folder),
+            "INSERT INTO bookmarks(url, title, folder, icon) VALUES(?, ?, ?, ?) "
+            "ON CONFLICT(url) DO UPDATE SET title=excluded.title, folder=excluded.folder, "
+            "  icon=CASE WHEN excluded.icon!='' THEN excluded.icon ELSE bookmarks.icon END",
+            (url, title, folder, icon),
         )
         conn.commit()
         conn.close()
@@ -101,6 +115,22 @@ def add_bookmark(url: str, title: str = "", folder: str = "") -> bool:
     except Exception as e:
         logger.error(f"[browser] 添加收藏失败: {e}")
         return False
+
+
+def update_bookmark_icon(url: str, icon: str) -> None:
+    """回填收藏 favicon（仅当该收藏存在且此前无图标，幂等）"""
+    if not icon:
+        return
+    _ensure_db()
+    try:
+        conn = _get_conn()
+        conn.execute(
+            "UPDATE bookmarks SET icon=? WHERE url=? AND icon=''", (icon, url)
+        )
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        logger.error(f"[browser] 更新收藏图标失败: {e}")
 
 
 def remove_bookmark(url: str) -> bool:
@@ -202,7 +232,7 @@ def query_bookmarks(limit: int = 500) -> List[dict]:
     try:
         conn = _get_conn()
         rows = conn.execute(
-            "SELECT url, title, folder, created_at FROM bookmarks "
+            "SELECT url, title, folder, created_at, icon FROM bookmarks "
             "ORDER BY created_at DESC LIMIT ?",
             (limit,),
         ).fetchall()
@@ -287,7 +317,7 @@ def search_history(keyword: str, limit: int = 100) -> List[dict]:
     try:
         conn = _get_conn()
         rows = conn.execute(
-            "SELECT url, title, visited_at FROM history "
+            "SELECT url, title, visited_at, visit_count FROM history "
             "WHERE url LIKE ? OR title LIKE ? "
             "ORDER BY visited_at DESC LIMIT ?",
             (f"%{keyword}%", f"%{keyword}%", limit),

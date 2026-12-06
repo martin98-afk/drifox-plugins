@@ -20,7 +20,7 @@ import glob
 import os
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 
 def _plugin_roots():
@@ -32,7 +32,7 @@ def _plugin_roots():
     """
     roots = []
     try:
-        from app.plugins.loaders.plugin_tool_loader import _plugin_roots as _loader_roots
+        from app.plugins.sdk import plugin_roots as _loader_roots
 
         for p in _loader_roots():
             roots.append((p, _root_kind(p)))
@@ -51,7 +51,7 @@ def _plugin_roots():
     except Exception:
         pass
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         user_root = Path(get_app_data_dir()) / "plugins"
     except Exception:
@@ -63,7 +63,7 @@ def _plugin_roots():
 def _root_kind(root: Path) -> str:
     """判定扫描根等级：app_data/plugins → user，其余（工作树 plugins/）→ system"""
     try:
-        from app.utils.utils import get_app_data_dir
+        from app.plugins.sdk import get_app_data_dir
 
         if Path(get_app_data_dir()) / "plugins" == Path(root):
             return "user"

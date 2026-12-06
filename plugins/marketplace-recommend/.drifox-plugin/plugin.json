@@ -1,17 +1,20 @@
 {
     "name": "marketplace-recommend",
+    "display_name": {
+        "zh": "插件推荐"
+    },
     "description": "欢迎卡片插件推荐页签 — 随机推荐市场未安装热门插件，点击直接安装",
-    "version": "0.2.4",
+    "version": "0.2.5",
     "icon": {
-        "light": "icon.svg",
-        "dark": "icon_dark.svg"
+        "light": "icon.png",
+        "dark": "icon_dark.png"
     },
     "author": {
         "name": "self-evolver"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
-    "min_host_version": "0.5.0",
+    "min_host_version": "0.6.10",
     "keywords": [
         "marketplace",
         "evolved"

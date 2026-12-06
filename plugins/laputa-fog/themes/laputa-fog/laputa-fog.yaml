@@ -17,6 +17,7 @@ background:
 colors:
   # ── 1. 基础色 ────────────────────────────────────
   accent: '#5B7E8E'
+  search_highlight: '#5B7E8E'
   accent_warm: '#C49A5C'
   border: '#B6C2CC'
   border_accent: '#7EA8B8'
@@ -145,3 +146,11 @@ colors:
   branch_label_bg: rgba(91, 126, 142, 0.10)
   branch_label_border: rgba(91, 126, 142, 0.22)
   window_bg: rgba(91, 126, 142, 0.04)
+  titlebar_scrim: rgba(255, 255, 255, 0.60)
+  tool_title: '#FFA500'
+  tool_title_mcp: '#00BCD4'
+  tool_title_subagent: '#9C27B0'
+  status_danger_bg_dark: '#8B4A4A'
+  success_dark: '#10b981'
+  tag_green: '#10b981'
+  tag_green_text: '#059669'

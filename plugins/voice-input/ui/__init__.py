@@ -55,7 +55,16 @@ def _icons_dir():
 
 
 def _notify(main_widget, kind: str, title: str, msg: str) -> None:
-    """提示统一走 InfoBar（QToolTip 在 DriFox 内不可靠），失败静默降级。"""
+    """提示优先走宿主 ui.notify 能力（parent=当前标签页窗口），旧宿主回退自绘。"""
+    try:
+        from app.plugins.sdk import caps_for
+
+        fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
+        if callable(fn):
+            fn(title, msg, kind=kind, duration=3000)
+            return
+    except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示
+        logger.debug(f"[voice-input] ui.notify 不可用: {e}")
     try:
         from qfluentwidgets import InfoBar, InfoBarPosition
 
@@ -64,7 +73,7 @@ def _notify(main_widget, kind: str, title: str, msg: str) -> None:
             "warning": InfoBar.warning,
             "error": InfoBar.error,
             "info": InfoBar.info,
-        }[kind]
+        }.get(kind, InfoBar.info)
         factory(
             title,
             msg,
@@ -87,32 +96,55 @@ def _cleanup_wav() -> None:
     _wav_path = ""
 
 
-def _read_config() -> Dict[str, str]:
-    """读插件配置。主程序未注入配置系统/读取失败时返回空 dict（调用方拦截并提示）。"""
-    try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+def _read_config() -> Dict[str, Any]:
+    """读插件配置。主程序未注入配置系统/读取失败时返回空 dict（调用方拦截并提示）。
 
-        store = PluginConfigStore()
+    额外返回 `host_chain`：宿主语音识别实例解析成功时的链首项，失败为 None，
+    此时行为与改造前完全一致（只用自存 Key）。
+
+    普通项与两个 API key 都走 plugin.config.read；key 是 password 类型字段，
+    存储层自动走系统密钥库（插件侧无感知）。
+    """
+    try:
+        from app.plugins.sdk import caps_for
+
+        from .host_source import HOST_PROVIDER_KEY, resolve_override
+
+        read = caps_for("plugin.config.read")
+        host = resolve_override(PLUGIN_NAME, str(read(HOST_PROVIDER_KEY, "") or ""))
+        host_chain = None
+        if host:
+            host_chain = (
+                host["api_url"],
+                host["api_model"] or _SILICONFLOW_DEFAULT_MODEL,
+                host["api_key"],
+                host["name"],
+            )
         return {
-            "provider": str(store.get(PLUGIN_NAME, "provider") or "auto"),
-            "sf_key": str(store.get(PLUGIN_NAME, "siliconflow_api_key") or "").strip(),
-            "sf_model": str(store.get(PLUGIN_NAME, "siliconflow_model") or "").strip()
+            "provider": str(read("provider", "") or "auto"),
+            "sf_key": str(read("siliconflow_api_key", "") or "").strip(),
+            "sf_model": str(read("siliconflow_model", "") or "").strip()
             or _SILICONFLOW_DEFAULT_MODEL,
-            "mm_key": str(store.get(PLUGIN_NAME, "minimax_api_key") or "").strip(),
+            "mm_key": str(read("minimax_api_key", "") or "").strip(),
+            "host_chain": host_chain,
         }
     except Exception as e:  # noqa: BLE001 — 配置不可用不崩，交给调用方提示
         logger.warning(f"[voice-input] 读取插件配置失败: {e}")
         return {}
 
 
-def _build_chain(cfg: Dict[str, str]) -> list:
+def _build_chain(cfg: Dict[str, Any]) -> list:
     """按引擎选择生成识别链 [(url, model, key, 名称), ...]，头部优先。
 
+    - 宿主实例（选了且解析成功）排首位，不受「识别引擎」开关影响：
+      用户显式选中它本身就是偏好表达；
     - auto：硅基流动优先，MiniMax（配了 key）作备用；
     - siliconflow / minimax：仅用对应单引擎。
     """
     p = cfg.get("provider", "auto")
     chain: list = []
+    if cfg.get("host_chain"):
+        chain.append(cfg["host_chain"])
     if p in ("auto", "siliconflow") and cfg.get("sf_key"):
         chain.append((_SILICONFLOW_URL, cfg["sf_model"], cfg["sf_key"], "硅基流动"))
     if p in ("auto", "minimax") and cfg.get("mm_key"):
@@ -386,4 +418,27 @@ def register_ui(registry) -> None:
         # 锚定截图按钮右侧；未装 quick-screenshot 时自动降级工具栏末尾
         position="after:quick-screenshot",
     )
+    _register_config_card(registry)
     logger.info("[voice-input] 输入框按钮已注册（麦克风听写）")
+
+
+def _register_config_card(registry) -> None:
+    """注册自绘设置卡，覆盖 E1 自动卡（priority 1 > 0）。
+
+    E1 自动卡放不进「测试连接」按钮：听写配置全是外部服务凭据，
+    不验证只能等真说话时才发现 Key 无效。自绘卡同时把 config_schema 里
+    两条 link 字段（获取 Key）以行尾外链形式补回。
+    注册失败（旧版宿主无该扩展点）时静默降级回 E1 自动卡，不影响听写。
+    """
+    try:
+        from .config_card import _VoiceInputConfigCard
+
+        registry.register_settings_card(
+            PLUGIN_NAME,
+            f"{PLUGIN_NAME}-config",
+            "语音听写配置",
+            _VoiceInputConfigCard,
+            priority=1,
+        )
+    except Exception as e:  # noqa: BLE001 — 降级到 E1 自动卡，不阻断按钮注册
+        logger.warning(f"[voice-input] 自绘配置卡注册失败，降级 E1 自动卡: {e}")

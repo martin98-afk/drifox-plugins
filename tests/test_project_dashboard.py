@@ -140,6 +140,7 @@ def test_register_ui_does_not_touch_sys_path(pdpkg):
 
 def test_collector_and_dashboard_resolve_to_this_plugin(pdpkg):
     """本插件内部解析到的 collector / dashboard 必须指向自己的 ui 目录"""
+    pytest.importorskip("PySide6.QtCore")  # collector 顶层依赖 Qt
     col = importlib.import_module("ui_plugin_project_dashboard.collector")
     dash = importlib.import_module("ui_plugin_project_dashboard.dashboard")
     assert Path(col.__file__).resolve() == (_UI / "collector.py").resolve()
@@ -153,7 +154,7 @@ def test_render_survives_module_name_collision(pdpkg, tmp_path):
     抢占 sys.path[0]）。修好前这一步会抛 TypeError，宿主 except 吞掉后
     回退渲染会话列表 —— 用户看到的是「切了 tab 却显示会话内容」。
     """
-    pytest.importorskip("PyQt5.QtWidgets")
+    pytest.importorskip("PySide6.QtWidgets")
     saved = list(sys.path)
     saved_mods = {k: v for k, v in sys.modules.items() if k.startswith("ui_plugin_")}
     try:
@@ -195,6 +196,7 @@ def test_render_survives_module_name_collision(pdpkg, tmp_path):
 
 @pytest.fixture(scope="module")
 def collector_mod(pdpkg):
+    pytest.importorskip("PySide6.QtCore")
     return importlib.import_module("ui_plugin_project_dashboard.collector")
 
 
@@ -236,7 +238,7 @@ def test_finalize_collect_writes_cache_without_signal(collector_mod, monkeypatch
 
 def test_worker_run_finalizes_even_when_signal_never_delivered(collector_mod, monkeypatch):
     """同步直调 worker.run()（等价「信号投进死线程」极端场景）也必须完成收尾"""
-    pytest.importorskip("PyQt5.QtCore")
+    pytest.importorskip("PySide6.QtCore")
     from PySide6.QtCore import QThread
 
     monkeypatch.setattr(

@@ -9,7 +9,8 @@ H2 修复：_reload 走 AsyncDataLoader 后台线程，主线程不阻塞。
 
 from typing import List
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QSize, Qt, Signal
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -24,8 +25,40 @@ from PySide6.QtWidgets import (
 from qfluentwidgets import FluentIcon
 
 from .data import AsyncDataLoader, add_bookmark, remove_bookmark
-from .panel_base import _PanelMixin, build_footer, build_header, show_singleton_panel
+from .panel_base import PageRowDelegate, _PanelMixin, build_footer, build_header, show_singleton_panel
 from .theme import font_css, scrollbar_style, theme_colors
+
+
+_ICON_PX = 32
+
+
+def icon_to_base64(icon) -> str:
+    """QIcon → base64 PNG（收藏时持久化 favicon）"""
+    if icon is None or icon.isNull():
+        return ""
+    pixmap = icon.pixmap(_ICON_PX, _ICON_PX)
+    if pixmap.isNull():
+        return ""
+    data = QByteArray()
+    buf = QBuffer(data)
+    buf.open(QIODevice.WriteOnly)
+    pixmap.save(buf, "PNG")
+    buf.close()
+    return bytes(data.toBase64()).decode("ascii")
+
+
+def icon_from_base64(text: str) -> QIcon:
+    """base64 PNG → QIcon（空/坏数据返回空图标）"""
+    if not text:
+        return QIcon()
+    try:
+        raw = QByteArray.fromBase64(text.encode("ascii"))
+    except Exception:
+        return QIcon()
+    pixmap = QPixmap()
+    if not pixmap.loadFromData(raw, "PNG"):
+        return QIcon()
+    return QIcon(pixmap)
 
 
 class BookmarkBar(QWidget):
@@ -102,6 +135,10 @@ class BookmarkBar(QWidget):
         title = item.get("title") or item.get("url") or "收藏"
         btn = QToolButton(parent)
         btn.setText(title)
+        icon = icon_from_base64(item.get("icon", ""))
+        if not icon.isNull():
+            btn.setIcon(icon)
+            btn.setIconSize(QSize(16, 16))
         btn.setToolTip(f"{title}\n{item.get('url', '')}")
         btn.setMaximumWidth(160)
         btn.clicked.connect(
@@ -186,11 +223,9 @@ class BookmarksPanel(QFrame, _PanelMixin):
         super().__init__(parent or owner)
         self._owner = owner
         self.setObjectName("bookmarksPanel")
-        self.setFixedSize(460, 320)
         self._loader = AsyncDataLoader(self)
         self._items_cache: List[dict] = []
         self._setup_ui()
-        self._reload()
 
     def _setup_ui(self):
         root = QVBoxLayout(self)
@@ -210,42 +245,46 @@ class BookmarksPanel(QFrame, _PanelMixin):
         )
 
         self._list = QListWidget(self)
+        self._list.setIconSize(QSize(16, 16))
+        self._list.setItemDelegate(PageRowDelegate(self._list))
         self._list.itemDoubleClicked.connect(self._open_item)
-        root.addWidget(self._list, 1)
+        root.addWidget(self._build_results(), 1)
 
         def _footer_actions(footer: QHBoxLayout):
             self._btn_open = QPushButton("打开", self)
             self._btn_delete = QPushButton("删除", self)
             self._btn_open.clicked.connect(self._open_selected)
             self._btn_delete.clicked.connect(self._delete_selected)
+            self._list.itemSelectionChanged.connect(self._update_selection)
+            self._update_selection()
             footer.addWidget(self._btn_open)
             footer.addWidget(self._btn_delete)
 
-        root.addLayout(build_footer(self, actions=_footer_actions))
+        root.addLayout(build_footer(_footer_actions))
 
         from .panel_base import apply_panel_theme
         apply_panel_theme(self, self._owner)
 
-    # ── H2 修复：异步加载（统一基类 _reload_async） ──
+    def _update_selection(self):
+        selected = bool(self._list.selectedItems())
+        self._btn_open.setEnabled(selected)
+        self._btn_delete.setEnabled(selected)
 
-    def _reload_async(self):
-        """异步查询 bookmarks，缓存后渲染"""
-        self._loader.load(
-            "bookmarks",
-            self._on_items_loaded,
-            limit=500,
-        )
+    def _list_query(self):
+        return "bookmarks", {"limit": 500}
 
     def _render_items(self):
         """同步渲染缓存到 QListWidget"""
         self._list.clear()
         if not self._items_cache:
-            placeholder = QListWidgetItem("暂无收藏")
-            self._list.addItem(placeholder)
+            self._show_message("还没有收藏\n浏览网页时可按 Ctrl+D 收藏当前页")
             return
         for bm in self._items_cache:
             title = bm.get("title") or bm.get("url")
-            item = QListWidgetItem(f"{title}\n   {bm.get('url')}")
+            item = QListWidgetItem(title)
+            icon = icon_from_base64(bm.get("icon", ""))
+            if not icon.isNull():
+                item.setIcon(icon)
             item.setData(Qt.UserRole, bm.get("url"))
             item.setToolTip(bm.get("url"))
             self._list.addItem(item)
@@ -259,8 +298,15 @@ class BookmarksPanel(QFrame, _PanelMixin):
             return
         idx = self._owner._tab_bar.currentIndex()
         title = self._owner._views[idx].get("title", "")
-        add_bookmark(url, title)
+        add_bookmark(url, title, icon=icon_to_base64(view.icon()))
         self._reload()
+        self._notify_owner_refresh()
+
+    def _notify_owner_refresh(self):
+        """同步刷新卡片顶部收藏栏（收藏栏与面板各持一套数据）"""
+        refresh = getattr(self._owner, "_refresh_bookmarks", None)
+        if callable(refresh):
+            refresh()
 
     def _open_item(self, item):
         self._open_url(item)
@@ -283,6 +329,7 @@ class BookmarksPanel(QFrame, _PanelMixin):
             if url:
                 remove_bookmark(url)
             self._reload()
+            self._notify_owner_refresh()
 
     def showEvent(self, event):
         super().showEvent(event)

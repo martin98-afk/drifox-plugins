@@ -20,7 +20,7 @@ from . import mkt_bridge
 def _fs(size: int) -> int:
     """字号跟随 DriFox 全局 UI 字号设置（与主程序 scale_font_size 同源）"""
     try:
-        from app.utils.design_tokens import scale_font_size
+        from app.plugins.sdk import scale_font_size
 
         return scale_font_size(size)
     except Exception:

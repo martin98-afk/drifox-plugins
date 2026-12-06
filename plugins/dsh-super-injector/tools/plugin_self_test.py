@@ -13,7 +13,7 @@ dsh_plugin_self_test — 插件自检（源自 dsh-super-injector dev_self_test 
 import json
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 _REQUIRED_MANIFEST_KEYS = ("name", "description", "version", "components")
 

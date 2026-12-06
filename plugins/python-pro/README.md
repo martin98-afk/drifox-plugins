@@ -7,7 +7,7 @@
 | 功能 | 说明 |
 |------|------|
 | 🧠 **最佳实践注入** | 技能自动加载 PEP 8 / 类型标注 / async 规范 |
-| 🔍 **自动 lint 检查** | 钩子在 write/edit .py 文件后自动运行 ruff |
+| 🔍 **自动 lint 检查** | Write、Edit、MultiEdit 成功写入 .py 文件后运行 ruff，结果写入项目的 `memory/python-pro.log` |
 | 🏷️ **类型检查辅助** | 注入 mypy 最佳实践和类型标注规范 |
 | ⚡ **异步开发支持** | async/await 模式与陷阱提示 |
 

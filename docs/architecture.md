@@ -4,19 +4,7 @@ DriFox 的插件系统是一套「manifest + 组件目录」约定。任何遵�
 
 ## 权威参考
 
-> **完整的官方实现**见 DriFox 运行时的内置 `plugins/system/` 目录（不在本仓库内）。它包含 9 类组件的真实示例：
->
-> - tools: `plugins/system/tools/`（file/web/automation/codegraph/terminal/diagnostics 等）
-> - commands: `plugins/system/commands/`（12 个）
-> - agents: `plugins/system/agents/`（10 个）
-> - skills: `plugins/system/skills/`（25+ 个）
-> - themes: `plugins/system/themes/`（11 个）
-> - hooks: `plugins/system/hooks/hooks.json`
-> - mcp: `plugins/system/.mcp.json`
-> - lsp: `plugins/system/.lsp.json`
-> - ui: `plugins/system/ui/`（DriFox 启动时由 `UIPluginRegistry` 加载）
->
-> 本仓库中的 [`plugins/example-plugin/`](../plugins/example-plugin/) 给出最小化的可工作版本；`plugins/evolver/` 给出真实生产插件；`plugins/git-panel/` 给出 ui 组件的真实示例。所有约定以 system 插件为准。
+宿主主仓库的内置插件已按能力拆分。例如，`plugins/system-commands/` 包含斜杠命令，`plugins/system-agents/` 包含智能体，`plugins/system-hooks/` 包含事件钩子。本仓库提供[开发模板](../plugins/example-plugin/)、[自进化工作流](../plugins/evolver/)和[浮动卡片示例](../plugins/git-panel/)。
 
 ## 设计目标
 
@@ -36,7 +24,7 @@ DriFox 启动
    │
    │  读取 <plugin-name>/.drifox-plugin/plugin.json
    ▼
-manifest 解析层（校验 JSON Schema）
+manifest 解析层（规范化字段，记录警告）
    │
    ├──► 加载 commands/<name>.md        ─── 注册为 /<name> 斜杠命令
    ├──► 加载 agents/<name>.md          ─── 注册为 @<name> 智能体
@@ -92,7 +80,7 @@ tools 组件由 DriFox 启动时通过 `PluginToolLoader` 加载，扫描 `plugi
 参考实现：
 
 - [`plugins/codegraph-tools/`](../plugins/codegraph-tools/) — 语义级代码智能（user 插件，工具插件化范例）
-- DriFox 运行时内置的 `plugins/system/tools/`（file/web/automation/codegraph/terminal/diagnostics 等）
+- DriFox 运行时内置的 `plugins/system-core/tools/`（file/web/automation/codegraph/terminal/diagnostics 等）
 
 ### ui 组件
 
@@ -108,7 +96,7 @@ ui 组件由 DriFox 启动时通过 `UIPluginRegistry.load_plugin` 加载，调�
 
 - [`plugins/git-panel/`](../plugins/git-panel/) — 浮动卡片（user 插件，Git 控制面板）
 - [`plugins/git-dashboard/`](../plugins/git-dashboard/) — 浮动卡片（user 插件，Git 仪表盘）
-- DriFox 运行时内置的 `plugin-marketplace` / `plugin-manager` / `context-usage-stats` 等（随 DriFox 分发，不在本仓库市场）
+- DriFox 运行时内置的 `plugin-marketplace` 与 `file-tree` 提供市场和文件树界面
 
 ## 目录约定（强制）
 

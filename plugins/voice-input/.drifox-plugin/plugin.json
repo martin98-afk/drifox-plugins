@@ -1,10 +1,13 @@
 {
     "name": "voice-input",
-    "version": "0.5.0",
+    "display_name": {
+        "zh": "语音输入"
+    },
+    "version": "0.7.1",
     "description": "输入框工具栏语音听写按钮：点击开始录音，再次点击结束并把识别文字插入输入框光标处。纯云端识别：硅基流动（免费模型，默认）与 MiniMax 双引擎可配，云端失败自动互为备用",
     "icon": {
-        "light": "icon.svg",
-        "dark": "icon_dark.svg"
+        "light": "icon.png",
+        "dark": "icon_dark.png"
     },
     "author": {
         "name": "DriFox Contributors"
@@ -15,7 +18,15 @@
         "windows",
         "darwin"
     ],
-    "min_host_version": "0.5.0",
+    "min_host_version": "0.7.2",
+    "capabilities": [
+        "ui.notify",
+        "provider.list",
+        "model.enumerate",
+        "model.config_for",
+        "plugin.config.read",
+        "plugin.config.write"
+    ],
     "keywords": [
         "voice",
         "dictation",
@@ -28,14 +39,31 @@
         "title": "语音听写配置",
         "fields": [
             {
+                "key": "host_provider",
+                "label": "配置来源",
+                "type": "text",
+                "default": "",
+                "placeholder": "留空 = 用下面的自填 Key",
+                "description": "填主程序「服务商设置」里语音识别实例的配置 ID，则该实例的端点/Key/模型排识别链第一位；留空或失效时回退到下面的自填 Key。自绘设置卡里这项是下拉选择"
+            },
+            {
                 "key": "provider",
                 "label": "识别引擎",
                 "type": "select",
                 "default": "auto",
                 "options": [
-                    {"value": "auto", "label": "自动（硅基流动优先，失败转 MiniMax）"},
-                    {"value": "siliconflow", "label": "仅硅基流动（免费）"},
-                    {"value": "minimax", "label": "仅 MiniMax"}
+                    {
+                        "value": "auto",
+                        "label": "自动（硅基流动优先，失败转 MiniMax）"
+                    },
+                    {
+                        "value": "siliconflow",
+                        "label": "仅硅基流动（免费）"
+                    },
+                    {
+                        "value": "minimax",
+                        "label": "仅 MiniMax"
+                    }
                 ],
                 "description": "自动：优先硅基流动免费模型，失败自动转 MiniMax"
             },
@@ -53,11 +81,26 @@
                 "type": "select",
                 "default": "Qwen/Qwen3-ASR-1.7B",
                 "options": [
-                    {"value": "Qwen/Qwen3-ASR-1.7B", "label": "Qwen3-ASR（推荐）"},
-                    {"value": "FunAudioLLM/SenseVoiceSmall", "label": "SenseVoice-Small"},
-                    {"value": "XingChenAGI/XingChenASR-V3.2", "label": "星尘 ASR V3.2"},
-                    {"value": "XingChenAGI/XingChenASR-V3.2-Ultra", "label": "星尘 ASR V3.2 Ultra"},
-                    {"value": "XingChenAGI/XingChenASR-Diarize-V3.0", "label": "星尘 ASR 说话人分离"}
+                    {
+                        "value": "Qwen/Qwen3-ASR-1.7B",
+                        "label": "Qwen3-ASR（推荐）"
+                    },
+                    {
+                        "value": "FunAudioLLM/SenseVoiceSmall",
+                        "label": "SenseVoice-Small"
+                    },
+                    {
+                        "value": "XingChenAGI/XingChenASR-V3.2",
+                        "label": "星尘 ASR V3.2"
+                    },
+                    {
+                        "value": "XingChenAGI/XingChenASR-V3.2-Ultra",
+                        "label": "星尘 ASR V3.2 Ultra"
+                    },
+                    {
+                        "value": "XingChenAGI/XingChenASR-Diarize-V3.0",
+                        "label": "星尘 ASR 说话人分离"
+                    }
                 ],
                 "description": "以上均为硅基流动免费模型，不消耗余额"
             },

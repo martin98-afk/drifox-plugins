@@ -26,12 +26,22 @@
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
+| 配置来源 | select | 主程序「服务商设置」里 `capability_type=speech_recognition` 的实例，每个实例再展开到具体模型（「语音识别 · 实例名 · 模型名」）；选中后其端点/Key/模型排识别链首位，不选或失效则只用下面的自填 Key |
 | 识别引擎 | select | `auto`（默认，硅基流动优先，失败转 MiniMax）/ `siliconflow`（仅硅基流动）/ `minimax`（仅 MiniMax） |
 | 硅基流动 API Key | password | [硅基流动](https://cloud.siliconflow.cn/account/ak) 获取；免费模型不消耗余额 |
 | 硅基流动模型 | select | 免费模型下拉：Qwen3-ASR（默认）/ SenseVoice-Small / 星尘 ASR 系列，均为免费档 |
 | MiniMax API Key | password | [MiniMax 开放平台](https://platform.minimaxi.com/user-center/basic-information) 获取；¥2.50/小时 |
 
 > 两把 Key 均支持环境变量覆盖（`SILICONFLOW_API_KEY` / `MINIMAX_API_KEY`，优先级高于设置页）。推荐至少配硅基流动 Key（免费）；两把都配才能互为备用。
+
+### 测试连接
+
+卡底的「测试连接」会真发一次识别请求验证凭据（上传 1 秒音调 WAV，非人声，识别文本为空属正常）：
+
+- 按当前引擎发：`auto` 先试硅基流动，失败再试 MiniMax，任一成功即通过
+- 结果就地显示在按钮同行（绿=可用并带耗时，红=失败原因），不弹窗
+- 401/403 直接提示「API Key 无效或无权限」，404 提示端点/模型不存在，429 提示限流
+- 用的是卡里**当前填写值**，改完不用先失焦或保存
 
 ## 引擎对比
 
@@ -46,7 +56,7 @@
 点按钮 → 平台录音后端录 16kHz/16bit/mono WAV（临时目录）
           ├─ Windows：winmm (mciSendStringW)
           └─ macOS：AVFoundation (AVAudioRecorder，ctypes 直调，绕过 pyobjc 未打包问题)
-        → 按配置生成识别链（自动模式：硅基流动 → MiniMax）
+        → 按配置生成识别链（宿主实例 → 自存硅基流动 → 自存 MiniMax）
         → POST multipart（file + model，Bearer 认证）→ JSON {"text": ...}
         → 头部引擎失败自动转链内下一个；全部失败报错收场
         → 文本回主线程 → input_area 光标处 insertText → 删除临时 WAV
@@ -55,6 +65,20 @@
 录音后端按 `sys.platform` 分派（`_make_recorder`）：winmm 模块顶层绑定
 `ctypes.windll`（Windows 专属符号），非 Windows 平台必须绕开其 import。
 
+### 复用主程序已配置的服务商
+
+配置项 `host_provider`（设置卡里的「配置来源」）存主程序服务商实例的配置 ID：
+
+```
+pool_for(plugin="voice-input", surface="ui")["model.config_for"]
+  (config_id, capability_type="speech_recognition")
+→ {API_URL, API_KEY(明文), 模型名称}
+```
+
+- 解析成功：该实例作为识别链首项，自存 Key 仍排后面作后备
+- 未选、实例被删、实例没填 Key、或旧宿主忽略 `capability_type` 解析成 chat 实例：完全回退到原「硅基流动 → MiniMax」链路
+- 依赖宿主 `ProviderDef.capability_type`（DriFox 0.7.1+）与 `model.config_for` 能力；manifest 已声明 `provider.list` / `model.config_for`
+
 识别请求在 QThread 内执行（30 秒超时），不卡 UI；上传用标准库 urllib 手写
 multipart（宿主未收集 requests，插件零第三方依赖）。按钮位置锚定
 `after:quick-screenshot`（未安装该插件时降级到工具栏末尾）。
@@ -62,3 +86,9 @@ multipart（宿主未收集 requests，插件零第三方依赖）。按钮位�
 WAV 头解析与电平统计在 `wav_utils.py`（两端共用）。注意 AVAudioRecorder 会在
 `fmt` 前插入 `JUNK`/`FLLR` 填充块（实测 data 偏移到 4096 字节），解析必须读够
 8KB 头，否则时长统计失败。
+
+macOS 侧 objc 调用必须包在 `_autorelease_pool()` 内（同一同步块进出）。objc 的
+autorelease pool 是栈式的，Qt 每个事件结束都会 pop 自己的池；若把池作为字段跨事件
+持有（start 建池、stop 时再 drain），中间任何一次事件都会把本池连带销毁，下一次
+drain 触发 `AutoreleasePoolPage::badPop` → SIGABRT，宿主直接闪退且 Python 日志无痕迹。
+`tests/smoke_recorder_mac.py` 在子进程里模拟 Qt 的每事件 push/pop 语义锁住这条约束。

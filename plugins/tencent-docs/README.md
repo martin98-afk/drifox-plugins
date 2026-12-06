@@ -11,10 +11,14 @@
 
 ## 认证
 
-首次启用会跳转浏览器完成 OAuth 授权。DriFox 自动完成动态客户端注册与
-PKCE，token 保存在插件自身配置中，之后自动刷新。
+腾讯文档 MCP 官方已下线 OAuth，仅支持空间级 MCP token（credential 机制，Key 不落配置文件）：
 
-授权入口：设置 → MCP 连接器 → 本插件 → 点击授权按钮。
+1. 电脑端打开 docs.qq.com 空间列表，进入目标空间
+2. 右上角「≡」→「使用MCP」→「获取MCP token」（需超级会员/超级会员Plus，token 一年有效）
+3. 设置 → MCP 连接器 → 本插件 → 填入 Token（「申请页」按钮直达一键复制页）
+4. 宿主按 `credential.inject` 把 Token 以 `Authorization: <token>` 头注入（无 Bearer 前缀）
+
+注意：token 是空间级的，一个空间一个 token；多空间需配置多个 server entry。
 
 ## 上游
 

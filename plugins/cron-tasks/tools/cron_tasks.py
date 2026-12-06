@@ -15,7 +15,7 @@ from __future__ import annotations
 import sys
 from typing import Any, Dict, List, Optional
 
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult
 
 _ACTIONS = ("list", "get", "create", "update", "delete", "toggle", "run")
 

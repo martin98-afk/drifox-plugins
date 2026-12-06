@@ -1,17 +1,28 @@
 {
     "name": "voice-reply",
+    "display_name": {
+        "zh": "语音朗读"
+    },
     "description": "消息卡片页脚「朗读」按钮：点击播报本条 AI 回复。双引擎：本地系统语音（Windows SAPI5 / macOS say，免费零配置，默认）+ OpenAI 兼容在线 TTS API（默认预填硅基流动 CosyVoice2，可指向任意兼容服务）",
     "icon": {
-        "light": "icon.svg",
-        "dark": "icon_dark.svg"
+        "light": "icon.png",
+        "dark": "icon_dark.png"
     },
-    "version": "1.5.0",
+    "version": "1.8.2",
     "type": "user",
     "platforms": [
         "windows",
         "darwin"
     ],
-    "min_host_version": "0.5.0",
+    "min_host_version": "0.7.9",
+    "capabilities": [
+        "ui.notify",
+        "provider.list",
+        "model.enumerate",
+        "model.config_for",
+        "plugin.config.read",
+        "plugin.config.write"
+    ],
     "keywords": [
         "voice",
         "tts",
@@ -30,10 +41,24 @@
                 "type": "select",
                 "default": "local",
                 "options": [
-                    {"value": "local", "label": "本地系统语音（免费，Windows SAPI5 / macOS say）"},
-                    {"value": "api", "label": "在线 API（OpenAI 兼容 /audio/speech）"}
+                    {
+                        "value": "local",
+                        "label": "本地系统语音（免费，Windows SAPI5 / macOS say）"
+                    },
+                    {
+                        "value": "api",
+                        "label": "在线 API（OpenAI 兼容 /audio/speech）"
+                    }
                 ],
-                "description": "本地引擎零配置零成本；在线引擎音质更好，需填 API Key"
+                "description": "本地引擎零配置零成本；在线引擎音质更好。在线引擎可改用主程序已配置的语音合成服务商（见「配置来源」）"
+            },
+            {
+                "key": "host_provider",
+                "label": "配置来源",
+                "type": "text",
+                "default": "",
+                "placeholder": "留空 = 用下面的手填配置",
+                "description": "填主程序「服务商设置」里语音合成实例的配置 ID，则端点/Key/模型改用该实例；留空或无效时回退到下面的手填配置。自绘设置卡里这项是下拉选择"
             },
             {
                 "key": "api_url",
@@ -41,7 +66,7 @@
                 "type": "text",
                 "default": "https://api.siliconflow.cn/v1/audio/speech",
                 "placeholder": "OpenAI 兼容 /audio/speech 端点",
-                "description": "任何 OpenAI 兼容 TTS 服务均可，包括自部署免费方案（如 openai-edge-tts）"
+                "description": "任何 OpenAI 兼容 TTS 服务均可，包括自部署免费方案（如 openai-edge-tts）；设置卡内可用「服务商」下拉预填，也可直接手改"
             },
             {
                 "key": "api_model",
@@ -69,10 +94,10 @@
             },
             {
                 "key": "api_console",
-                "label": "获取硅基流动 Key",
+                "label": "获取 API Key",
                 "type": "link",
                 "url": "https://cloud.siliconflow.cn/account/ak",
-                "placeholder": "前往硅基流动创建 API Key"
+                "placeholder": "前往服务商控制台创建 API Key（此链接指向硅基流动）"
             }
         ]
     },

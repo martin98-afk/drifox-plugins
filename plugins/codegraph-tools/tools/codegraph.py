@@ -32,8 +32,7 @@ from typing import Dict, List, Optional
 
 from loguru import logger
 
-from app.tools.result import ToolResult
-from app.tools.registry import make_summarize_from_preview
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 # ── 插件自包含依赖注入：优先加载本插件 deps/ 目录 ────────────────
 # 主程序打包时已排除 codegraph-py，运行时依赖本插件自带 deps/
@@ -638,7 +637,7 @@ def _render_codegraph_body(result, tool_name, tool_args, success):
 
     结构化渲染 codegraph_explore 结果：### 标题 / 📄 文件 / 调用箭头 / --- 分隔线。
     """
-    from app.widgets.render_helpers import _get_global_font, escape, scale_font_size
+    from app.plugins.sdk import global_font_family, html_escape, scale_font_size
 
     _gf = _get_global_font()
     raw = getattr(result, "content", "") or ""

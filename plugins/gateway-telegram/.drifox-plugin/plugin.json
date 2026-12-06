@@ -4,8 +4,11 @@
         "dark": "icon_dark.svg"
     },
     "name": "gateway-telegram",
+    "display_name": {
+        "zh": "Telegram 网关"
+    },
     "description": "Telegram 机器人平台适配器（社区插件，万物即插件 Phase E）：私聊/群组/论坛主题/媒体/命令，基于 python-telegram-bot 长轮询。",
-    "version": "1.0.1",
+    "version": "1.6.2",
     "author": {
         "name": "DriFoxx Team"
     },
@@ -46,5 +49,23 @@
                 "placeholder": "前往 Telegram 找 @BotFather 创建"
             }
         ]
-    }
+    },
+    "dependencies": {
+        "pip": {
+            "default": [
+                "anyio==4.14.2",
+                "certifi==2026.7.22",
+                "h11==0.16.0",
+                "httpcore==1.0.9",
+                "httpx==0.28.1",
+                "idna==3.19",
+                "python-telegram-bot==22.8"
+            ]
+        }
+    },
+    "capabilities": [
+        "plugin.config.read",
+        "plugin.config.write"
+    ],
+    "min_host_version": "0.7.9"
 }

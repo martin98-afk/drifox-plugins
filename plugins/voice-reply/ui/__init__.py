@@ -29,6 +29,7 @@ from typing import Any, Dict
 
 from loguru import logger
 
+from .host_source import HOST_PROVIDER_KEY, resolve_override
 from .tts_text import build_speakable_text
 from .voice_presets import (
     DEFAULT_API_URL,
@@ -79,7 +80,7 @@ def _icon_pair(playing: bool) -> tuple:
 
 def _is_light_theme() -> bool:
     try:
-        from app.utils.theme_manager import theme_manager
+        from app.plugins.sdk import theme_manager
 
         return bool(theme_manager.is_light_theme())
     except Exception:  # noqa: BLE001 — 主题不可用回退深色图标
@@ -166,7 +167,16 @@ def _reset_playing_button() -> None:
 
 
 def _notify(main_widget, kind: str, title: str, msg: str) -> None:
-    """提示统一走 InfoBar（QToolTip 在 DriFox 内不可靠），失败静默降级。"""
+    """提示优先走宿主 ui.notify 能力（parent=当前标签页窗口），旧宿主回退自绘。"""
+    try:
+        from app.plugins.sdk import caps_for
+
+        fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
+        if callable(fn):
+            fn(title, msg, kind=kind, duration=3000)
+            return
+    except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示
+        logger.debug(f"[voice-reply] ui.notify 不可用: {e}")
     try:
         from qfluentwidgets import InfoBar, InfoBarPosition
 
@@ -175,7 +185,7 @@ def _notify(main_widget, kind: str, title: str, msg: str) -> None:
             "warning": InfoBar.warning,
             "error": InfoBar.error,
             "info": InfoBar.info,
-        }[kind]
+        }.get(kind, InfoBar.info)
         factory(
             title,
             msg,
@@ -188,21 +198,37 @@ def _notify(main_widget, kind: str, title: str, msg: str) -> None:
 
 
 def _read_config() -> Dict[str, str]:
-    """读插件配置。主程序未注入配置系统/读取失败时按默认值降级。"""
-    try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+    """读插件配置。主程序未注入配置系统/读取失败时按默认值降级。
 
-        store = PluginConfigStore()
-        return {
-            "engine": str(store.get(PLUGIN_NAME, "engine") or "local").strip(),
-            "api_url": str(store.get(PLUGIN_NAME, "api_url") or "").strip()
+    宿主服务商优先：配置项 `host_provider` 选中了主程序里的语音合成实例且
+    解析成功时，用它的端点/Key/模型覆盖插件自存值；没选或解析失败则原样
+    使用插件配置（行为与改造前一致）。
+
+    普通项走 plugin.config.read；api_key 是 password 类型字段，存储层自动
+    走系统密钥库（插件侧无感知）。
+    """
+    try:
+        from app.plugins.sdk import caps_for
+
+        read = caps_for("plugin.config.read")
+        cfg = {
+            "engine": str(read("engine", "") or "local").strip(),
+            "api_url": str(read("api_url", "") or "").strip()
             or _DEFAULT_API_URL,
-            "api_model": str(store.get(PLUGIN_NAME, "api_model") or "").strip()
+            "api_model": str(read("api_model", "") or "").strip()
             or _DEFAULT_API_MODEL,
-            "api_voice": str(store.get(PLUGIN_NAME, "api_voice") or "").strip()
+            "api_voice": str(read("api_voice", "") or "").strip()
             or _DEFAULT_API_VOICE,
-            "api_key": str(store.get(PLUGIN_NAME, "api_key") or "").strip(),
+            "api_key": str(read("api_key", "") or "").strip(),
         }
+        override = resolve_override(
+            PLUGIN_NAME,
+            str(read(HOST_PROVIDER_KEY, "") or ""),
+            cfg["api_voice"],
+        )
+        if override:
+            cfg.update(override)
+        return cfg
     except Exception as e:  # noqa: BLE001 — 配置不可用走默认值
         logger.warning(f"[voice-reply] 读取插件配置失败，按默认: {e}")
         return {"engine": "local", "api_url": "", "api_model": "", "api_voice": "", "api_key": ""}

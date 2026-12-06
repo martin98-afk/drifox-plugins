@@ -13,35 +13,36 @@
 
 实现要点：
 - 通过 UI 扩展点 context["main_widget"] 读取输入框（input_area）与当前模型配置；
-- 通过 PluginConfigStore 读写插件配置（enhance_prompt / enhance_model）；
+- 通过 PluginConfigStore 读写插件配置（enhance_prompt / enhance_provider / enhance_model，
+  服务商与模型分开存，对齐 vision-proxy）；enhance_model 存旧格式
+  「ProviderName:ModelName」时按兼容路径拆分。
 - 请求发出走宿主 services["create_engine_session"]（EP3 契约）：经 ModelAdapter /
   Serializer / Transport 三层分派，服务商伪装头、responses 协议、思考参数映射、
   智能重试全部自动生效，插件零协议知识；
 - 后台 QRunnable + 信号桥接，结果在主线程注回输入框，避免 UI 卡死。
 
-模型配置来自宿主 services["get_provider_config"]（主程序读内存态已解锁明文，
-「提示词增强模型」配置项为空时沿用调用方当前 provider/model，否则按
-「ProviderName:ModelName」格式解析（与主程序标题生成/子智能体模型选择器同格式）。
-"""
+模型配置来自能力池 model.config_for / model.config（内存态已解锁明文，
+按名五级解析；服务商与模型均未配置时沿用调用方当前 provider/model）。"""
 
-import json
 import os
 import re
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 from loguru import logger
-from PySide6.QtCore import QObject, QRectF, QRunnable, QThreadPool, QTimer, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QApplication, QPlainTextEdit
+from shiboken6 import isValid
+from PySide6.QtCore import QObject, QRectF, QRunnable, QThreadPool, QTimer, Qt, Property, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPlainTextEdit, QWidget
 
 from app.plugins.managers.plugin_config_store import PluginConfigStore
 from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
 
 try:  # 模块级导入设置卡基类；失败则跳过自定义设置卡注册
-    from qfluentwidgets import ComboBox, ExpandSettingCard, TextEdit
+    from qfluentwidgets import BodyLabel, ComboBox, ExpandSettingCard, TextEdit
 except Exception:  # noqa: BLE001
     ExpandSettingCard = None  # type: ignore
+    BodyLabel = None  # type: ignore
     ComboBox = None  # type: ignore
     TextEdit = None  # type: ignore
 
@@ -89,118 +90,83 @@ def _plugin_root() -> str:
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-# 主程序 LLM 配置路径（与 ip-switcher/ui/config.py 中 _get_system_config_path 同约定）
-_DEFAULT_SYSTEM_CONFIG_PATHS = (
-    # DriFox 运行时的标准位置
-    os.path.join(os.path.expanduser("~"), ".drifox", "app.config"),
-    # 项目自带调试配置（开发期可能复用）
-    os.path.abspath(os.path.join(_plugin_root(), "..", "..", ".drifox", "app.config")),
-)
-
-
-def _resolve_system_config_path() -> Optional[str]:
-    """定位主程序 app.config（不存在则返回 None，调用方需容忍空列表）。"""
-    for p in _DEFAULT_SYSTEM_CONFIG_PATHS:
-        if p and os.path.exists(p):
-            return p
-    return None
-
-
-# 模块级 app.config 解析缓存：单次点击触发 3 次读盘，开销忽略但用 mtime 兜底外部修改
-_SYSTEM_CONFIG_CACHE: Dict[str, Any] = {"path": None, "mtime": 0.0, "data": None}
-
-
-def _load_system_config() -> Optional[Dict[str, Any]]:
-    """读取并缓存主程序 app.config（按文件 mtime 失效，避免热重载期间读到陈旧快照）。
-
-    ⚠️ 仅供读取**非密钥字段**（provider_name / 模型列表 等用于渲染下拉选项）。
-    严禁用它取 API_KEY：密钥模式下磁盘该字段是密文（password 模式 enc:v2:…）
-    或空串（keyring 模式），拿它发请求必然 401。要 key 走宿主
-    services["get_provider_config"]（见 _get_llm_config）。
-    """
-    cfg_path = _resolve_system_config_path()
-    if not cfg_path:
-        return None
+def _caps(name: str) -> Any:
+    """取宿主能力（设置卡无 ctx，走 caps_for 按插件名解析到活跃窗口）。"""
     try:
-        mtime = os.path.getmtime(cfg_path)
-    except OSError as e:
-        logger.debug(f"[PromptEnhancer] app.config stat 失败: {e}")
+        from app.plugins.sdk import caps_for
+
+        return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"[PromptEnhancer] 取能力 {name} 失败: {e}")
         return None
-    cache = _SYSTEM_CONFIG_CACHE
-    if cache["path"] == cfg_path and cache["mtime"] == mtime and cache["data"] is not None:
-        return cache["data"]
-    try:
-        with open(cfg_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError) as e:
-        logger.debug(f"[PromptEnhancer] 读取主程序 app.config 失败: {e}")
-        return None
-    cache["path"] = cfg_path
-    cache["mtime"] = mtime
-    cache["data"] = data
-    return data
 
 
-def _parse_provider_options() -> List[Tuple[str, str]]:
-    """扫描主程序 LLM.SavedProviders，返回「(显示文本, value)」列表。
-
-    显示文本与 value 均使用「服务商名:模型名」格式（与主程序标题生成/子智能体
-    模型选择器一致），重复条目按 (provider_name, model_name) 去重后排序，
-    空 provider/model 跳过。读取失败 → 返回 []，下拉只显示「当前模型」一项。
-    """
-    data = _load_system_config()
-    if data is None:
+def _load_provider_entries() -> List[Dict[str, Any]]:
+    """内存态服务商清单（provider.list 能力）；不可用返回 []（下拉留空保已存值）。"""
+    fn = _caps("provider.list")
+    if not callable(fn):
         return []
+    try:
+        items = fn() or []
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[PromptEnhancer] provider.list 调用失败: {e}")
+        return []
+    return [p for p in items if isinstance(p, dict)]
 
-    saved = (
-        (data.get("LLM") or {})
-        .get("SavedProviders")
-        or {}
-    )
-    seen: set = set()
+
+def _load_models_of(provider_id: str) -> List[str]:
+    """指定服务商的模型名列表（model.enumerate 能力）；不可用返回 []。"""
+    if not provider_id:
+        return []
+    fn = _caps("model.enumerate")
+    if not callable(fn):
+        return []
+    try:
+        items = fn(provider_id) or []
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[PromptEnhancer] model.enumerate 调用失败: {e}")
+        return []
+    return [str(m.get("name") or "") for m in items if isinstance(m, dict) and m.get("name")]
+
+
+def _load_provider_tree() -> List[Tuple[str, str]]:
+    """服务商两级下拉第一级选项：[(display, config_id)]。
+
+    走 provider.list（内存态，用户刚加的服务商立即可见）；能力不可用
+    （旧宿主 / 无活跃窗口）返回 []，由设置卡回显逻辑保住已存值。
+    """
     out: List[Tuple[str, str]] = []
-    for _cid, p in saved.items():
-        if not isinstance(p, dict):
+    for p in _load_provider_entries():
+        pid = str(p.get("id") or "")
+        if not pid:
             continue
-        provider_name = (
-            p.get("provider_name") or p.get("name") or ""
-        )
-        # 模型列表：模型列表 数组优先，否则回退到「模型名称」
-        models = list(p.get("模型列表") or [])
-        if not models and p.get("模型名称"):
-            models = [p.get("模型名称")]
-        for m in models:
-            provider = str(provider_name).strip()
-            m = str(m).strip()
-            if not provider or not m:
-                continue
-            display = f"{provider}:{m}"
-            if display in seen:
-                continue
-            seen.add(display)
-            out.append((display, display))
-    out.sort(key=lambda item: item[0].lower())
+        label = str(p.get("display_name") or pid)
+        if p.get("is_current"):
+            label = f"{label}（当前）"
+        out.append((label, pid))
     return out
 
 
-def _parse_enhance_model(value: str) -> Optional[Tuple[str, str]]:
-    """解析「enhance_model」配置项 → (provider_name, model_name) 或 None。
+def _load_models_by_tree(provider_id: str) -> List[str]:
+    """服务商两级下拉第二级选项：模型名列表（model.enumerate 能力）。
 
-    空值 / 格式不合法 / 服务商在主配置中不存在 → None（调用方回退到当前模型）。
+    能力不可用返回 []，由设置卡回显逻辑保住已存值。
     """
-    if not value:
-        return None
-    if ":" not in value:
+    return _load_models_of(provider_id)
+
+
+def _parse_enhance_model(value: str) -> Optional[Tuple[str, str]]:
+    """解析旧格式「enhance_model」合并值「服务商:模型名」→ (provider, model) 或 None。
+
+    仅用于兼容历史存量配置；有效性由 model.config_for 五级解析兜底
+    （拆开的两键与设置卡新写入的完全同构），不再预校验 SavedProviders。
+    """
+    if not value or ":" not in value:
         return None
     provider, model = value.split(":", 1)
-    provider = provider.strip()
-    model = model.strip()
-    if not provider or not model:
-        return None
-    # 校验：provider/model 必须在主程序 SavedProviders 中存在（防历史脏值）
-    for display, _v in _parse_provider_options():
-        if display == f"{provider}:{model}":
-            return provider, model
+    provider, model = provider.strip(), model.strip()
+    if provider and model:
+        return provider, model
     return None
 
 
@@ -242,6 +208,76 @@ def _register_config_card(registry: "UIPluginRegistry") -> None:
 
 
 _ConfigCardBase = ExpandSettingCard if ExpandSettingCard is not None else object  # type: ignore
+
+
+class _CardHeightDriver(QObject):
+    """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
+
+    def __init__(self, card):
+        super().__init__(card)
+        self._card = card
+        self._value = 0
+
+    def _get_value(self) -> int:
+        return self._value
+
+    def _set_value(self, value) -> None:
+        self._value = int(value)
+        try:
+            self._card.setFixedHeight(self._value)
+        except RuntimeError:  # 卡片已销毁（设置面板关闭）
+            pass
+
+    value = Property(int, _get_value, _set_value)
+
+
+def _animate_card_height(card, target: int, duration: int = 180) -> None:
+    """展开/折叠高度动画：逐帧写 fixedHeight，避免高度瞬移。"""
+    from PySide6.QtCore import QEasingCurve, QPropertyAnimation
+
+    ani = getattr(card, "_expand_height_ani", None)
+    if ani is None:
+        driver = _CardHeightDriver(card)
+        ani = QPropertyAnimation(driver, b"value", card)
+        ani.setDuration(duration)
+        ani.setEasingCurve(QEasingCurve.OutCubic)
+        card._expand_height_driver = driver
+        card._expand_height_ani = ani
+    ani.stop()
+    ani.setStartValue(int(card.height()))
+    ani.setEndValue(max(0, int(target)))
+    ani.start()
+
+# 标签列宽度与重置按钮宽度（与主程序 PluginConfigCard._FieldRow 一致，全卡对齐）
+_LABEL_MIN_WIDTH = 120
+_RESET_BTN_WIDTH = 140
+
+
+def _field_row(label_text: str, control: QWidget, parent=None, valign=Qt.AlignVCenter) -> QWidget:
+    """字段行：左侧定宽 label，右侧控件撑满剩余宽度（不固定窄宽、不右对齐）。
+
+    多行控件（TextEdit）传 valign=Qt.AlignTop，标签顶对齐更好看。
+    """
+    row = QWidget(parent)
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 4, 0, 4)
+    layout.setSpacing(12)
+    label = BodyLabel(label_text, row) if BodyLabel is not None else QLabel(label_text, row)
+    label.setMinimumWidth(_LABEL_MIN_WIDTH)
+    layout.addWidget(label, 0, Qt.AlignLeft | valign)
+    layout.addWidget(control, 1)
+    return row
+
+
+def _reset_row(button: QWidget, parent=None) -> QWidget:
+    """重置按钮行：右对齐定宽，不撑满整行。"""
+    row = QWidget(parent)
+    layout = QHBoxLayout(row)
+    layout.setContentsMargins(0, 4, 0, 4)
+    button.setFixedWidth(_RESET_BTN_WIDTH)
+    layout.addStretch(1)
+    layout.addWidget(button)
+    return row
 
 
 class _RotatingButtonIcon(QObject):
@@ -360,70 +396,71 @@ class _EnhanceConfigCard(_ConfigCardBase):
     def __init__(self, parent=None):
         from qfluentwidgets import FluentIcon, PushButton
 
-        super().__init__(FluentIcon.EDIT, "提示词增强", "增强指令 + 模型选择（即时保存）", parent)
+        super().__init__(FluentIcon.EDIT, "提示词增强", "自定义改写指令与模型，更改自动保存", parent)
         self.viewLayout.setContentsMargins(48, 8, 48, 8)
-        self.viewLayout.setSpacing(8)
+        self.viewLayout.setSpacing(4)
 
         self._edit = TextEdit(self.view) if TextEdit is not None else QPlainTextEdit(self.view)
-        self._edit.setPlaceholderText("用于优化用户输入的 system 指令，留空回默认")
+        self._edit.setPlaceholderText("描述你希望模型如何改写提示词，留空使用默认指令")
         self._edit.setMinimumHeight(140)
-        self.viewLayout.addWidget(self._edit)
+        self.viewLayout.addWidget(_field_row("增强指令", self._edit, self.view, Qt.AlignTop))
 
-        # ── 提示词增强模型下拉 ──
-        # 选项：当前模型（默认/空值） + 主程序 SavedProviders 中的 ProviderName:ModelName
+        # ── 提示词增强模型选择（服务商/模型两级联动，对齐 vision-proxy）──
+        self._provider_combo: Optional[ComboBox] = None
         self._model_combo: Optional[ComboBox] = None
         if ComboBox is not None:
+            self._providers = _load_provider_tree()
+
+            self._provider_combo = ComboBox(self.view)
+            self._provider_combo.setMaxVisibleItems(MAX_MODEL_VISIBLE_ITEMS)
+            self._provider_combo.addItem("跟随当前会话", userData="")
+            for label, pid in self._providers:
+                # 关键字 userData：qfluentwidgets.addItem 第二参数是 icon，
+                # 位置传参 userData 会丢失 → currentData() 恒 None → 配置不固化
+                self._provider_combo.addItem(label, userData=pid)
+            self._provider_combo.setToolTip(
+                "选择用于优化提示词的服务商，默认跟随当前会话。"
+            )
+            self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
+            self.viewLayout.addWidget(_field_row("服务商", self._provider_combo, self.view))
+
             self._model_combo = ComboBox(self.view)
-            self._model_combo.setMinimumWidth(220)
-            # 阻断 currentTextChanged 循环（占位）
-            self._model_combo.blockSignals(True)
-            # qfluentwidgets.ComboBox.addItem 签名为 (text, icon=None, userData=None)，
-            # 第二参数是 icon 不是 userData；用关键字参数确保 userData 真正写入，
-            # 否则 currentData() 永远返回 None → set_values 视为空串删除键 → 配置不固化
-            self._model_combo.addItem(DEFAULT_ENHANCE_MODEL_LABEL, userData=DEFAULT_ENHANCE_MODEL_VALUE)
-            for display, value in _parse_provider_options():
-                self._model_combo.addItem(display, userData=value)
             self._model_combo.setMaxVisibleItems(MAX_MODEL_VISIBLE_ITEMS)
             self._model_combo.setToolTip(
-                "用于执行提示词优化的 LLM。留空（当前模型）= 沿用调用方当前 provider/model；"
-                "其余选项格式「服务商:模型名」，与系统「标题生成」「子智能体」模型选择器一致。"
+                "执行提示词优化的模型（清单随上方服务商联动）。"
             )
-            self._model_combo.blockSignals(False)
             self._model_combo.currentIndexChanged.connect(self._on_model_changed)
-            self.viewLayout.addWidget(self._model_combo)
+            self._model_row = _field_row("模型", self._model_combo, self.view)
+            self.viewLayout.addWidget(self._model_row)
 
-        self._reset_btn = PushButton("恢复默认", self.view)
+        self._reset_btn = PushButton("恢复默认设置", self.view)
+        self._reset_btn.setToolTip("恢复内置指令，并跟随当前会话的模型")
         self._reset_btn.clicked.connect(self._on_reset)
-        self.viewLayout.addWidget(self._reset_btn)
+        self.viewLayout.addWidget(_reset_row(self._reset_btn, self.view))
 
         self._echo()
 
-    def _adjustViewSize(self):
-        """空白占位归零：qfluentwidgets 的 setExpand 会先调 _adjustViewSize 把
-        spaceWidget 重设为内容等高，导致展开高度 = 内容 + 等高空白。
-        与覆写的 setExpand 配套：spaceWidget 恒 0，高度直接在标题卡与
-        标题卡+内容之间切换（原版折叠动画依赖 spaceWidget 滚动余量，
-        强制归零后折叠动画失去参考高度，卡片收不回去）。"""
-        h = self.viewLayout.sizeHint().height()
+    def _target_height(self, is_expand: bool) -> int:
+        """目标高度：空白占位归零后，header + 内容。"""
         try:
             self.spaceWidget.setFixedHeight(0)
         except Exception:  # noqa: BLE001
             pass
-        if self.isExpand:
-            self.setFixedHeight(self.card.height() + h)
-        else:
-            self.setFixedHeight(self.card.height())
+        return self.card.height() + (self.viewLayout.sizeHint().height() if is_expand else 0)
+
+    def _adjustViewSize(self):
+        """内容尺寸变化后直接定格（不动画，供基类/回显后调用）。"""
+        self.setFixedHeight(self._target_height(self.isExpand))
 
     def setExpand(self, isExpand: bool):
-        """覆写：不用原版滚动动画（依赖 spaceWidget 占位，已归零），
-        直接按展开态切换卡片高度，保证可展开也可折叠。"""
+        """覆写：不用基类的 spaceWidget 滚动动画（占位已归零），改走高度动画。"""
         if self.isExpand == isExpand:
             return
         self.isExpand = isExpand
         self.setProperty("isExpand", isExpand)
         self.setStyle(QApplication.style())
         self.card.expandButton.setExpand(isExpand)
-        self._adjustViewSize()
+        _animate_card_height(self, self._target_height(isExpand))
 
     def _echo(self) -> None:
         """回显当前生效值（默认兜底可见）；阻断信号循环。"""
@@ -441,26 +478,55 @@ class _EnhanceConfigCard(_ConfigCardBase):
         self._edit.setPlainText(text)
         self._edit.textChanged.connect(self._on_changed)
 
-        # 模型下拉
-        if self._model_combo is not None:
-            stored = PluginConfigStore().get(PLUGIN_NAME, "enhance_model") or ""
-            stored_str = str(stored)
-            # value=stored 的项可能因主配置变化而消失；找不到则回退到「当前模型」
-            self._model_combo.blockSignals(True)
-            idx = self._model_combo.findData(stored_str if stored_str else DEFAULT_ENHANCE_MODEL_VALUE)
-            if idx < 0:
-                idx = 0  # 「当前模型」
-                # 配置项历史脏值（非空但当前下拉无对应项）→ 同步清空，避免下次回显再找不到
-                if stored_str:
-                    PluginConfigStore().set_values(PLUGIN_NAME, {"enhance_model": ""})
-            self._model_combo.setCurrentIndex(idx)
-            # idx==0（兜底到「当前模型」）时显式对齐文案，防止显示陈旧脏文本
-            if idx == 0:
-                self._model_combo.setCurrentText(DEFAULT_ENHANCE_MODEL_LABEL)
-            self._model_combo.blockSignals(False)
+        # 服务商/模型两级下拉回显（旧格式「服务商:模型」合并值拆开，不丢配置）
+        if self._provider_combo is None:
+            return
+        stored_provider = str(PluginConfigStore().get(PLUGIN_NAME, "enhance_provider") or "")
+        stored_model = str(PluginConfigStore().get(PLUGIN_NAME, "enhance_model") or "")
+        if not stored_provider and ":" in stored_model:
+            parsed_old = _parse_enhance_model(stored_model)
+            if parsed_old is not None:
+                stored_provider, stored_model = parsed_old
+
+        self._provider_combo.blockSignals(True)
+        idx = self._provider_combo.findData(stored_provider)
+        if idx < 0 and stored_provider:
+            # 已存值不在清单里（服务商被删/能力降级）：插到首位保住它
+            self._provider_combo.insertItem(0, stored_provider, userData=stored_provider)
+            idx = 0
+        self._provider_combo.setCurrentIndex(max(0, idx))
+        self._provider_combo.blockSignals(False)
+
+        self._fill_models(str(self._provider_combo.currentData() or ""), stored_model)
+
+    def _fill_models(self, provider_id: str, selected: str = "") -> None:
+        """按服务商重填模型下拉；首项「当前模型」= 空（沿用该服务商默认/当前窗口）。"""
+        if self._model_combo is None:
+            return
+        self._model_combo.blockSignals(True)
+        self._model_combo.clear()
+        self._model_combo.addItem(DEFAULT_ENHANCE_MODEL_LABEL, userData=DEFAULT_ENHANCE_MODEL_VALUE)
+        for name in _load_models_by_tree(provider_id):
+            self._model_combo.addItem(name, userData=name)
+        idx = self._model_combo.findData(selected)
+        if idx < 0 and selected:
+            # 已存模型不在清单里（服务商模型变更）：插到「当前模型」之后保住它
+            self._model_combo.insertItem(1, selected, userData=selected)
+            idx = 1
+        self._model_combo.setCurrentIndex(max(0, idx))
+        self._model_combo.blockSignals(False)
+        self._model_row.setEnabled(self._model_combo.count() > 1)
 
     def _on_changed(self) -> None:
         PluginConfigStore().set_values(PLUGIN_NAME, {"enhance_prompt": self._edit.toPlainText().strip()})
+
+    def _on_provider_changed(self, _index: int) -> None:
+        if self._provider_combo is None:
+            return
+        pid = str(self._provider_combo.currentData() or "")
+        # 换服务商后模型清单全变，清空模型值避免指向不存在的模型
+        PluginConfigStore().set_values(PLUGIN_NAME, {"enhance_provider": pid, "enhance_model": ""})
+        self._fill_models(pid)
 
     def _on_model_changed(self, _index: int) -> None:
         if self._model_combo is None:
@@ -471,109 +537,89 @@ class _EnhanceConfigCard(_ConfigCardBase):
     def _on_reset(self) -> None:
         PluginConfigStore().set_values(
             PLUGIN_NAME,
-            {"enhance_prompt": DEFAULT_ENHANCE_PROMPT, "enhance_model": DEFAULT_ENHANCE_MODEL_VALUE},
+            {
+                "enhance_prompt": DEFAULT_ENHANCE_PROMPT,
+                "enhance_provider": "",
+                "enhance_model": DEFAULT_ENHANCE_MODEL_VALUE,
+            },
         )
         self._echo()
 
 
-def _get_provider_config_from_memory(
-    main_widget, provider: str = "", model: str = ""
-) -> Optional[Dict[str, Any]]:
-    """从宿主**内存态**取服务商配置（含已解密明文 API_KEY）。
+def _pool_resolve_config(provider: str = "", model: str = "") -> Optional[Dict[str, Any]]:
+    """能力池解析完整模型配置（含明文 key）；不可用返回 None。
 
-    兜底路径：宿主未提供 services["get_provider_config"]（旧版主程序）时使用。
-    严禁读 app.config 文件——密钥模式下磁盘 API_KEY 是密文（enc:v2:…）或空串，
-    拿它发请求必然 401。
+    model.config_for 按名五级解析（「服务商:模型 / 服务商 / 模型名」，
+    capability_type 缺省 chat）；provider/model 均空时走 model.config
+    无参调用沿用当前会话模型。旧 model.config 带参是 config_id 匹配、
+    空 config_id 忽略 model，语义不符，不走。
     """
-    valid = getattr(main_widget, "_valid_configs", None)
-    if not isinstance(valid, dict) or not valid:
+    try:
+        from app.plugins.sdk import pool_for
+
+        pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"[PromptEnhancer] 取能力池失败: {e}")
         return None
-    if provider:
-        # 按 config_id / display_name / provider_name 匹配（与主程序五级解析同序）
-        if provider in valid:
-            return dict(valid[provider])
-        for _cid, info in valid.items():
-            if not isinstance(info, dict):
-                continue
-            if provider in (info.get("display_name"), info.get("provider_name"), info.get("name")):
-                return dict(info)
+    if pool is None:
         return None
-    name = getattr(main_widget, "_current_provider_name", None) or ""
-    cfg = valid.get(name)
-    return dict(cfg) if isinstance(cfg, dict) else None
+    try:
+        if provider or model:
+            resolve = pool["model.config_for"]
+            if not callable(resolve):
+                return None
+            query = f"{provider}:{model}" if provider and model else (provider or model)
+            cfg = resolve(query)
+        else:
+            resolve = pool["model.config"]
+            if not callable(resolve):
+                return None
+            cfg = resolve()
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[PromptEnhancer] 模型配置解析失败: {e}")
+        return None
+    # 「配置非空」判据：免鉴权服务商 API_KEY 本就为空；服务返回空
+    # （服务商不存在 / 宿主未就绪）→ None，指名的 provider 失效不串别的服务商
+    return cfg if isinstance(cfg, dict) and cfg else None
 
 
 def _get_llm_config(
-    main_widget,
     override_provider: Optional[str] = None,
     override_model: Optional[str] = None,
-    services: Optional[Dict[str, Any]] = None,
 ) -> Optional[Dict[str, Any]]:
     """取执行本次提示词增强的模型配置（API_KEY / API_URL / 模型名称）。
 
-    取配置的**唯一正确通道**是宿主：
-    1. services["get_provider_config"]（主程序公开服务，读内存态已解锁明文，
-       并叠加模型默认参数，与主程序发起请求的配置同构）；
-    2. 兜底遍历 main_widget._valid_configs（同为内存态，旧版主程序无服务时用）。
+    取配置的唯一正确通道是宿主内存态：能力池 model.config_for（按名五级
+    解析）/ model.config（无参 = 当前会话模型）。
 
     绝不 json.load(app.config)：密钥模式下磁盘 API_KEY 是密文或空串。
 
     override_provider/override_model 均提供时优先用该服务商；否则沿用调用方
     当前 provider/model。返回 None 表示无可用配置（需提示用户先配置模型）。
     """
-    provider = override_provider or ""
-    model = override_model or ""
-
-    # 1) 宿主公开服务（首选）
-    if isinstance(services, dict):
-        get_cfg = services.get("get_provider_config")
-        if callable(get_cfg):
-            try:
-                cfg = get_cfg(provider, model)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"[PromptEnhancer] get_provider_config 调用失败: {e}")
-                cfg = None
-            # 判据是「配置非空」而非「key 非空」：免鉴权服务商（如 OpenCode 免费
-            # 模型）API_KEY 本就为空，build_openai_client 会剥掉 Authorization 头
-            if isinstance(cfg, dict) and cfg:
-                return cfg
-            # 服务返回空（provider 不存在 / 宿主未就绪）→ 继续兜底，
-            # 显式指名的 provider 失效时不静默串到别的服务商
-            if provider:
-                return None
-
-    # 2) 内存态兜底（旧版主程序 / 未注入 services 的调用路径）
-    cfg = _get_provider_config_from_memory(main_widget, provider, model)
-    if not isinstance(cfg, dict):
-        return None
-    if model:
-        cfg["模型名称"] = model
+    cfg = _pool_resolve_config(override_provider or "", override_model or "")
+    # 判据是「配置非空」而非「key 非空」：免鉴权服务商（如 OpenCode 免费
+    # 模型）API_KEY 本就为空，build_openai_client 会剥掉 Authorization 头；
+    # 服务返回空（服务商不存在 / 宿主未就绪）→ None，
+    # 显式指名的 provider 失效时不静默串到别的服务商
     return cfg
 
 
-def _resolve_enhance_model(main_widget) -> Optional[Tuple[str, str]]:
-    """读取 enhance_model 配置，校验有效性 → (provider, model) 或 None。
+def _resolve_enhance_model() -> Optional[Tuple[str, str]]:
+    """读取 enhance_provider + enhance_model 配置 → (provider, model) 或 None。
 
-    优先级：配置项有效 → (provider, model)；配置项空 / 解析失败 →
-    回退到调用方当前 provider/model（保证任务不空跑）；再失败 → None。
+    服务商、模型分开存（对齐 vision-proxy）；enhance_model 存旧格式
+    「服务商:模型名」时拆分兼容。两键均空 → None（= 沿用调用方当前
+    provider/model，由能力池 model.config_for / model.config 解析）。
     """
-    raw = PluginConfigStore().get(PLUGIN_NAME, "enhance_model")
-    parsed = _parse_enhance_model(str(raw) if raw else "")
-    if parsed is not None:
-        return parsed
-    # 兜底：用调用方当前 provider + model（即便解析失败也保证能跑）
-    valid = getattr(main_widget, "_valid_configs", None)
-    if isinstance(valid, dict):
-        cur_name = getattr(main_widget, "_current_provider_name", None) or "系统默认配置"
-        cur_cfg = valid.get(cur_name) or {}
-        provider = (
-            cur_cfg.get("provider_name")
-            or cur_cfg.get("name")
-            or cur_name
-        )
-        model = cur_cfg.get("模型名称") or ""
-        if provider and model:
-            return str(provider), str(model)
+    provider = str(PluginConfigStore().get(PLUGIN_NAME, "enhance_provider") or "").strip()
+    model = str(PluginConfigStore().get(PLUGIN_NAME, "enhance_model") or "").strip()
+    if not provider and ":" in model:
+        parsed_old = _parse_enhance_model(model)
+        if parsed_old is not None:
+            provider, model = parsed_old
+    if provider or model:
+        return provider, model
     return None
 
 
@@ -591,7 +637,8 @@ def _on_enhance_clicked(context: Dict[str, Any]) -> None:
         _notify(main_widget, "提示词增强", "正在优化中，请稍候…", "warning")
         return
 
-    text = input_area.toPlainText().strip()
+    draft = input_area.toPlainText()
+    text = draft.strip()
     if not text:
         _notify(main_widget, "提示词增强", "输入框为空，无可优化的内容", "warning")
         return
@@ -603,12 +650,10 @@ def _on_enhance_clicked(context: Dict[str, Any]) -> None:
         enhance_prompt = DEFAULT_ENHANCE_PROMPT
 
     # 模型选择：enhance_model 配置优先，否则沿用调用方当前模型
-    override = _resolve_enhance_model(main_widget)
+    override = _resolve_enhance_model()
     llm_config = _get_llm_config(
-        main_widget,
         override_provider=override[0] if override else None,
         override_model=override[1] if override else None,
-        services=context.get("services"),
     )
     if not llm_config:
         _notify(main_widget, "提示词增强", "未找到模型配置，请先在设置中配置模型", "warning")
@@ -621,7 +666,7 @@ def _on_enhance_clicked(context: Dict[str, Any]) -> None:
 
     signals = _EnhanceSignals()
     signals.done.connect(
-        lambda result, _t=text: _on_done(main_widget, input_area, result, window_id, original_text=_t)
+        lambda result: _on_done(main_widget, input_area, result, window_id, original_text=draft)
     )
     signals.error.connect(lambda err: _on_error(main_widget, err, window_id))
 
@@ -724,17 +769,39 @@ def _strip_thinking(text: str) -> str:
     return text.strip()
 
 
-def _on_done(main_widget, input_area, result, window_id, original_text=""):
+def _on_done(main_widget, input_area, result, window_id, original_text):
     _close_progress(window_id)
     _stop_button_spinner(window_id)
     _busy_windows.pop(window_id, None)
-    if result:
-        # 追加增强提示词到原用户问题后面，不替换原问题
-        combined = f"{original_text}\n\n{result}".strip()
-        input_area.setPlainText(combined)
-        _notify(main_widget, "提示词增强", "已优化并追加到输入框（保留原问题）", "success")
-    else:
+    if not isValid(input_area) or not isValid(main_widget):
+        return
+    if not result:
         _notify(main_widget, "提示词增强", "模型返回为空", "warning")
+        return
+    if input_area.toPlainText() != original_text:
+        from qfluentwidgets import InfoBar, InfoBarIcon, InfoBarPosition, PushButton
+
+        bar = InfoBar(InfoBarIcon.INFORMATION, "优化已完成", "草稿已更改，可单独复制结果。",
+                      duration=-1, position=InfoBarPosition.BOTTOM, parent=main_widget)
+        copy_btn = PushButton("复制结果", bar)
+
+        def copy_result():
+            QApplication.clipboard().setText(result)
+            bar.close()
+
+        copy_btn.clicked.connect(copy_result)
+        bar.addWidget(copy_btn)
+        bar.show()
+        return
+
+    # 只在末尾插入一次，保留原文中的附件胶囊与撤销历史。
+    cursor = input_area.textCursor()
+    cursor.movePosition(QTextCursor.End)
+    cursor.beginEditBlock()
+    cursor.insertText("\n\n" + result, QTextCharFormat())
+    cursor.endEditBlock()
+    input_area.setTextCursor(cursor)
+    _notify(main_widget, "提示词增强", "已追加优化结果，可撤销本次追加", "success")
 
 
 def _on_error(main_widget, err, window_id):
@@ -745,15 +812,25 @@ def _on_error(main_widget, err, window_id):
 
 
 def _show_progress(main_widget, window_id, text):
-    """常驻 InfoBar 提示（duration=0 不自动关闭），完成/失败时由 _close_progress 关闭。"""
+    """常驻 InfoBar 提示，完成/失败时由 _close_progress 关闭。
+
+    需持有 bar 引用控制生命周期，无法走 ui.notify；parent 直连当前标签页
+    窗口（TabManagerWindow），避免多标签下弹到非激活页。
+    """
     try:
         from qfluentwidgets import InfoBar, InfoBarPosition
 
+        try:
+            from app.plugins.sdk import TabManagerWindow
+
+            parent = TabManagerWindow.get_instance() or main_widget
+        except Exception:  # noqa: BLE001 — 旧宿主无多标签窗口时回退
+            parent = main_widget
         bar = InfoBar.info(
             "提示词增强",
             text,
-            parent=main_widget,
-            duration=0,
+            parent=parent,
+            duration=-1,
             isClosable=False,
             position=InfoBarPosition.BOTTOM,
         )
@@ -772,10 +849,18 @@ def _close_progress(window_id):
 
 
 def _notify(main_widget, title, content, kind="info"):
+    """通知优先走宿主 ui.notify 能力（parent=当前标签页窗口），旧宿主回退自绘。"""
+    fn = _caps("ui.notify")
+    if callable(fn):
+        try:
+            fn(title, content, kind=kind)
+            return
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[PromptEnhancer] ui.notify 失败: {e}")
     try:
         from qfluentwidgets import InfoBar, InfoBarPosition
 
-        fn = getattr(InfoBar, kind, InfoBar.info)
-        fn(title, content, parent=main_widget, position=InfoBarPosition.BOTTOM)
+        fallback = getattr(InfoBar, kind, InfoBar.info)
+        fallback(title, content, parent=main_widget, position=InfoBarPosition.BOTTOM)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[PromptEnhancer] InfoBar 失败: {e}")

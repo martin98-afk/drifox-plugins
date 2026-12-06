@@ -1,64 +1,87 @@
 # -*- coding: utf-8 -*-
-"""twin-chat 浮动卡片 — 内嵌第二对话窗口实例
+"""twin-chat 工作台页 — 内嵌第二对话窗口实例
 
 复用主程序 OpenAIChatToolWindow（复制模式 source_window）：
 - 继承当前活跃窗口的项目上下文 / 模型选择
 - 独立 backend + SessionManager → 与主对话并行生成，互不阻塞
-- 卡片即唯一实例（registry per-window 懒创建单例）
-- 隐藏=保留会话状态，再次 /twin-chat 显示继续对话
+- 工作台常驻页（page_id="twin-chat"）：切走只隐藏，会话状态保留
 
 复刻链路参照 app/main_widget.py `_duplicate_window`（branch=False 路径），
-但不进 TabManagerWindow 标签列表，改为嵌入卡片容器。
+但不进 TabManagerWindow 标签列表，改为嵌入工作台页容器。
+
+注册形态：
+- 宿主支持 register_workbench_tab → 右侧工作台常驻 tab（主形态）
+- 旧宿主 → register_floating_card(container="right", default_visible=True)（降级）
+同一 widget_class 两处复用：构造签名 (parent, context) 兼容工作台页注入。
 """
 
 from loguru import logger
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-
 class TwinChatCard(QWidget):
-    """并发对话浮动卡片：内嵌 OpenAIChatToolWindow 复制实例"""
+    """侧边聊天页：内嵌 OpenAIChatToolWindow 复制实例"""
 
     closed = Signal()
 
-    # 类级实例句柄（供 unload_ui 清理，与 workbuddy ArtifactPanelCard._instance 同模式）
-    _instance = None
+    # 类级实例登记（供 unload_ui 清理）：工作台页每窗口一个实例
+    _instances = []
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, context=None):
+        # context 仅供工作台页注入协议兼容，本页不消费（第二窗口从
+        # TabManagerWindow 取当前活跃窗口）；不落 _context 属性——
+        # WorkbenchPanel._page_context_incomplete 会把带残缺 backend 的页
+        # 判坏并强制销毁重建，重建会重新构造一套内嵌对话窗口。
         super().__init__(parent)
-        TwinChatCard._instance = self
-        self._context_provider = None
+        TwinChatCard._instances.append(self)
         self._chat_window = None  # 内嵌的第二对话窗口实例
+        self._placeholder = None  # 无活跃窗口时的占位提示
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
 
-        self._chat_window = self._create_twin_window()
-        if self._chat_window is not None:
-            layout.addWidget(self._chat_window)
-        else:
-            # 无活跃窗口兜底：提示卡片（正常流程不会走到，Tab 模式总有窗口）
-            hint = QLabel("无活跃对话窗口，请先打开一个对话标签页后重试")
-            hint.setWordWrap(True)
-            hint.setStyleSheet("color: #888; padding: 24px;")
-            layout.addWidget(hint)
+        self._ensure_twin_window()
 
-    # ── registry 注入接口（拉模型，与 browser 卡片同约定）──
-
-    def set_context_provider(self, provider):
-        self._context_provider = provider
+    # ── registry 注入接口（仅浮动卡降级形态使用）──
 
     def show_card(self):
-        """卡片显示时回调（registry 调用）
+        """卡片显示时回调（仅浮动卡降级形态使用）
 
         CardManager 对带 show_card 方法的卡片不做 setVisible(True)，
         由卡片自己负责显示（与 browser/breakout/git-panel 等卡片同约定）。
         """
         self.setVisible(True)
+        self._ensure_twin_window()
         if self._chat_window is not None:
             self._chat_window.show()
 
     # ── 内嵌窗口创建 ──
+
+    def _ensure_twin_window(self):
+        """确保内嵌窗口存在；无活跃窗口时显示占位，下次 show 再试"""
+        if self._chat_window is not None:
+            return
+        self._chat_window = self._create_twin_window()
+        if self._chat_window is not None:
+            if self._placeholder is not None:
+                self._layout.removeWidget(self._placeholder)
+                self._placeholder.deleteLater()
+                self._placeholder = None
+            self._layout.addWidget(self._chat_window)
+        elif self._placeholder is None:
+            self._placeholder = QLabel("无活跃对话窗口，请先打开一个对话标签页后重试")
+            self._placeholder.setWordWrap(True)
+            self._placeholder.setStyleSheet("color: #888; padding: 24px;")
+            self._layout.addWidget(self._placeholder)
+
+    def showEvent(self, event):
+        """工作台页首次显示（或切换回来）时补建窗口
+
+        工作台页可能在工作台初次打开时懒实例化，此时若还没有活跃对话窗口，
+        先显示占位；之后切回本页时再尝试创建，避免一次失败永久空页。
+        """
+        super().showEvent(event)
+        self._ensure_twin_window()
 
     def _create_twin_window(self):
         """创建第二对话窗口（复制当前窗口上下文，独立会话）
@@ -68,12 +91,12 @@ class TwinChatCard(QWidget):
         """
         try:
             from app.main_widget import OpenAIChatToolWindow
-            from app.widgets.tab_manager_window import TabManagerWindow
+            from app.plugins.sdk import TabManagerWindow
 
             tm = TabManagerWindow.get_instance()
             source = tm.get_current_window() if tm is not None else None
             if source is None:
-                logger.warning("[twin-chat] 无活跃对话窗口，无法创建并发对话")
+                logger.warning("[twin-chat] 无活跃对话窗口，无法创建侧边聊天")
                 return None
 
             # 复制模式构造：__init__ 内 setup_ui 据此跳过 git 子进程等冗余初始化
@@ -98,11 +121,11 @@ class TwinChatCard(QWidget):
 
             # 新空白会话（showEvent 的 duplicate 分支据此走 _create_new_session）
             win._skip_restore_history = True
-            win.setWindowTitle("⚡ 并发对话")
-            logger.info(f"[twin-chat] 已创建并发对话窗口（源: {source._current_project}）")
+            win.setWindowTitle("侧边聊天")
+            logger.info(f"[twin-chat] 已创建侧边聊天窗口（源: {source._current_project}）")
             return win
         except Exception:
-            logger.exception("[twin-chat] 创建并发对话窗口失败")
+            logger.exception("[twin-chat] 创建侧边聊天窗口失败")
             return None
 
     # ── 生命周期 ──
@@ -121,4 +144,7 @@ class TwinChatCard(QWidget):
             except Exception:
                 logger.exception("[twin-chat] 清理内嵌窗口失败")
             self._chat_window = None
-        TwinChatCard._instance = None
+        try:
+            TwinChatCard._instances.remove(self)
+        except ValueError:
+            pass

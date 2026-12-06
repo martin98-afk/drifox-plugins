@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "cua": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bridge/cua_stdio_bridge.py"],
+      "env": {},
+      "enabled": true
+    }
+  }
+}

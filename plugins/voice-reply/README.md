@@ -27,15 +27,44 @@
 
 | 配置项 | 默认值 | 说明 |
 |--------|--------|------|
-| 语音引擎 | 本地系统语音 | `local` / `api` |
-| API 地址 | 硅基流动端点 | 可编辑下拉：硅基流动 / OpenAI / 智谱 / MiniMax / 月之暗面 / 手填 |
+| 语音引擎 | 本地系统语音 | `local` / `api`；选本地时在线相关行整体置灰 |
+| 配置来源 | 插件内手填 | 下拉列出主程序「服务商设置」里 `capability_type=speech_generation` 的实例，每个实例再展开到具体模型（「语音合成 · 实例名 · 模型名」）；选中后端点/模型/Key 三行置灰并以该实例为准 |
+| 服务商 | 硅基流动 | 界面辅助行（不落盘）：选中即预填 API 地址，并联动行尾「获取 Key」链接 |
+| API 地址 | 硅基流动端点 | 真实 URL 输入框，可手改；改成已知平台域名时服务商自动跟随，认不出则显示「自定义」并收起 Key 链接 |
 | 模型 | `FunAudioLLM/CosyVoice2-0.5B` | 可编辑下拉：CosyVoice2-0.5B / Fish-Speech 1.5 / MOSS-TTSD-v0.5 / 手填 |
 | 音色 | `FunAudioLLM/CosyVoice2-0.5B:alex` | 可编辑下拉，随模型换批；CosyVoice2 与 Fish-Speech 1.5 共用 8 个预置音色 |
-| API Key | 空 | 环境变量 `TTS_API_KEY` 可覆盖 |
+| API Key | 空 | 环境变量 `TTS_API_KEY` 可覆盖；行尾「获取 Key」直达对应平台密钥页 |
 
-「模型」「音色」「API 地址」均为可编辑下拉（qfluentwidgets `EditableComboBox`）：
+卡底「测试连接」用当前生效值真发一次合成请求（合成两个字，不播放）：成功显示「可用 · 耗时 · 音频大小」，失败显示人话原因（401/403 = Key 无效，404 = 端点或模型不存在，429 = 限流）。选了宿主配置来源时，测试也用宿主实例的端点/Key/模型。
+
+### 复用主程序已配置的服务商
+
+配置项 `host_provider`（设置卡里的「配置来源」）存主程序服务商实例的配置 ID，解析链路：
+
+```
+pool_for(plugin="voice-reply", surface="ui")["model.config_for"]
+  (config_id, capability_type="speech_generation")
+→ {API_URL, API_KEY(明文), 模型名称}
+```
+
+- 解析成功：端点/Key/模型三项改用宿主值，音色仍由本插件管（前缀自动换成宿主模型名）
+- 未选、实例被删、实例没填 Key、或旧宿主忽略 `capability_type` 解析成 chat 实例：一律回退插件自存配置，行为与旧版一致
+- 依赖宿主 `ProviderDef.capability_type`（DriFox 0.7.1+）与 `model.config_for` 能力；manifest 已声明 `provider.list` / `model.config_for`
+
+预置服务商与其 API Key 管理页（2026-10 逐个验证可访问）：
+
+| 服务商 | 端点 | Key 页 |
+|--------|------|--------|
+| 硅基流动 | `api.siliconflow.cn` | https://cloud.siliconflow.cn/account/ak |
+| OpenAI | `api.openai.com` | https://platform.openai.com/api-keys |
+| 智谱 BigModel | `open.bigmodel.cn` | https://bigmodel.cn/usercenter/proj-mgmt/apikeys |
+| MiniMax | `api.minimaxi.com` | https://platform.minimaxi.com/user-center/basic-information/interface-key |
+| 月之暗面 Kimi | `api.moonshot.cn` | https://platform.moonshot.cn/console/api-keys |
+
+「模型」「音色」为可编辑下拉（qfluentwidgets `EditableComboBox`）：
 既可从预置项里选，也能直接键入任意值（回车后该值进入下拉列表）。
 切换模型时音色下拉整体换批，且 `音色` 存储值的模型前缀同步跟随，避免用旧模型的音色名请求新模型报错。
+「API 地址」是普通输入框（显示真实 URL 而非平台名），平台选择交给「服务商」下拉。
 
 > 为什么自绘设置卡：主程序 E1 自动卡（plugin.json config_schema）只把字段渲染成
 > 不可编辑 ComboBox 或纯 LineEdit，无法「下拉选 + 手填」二合一。插件用更高 priority

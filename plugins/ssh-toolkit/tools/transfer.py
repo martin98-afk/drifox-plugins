@@ -10,7 +10,7 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from app.tools.result import ToolResult  # noqa: E402
+from app.plugins.sdk import ToolResult
 
 import _pool as pool  # noqa: E402
 import _guard as guard  # noqa: E402

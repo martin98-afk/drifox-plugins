@@ -684,7 +684,7 @@ class PixelTeamStudioCard(QWidget):
         """记录当前激活窗口（添加成员/建团后恢复，避免 full 卡片被切走关闭）"""
         self._origin_window_ref = None
         try:
-            from app.widgets.tab_manager_window import TabManagerWindow
+            from app.plugins.sdk import TabManagerWindow
 
             tmw = TabManagerWindow.get_instance()
             if tmw is not None:
@@ -736,7 +736,7 @@ class PixelTeamStudioCard(QWidget):
     def _force_activate_tab(self, win) -> bool:
         """把 TabManagerWindow 激活 tab 强制切到指定窗口（非当前激活时才切，幂等）"""
         try:
-            from app.widgets.tab_manager_window import TabManagerWindow
+            from app.plugins.sdk import TabManagerWindow
 
             tmw = TabManagerWindow.get_instance()
             if tmw is None:

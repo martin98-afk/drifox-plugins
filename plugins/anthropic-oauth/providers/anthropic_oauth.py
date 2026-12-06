@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 from app.plugins.registries.provider_registry import ProviderDef
-from app.utils.utils import get_app_data_dir
+from app.plugins.sdk import get_app_data_dir
 
 _API_ENDPOINT = "https://api.anthropic.com/v1"
 _CACHE_DIR = get_app_data_dir() / "anthropic_oauth" / "cache"

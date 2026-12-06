@@ -20,8 +20,7 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from app.tools.registry import make_summarize_from_preview  # noqa: E402
-from app.tools.result import ToolResult  # noqa: E402
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 # 注：计划状态以磁盘标记文件（.wb_plan_active）为唯一真源——
 # PreToolUse hook 与 status 查询都读文件；不再引入 _state 内存镜像。

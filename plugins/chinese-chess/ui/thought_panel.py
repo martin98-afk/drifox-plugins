@@ -142,7 +142,7 @@ class AIThoughtPanel(QWidget):
         self._text_browser.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         # 主题感知底色（白底黑字）
         try:
-            from app.utils.design_tokens import Colors  # type: ignore
+            from app.plugins.sdk import Colors
 
             self._text_browser.setStyleSheet(
                 f"QTextBrowser {{ background-color: #fafafa;"

@@ -1,0 +1,68 @@
+{
+  "name": "codex-acp",
+  "display_name": {
+    "zh": "Codex ACP 外部子代理"
+  },
+  "version": "0.2.0",
+  "description": "通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设",
+  "api_version": 2,
+  "components": {
+    "ui": true,
+    "agents": true
+  },
+  "capabilities": [
+    "plugin.config.read"
+  ],
+  "config_schema": {
+    "title": "Codex ACP 外部子代理",
+    "fields": [
+      {
+        "key": "command",
+        "type": "text",
+        "label": "Codex ACP 程序路径",
+        "default": "",
+        "description": "留空使用随包的 Codex ACP。需要替换 Codex ACP 适配器时填写其可执行文件路径。普通 codex 命令不是 ACP 服务。"
+      },
+      {
+        "key": "args",
+        "label": "启动参数（JSON 数组）",
+        "type": "text",
+        "default": "[]",
+        "description": "每个参数是一个字符串，无需 shell 引号。"
+      }
+    ]
+  },
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "MIT",
+  "type": "user",
+  "min_host_version": "0.7.8",
+  "platforms": [
+    "windows",
+    "linux",
+    "darwin"
+  ],
+  "keywords": [
+    "acp",
+    "codex",
+    "subagent"
+  ],
+  "deps": {
+    "prepare": {
+      "win32": {
+        "script": "opsprep/prepare.py"
+      },
+      "darwin": {
+        "script": "opsprep/prepare.py"
+      },
+      "linux": {
+        "script": "opsprep/prepare.py"
+      }
+    }
+  },
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  }
+}

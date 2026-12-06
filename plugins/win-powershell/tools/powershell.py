@@ -27,8 +27,7 @@ import shutil
 import subprocess
 import sys
 
-from app.tools.registry import make_summarize_from_preview
-from app.tools.result import ToolResult
+from app.plugins.sdk import ToolResult, make_summarize_from_preview
 
 
 # ── PowerShell 解释器自动检测（优先 PowerShell 7 pwsh，回退 Windows PowerShell 5.1）──
@@ -91,25 +90,6 @@ def _strip_clixml(text: str) -> str:
     if "#< CLIXML" not in text:
         return text
     return _CLIXML_RE.sub("", text).strip()
-
-
-def _kill_tree(pid: int) -> None:
-    """Windows 下终止整棵进程树（含 powershell 启动的全部子孙进程）。
-
-    taskkill /T 沿进程树连杀，/F 强制。树内进程死光后 stdout 管道写端
-    全部释放，父进程 communicate() 的 EOF 等待立即达成。
-    本插件 Windows 专用；taskkill 失败时上层 communicate 超时后 proc.kill() 兜底。
-    """
-    try:
-        subprocess.run(
-            ["taskkill", "/F", "/T", "/PID", str(pid)],
-            capture_output=True,
-            timeout=10,
-            check=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except Exception:  # noqa: BLE001
-        pass
 
 
 def _decode_output(raw: bytes) -> str:
@@ -208,14 +188,6 @@ def _powershell_impl(tool_ctx, **kwargs):
         startupinfo.wShowWindow = subprocess.SW_HIDE
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
-    # 超时必须杀整棵进程树（_kill_tree）。原因（死锁实录 2026-09-13）：
-    # subprocess.run 的超时分支在 Windows 上是 kill 直接子进程后再次
-    # communicate() 等管道 EOF（CPython subprocess.py「exc.stdout, exc.stderr =
-    # process.communicate()」）。而 PowerShell 启动 native exe 时句柄继承泄漏，
-    # 孙进程（如 .venv python trampoline → 真解释器）会持有 stdout 管道写端；
-    # 若孙进程安静不退出（起 UI/长任务不写输出），powershell 被 kill 后 EOF
-    # 永不到达 → communicate() 永久阻塞 → TimeoutExpired 抛不出来 → 工具线程
-    # 死锁、AI 端转圈不返回。杀树后句柄全部释放，EOF 立即达成。
     try:
         proc = subprocess.Popen(
             cmd,
@@ -242,18 +214,6 @@ def _powershell_impl(tool_ctx, **kwargs):
         return ToolResult(
             False, error=f"PowerShell 执行超时（>{timeout}s 已终止，含子进程树）"
         )
-    except Exception as e:  # noqa: BLE001
-        return ToolResult(False, error=f"执行失败：{e}")
-
-    try:
-        stdout_raw, stderr_raw = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        _kill_tree(proc.pid)
-        try:
-            proc.communicate(timeout=10)  # 树已死，EOF 必达；收尾防极端残留
-        except Exception:  # noqa: BLE001
-            proc.kill()
-        return ToolResult(False, error=f"PowerShell 执行超时（>{timeout}s 已终止进程树）")
     except Exception as e:  # noqa: BLE001
         return ToolResult(False, error=f"执行失败：{e}")
 
