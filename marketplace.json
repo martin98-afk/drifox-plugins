@@ -851,7 +851,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 49,
+            "downloads": 51,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -1269,7 +1269,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 25,
+            "downloads": 27,
             "keywords": [
                 "companion",
                 "mascot",
@@ -2401,7 +2401,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 61,
+            "downloads": 63,
             "keywords": [
                 "cron",
                 "schedule",
@@ -5145,7 +5145,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 151,
+            "downloads": 153,
             "keywords": [
                 "git",
                 "source-control",
@@ -5655,7 +5655,7 @@
                 "zh": "群聊频道",
                 "en": "Group Channels"
             },
-            "downloads": 1,
+            "downloads": 3,
             "keywords": [
                 "channel",
                 "group",
@@ -7409,7 +7409,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 26,
+            "downloads": 28,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -9254,7 +9254,7 @@
             "display_name": {
                 "zh": "提示词增强"
             },
-            "downloads": 91,
+            "downloads": 93,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -11847,7 +11847,7 @@
             "display_name": {
                 "zh": "视觉代理"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "vision",
                 "multimodal",
@@ -11951,7 +11951,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 49,
+            "downloads": 51,
             "keywords": [
                 "voice",
                 "dictation",
@@ -12014,7 +12014,7 @@
             "display_name": {
                 "zh": "语音朗读"
             },
-            "downloads": 25,
+            "downloads": 27,
             "keywords": [
                 "voice",
                 "tts",
