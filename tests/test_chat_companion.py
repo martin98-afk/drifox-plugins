@@ -391,6 +391,15 @@ def test_stack_ball_shows_count_and_cycles_three_modes(pet):
     stack.toggle_stack()
     assert stack.mode == "expanded" and len(stack.widgets) == 3
 
+def test_single_notification_cycles_only_card_and_ball(pet):
+    stack = pet.bubble
+    deliver(pet, "started")
+    assert stack.mode == "expanded" and stack.stack_modes() == ("expanded", "ball")
+    stack.toggle.click()
+    assert stack.mode == "ball" and stack.ball.count == 1
+    stack.toggle.click()
+    assert stack.mode == "expanded" and len(stack.widgets) == 1
+
 def test_ball_tone_tracks_overall_state(pet):
     stack = pet.bubble
     deliver(pet, "started")

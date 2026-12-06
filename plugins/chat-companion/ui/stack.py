@@ -112,7 +112,8 @@ class BallBadge(QPushButton):
         self.clicked.connect(callback)
 
     def sizeHint(self):
-        side = max(34, round(scale_font_size(14) * 2.4))
+        # 圆球是「不占桌面」的形态，比按钮行还小一圈，只保证数字能读。
+        side = max(24, round(scale_font_size(14) * 1.7))
         return QSize(side, side)
 
     def set_state(self, tone, count):
@@ -126,13 +127,13 @@ class BallBadge(QPushButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
         color = QColor(getattr(Colors, BALL_TONES.get(self.tone, "INFO")))
-        rect = QRectF(1.5, 1.5, self.width() - 3, self.height() - 3)
-        painter.setPen(QPen(QColor(Colors.CARD_BG_SOLID), 1.5))
+        rect = QRectF(1, 1, self.width() - 2, self.height() - 2)
+        painter.setPen(QPen(QColor(Colors.CARD_BG_SOLID), 1.2))
         painter.setBrush(color)
         painter.drawEllipse(rect)
         font = self.font()
         font.setBold(True)
-        font.setPixelSize(max(11, round(scale_font_size(14) * 0.86)))
+        font.setPixelSize(max(9, round(scale_font_size(14) * 0.68)))
         painter.setFont(font)
         painter.setPen(QColor(readable_text_on(color.name())))
         painter.drawText(rect, Qt.AlignCenter, "99+" if self.count > 99 else str(self.count))
@@ -524,9 +525,16 @@ class NotificationStack(QFrame):
             self.activateWindow()
             self.editor.input.setFocus()
 
+    def stack_modes(self):
+        """只有一条通知时「展开」与「折叠成一张」视觉相同，只留卡片与圆球两态。"""
+        return STACK_MODES if len(self.pet.activity.cards) > 1 else ("expanded", "ball")
+
     def toggle_stack(self):
-        """展开 → 折叠成一张 → 收成圆球 → 展开，循环切换。"""
-        self.set_mode(STACK_MODES[(STACK_MODES.index(self.mode) + 1) % len(STACK_MODES)])
+        """多条：展开 → 折叠成一张 → 圆球 → 展开；单条：卡片 ⇄ 圆球。"""
+        order = self.stack_modes()
+        # collapsed 与 expanded 在单条时视觉相同，按展开位置继续循环。
+        current = order.index(self.mode if self.mode in order else "expanded")
+        self.set_mode(order[(current + 1) % len(order)])
 
     def expand_stack(self):
         """点露出的边缘是「看全部」，直接展开而不是进圆球。"""
@@ -588,8 +596,11 @@ class NotificationStack(QFrame):
                 if self.editor.target != key:
                     self.editor.select_target(key)
                 self.editor.show()
-        label = (f"折叠为单条（共 {len(cards)} 条）" if self.mode == "expanded"
-                 else f"收成圆球（共 {len(cards)} 条）")
+        if self.stack_modes() == ("expanded", "ball"):
+            label = f"收成圆球（共 {len(cards)} 条）"
+        else:
+            label = (f"折叠为单条（共 {len(cards)} 条）" if self.mode == "expanded"
+                     else f"收成圆球（共 {len(cards)} 条）")
         self.deck.set_hidden_count(len(cards) - len(keys))
         self.toggle.setAccessibleName(label)
         self.toggle.setToolTip(label)
@@ -622,7 +633,7 @@ class NotificationStack(QFrame):
         self.ball.set_state(self.summary_tone(cards), len(cards))
         self.ball.show()
         side = self.ball.sizeHint().width()
-        self.setFixedSize(side + 4, side + 4)
+        self.setFixedSize(side + 2, side + 2)
         self.pet.anchor(self)
         if self.isHidden():
             self.show()
