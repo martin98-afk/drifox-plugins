@@ -9,7 +9,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.5.10",
+    "version": "0.5.11",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -165,14 +165,6 @@
                         "label": "按需唤醒，点击其他窗口时收起"
                     }
                 ]
-            },
-            {
-                "key": "wake_shortcut",
-                "type": "text",
-                "label": "桌面唤醒快捷键（Windows）",
-                "default": "",
-                "placeholder": "Ctrl+Alt+P",
-                "description": "可留空。支持组合键加字母、数字、空格或功能键"
             }
         ]
     },

@@ -418,6 +418,36 @@ class NullSignalWindow(QWidget):
         settings.setValue("visible", False)
         save_option("visible", False)
 
+    def set_click_through(self, enabled):
+        """切换鼠标穿透；写回配置，否则下一次 sync_config 会把状态改回去。"""
+        if bool(self.windowFlags() & Qt.WindowTransparentForInput) == enabled:
+            return
+        # 先改 flag 再写配置：写配置会广播回来触发 sync_config，
+        # 那时 flag 已是新值，不会再走一次 change_flag 让窗口闪一下。
+        self.change_flag(Qt.WindowTransparentForInput, "click_through", enabled)
+        save_option("click_through", enabled)
+
+    def cycle_presence(self):
+        """显示 → 鼠标穿透 → 消失 → 显示。"""
+        if not self.isVisible():
+            self.set_click_through(False)
+            self.summon()
+        elif self.windowFlags() & Qt.WindowTransparentForInput:
+            self.dismiss()
+        else:
+            self.set_click_through(True)
+
+    def cycle_stack(self):
+        """通知栏三态循环；没有通知时给一句反馈，免得按键像没反应。"""
+        if not self.isVisible():
+            self.summon()
+        if not self.activity.cards or not self.notifications:
+            notify = capability("ui.notify")
+            if notify:
+                notify("智能伙伴", "当前没有会话通知", kind="info")
+            return
+        self.bubble.toggle_stack()
+
     def showEvent(self, event):
         super().showEvent(event)
         # 隐藏期间显示器可能已变换，再次显示时先拉回可视区。

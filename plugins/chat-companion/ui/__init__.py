@@ -8,7 +8,6 @@ from .pet import ROOT, close_companion, companion_window, config_snapshot, curre
 
 
 _registered = False
-_shortcut = None
 
 
 def _on_gui_thread(callback):
@@ -21,25 +20,6 @@ def _on_gui_thread(callback):
         from app.plugins.sdk import post_to_main
 
         post_to_main(callback)
-
-
-def _wake():
-    if _registered:
-        pet = companion_window()
-        pet.summon()
-        pet.open_chat()
-
-
-def _bind_shortcut(sequence):
-    global _shortcut
-    from .shortcut import WakeShortcut
-
-    if _shortcut is None:
-        _shortcut = WakeShortcut(_wake)
-    if not _shortcut.bind(sequence):
-        notify = capability("ui.notify")
-        if notify:
-            notify("伙伴快捷键不可用", "请检查组合键是否有效或已被占用。", kind="warning")
 
 
 def _restore_visible():
@@ -58,7 +38,6 @@ def _restore_visible():
                     migrated &= bool(save(key, round(val * 100) if key == "scale" else val))
             settings.setValue("migrated", migrated)
             values = config_snapshot()
-    _bind_shortcut(values.get("wake_shortcut", ""))
     if values.get("visibility_mode") != "demand" and values.get("visible", settings.value("visible", False, type=bool)):
         companion_window().summon()
     events = capability("ui.events")
@@ -77,9 +56,6 @@ def _config_changed(payload):
 
 def _apply_config(payload):
     if _registered:
-        if payload.get("key") == "wake_shortcut":
-            _bind_shortcut(config_snapshot().get("wake_shortcut", ""))
-            return
         if payload.get("key") == "visible" and config_snapshot().get("visible"):
             # 打开「显示伙伴」时窗口可能还没建过，必须走会创建的入口。
             pet = companion_window()
@@ -103,6 +79,14 @@ def _toggle_companion(_context):
     else:
         pet.summon()
 
+def _cycle_presence(_context=""):
+    """显示 → 鼠标穿透 → 消失 → 显示。"""
+    companion_window().cycle_presence()
+
+def _cycle_stack(_context=""):
+    """通知栏：展开 → 折叠成一张 → 收成数字圆球。"""
+    companion_window().cycle_stack()
+
 
 def register_ui(registry):
     global _registered
@@ -120,6 +104,10 @@ def register_ui(registry):
         icon_path=str(ROOT / "icon.svg"), on_click=_toggle_companion,
     )
     registry.register_ui_command("pet", "唤醒或收起智能伙伴", _toggle_companion, owner=PLUGIN, override_external=False)
+    registry.register_ui_command("pet-presence", "伙伴：显示 / 鼠标穿透 / 消失 循环切换",
+                                 _cycle_presence, owner=PLUGIN, override_external=False)
+    registry.register_ui_command("pet-stack", "伙伴：通知栏 展开 / 折叠 / 数字圆球 循环切换",
+                                 _cycle_stack, owner=PLUGIN, override_external=False)
     _registered = True
     _on_gui_thread(_restore_visible)
 
@@ -128,10 +116,6 @@ def unload_ui(_registry):
     global _registered
     _registered = False
     def cleanup():
-        global _shortcut
-        if _shortcut:
-            _shortcut.close()
-            _shortcut = None
         close_companion()
 
     _on_gui_thread(cleanup)

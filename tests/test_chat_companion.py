@@ -365,7 +365,7 @@ def test_folded_stack_exposes_clickable_layers_and_tracks_remaining_sessions(pet
 
     QTest.mouseClick(far, Qt.LeftButton, pos=QPoint(far.width() // 2, far.height() - 2))
     QApplication.processEvents()
-    assert stack.expanded and len(stack.widgets) == 4
+    assert stack.mode == "expanded" and len(stack.widgets) == 4
     assert all(layer.isHidden() for layer in deck.layers)
     stack.toggle.click()
     for key, depth in zip(reversed(keys[1:]), (2, 1, 0)):
@@ -373,7 +373,37 @@ def test_folded_stack_exposes_clickable_layers_and_tracks_remaining_sessions(pet
         QApplication.processEvents()
         assert sum(layer.isVisible() for layer in deck.layers) == depth
         assert deck.column.contentsMargins().bottom() == depth * deck.step
-    assert list(stack.widgets) == [keys[0]] and stack.toggle.isHidden()
+    assert list(stack.widgets) == [keys[0]]
+
+def test_stack_ball_shows_count_and_cycles_three_modes(pet):
+    keys = [(f"w{i}", f"s{i}") for i in range(3)]
+    stack = pet.bubble
+    for key in keys:
+        deliver(pet, "started", key=key)
+    assert stack.mode == "expanded"
+    stack.toggle.click()
+    assert stack.mode == "collapsed" and len(stack.widgets) == 1
+    stack.toggle.click()
+    assert stack.mode == "ball"
+    assert stack.ball.isVisible() and stack.ball.count == 3
+    assert stack.deck.isHidden() and stack.toggle.isHidden()
+    assert stack.ball.tone == "running"
+    stack.toggle_stack()
+    assert stack.mode == "expanded" and len(stack.widgets) == 3
+
+def test_ball_tone_tracks_overall_state(pet):
+    stack = pet.bubble
+    deliver(pet, "started")
+    deliver(pet, "finished")
+    stack.set_mode("ball")
+    assert stack.ball.tone == "done"
+    deliver(pet, "failed", key=("w2", "s2"))
+    stack.refresh()
+    assert stack.ball.tone == "failed"
+    deliver(pet, "permission", "c", key=("w3", "s3"))
+    pet.activity.dismiss(("w2", "s2"))
+    stack.refresh()
+    assert stack.ball.tone == "waiting"
 
 def test_chat_and_stack_center_above_pet_and_fit_screen_edges(pet, monkeypatch):
     from PyQt5.QtCore import QRect

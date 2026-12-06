@@ -1,10 +1,12 @@
 """桌面活动气泡。会话身份与按钮绑定，更新摘要时保留编辑器和草稿。"""
 
-from PyQt5.QtCore import QEvent, QRectF, Qt, QTimer, QVariantAnimation
+from PyQt5.QtCore import QEvent, QRectF, QSize, Qt, QTimer, QVariantAnimation
 from PyQt5.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
+
+from app.plugins.sdk import readable_text_on
 
 from .appearance import Colors, IconButton, font_size_css, scale_font_size, track_surface, typography
 from .activity import capability
@@ -89,6 +91,51 @@ class StatusGlyph(QWidget):
             painter.setPen(QPen(color, 1.6))
             painter.setBrush(Qt.NoBrush)
             painter.drawEllipse(QRectF(3, 3, 8, 8))
+
+
+# 通知栏三态：展开全部、折叠成一张、收成带数字的圆球。
+STACK_MODES = ("expanded", "collapsed", "ball")
+BALL_TONES = {"done": "SUCCESS", "failed": "ERROR", "waiting": "WARNING",
+              "running": "INFO", "closed": "TEXT_MUTED"}
+
+
+class BallBadge(QPushButton):
+    """折叠成圆球时的角标：底色反映整体状态，中间是通知条数。"""
+
+    def __init__(self, callback):
+        super().__init__()
+        self.setObjectName("stackBall")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.tone = "done"
+        self.count = 0
+        self.clicked.connect(callback)
+
+    def sizeHint(self):
+        side = max(34, round(scale_font_size(14) * 2.4))
+        return QSize(side, side)
+
+    def set_state(self, tone, count):
+        self.tone = tone
+        self.count = count
+        self.setAccessibleName(f"{count} 条会话通知，点击展开")
+        self.setToolTip(f"{count} 条会话通知")
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        color = QColor(getattr(Colors, BALL_TONES.get(self.tone, "INFO")))
+        rect = QRectF(1.5, 1.5, self.width() - 3, self.height() - 3)
+        painter.setPen(QPen(QColor(Colors.CARD_BG_SOLID), 1.5))
+        painter.setBrush(color)
+        painter.drawEllipse(rect)
+        font = self.font()
+        font.setBold(True)
+        font.setPixelSize(max(11, round(scale_font_size(14) * 0.86)))
+        painter.setFont(font)
+        painter.setPen(QColor(readable_text_on(color.name())))
+        painter.drawText(rect, Qt.AlignCenter, "99+" if self.count > 99 else str(self.count))
 
 
 def repolish(widget):
@@ -373,7 +420,7 @@ class NotificationStack(QFrame):
         super().__init__(pet, Qt.Tool | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
         self.pet = pet
-        self.expanded = True
+        self.mode = "expanded"
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.layout_box = QVBoxLayout(self)
@@ -391,11 +438,14 @@ class NotificationStack(QFrame):
         self.rows.setSpacing(5)
         self.scroll.setWidget(self.content)
         self.content.setAutoFillBackground(False)
-        self.deck = BubbleDeck(self.scroll, self.toggle_stack, right_inset=26)
+        self.deck = BubbleDeck(self.scroll, self.expand_stack, right_inset=26)
         self.layout_box.addWidget(self.deck)
         self.toggle = IconButton("collapse", "收起活动", self.toggle_stack)
         self.toggle.setObjectName("stackToggle")
         self.layout_box.addWidget(self.toggle, 0, Qt.AlignHCenter)
+        self.ball = BallBadge(self.toggle_stack)
+        self.ball.hide()
+        self.layout_box.addWidget(self.ball, 0, Qt.AlignHCenter)
         self.selected = None
         self.editor = None
         self.widgets = {}
@@ -419,6 +469,7 @@ class NotificationStack(QFrame):
                 background-color: {c.CARD_BG_SOLID}; border: 1px solid {c.BORDER};
                 border-radius: {min(22, scale_font_size(18))}px;
             }}
+            QPushButton#stackBall {{ background: transparent; border: none; }}
             QPushButton#stackLayer {{ background-color: {c.CONTENT_BG}; }}
             QPushButton#stackLayer:hover {{ border-color: {c.BORDER_ACCENT}; }}
             QLabel, QPushButton#sessionBody, QPushButton#companionIcon {{
@@ -474,9 +525,28 @@ class NotificationStack(QFrame):
             self.editor.input.setFocus()
 
     def toggle_stack(self):
-        self.expanded = not self.expanded
+        """展开 → 折叠成一张 → 收成圆球 → 展开，循环切换。"""
+        self.set_mode(STACK_MODES[(STACK_MODES.index(self.mode) + 1) % len(STACK_MODES)])
+
+    def expand_stack(self):
+        """点露出的边缘是「看全部」，直接展开而不是进圆球。"""
+        self.set_mode("expanded")
+
+    def set_mode(self, mode):
+        self.mode = mode if mode in STACK_MODES else "expanded"
         self.selected = None
         self.refresh()
+
+    def summary_tone(self, cards):
+        """汇总全部卡片的色调：全完成绿、有失败红、有待处理黄、在跑蓝、可恢复灰。"""
+        tones = set()
+        for key in cards:
+            row = self.pet.activity.sessions.get(key)
+            tones.add(row.marker[0] if row else "")
+        for tone in ("failed", "question", "permission", "waiting", "running", "review", "closed"):
+            if tone in tones:
+                return {"question": "waiting", "permission": "waiting", "review": "running"}.get(tone, tone)
+        return "done"
 
     def refresh(self):
         cards = self.pet.activity.cards
@@ -487,7 +557,12 @@ class NotificationStack(QFrame):
         ):
             self.hide()
             return
-        keys = (self.pet.activity.ordered_cards() if self.expanded
+        if self.mode == "ball":
+            self.render_ball(cards)
+            return
+        self.ball.hide()
+        self.deck.show()
+        keys = (self.pet.activity.ordered_cards() if self.mode == "expanded"
                 else [self.selected or next(reversed(cards))])
         if self.editor and not self.selected:
             self.editor.hide()
@@ -513,11 +588,14 @@ class NotificationStack(QFrame):
                 if self.editor.target != key:
                     self.editor.select_target(key)
                 self.editor.show()
-        label = f"{'收起' if self.expanded else '展开'}活动（{len(cards)}）"
+        label = (f"折叠为单条（共 {len(cards)} 条）" if self.mode == "expanded"
+                 else f"收成圆球（共 {len(cards)} 条）")
         self.deck.set_hidden_count(len(cards) - len(keys))
         self.toggle.setAccessibleName(label)
-        self.toggle.glyph = "collapse" if self.expanded else "expand"
-        self.toggle.setVisible(len(cards) > 1)
+        self.toggle.setToolTip(label)
+        self.toggle.glyph = "collapse"
+        # 只有一条通知也保留按钮：圆球态能显示条数，鼠标路径不能断在单条上。
+        self.toggle.setVisible(True)
         self.toggle.update()
         self.fit_content()
         if self.isHidden():
@@ -526,6 +604,30 @@ class NotificationStack(QFrame):
             self.pet.pin()
             # macOS 非激活时 Qt 的 tracking area 不投递鼠标进出，hover 按钮
             # 要等点击激活应用才出现；换成 ActiveAlways 才能直接悬浮显示。
+            native.track_hover(self)
+
+    def render_ball(self, cards):
+        """只留一颗带数字的圆球，颜色跟着整体状态走。"""
+        if self.editor:
+            # 行会被销毁，编辑器先挂回 content，否则下次追问会摸到已删除的父对象。
+            self.editor.hide()
+            self.editor.setParent(self.content, Qt.Widget)
+        for key in list(self.widgets):
+            row = self.widgets.pop(key)
+            self.rows.removeWidget(row)
+            row.hide()
+            row.deleteLater()
+        self.deck.hide()
+        self.toggle.hide()
+        self.ball.set_state(self.summary_tone(cards), len(cards))
+        self.ball.show()
+        side = self.ball.sizeHint().width()
+        self.setFixedSize(side + 4, side + 4)
+        self.pet.anchor(self)
+        if self.isHidden():
+            self.show()
+            self.pet.anchor(self)
+            self.pet.pin()
             native.track_hover(self)
 
     def showEvent(self, event):
@@ -548,6 +650,8 @@ class NotificationStack(QFrame):
 
     def fit_content(self):
         area = self.pet.screen_area()
+        if self.mode == "ball":
+            return
         font_px = scale_font_size(14)
         width = max(224, min(310, font_px * 17))
         if self.selected:
