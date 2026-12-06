@@ -827,7 +827,7 @@
         {
             "name": "bili-scroll",
             "description": "每天替你刷一轮 B站：按关键词或推荐流搜视频、逐条读字幕判断、挑出值得的写成日报，特别值得的经你授权后自动评论 @你。扫码登录、峰谷时段自动跑、判重防打扰。",
-            "version": "0.5.9",
+            "version": "0.5.10",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -900,19 +900,19 @@
             },
             "tarball": {
                 "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.9/bili-scroll-0.5.9-linux.tar.gz",
-                    "sha256": "0df6246f86d8d25fa587492731cf322dc11dcea76b66e5b4e9855659058aece2",
-                    "size": 20929209
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.10/bili-scroll-0.5.10-linux.tar.gz",
+                    "sha256": "3a7f051d212b3c639eea31f8b8c6a0d8f9ae571526dc09bce66af1e49b89ec90",
+                    "size": 20929110
                 },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.9/bili-scroll-0.5.9-win32.tar.gz",
-                    "sha256": "232709028766e50960730804ec3f9a68b65085ba6c6caa91bd84f78a27a3f11d",
-                    "size": 15530650
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.10/bili-scroll-0.5.10-win32.tar.gz",
+                    "sha256": "712c48460a514b7fca1ac803b156ff4cd13293db2ddfde8152ae38f7cffdedcc",
+                    "size": 15531266
                 },
                 "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.9/bili-scroll-0.5.9-darwin.tar.gz",
-                    "sha256": "0a0de57b1a898263d7b1c16ebda2370e72905b99ac3d6723561a869e61cd7b87",
-                    "size": 19561978
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.10/bili-scroll-0.5.10-darwin.tar.gz",
+                    "sha256": "c6cf2b034b74177a91473787e256f0cd7ec138e8ac9af4f17cc7af74bd74e7e8",
+                    "size": 19563866
                 }
             }
         },
@@ -1294,7 +1294,7 @@
         {
             "name": "chinese-chess",
             "description": "中国象棋 — 与大模型对弈的浮动卡片游戏",
-            "version": "0.4.3",
+            "version": "0.4.4",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1339,9 +1339,9 @@
             "api_version": 2,
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chinese-chess-v0.4.3/chinese-chess-0.4.3-all.tar.gz",
-                    "sha256": "784376387e5a108708f6c7190a3c9c6dc41f21aca9f6a04e15b8803e8ac5d05f",
-                    "size": 62266
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chinese-chess-v0.4.4/chinese-chess-0.4.4-all.tar.gz",
+                    "sha256": "ada63a57bc9c9d658992324324937dfc0ff146273b98c828e8980f7725b5fa63",
+                    "size": 62527
                 }
             }
         },
@@ -2380,7 +2380,7 @@
         {
             "name": "cron-tasks",
             "description": "定时任务中心 — 可视化配置 UI 定时任务（单次/间隔/Cron），到期自动驱动对话执行 prompt，带运行历史与可配置 hook 参与面（参考 openhanako desk cron 设计）",
-            "version": "0.5.9",
+            "version": "0.5.10",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2420,9 +2420,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-cron-tasks-v0.5.9/cron-tasks-0.5.9-all.tar.gz",
-                    "sha256": "1f0548b4e3acb7384da56c980e0d4abcccd05a38b725f95097cbf6413d4c0f12",
-                    "size": 55257
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-cron-tasks-v0.5.10/cron-tasks-0.5.10-all.tar.gz",
+                    "sha256": "a105f5cd58f29020bb4a2ba8674340842f7200d1d9885c680f5696f354a979d6",
+                    "size": 55910
                 }
             }
         },
@@ -2973,6 +2973,51 @@
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-doc-coauthoring-v1.0.0/doc-coauthoring-1.0.0-all.tar.gz",
                     "sha256": "3012a69f7412a1f53acdfbb1a3375f346f66533fe6a0136cca2b92a08150af47",
                     "size": 96921
+                }
+            }
+        },
+        {
+            "name": "downloader",
+            "description": "任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。",
+            "version": "1.0.0",
+            "author": "DriFox Contributors",
+            "license": "MIT",
+            "categories": [
+                "ui",
+                "tool"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/downloader",
+                "ref": "main"
+            },
+            "components": {
+                "tools": true,
+                "ui": true
+            },
+            "display_name": {
+                "zh": "下载器",
+                "en": "Downloader"
+            },
+            "keywords": [
+                "download",
+                "downloader",
+                "aria2",
+                "下载",
+                "下载器",
+                "任务管理"
+            ],
+            "api_version": 2,
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-downloader-v1.0.0/downloader-1.0.0-all.tar.gz",
+                    "sha256": "a277ab4fbfb5f4599df3c0e6a544662f557145427e463562137166f0410206a4",
+                    "size": 13465
                 }
             }
         },
@@ -5081,7 +5126,7 @@
         {
             "name": "git-panel",
             "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
-            "version": "2.9.4",
+            "version": "2.9.5",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5117,9 +5162,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.9.4/git-panel-2.9.4-all.tar.gz",
-                    "sha256": "c164994381f9b355c3b427fc2ed75b61f46ffd72a9c88ac0573470094fe98ea7",
-                    "size": 150453
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.9.5/git-panel-2.9.5-all.tar.gz",
+                    "sha256": "7a297594449e2b4f4325bd781780d88a6339e1a6389693171c7653aca871774b",
+                    "size": 150580
                 }
             }
         },
@@ -5591,7 +5636,7 @@
         {
             "name": "group-channel",
             "description": "与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。",
-            "version": "0.3.0",
+            "version": "0.3.1",
             "author": "black",
             "license": "MIT",
             "categories": [
@@ -5627,9 +5672,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-group-channel-v0.3.0/group-channel-0.3.0-all.tar.gz",
-                    "sha256": "48721f128a9d4db761f8e967ce19f94d2f9713249f6753e5dc77da850252c97a",
-                    "size": 128524
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-group-channel-v0.3.1/group-channel-0.3.1-all.tar.gz",
+                    "sha256": "b1bae66b643d9d6c9e6b301770efd3a9cc99b87f186f517a8d574ec4dcdc550b",
+                    "size": 128592
                 }
             }
         },
@@ -7330,7 +7375,7 @@
         {
             "name": "meeting-notes",
             "description": "语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown",
-            "version": "0.4.1",
+            "version": "0.4.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7388,9 +7433,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.4.1/meeting-notes-0.4.1-all.tar.gz",
-                    "sha256": "46a6d18939f39f11f7e0c5f0dae97b7fcddc1870d5973a5b2fb8cb5c77bffb2f",
-                    "size": 164934
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.4.2/meeting-notes-0.4.2-all.tar.gz",
+                    "sha256": "6ef8516e25311082eca1f8e9a3ccee73de1a4f2beaa269289795bd25126fcab2",
+                    "size": 165816
                 }
             }
         },
@@ -9096,7 +9141,7 @@
         {
             "name": "prompt-enhancer",
             "description": "输入框按钮：一键用 LLM 优化当前输入框的提示词，增强指令可在系统配置中多行编辑。优化中按钮圆环转圈动画，复用主程序模型配置，「提示词增强模型」选择可持久化（关闭再打开保留），闭包实现（不修改主程序）。",
-            "version": "0.6.1",
+            "version": "0.6.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9130,9 +9175,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.6.1/prompt-enhancer-0.6.1-all.tar.gz",
-                    "sha256": "2db00fb9edd0b1b4014c14ce680072434f43978d2eadef10805b92fed68d1718",
-                    "size": 15128
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.6.2/prompt-enhancer-0.6.2-all.tar.gz",
+                    "sha256": "f135de43c1407f9a4fcdc723d94ea5ba54eb61bb96da32bf6cbed81fbd8e6718",
+                    "size": 15226
                 }
             }
         },
@@ -11687,7 +11732,7 @@
         {
             "name": "vision-proxy",
             "description": "图片代理 — 当前模型不支持视觉时，把图片转发给配置的多模态模型，取回文字描述交给当前模型继续推理",
-            "version": "0.2.2",
+            "version": "0.2.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11724,9 +11769,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-vision-proxy-v0.2.2/vision-proxy-0.2.2-all.tar.gz",
-                    "sha256": "5c1122a019d1017630ba96dce88d1027ee5962598a782d785221e37ef62db3ef",
-                    "size": 12587
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-vision-proxy-v0.2.3/vision-proxy-0.2.3-all.tar.gz",
+                    "sha256": "8e1127bd7c189b73443243d72ee6d49fc380c8dda8de88e57a3655370010bb39",
+                    "size": 12653
                 }
             }
         },
@@ -11777,7 +11822,7 @@
         {
             "name": "voice-input",
             "description": "输入框工具栏语音听写按钮：点击开始录音，再次点击结束并把识别文字插入输入框光标处。纯云端识别：硅基流动（免费模型，默认）与 MiniMax 双引擎可配，云端失败自动互为备用",
-            "version": "0.7.1",
+            "version": "0.7.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11831,16 +11876,16 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.7.1/voice-input-0.7.1-all.tar.gz",
-                    "sha256": "2deccf62308c1321ae7ebf66d56a28b9d4f7edb2e81b9c8b5692fc179e82cfb5",
-                    "size": 136797
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.7.2/voice-input-0.7.2-all.tar.gz",
+                    "sha256": "2997dcd72641847d45d27a90ed26fe533594a0a99ed8f678aa8a792c51fb5952",
+                    "size": 137412
                 }
             }
         },
         {
             "name": "voice-reply",
             "description": "消息卡片页脚「朗读」按钮：点击播报本条 AI 回复。双引擎：本地系统语音（Windows SAPI5 / macOS say，免费零配置，默认）+ OpenAI 兼容在线 TTS API（默认预填硅基流动 CosyVoice2，可指向任意兼容服务）",
-            "version": "1.8.2",
+            "version": "1.8.3",
             "author": "DriFox",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11895,9 +11940,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-reply-v1.8.2/voice-reply-1.8.2-all.tar.gz",
-                    "sha256": "ec03d8955c254ef22d9320122fc20e15d29cb53908ea767022aa5365cc7bdb00",
-                    "size": 128642
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-reply-v1.8.3/voice-reply-1.8.3-all.tar.gz",
+                    "sha256": "4af8e7e1dccb26fe97a4728da98de93c9a68a9aa2fdd08078bcb19059cac8a5d",
+                    "size": 129029
                 }
             }
         },
