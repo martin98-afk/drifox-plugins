@@ -1,0 +1,424 @@
+# -*- coding: utf-8 -*-
+"""网易云音乐适配器。
+
+走的是公开 web 接口（music.163.com/api/*），不需要登录即可搜索、取详情、
+取歌词、取榜单。播放走「外链通道」：
+
+    https://music.163.com/song/media/outer/url?id=<id>.mp3
+
+这条通道对**可免费播放**的曲目直接返回 audio/mpeg，对无版权/需付费的曲目
+返回 200 + HTML 提示页。因此 is_playable 必须看 Content-Type，不能看状态码。
+
+实测结论（2026-12）：
+- 搜索 /api/search/get 可用，返回 songs 数组
+- 详情 /api/v3/song/detail 可用，需 c=[{"id":..}] 形式
+- 歌词 /api/song/lyric 可用，返回 lrc.lyric
+- 榜单 /api/playlist/detail?id=<榜单id> 可用
+- 播客搜索 type=1009 返回 djRadios
+- 外链播放对热门新歌命中率低（版权限制），对老歌/独立音乐命中率高
+"""
+
+from __future__ import annotations
+
+import json
+import urllib.parse
+from typing import Any, Dict, List, Optional
+
+from ..models import Album, Artist, ChartItem, LyricLine, Lyrics, Playlist, Podcast, ProviderResult, Track
+from ..net import HttpError, get_json, parse_lrc, probe_audio
+from .base import MusicProvider, pick, safe_int
+from .meting import MetingProvider
+
+BASE = "https://music.163.com"
+# 榜单 id → 展示名。这几个是网易云长期稳定的公开榜单。
+CHART_IDS = [
+    ("19723756", "飙升榜", "每天更新"),
+    ("3779629", "新歌榜", "每天更新"),
+    ("2884035", "原创榜", "每周四更新"),
+    ("3778678", "热歌榜", "每周四更新"),
+]
+# 播客发现关键词。网易云没有可用的匿名「热门电台」接口
+# （djradio/recommend、djradio/hot 匿名下均 400），
+# 改用搜索接口 type=1009 按主题词取电台，实测每词返回 30 条。
+PODCAST_KEYWORDS = ["音乐", "知识", "情感", "脱口秀", "故事"]
+
+
+class NeteaseProvider(MusicProvider):
+    id = "netease"
+    name = "网易云音乐"
+    supports_stream = True
+
+    def __init__(self, cookie: str = "") -> None:
+        self._cookie = (cookie or "").strip()
+
+    # ── 内部 ──────────────────────────────────────────────
+    def _headers(self) -> Dict[str, str]:
+        h = {
+            "Referer": "https://music.163.com/",
+            "Origin": "https://music.163.com",
+        }
+        if self._cookie:
+            h["Cookie"] = self._cookie
+        return h
+
+    def stream_headers(self) -> Dict[str, str]:
+        # WebEngine 请求音源时必须带 Referer，否则 403
+        return {"Referer": "https://music.163.com/"}
+
+    def _api(self, path: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        url = f"{BASE}{path}"
+        if params:
+            url = f"{url}?{urllib.parse.urlencode(params)}"
+        return get_json(url, headers=self._headers())
+
+    # ── 归一化 ────────────────────────────────────────────
+    def _track_from_song(self, song: Dict[str, Any]) -> Track:
+        """把搜索/榜单返回的 song 结构转成 Track。
+
+        网易云有两套字段名：老接口用 artists/album/duration，
+        新接口（v3）用 ar/al/dt。这里都兼容。
+        """
+        artists_raw = song.get("artists") or song.get("ar") or []
+        artists = [
+            Artist(id=str(a.get("id", "")), name=str(a.get("name", "")))
+            for a in artists_raw
+            if isinstance(a, dict)
+        ]
+        album_raw = song.get("album") or song.get("al") or {}
+        album = None
+        cover = ""
+        if isinstance(album_raw, dict) and album_raw:
+            cover = str(album_raw.get("picUrl") or album_raw.get("blurPicUrl") or "")
+            album = Album(
+                id=str(album_raw.get("id", "")),
+                name=str(album_raw.get("name", "")),
+                cover=cover,
+            )
+        duration = safe_int(song.get("duration") or song.get("dt"))
+        return Track(
+            id=str(song.get("id", "")),
+            provider=self.id,
+            title=str(song.get("name", "")),
+            artists=artists,
+            album=album,
+            duration_ms=duration,
+            cover=cover,
+            raw={"fee": song.get("fee"), "status": song.get("status")},
+        )
+
+    def _fill_covers(self, tracks: List[Track]) -> None:
+        """批量补封面。
+
+        /api/search/get 的 album 字段不含 picUrl，只有 /api/v3/song/detail
+        才带 al.picUrl。一次请求补全整批，失败静默（封面缺失不该阻断搜索）。
+        """
+        need = [t for t in tracks if not t.cover and t.id]
+        if not need:
+            return
+        try:
+            c = json.dumps([{"id": t.id} for t in need], ensure_ascii=False)
+            data = self._api("/api/v3/song/detail", {"c": c})
+        except HttpError:
+            return
+        by_id = {}
+        for song in data.get("songs") or []:
+            if isinstance(song, dict):
+                by_id[str(song.get("id", ""))] = song
+        for track in need:
+            song = by_id.get(track.id)
+            if not song:
+                continue
+            al = song.get("al") or {}
+            pic = str(al.get("picUrl") or "")
+            if pic:
+                track.cover = pic
+                if track.album is not None:
+                    track.album.cover = pic
+
+    # ── 搜索 ──────────────────────────────────────────────
+    def search(self, keyword: str, *, kind: str = "track", limit: int = 30, offset: int = 0) -> ProviderResult:
+        keyword = (keyword or "").strip()
+        if not keyword:
+            return ProviderResult.empty("请输入搜索关键词")
+        # 网易云 type：1 单曲 / 10 专辑 / 100 歌手 / 1000 歌单 / 1009 电台
+        type_map = {"track": 1, "album": 10, "artist": 100, "playlist": 1000, "podcast": 1009}
+        api_type = type_map.get(kind, 1)
+        try:
+            data = self._api(
+                "/api/search/get",
+                {"s": keyword, "type": api_type, "limit": max(1, min(limit, 100)), "offset": max(0, offset)},
+            )
+        except HttpError as e:
+            return ProviderResult.error(f"搜索失败：{e}")
+
+        result = data.get("result") or {}
+        if api_type == 1:
+            songs = result.get("songs") or []
+            tracks = [self._track_from_song(s) for s in songs if isinstance(s, dict)]
+            # 搜索接口返回的 album 只有 id/name，没有 picUrl（封面全空）。
+            # 用批量详情接口补一次封面，否则搜索结果列表全是灰块。
+            self._fill_covers(tracks)
+            return ProviderResult.ok([t.to_dict() for t in tracks])
+        if api_type == 1009:
+            radios = result.get("djRadios") or []
+            podcasts = [
+                Podcast(
+                    id=str(r.get("id", "")),
+                    provider=self.id,
+                    name=str(r.get("name", "")),
+                    cover=str(r.get("picUrl", "")),
+                    author=str(pick(r, "dj", "nickname", default="")),
+                    description=str(r.get("desc", "")),
+                    episode_count=safe_int(r.get("programCount")),
+                )
+                for r in radios
+                if isinstance(r, dict)
+            ]
+            return ProviderResult.ok([p.to_dict() for p in podcasts])
+        if api_type == 1000:
+            lists = result.get("playlists") or []
+            items = [
+                Playlist(
+                    id=str(p.get("id", "")),
+                    provider=self.id,
+                    name=str(p.get("name", "")),
+                    cover=str(p.get("coverImgUrl", "")),
+                    track_count=safe_int(p.get("trackCount")),
+                    creator=str(pick(p, "creator", "nickname", default="")),
+                    description=str(p.get("description", "")),
+                )
+                for p in lists
+                if isinstance(p, dict)
+            ]
+            return ProviderResult.ok([i.to_dict() for i in items])
+        if api_type == 100:
+            artists = result.get("artists") or []
+            items = [
+                {
+                    "id": str(a.get("id", "")),
+                    "name": str(a.get("name", "")),
+                    "cover": str(a.get("picUrl", "")),
+                    "album_size": safe_int(a.get("albumSize")),
+                }
+                for a in artists
+                if isinstance(a, dict)
+            ]
+            return ProviderResult.ok(items)
+        if api_type == 10:
+            albums = result.get("albums") or []
+            items = [
+                {
+                    "id": str(a.get("id", "")),
+                    "name": str(a.get("name", "")),
+                    "cover": str(a.get("picUrl", "")),
+                    "artist": str(pick(a, "artist", "name", default="")),
+                }
+                for a in albums
+                if isinstance(a, dict)
+            ]
+            return ProviderResult.ok(items)
+        return ProviderResult.empty("不支持的搜索类型")
+
+    # ── 详情 ──────────────────────────────────────────────
+    def get_track_detail(self, track_id: str) -> ProviderResult:
+        try:
+            c = json.dumps([{"id": str(track_id)}], ensure_ascii=False)
+            data = self._api("/api/v3/song/detail", {"c": c})
+        except HttpError as e:
+            return ProviderResult.error(f"取歌曲详情失败：{e}")
+        songs = data.get("songs") or []
+        if not songs:
+            return ProviderResult.empty("歌曲不存在或已下架")
+        return ProviderResult.ok(self._track_from_song(songs[0]).to_dict())
+
+    # ── 播放地址 ──────────────────────────────────────────
+    def get_stream_url(self, track_id: str) -> ProviderResult:
+        """播放地址：官方外链优先，不可播时回退 Meting 节点。
+
+        为什么必须回退：官方  对**正版热门曲目**
+        一律返回 HTML 提示页（实测周杰伦原唱 6 首全部不可播）。
+        Meting 公共节点能代取到真实 CDN 直链，实测同一批曲目可播。
+        这条回退是「能不能听歌」的分水岭，不是可选优化。
+        """
+        url = f"{BASE}/song/media/outer/url?id={urllib.parse.quote(str(track_id))}.mp3"
+        ok, reason = probe_audio(url, headers=self._headers())
+        if ok:
+            return ProviderResult.ok({"url": url, "provider": self.id})
+
+        # 官方不可播 → 走 Meting
+        try:
+            meting = MetingProvider("netease")
+            fallback = meting.get_stream_url(str(track_id))
+            if fallback.status == "ok":
+                data = dict(fallback.data or {})
+                # 来源仍标 netease，但注明走的是聚合通道
+                data["provider"] = self.id
+                data["via"] = "meting"
+                return ProviderResult.ok(data, notice="经 Meting 节点播放")
+        except Exception:  # noqa: BLE001
+            pass
+
+        return ProviderResult.error(reason or "该曲目暂无可播放音源（官方与聚合节点均不可用）")
+
+    # ── 歌词 ──────────────────────────────────────────────
+    def get_lyrics(self, track_id: str) -> ProviderResult:
+        try:
+            data = self._api("/api/song/lyric", {"id": str(track_id), "lv": -1, "kv": -1, "tv": -1})
+        except HttpError as e:
+            return ProviderResult.error(f"取歌词失败：{e}")
+        lrc_text = str(pick(data, "lrc", "lyric", default="") or "")
+        # 无 lrc 时退回翻译歌词的时间轴（部分外语歌只有 tlyric）
+        if not lrc_text.strip():
+            lrc_text = str(pick(data, "tlyric", "lyric", default="") or "")
+        pairs, kind = parse_lrc(lrc_text)
+        lyrics = Lyrics(
+            lines=[LyricLine(time_ms=t, text=s) for t, s in pairs],
+            kind=kind,
+            message={
+                "none": "暂无歌词",
+                "plain": "该曲目只有纯文本歌词，无时间轴",
+                "instrumental": "纯音乐，请欣赏",
+            }.get(kind, ""),
+        )
+        return ProviderResult.ok(lyrics.to_dict())
+
+    # ── 榜单 ──────────────────────────────────────────────
+    def get_charts(self, limit: int = 6) -> ProviderResult:
+        charts: List[ChartItem] = []
+        errors: List[str] = []
+        for cid, name, freq in CHART_IDS[: max(1, limit)]:
+            try:
+                data = self._api("/api/playlist/detail", {"id": cid})
+            except HttpError as e:
+                errors.append(f"{name}: {e}")
+                continue
+            result = data.get("result") or {}
+            tracks_raw = (result.get("tracks") or [])[:8]
+            tracks = [self._track_from_song(t) for t in tracks_raw if isinstance(t, dict)]
+            charts.append(
+                ChartItem(
+                    id=cid,
+                    provider=self.id,
+                    name=name,
+                    cover=str(result.get("coverImgUrl", "")),
+                    update_frequency=freq,
+                    tracks=tracks,
+                )
+            )
+        if not charts:
+            return ProviderResult.error("；".join(errors) or "榜单加载失败")
+        return ProviderResult.ok([c.to_dict() for c in charts])
+
+    # ── 歌单 ──────────────────────────────────────────────
+    def get_playlists(self, category: str = "", limit: int = 20) -> ProviderResult:
+        """分类歌单。category 为空取「全部」热门。"""
+        try:
+            data = self._api(
+                "/api/playlist/list",
+                {"cat": category or "全部", "order": "hot", "limit": max(1, min(limit, 50)), "offset": 0},
+            )
+        except HttpError as e:
+            return ProviderResult.error(f"歌单加载失败：{e}")
+        playlists = data.get("playlists") or []
+        items = [
+            Playlist(
+                id=str(p.get("id", "")),
+                provider=self.id,
+                name=str(p.get("name", "")),
+                cover=str(p.get("coverImgUrl", "")),
+                track_count=safe_int(p.get("trackCount")),
+                creator=str(pick(p, "creator", "nickname", default="")),
+                description=str(p.get("description", "")),
+            )
+            for p in playlists
+            if isinstance(p, dict)
+        ]
+        return ProviderResult.ok([i.to_dict() for i in items])
+
+    def get_playlist_tracks(self, playlist_id: str, limit: int = 100) -> ProviderResult:
+        try:
+            data = self._api("/api/playlist/detail", {"id": str(playlist_id)})
+        except HttpError as e:
+            return ProviderResult.error(f"歌单详情加载失败：{e}")
+        result = data.get("result") or {}
+        tracks_raw = (result.get("tracks") or [])[: max(1, limit)]
+        tracks = [self._track_from_song(t) for t in tracks_raw if isinstance(t, dict)]
+        return ProviderResult.ok(
+            {
+                "name": str(result.get("name", "")),
+                "cover": str(result.get("coverImgUrl", "")),
+                "tracks": [t.to_dict() for t in tracks],
+            }
+        )
+
+    # ── 播客 ──────────────────────────────────────────────
+    def get_podcasts(self, limit: int = 12) -> ProviderResult:
+        """热门播客。
+
+        网易云的「推荐电台 / 热门电台」接口匿名访问一律 400，
+        唯一稳定来源是搜索接口 type=1009。按主题词各取一批，
+        合并去重后按节目数降序，得到「热门播客」的近似结果。
+        """
+        seen: Dict[str, Podcast] = {}
+        errors: List[str] = []
+        for kw in PODCAST_KEYWORDS:
+            try:
+                data = self._api("/api/search/get", {"s": kw, "type": 1009, "limit": 20, "offset": 0})
+            except HttpError as e:
+                errors.append(f"{kw}: {e}")
+                continue
+            radios = pick(data, "result", "djRadios", default=[]) or []
+            for r in radios:
+                if not isinstance(r, dict):
+                    continue
+                pid = str(r.get("id", ""))
+                if not pid or pid in seen:
+                    continue
+                seen[pid] = Podcast(
+                    id=pid,
+                    provider=self.id,
+                    name=str(r.get("name", "")),
+                    cover=str(r.get("picUrl", "")),
+                    author=str(pick(r, "dj", "nickname", default="")),
+                    description=str(r.get("desc", "")),
+                    episode_count=safe_int(r.get("programCount")),
+                )
+        items = sorted(seen.values(), key=lambda p: p.episode_count, reverse=True)[: max(1, limit)]
+        if not items:
+            return ProviderResult.error("；".join(errors) or "播客加载失败")
+        return ProviderResult.ok([p.to_dict() for p in items])
+
+    def get_podcast_episodes(self, podcast_id: str, limit: int = 50) -> ProviderResult:
+        """电台节目列表。返回的单集带外链播放地址（电台节目通常可免费播）。
+
+        注意接口名是 byradio；`/api/dj/program` 匿名下返回 404。
+        """
+        try:
+            data = self._api(
+                "/api/dj/program/byradio",
+                {"radioId": str(podcast_id), "limit": max(1, min(limit, 100)), "offset": 0, "asc": False},
+            )
+        except HttpError as e:
+            return ProviderResult.error(f"节目列表加载失败：{e}")
+        programs = data.get("programs") or []
+        tracks: List[Track] = []
+        for p in programs:
+            if not isinstance(p, dict):
+                continue
+            main = p.get("mainSong") or {}
+            radio = p.get("radio") or {}
+            artists = [Artist(name=str(pick(radio, "name", default="") or "播客"))]
+            cover = str(pick(p, "coverUrl", default="") or radio.get("picUrl", ""))
+            tracks.append(
+                Track(
+                    id=str(main.get("id", "")),
+                    provider=self.id,
+                    title=str(p.get("name", "")),
+                    artists=artists,
+                    album=Album(id=str(radio.get("id", "")), name=str(radio.get("name", "")), cover=cover),
+                    duration_ms=safe_int(main.get("duration") or p.get("duration")),
+                    cover=cover,
+                    podcast=str(radio.get("name", "")),
+                )
+            )
+        return ProviderResult.ok([t.to_dict() for t in tracks])

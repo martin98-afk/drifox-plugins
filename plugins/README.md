@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 284 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 288 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -12,7 +12,7 @@
 | [anthropic-oauth](anthropic-oauth/) | Anthropic Claude 服务商（OAuth 登录制）— 用 claude.ai 账号浏览器授权登录，以 Pro/Max 订阅额度直连 Claude 系列模型，无需 API Key | providers |
 | [codebuddy-intl](codebuddy-intl/) | 腾讯 CodeBuddy 国际版服务商（OAuth 登录制）— 浏览器授权登录，以订阅额度直连 www.codebuddy.ai 网关（craft 路由槽位 + 全表真实模型 ID 同选，槽位由网关按账号档位分配实际模型），无需 API Key | providers |
 | [codex-oauth](codex-oauth/) | OpenAI Codex 服务商（OAuth 登录制）— 用 ChatGPT 账号浏览器授权登录，以订阅额度直连 Codex Responses API（gpt-6.1-sol / gpt-6-luna 等），无需 API Key | providers |
-| [command-code](command-code/) | Command Code 服务商接入插件：聚合 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流模型，走 OpenAI 兼容协议（/provider/v1），Bearer 鉴权，按量付费无加价 | providers |
+| [command-code](command-code/) | Command Code 服务商接入插件：聚合 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流模型，走 OpenAI 兼容协议（/provider/v1），Bearer 鉴权，按量付费无加价；内置官方用量查询（5小时/每周/每月三层 + 余额） | providers |
 | [grok-oauth](grok-oauth/) | xAI Grok 服务商（OAuth 登录制）— 用 SuperGrok / X Premium+ 订阅账号浏览器授权登录，直连 Grok 系列模型，无需 API Key | providers |
 | [groq](groq/) | Groq 服务商插件 — 提供 Groq 高速推理模型接入。 | providers |
 | [linksapi](linksapi/) | LinksAPI 服务商 — 国内直连的 OpenAI 兼容中转网关，聚合 GPT 全系模型，微信/支付宝充值，按量计费 | providers |
@@ -43,6 +43,7 @@
 | [context-usage-stats](context-usage-stats/) | 对话上下文用量统计 — 展示最近对话的 token 用量、消息数量趋势、会话活跃度图表 | ui |
 | [cron-tasks](cron-tasks/) | 定时任务中心 — 可视化配置 UI 定时任务（单次/间隔/Cron），到期自动驱动对话执行 prompt，带运行历史与可配置 hook 参与面（参考 openhanako desk cron 设计） | ui, tools, hook_policies |
 | [diagnostics-pack](diagnostics-pack/) | 一键打包 DriFox 诊断信息：最近日志、崩溃现场（dump/堆栈）、系统与插件清单、脱敏后的配置，输出 zip 便于排查与回传。含 /diag 命令、AI 工具与设置卡。 | commands, tools, ui |
+| [downloader](downloader/) | 任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。 | tools, ui |
 | [example-plugin](example-plugin/) | DriFox 插件的最小参考实现 — 展示全部 9 类组件（tools/commands/agents/skills/themes/hooks/mcp/lsp/ui）的标准写法。 | tools, commands, agents, skills, themes, hooks, mcp, lsp, ui |
 | [file-designer](file-designer/) | 多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。 | ui, tools |
 | [game2048](game2048/) | 经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片 | ui |
@@ -59,6 +60,8 @@
 | [meeting-notes](meeting-notes/) | 语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown | ui |
 | [memory-match](memory-match/) | 经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [minesweeper](minesweeper/) | 经典扫雷游戏——在 DriFox 中直接玩的浮動卡片 | ui |
+| [music-player](music-player/) | 按需打开的音乐工作区，内置小花沉浸播放器与 OpenHanako 黑胶 / 歌词 PV 播放器。 | tools, ui, commands, hooks |
+| [music-studio](music-studio/) | 工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听 | ui |
 | [notch-chat](notch-chat/) | macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。 | ui |
 | [pixel-team-studio](pixel-team-studio/) | 像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切窗口/右键直接给成员发消息 | ui |
 | [project-dashboard](project-dashboard/) | 项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示 | ui |
@@ -300,6 +303,7 @@
 | [nuwa-skill](nuwa-skill/) | 女娲·Skill造人术——输入人名自动深度调研并提炼出可运行的人物思维Skill，附14个已蒸馏人物视角。 | skills |
 | [office-docs](office-docs/) | Office 文档处理 — docx / pdf / pptx / xlsx 4 类文档读、写、转换、生成，Python 脚本 + LibreOffice 模板。 | skills |
 | [omml-docx](omml-docx/) | OMML 公式 docx 生成——用 Python 脚本生成规范 Word 数学公式并嵌入 .docx，附辅助函数库与结构验证，纯标准库零依赖。当用户需要在 Word 文档（专利交底书/论文/报告）插入数学公式或询问如何用 Python 写 Word 公式时使用。 | skills |
+| [onetake](onetake/) | 一镜到底的连贯动效短片：单个 HTML 合成 + 逐帧渲染带真实运动模糊，44 个镜头动作库、7 套 look、参考片数字拆解、节奏与承接验收 oracle。做产品发布片/预告/功能演示/UI reel，或诊断动效为什么像 PPT 时使用。 | skills |
 | [playground](playground/) | 交互式 HTML 练习场 — 单文件探索器：可视化控件 + 实时预览 + 提示词复制。 | skills |
 | [ponytail](ponytail/) | Lazy senior dev 模式 — YAGNI/stdlib/原生优先的最简实现哲学，6 个命令 + 6 个技能（适配 DriFox 提示词层）。 | commands, skills, hooks |
 | [python-pro](python-pro/) | Python 开发增强 — 注入 PEP 8 / 类型标注 / 异步最佳实践，PostToolUse 自动 lint 检查，让 Python 代码质量持续达标。 | skills, hooks |

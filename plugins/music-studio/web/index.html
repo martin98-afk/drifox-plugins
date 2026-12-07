@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音乐</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ── 顶栏 ───────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h5V3h-7z"/></svg>
+      </div>
+      <span class="brand-text">音乐</span>
+    </div>
+
+    <div class="search-wrap">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3a6.5 6.5 0 1 0-.7.7l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+        <input id="searchInput" type="text" placeholder="搜索歌曲、歌手、专辑…" autocomplete="off" spellcheck="false">
+        <button class="search-clear" id="searchClear" title="清空">
+          <svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>
+        </button>
+      </div>
+      <!-- 输入时下拉：最近搜索 + 热门，避免每次都要切到搜索页 -->
+      <div class="search-dropdown" id="searchDropdown" hidden></div>
+    </div>
+
+    <div class="provider-select">
+      <button class="provider-btn" id="providerBtn" title="切换音源">
+        <span class="provider-dot" id="providerDot"></span>
+        <span class="provider-name" id="providerName">网易云</span>
+      </button>
+      <div class="dropdown" id="providerDropdown"></div>
+    </div>
+
+    <button class="icon-btn" id="btnLowDistraction" title="低干扰模式">
+      <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+    </button>
+
+    <button class="icon-btn" id="btnShortcuts" title="键盘快捷键">
+      <svg viewBox="0 0 24 24"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zM11 8h2v2h-2V8zm0 3h2v2h-2v-2zm-3-3h2v2H8V8zm0 3h2v2H8v-2zm-1 5H5v-2h2v2zm10 0H7v-2h10v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>
+    </button>
+  </header>
+
+  <!-- ── 主体 ───────────────────────────────────────────── -->
+  <div class="main">
+    <!-- 窄屏视图切换条（宽屏隐藏，用播放器里的按钮） -->
+    <nav class="view-switch" id="viewSwitch">
+      <button data-view="market" class="active">发现</button>
+      <button data-view="search">搜索</button>
+      <button data-view="lyrics">歌词</button>
+      <button data-view="library">我的</button>
+    </nav>
+
+    <div class="content" id="content">
+      <div class="view active" id="viewMarket"></div>
+      <div class="view" id="viewSearch"></div>
+      <div class="view" id="viewLyrics"></div>
+      <div class="view" id="viewLibrary"></div>
+    </div>
+
+    <!-- 队列面板 -->
+    <div class="queue-panel" id="queuePanel">
+      <div class="queue-inner">
+        <div class="queue-head">
+          <h3>播放队列</h3>
+          <span class="count" id="queueCount">0 首</span>
+          <button class="queue-clear" id="queueClear">清空</button>
+        </div>
+        <div id="queueList"></div>
+      </div>
+    </div>
+
+    <!-- 播放器 -->
+    <footer class="player">
+      <!-- 播放失败原因常驻展示（toast 会消失，这里保留可读状态） -->
+      <div class="player-error" id="playerError" hidden></div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-track">
+          <div class="progress-buffer" id="progressBuffer"></div>
+          <div class="progress-fill" id="progressFill"></div>
+          <div class="progress-thumb" id="progressThumb"></div>
+        </div>
+      </div>
+      <div class="time-row">
+        <span id="timeCurrent">0:00</span>
+        <span id="timeTotal">0:00</span>
+      </div>
+
+      <div class="player-main">
+        <div class="now-playing">
+          <div class="np-cover" id="npCover">
+            <img id="npCoverImg" alt="">
+            <div class="cover-fallback">
+              <svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h5V3h-7z"/></svg>
+            </div>
+          </div>
+          <div class="np-info">
+            <div class="np-title" id="npTitle">未在播放</div>
+            <div class="np-artist" id="npArtist">选择一首歌开始</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="ctrl-btn" id="btnMode" title="顺序播放">
+            <svg viewBox="0 0 24 24"><path d="M4 6h11v2H4zm0 5h11v2H4zm0 5h11v2H4zm13-10l4 4-4 4V6z"/></svg>
+          </button>
+          <button class="ctrl-btn" id="btnPrev" title="上一首">
+            <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+          <button class="ctrl-btn ctrl-play" id="btnPlay" title="播放/暂停">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button class="ctrl-btn" id="btnNext" title="下一首">
+            <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+          </button>
+          <button class="ctrl-btn optional" id="btnLyrics" title="歌词">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h10v2H4zm0 5h16v2H4z"/></svg>
+          </button>
+          <button class="ctrl-btn" id="btnLibrary" title="我的音乐">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>
+          </button>
+          <button class="ctrl-btn optional" id="btnQueue" title="播放队列">
+            <svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zm17-4v-2h-3V7h-2v3h-3v2h3v3h2v-3h3z"/></svg>
+          </button>
+          <div class="volume-wrap" id="volumeWrap">
+            <button class="ctrl-btn" id="btnMute" title="静音">
+              <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
+            </button>
+            <div class="volume-slider">
+              <div class="slider">
+                <div class="slider-track">
+                  <div class="slider-fill" id="volumeFill"></div>
+                  <div class="slider-thumb" id="volumeThumb"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- 快捷键说明弹层 -->
+<div class="shortcut-sheet" id="shortcutSheet" hidden>
+  <div class="shortcut-panel">
+    <div class="shortcut-head">
+      <span>键盘快捷键</span>
+      <button class="icon-btn small" id="closeShortcuts" title="关闭">
+        <svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>
+      </button>
+    </div>
+    <div class="shortcut-list">
+      <div><kbd>空格</kbd><span>播放 / 暂停</span></div>
+      <div><kbd>←</kbd><span>后退 5 秒</span></div>
+      <div><kbd>→</kbd><span>前进 5 秒</span></div>
+      <div><kbd>Shift</kbd> + <kbd>←</kbd><span>上一首</span></div>
+      <div><kbd>Shift</kbd> + <kbd>→</kbd><span>下一首</span></div>
+      <div><kbd>↑</kbd> / <kbd>↓</kbd><span>音量 ±5%</span></div>
+      <div><kbd>M</kbd><span>静音</span></div>
+      <div><kbd>L</kbd><span>歌词 / 发现 切换</span></div>
+      <div><kbd>Q</kbd><span>播放队列</span></div>
+    </div>
+    <p class="shortcut-note">输入框内不生效，避免与编码冲突</p>
+  </div>
+</div>
+
+<div class="toast-host" id="toastHost"></div>
+<div class="context-menu" id="contextMenu"></div>
+
+<!-- Chromium 87 不支持 type=module 的顶层 await，用普通脚本按依赖顺序加载 -->
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="bridge.js"></script>
+<script src="theme.js"></script>
+<script src="store.js"></script>
+<script src="ui.js"></script>
+<script src="player.js"></script>
+<script src="market.js"></script>
+<script src="search.js"></script>
+<script src="library.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
