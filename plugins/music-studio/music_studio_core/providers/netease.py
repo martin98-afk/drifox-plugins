@@ -146,12 +146,25 @@ class NeteaseProvider(MusicProvider):
         type_map = {"track": 1, "album": 10, "artist": 100, "playlist": 1000, "podcast": 1009}
         api_type = type_map.get(kind, 1)
         try:
+            # 用 cloudsearch 而不是 search/get：带登录态（MUSIC_U）请求
+            # 旧接口会被账号级风控拦下，稳定返回 code=405「操作频繁」，
+            # 而 HTTP 状态码仍是 200，看起来就像「搜索没有结果」。
+            # cloudsearch 在同样的登录态下正常返回（实测 2026-12：五类
+            # 搜索单曲/专辑/歌手/歌单/电台全部 code=200）。两者结果字段
+            # 名一致（songs/albums/artists/playlists/djRadios），解析不变。
             data = self._api(
-                "/api/search/get",
+                "/api/cloudsearch/pc",
                 {"s": keyword, "type": api_type, "limit": max(1, min(limit, 100)), "offset": max(0, offset)},
             )
         except HttpError as e:
             return ProviderResult.error(f"搜索失败：{e}")
+
+        # 业务码为 200 才是成功。405 这类风控码以前被当成「无结果」，
+        # 用户看到的是「搜不到东西」而不是「被限流」，无法判断该等还是该改条件。
+        biz_code = safe_int(data.get("code"))
+        if biz_code and biz_code != 200:
+            msg = str(pick(data, "msg", "message", default="") or "")
+            return ProviderResult.error(f"搜索被网易云拒绝（{biz_code}）{'：' + msg if msg else ''}")
 
         result = data.get("result") or {}
         if api_type == 1:
@@ -452,9 +465,14 @@ class NeteaseProvider(MusicProvider):
         errors: List[str] = []
         for kw in PODCAST_KEYWORDS:
             try:
-                data = self._api("/api/search/get", {"s": kw, "type": 1009, "limit": 20, "offset": 0})
+                # 同 search()：旧 /api/search/get 在登录态下会被风控成 405，
+                # 这里一并走 cloudsearch，避免发现页整块播客变空。
+                data = self._api("/api/cloudsearch/pc", {"s": kw, "type": 1009, "limit": 20, "offset": 0})
             except HttpError as e:
                 errors.append(f"{kw}: {e}")
+                continue
+            if safe_int(data.get("code")) not in (0, 200):
+                errors.append(f"{kw}: 接口拒绝（{data.get('code')}）")
                 continue
             radios = pick(data, "result", "djRadios", default=[]) or []
             for r in radios:
