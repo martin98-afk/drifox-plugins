@@ -376,11 +376,10 @@ const Search = (() => {
       card.addEventListener('click', () => {
         const album = items.find((a) => String(a.id) === card.dataset.albumId);
         if (!album) return;
-        // 点专辑 → 用专辑名搜单曲
-        Store.set({ searchKind: 'track' });
-        $('#searchInput').value = album.name;
-        $('.search-box').classList.add('has-value');
-        doSearch(album.name);
+        // 专辑是独立内容单元，打开详情后可一次加入整张专辑。
+        if (typeof Market !== 'undefined' && Market.openAlbumDetail) {
+          Market.openAlbumDetail(album);
+        }
       });
     });
   }

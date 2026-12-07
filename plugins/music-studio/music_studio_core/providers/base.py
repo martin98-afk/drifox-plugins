@@ -70,6 +70,10 @@ class MusicProvider(ABC):
         """歌单详情曲目。默认不支持，子类按需覆写。"""
         return ProviderResult.empty(f"{self.name} 暂不支持歌单详情")
 
+    def get_album_tracks(self, album_id: str, limit: int = 100) -> ProviderResult:
+        """专辑详情曲目。默认不支持，子类按需覆写。"""
+        return ProviderResult.empty(f"{self.name} 暂不支持专辑详情")
+
     def get_podcast_episodes(self, podcast_id: str, limit: int = 50) -> ProviderResult:
         """播客单集列表。默认不支持，子类按需覆写。"""
         return ProviderResult.empty(f"{self.name} 暂不支持播客单集")

@@ -233,32 +233,30 @@ class NeteaseProvider(MusicProvider):
 
     # ── 播放地址 ──────────────────────────────────────────
     def get_stream_url(self, track_id: str) -> ProviderResult:
-        """播放地址：官方外链优先，不可播时回退 Meting 节点。
+        """优先走 Meting 聚合，减少官方外链探测带来的首播等待。
 
-        为什么必须回退：官方  对**正版热门曲目**
-        一律返回 HTML 提示页（实测周杰伦原唱 6 首全部不可播）。
-        Meting 公共节点能代取到真实 CDN 直链，实测同一批曲目可播。
-        这条回退是「能不能听歌」的分水岭，不是可选优化。
+        网易云官方外链对大量正版曲目返回 HTML 提示页。聚合节点直接返回
+        CDN 音频，成功后缓存于桥接层。官方外链作为最后兜底，覆盖节点短暂
+        不可用但歌曲本身可匿名播放的情况。
         """
-        url = f"{BASE}/song/media/outer/url?id={urllib.parse.quote(str(track_id))}.mp3"
-        ok, reason = probe_audio(url, headers=self._headers())
-        if ok:
-            return ProviderResult.ok({"url": url, "provider": self.id})
-
-        # 官方不可播 → 走 Meting
+        last_reason = ""
         try:
             meting = MetingProvider("netease")
             fallback = meting.get_stream_url(str(track_id))
             if fallback.status == "ok":
                 data = dict(fallback.data or {})
-                # 来源仍标 netease，但注明走的是聚合通道
                 data["provider"] = self.id
                 data["via"] = "meting"
                 return ProviderResult.ok(data, notice="经 Meting 节点播放")
-        except Exception:  # noqa: BLE001
-            pass
+            last_reason = fallback.message
+        except Exception as exc:  # noqa: BLE001
+            last_reason = str(exc)
 
-        return ProviderResult.error(reason or "该曲目暂无可播放音源（官方与聚合节点均不可用）")
+        url = f"{BASE}/song/media/outer/url?id={urllib.parse.quote(str(track_id))}.mp3"
+        ok, reason = probe_audio(url, headers=self._headers(), timeout=8)
+        if ok:
+            return ProviderResult.ok({"url": url, "provider": self.id})
+        return ProviderResult.error(reason or last_reason or "该曲目暂无可播放音源")
 
     # ── 歌词 ──────────────────────────────────────────────
     def get_lyrics(self, track_id: str) -> ProviderResult:
@@ -347,6 +345,32 @@ class NeteaseProvider(MusicProvider):
             {
                 "name": str(result.get("name", "")),
                 "cover": str(result.get("coverImgUrl", "")),
+                "tracks": [t.to_dict() for t in tracks],
+            }
+        )
+
+    def get_album_tracks(self, album_id: str, limit: int = 100) -> ProviderResult:
+        """读取专辑详情，让专辑成为可直接播放的内容单元。"""
+        try:
+            # /api/album?id=... 是不存在的旧写法。v1 路径可匿名返回完整曲目，
+            # 旧路径作为兼容回退，部分专辑仍只在旧接口返回。
+            data = self._api(f"/api/v1/album/{urllib.parse.quote(str(album_id))}")
+            if not (data.get("songs") or (data.get("album") or {}).get("songs")):
+                data = self._api(f"/api/album/{urllib.parse.quote(str(album_id))}")
+        except HttpError as e:
+            return ProviderResult.error(f"专辑详情加载失败：{e}")
+        album = data.get("album") or {}
+        tracks_raw = (data.get("songs") or album.get("songs") or [])[: max(1, limit)]
+        tracks = [self._track_from_song(t) for t in tracks_raw if isinstance(t, dict)]
+        if not tracks:
+            return ProviderResult.empty("专辑暂无曲目")
+        return ProviderResult.ok(
+            {
+                "id": str(album.get("id") or album_id),
+                "name": str(album.get("name", "")),
+                "cover": str(album.get("picUrl", "")),
+                "artist": str(pick(album, "artist", "name", default="")),
+                "publish_time": str(album.get("publishTime", "")),
                 "tracks": [t.to_dict() for t in tracks],
             }
         )

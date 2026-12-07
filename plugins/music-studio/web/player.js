@@ -29,6 +29,8 @@ const Player = (() => {
   // 重开插件后待恢复的播放位置（毫秒）。restore 时只记下不 seek：
   // 此时音频还没加载，setPosition 会被忽略；等真正 play 时再带上。
   let pendingResumeMs = 0;
+  const streamCache = new Map();
+  const STREAM_CACHE_TTL = 5 * 60 * 1000;
 
   // ── 工具 ────────────────────────────────────────────────
   function fmtTime(sec) {
@@ -196,8 +198,18 @@ const Player = (() => {
 
     // 1. 取播放地址
     let stream;
+    const streamKey = Store.trackKey(track);
+    const cachedStream = streamCache.get(streamKey);
+    if (cachedStream && Date.now() - cachedStream.timestamp < STREAM_CACHE_TTL) {
+      stream = cachedStream.value;
+    }
     try {
-      stream = await Bridge.call('resolve_stream', track.provider, track.id);
+      if (!stream) {
+        stream = await Bridge.call('resolve_stream', track.provider, track.id);
+        if (stream && stream.status === 'ok' && stream.data && stream.data.url) {
+          streamCache.set(streamKey, { timestamp: Date.now(), value: stream });
+        }
+      }
     } catch (e) {
       if (token !== loadToken) return;
       const msg = e.message || '取播放地址失败';
@@ -237,7 +249,7 @@ const Player = (() => {
     const startMs = pendingResumeMs > 0 ? pendingResumeMs : 0;
     pendingResumeMs = 0;
     try {
-      await Bridge.callSync('audio_play', url, startMs);
+      await Bridge.callSync('audio_play_with_headers', url, JSON.stringify(stream.data.stream_headers || {}), startMs);
       await Bridge.callSync('audio_set_volume', Math.round(Store.get().volume * 100));
       await Bridge.callSync('audio_set_muted', Store.get().muted);
     } catch (e) {
@@ -304,6 +316,14 @@ const Player = (() => {
       if (s.queue.length) {
         setQueue(s.queue, 0, true);
       }
+      return;
+    }
+    // 重开插件后恢复的曲目只有 Store 里的记录，音源从未加载（loadedUrl 为空），
+    // 宿主 QMediaPlayer 也还没创建。此时 audio_resume 在宿主侧是无操作，
+    // 但桥接仍回 ok:True，表现为「点继续播放毫无反应」。
+    // 交给 playTrack 走完整加载，断点位置由 pendingResumeMs 带进去。
+    if (!state.loadedUrl) {
+      await playTrack(s.currentTrack);
       return;
     }
     if (state.playing) {
@@ -451,7 +471,13 @@ const Player = (() => {
   function seek(sec) {
     const target = Math.max(0, sec);
     state.position = target;
-    Bridge.callSync('audio_seek', Math.round(target * 1000)).catch(() => {});
+    // 音源还没加载（重开插件后未播放过）时宿主侧 setPosition 是空操作，
+    // 记进断点，等 playTrack 加载后由 pendingResumeMs 落到实际位置。
+    if (!state.loadedUrl) {
+      pendingResumeMs = Math.round(target * 1000);
+    } else {
+      Bridge.callSync('audio_seek', Math.round(target * 1000)).catch(() => {});
+    }
     updateActiveLyric(target);
     UI.updateProgress(target, state.duration, null);
   }
@@ -491,6 +517,8 @@ const Player = (() => {
   /** 关闭时调用：停播并释放解码器 */
   function shutdown() {
     Bridge.callSync('audio_stop').catch(() => {});
+    // 关闭后宿主播放器会被销毁，下次进来必须重新加载音源
+    state.loadedUrl = '';
     persistState(true);
   }
 

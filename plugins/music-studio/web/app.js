@@ -27,7 +27,7 @@
     providers: boot.providers || [],
     provider: boot.default_provider || 'netease',
     playlists: boot.playlists || [],
-    config: boot.config || { precheck: true, search_limit: 30, volume: 70 },
+    config: boot.config || { precheck: false, search_limit: 30, volume: 70 },
   });
   (boot.favorites || []).forEach((k) => Store.get().favorites.add(k));
 

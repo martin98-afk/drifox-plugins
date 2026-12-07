@@ -48,7 +48,9 @@ class MusicCard(QWidget):
         self.setAttribute(Qt.WA_StyledBackground, True)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        # 工作台外框自行绘制 1px 描边，页面及其 WebEngine 子控件留在描边内，
+        # 否则 WebEngine 会盖住外框左右下三边的描边（上边由标题栏分隔）。
+        layout.setContentsMargins(1, 0, 1, 1)
         layout.setSpacing(0)
 
         # 未加载时的占位（首次显示前 / WebEngine 不可用时）
@@ -195,7 +197,7 @@ class MusicCard(QWidget):
         defaults = {
             "default_provider": "netease",
             "search_limit": 30,
-            "precheck_playable": True,
+            "precheck_playable": False,
             "precheck_workers": 8,
             "volume": 70,
             "netease_cookie": "",

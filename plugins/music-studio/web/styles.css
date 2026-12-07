@@ -357,20 +357,19 @@ input {
   flex: 0 0 auto;
   min-width: 64px;
   padding: 6px 16px;
-  border-radius: 14px;
+  border-radius: 0;
   font-size: 12px;
   color: var(--text-2);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  transition: all var(--dur) var(--ease);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .view-switch button:hover {
   color: var(--text);
-  border-color: var(--border-strong);
 }
 .view-switch button.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  border-bottom-color: var(--accent);
   color: var(--accent);
   font-weight: 500;
 }
@@ -918,7 +917,8 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
 
 /* 控制区 */
 .player-main {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding: 4px 12px 10px;
@@ -937,6 +937,7 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
   padding: 4px;
   border-radius: var(--radius-sm);
   transition: background var(--dur);
+  grid-column: 1;
 }
 .now-playing:hover { background: var(--tint-1); }
 
@@ -980,6 +981,8 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
   align-items: center;
   gap: 4px;
   flex: 0 0 auto;
+  grid-column: 2;
+  grid-row: 1;
 }
 
 .ctrl-btn {
@@ -1616,6 +1619,7 @@ kbd {
 
   /* 播放器：单行紧凑布局 */
   .player-main {
+    display: flex;
     gap: 6px;
     padding: 4px 8px 10px;
     /* 信息区独占一行，控制区独占一行 */
@@ -1727,3 +1731,105 @@ body.low-distraction .playing-bars { display: none !important; }
 body.low-distraction .track-cover { display: none; }
 body.low-distraction .np-cover { display: none; }
 body.low-distraction .card:hover { transform: none; }
+
+/* ── Music Space refresh ─────────────────────────────────────
+   Refined dark/light chrome, compact browsing density, album-first discovery.
+   Keep selectors compatible with Chromium 87 used by QtWebEngine 5.15. */
+html, body, #app { width: 100%; max-width: 100%; min-width: 0; height: 100%; max-height: 100%; }
+body { overflow: hidden; background: var(--bg); }
+.topbar { min-width: 0; padding: 0 18px; height: 58px; gap: 12px; }
+.brand { gap: 10px; }
+.brand-mark { width: 30px; height: 30px; border-radius: 9px; }
+.brand-mark svg { width: 16px; height: 16px; }
+.brand-text { font-size: 16px; letter-spacing: 0; }
+.search-box { height: 38px; border-radius: 12px; background: var(--tint-1); border-color: var(--border-strong); }
+.search-box:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
+.provider-btn { height: 36px; border-radius: 11px; }
+.view-switch { gap: 4px; padding: 12px 20px 0; }
+.view-switch button { min-width: 68px; padding: 7px 15px; border: 0; border-bottom: 2px solid transparent; background: transparent; border-radius: 0; }
+.view-switch button.active { background: transparent; color: var(--accent); border-bottom-color: var(--accent); box-shadow: none; }
+.content { padding: 16px 20px 24px; }
+.section-head { margin-top: 22px; margin-bottom: 12px; }
+.section-title { font-size: 18px; letter-spacing: -0.2px; }
+.section-sub { font-size: 11px; }
+.card { border-radius: 14px; border-color: var(--border-strong); box-shadow: 0 8px 24px var(--shadow-1); }
+.card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px var(--shadow-2); }
+.grid-cards { gap: 12px; }
+.grid-cards .cover { height: 148px; }
+.card-body { padding: 11px 12px 13px; }
+.card-title { font-size: 13px; line-height: 1.35; }
+.card-sub { font-size: 11px; margin-top: 5px; }
+.market-hero {
+  position: relative; min-height: 168px; overflow: hidden; display: flex; align-items: center;
+  padding: 24px 26px; margin: 2px 0 4px; border-radius: 20px;
+  background: linear-gradient(112deg, #1d2c4c 0%, #273d67 52%, #4d3b68 100%);
+  box-shadow: 0 16px 34px rgba(25, 36, 61, .24);
+}
+.market-hero-copy { position: relative; z-index: 2; max-width: 76%; }
+.eyebrow { display: block; margin-bottom: 8px; color: rgba(255,255,255,.62); font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
+.market-hero h1 { color: #fff; font-size: 25px; line-height: 1.15; letter-spacing: -.7px; }
+.market-hero p { margin-top: 8px; color: rgba(255,255,255,.7); font-size: 12px; }
+.market-hero .hero-actions { margin-top: 16px; }
+.market-hero .btn-primary { background: #fff; color: #203456; box-shadow: none; }
+.market-hero .btn-primary:hover { background: #edf2ff; }
+.hero-ghost { width: auto; height: auto; padding: 8px 10px; color: rgba(255,255,255,.8); }
+.hero-ghost:hover { color: #fff; background: rgba(255,255,255,.1); }
+.market-hero-orbit { position: absolute; right: 34px; width: 150px; height: 150px; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; transform: rotate(-18deg); }
+.market-hero-orbit:before, .market-hero-orbit:after { content: ""; position: absolute; inset: 18px; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; }
+.market-hero-orbit:after { inset: 48px; background: rgba(255,255,255,.12); border: 0; }
+.market-hero-orbit span { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #f0b5d4; box-shadow: 0 0 15px #f0b5d4; }
+.market-hero-orbit span:nth-child(1) { top: 7px; left: 72px; }
+.market-hero-orbit span:nth-child(2) { right: 7px; bottom: 32px; background: #a8d0ff; box-shadow: 0 0 15px #a8d0ff; }
+.market-hero-orbit span:nth-child(3) { left: 20px; bottom: 14px; background: #f7db9b; box-shadow: 0 0 15px #f7db9b; }
+.album-rail { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
+.album-card { flex: 0 0 142px; min-width: 0; cursor: pointer; }
+.album-cover { position: relative; width: 142px; height: 142px; overflow: hidden; border-radius: 13px; background: linear-gradient(135deg, var(--cover-a), var(--cover-b)); box-shadow: 0 8px 20px var(--shadow-1); }
+.album-cover img { width: 100%; height: 100%; display: block; object-fit: cover; opacity: 0; transition: opacity .3s ease, transform .35s ease; }
+.album-cover img.loaded { opacity: 1; }
+.album-card:hover .album-cover img { transform: scale(1.05); }
+.album-open { position: absolute; right: 8px; bottom: 8px; padding: 4px 7px; border-radius: 8px; color: #fff; background: rgba(0,0,0,.55); font-size: 9px; opacity: 0; transition: opacity .2s ease; }
+.album-card:hover .album-open { opacity: 1; }
+.album-meta { padding: 8px 3px 0; }
+.album-meta strong, .album-meta span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album-meta strong { font-size: 12px; font-weight: 600; }
+.album-meta span { margin-top: 4px; color: var(--text-3); font-size: 10px; }
+.album-detail-head { display: flex; align-items: center; gap: 16px; padding: 10px 0 22px; }
+.album-detail-cover { flex: 0 0 auto; width: 132px; height: 132px; overflow: hidden; border-radius: 16px; background: linear-gradient(135deg, var(--cover-a), var(--cover-b)); box-shadow: 0 14px 30px var(--shadow-2); }
+.album-detail-cover img { width: 100%; height: 100%; object-fit: cover; }
+.album-detail-copy { min-width: 0; }
+.album-detail-copy .eyebrow { color: var(--accent); }
+.album-detail-copy h1 { font-size: 22px; line-height: 1.25; }
+.album-detail-copy p { margin: 7px 0 14px; color: var(--text-3); font-size: 12px; }
+.track-row { min-height: 58px; border-radius: 10px; }
+.track-row:hover { background: var(--tint-1); }
+.track-cover { width: 38px; height: 38px; border-radius: 7px; }
+.track-title { font-size: 13px; }
+.track-artist { font-size: 11px; }
+.player { background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); }
+.player-main { padding: 5px 20px 10px; gap: 18px; }
+.np-cover { width: 50px; height: 50px; border-radius: 10px; }
+.np-title { font-size: 13px; font-weight: 600; }
+.np-artist { font-size: 11px; }
+.ctrl-play { width: 46px; height: 46px; }
+.progress-wrap { padding: 0 20px; }
+.time-row { padding-left: 22px; padding-right: 22px; }
+
+/* QtWebEngine 5.15/Chromium 87 lacks color-mix. Keep a solid fallback above it. */
+.player { background: var(--chrome-bg); }
+@media (max-width: 560px) {
+  .topbar { padding: 0 10px; gap: 7px; }
+  .brand-text { display: none; }
+  .provider-name { max-width: 48px; }
+  .content { padding: 12px 12px 18px; }
+  .market-hero { min-height: 154px; padding: 20px; }
+  .market-hero h1 { font-size: 21px; }
+  .market-hero-orbit { right: -24px; opacity: .75; }
+  .album-card { flex-basis: 118px; }
+  .album-cover { width: 118px; height: 118px; }
+  .album-detail-head { align-items: flex-start; }
+  .album-detail-cover { width: 96px; height: 96px; }
+  .album-detail-copy h1 { font-size: 18px; }
+  .player-main { padding: 4px 10px 10px; gap: 8px; }
+  .progress-wrap { padding: 0 10px; }
+  .time-row { padding-left: 12px; padding-right: 12px; }
+}

@@ -32,7 +32,7 @@ import urllib.parse
 from typing import Any, Dict, List
 
 from ..models import Album, Artist, LyricLine, Lyrics, ProviderResult, Track
-from ..net import HttpError, parse_lrc, probe_audio, request
+from ..net import HttpError, parse_lrc, probe_audio_url, request
 from .base import MusicProvider, pick, safe_int
 
 #: 公共节点。按实测稳定性排序，逐个降级。
@@ -187,9 +187,9 @@ class MetingProvider(MusicProvider):
         errors: List[str] = []
         for node in NODES:
             url = f"{node}?{qs}"
-            ok, reason = probe_audio(url, timeout=12)
+            ok, reason, resolved = probe_audio_url(url, timeout=12)
             if ok:
-                return ProviderResult.ok({"url": url, "provider": self.id})
+                return ProviderResult.ok({"url": resolved, "provider": self.id})
             errors.append(f"{_host(node)} → {reason}")
         return ProviderResult.error("该曲目在 Meting 节点上不可播：" + "；".join(errors))
 

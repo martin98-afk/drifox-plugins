@@ -53,7 +53,7 @@ const Store = (() => {
     view: 'market',       // market | search | lyrics | library
     queueOpen: false,
     lowDistraction: false,
-    config: { precheck: true, search_limit: 30, volume: 70 },
+    config: { precheck: false, search_limit: 30, volume: 70 },
   };
 
   const listeners = new Set();

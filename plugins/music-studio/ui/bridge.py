@@ -14,11 +14,12 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
-from PyQt5.QtCore import QObject, pyqtSignal, pyqtSlot
+from PyQt5.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
 from loguru import logger
 
 # 宿主把 ui/ 当顶层包加载， 会越界（attempted relative import beyond
@@ -63,6 +64,9 @@ class MusicBridge(QObject):
         self._closed = False
         self._lock = threading.Lock()
         self._seq = 0
+        # 播放地址在同一会话内短缓存，避免上一首/下一首反复探测公共节点。
+        self._stream_cache: Dict[str, tuple[float, Dict[str, Any]]] = {}
+        self._stream_cache_ttl = 300.0
         # 音频后端：QMediaPlayer（WebEngine 的 HTML5 Audio 在打包宿主里不出声）
         self._audio = AudioEngine(self)
         self._audio.positionChanged.connect(self._on_audio_position)
@@ -97,8 +101,19 @@ class MusicBridge(QObject):
     @pyqtSlot(str, int, result=str)
     def audio_play(self, url: str, start_ms: int = 0) -> str:
         """加载并播放音源地址。"""
+        return self.audio_play_with_headers(url, "{}", start_ms)
+
+    @pyqtSlot(str, str, int, result=str)
+    def audio_play_with_headers(self, url: str, headers_json: str = "{}", start_ms: int = 0) -> str:
+        """加载并播放音源地址，同时附加平台所需请求头。"""
         try:
-            self._audio.play_url(url, start_ms=int(start_ms or 0))
+            try:
+                headers = json.loads(headers_json or "{}")
+            except (TypeError, ValueError):
+                headers = {}
+            if not isinstance(headers, dict):
+                headers = {}
+            self._audio.play_url(url, headers=headers, start_ms=int(start_ms or 0))
             return json.dumps({"ok": True}, ensure_ascii=False)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"[music-studio] audio_play 失败: {e}")
@@ -232,7 +247,7 @@ class MusicBridge(QObject):
                         "playlists": playlists,
                         "favorites": favorites,
                         "config": {
-                            "precheck": bool(self._config.get("precheck_playable", True)),
+                            "precheck": bool(self._config.get("precheck_playable", False)),
                             "search_limit": int(self._config.get("search_limit") or 30),
                             "volume": int(self._config.get("volume") or 70),
                         },
@@ -269,17 +284,34 @@ class MusicBridge(QObject):
     # ── 播放地址 ──────────────────────────────────────────
     @pyqtSlot(str, str, result=str)
     def resolve_stream(self, provider_id: str, track_id: str) -> str:
-        """取可播地址。不可播时 data 是 {error: 原因}，前端据此提示。"""
+        """取可播地址，并缓存短时间内的成功/失败结果。"""
         rid = self._next_id()
         provider = self._registry.get(provider_id) or self._registry.default()
+        key = f"{provider.id}:{track_id}"
+        now = time.monotonic()
+        cached = self._stream_cache.get(key)
+        if cached and cached[1].get("status") == "ok" and now - cached[0] < self._stream_cache_ttl:
+            QTimer.singleShot(0, lambda: self._emit(rid, {"ok": True, "data": cached[1]}))
+            return rid
 
         def work() -> Dict[str, Any]:
             result = provider.get_stream_url(track_id)
             payload = result.to_dict()
             payload["stream_headers"] = provider.stream_headers()
+            if payload.get("status") == "ok" and payload.get("data", {}).get("url"):
+                with self._lock:
+                    self._stream_cache[key] = (time.monotonic(), payload)
             return payload
 
         self._run_async(rid, work)
+        return rid
+
+    @pyqtSlot(str, str, result=str)
+    def get_album_tracks(self, provider_id: str, album_id: str) -> str:
+        """读取专辑曲目，前端用同一套播放队列渲染。"""
+        rid = self._next_id()
+        provider = self._registry.get(provider_id) or self._registry.default()
+        self._run_async(rid, lambda: provider.get_album_tracks(album_id).to_dict())
         return rid
 
     # ── 歌词 ──────────────────────────────────────────────

@@ -5,7 +5,7 @@
         "en": "Music Studio"
     },
     "description": "工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "type": "user",
     "author": {
         "name": "DriFox"
@@ -75,8 +75,8 @@
                 "key": "precheck_playable",
                 "label": "预检可播放性",
                 "type": "bool",
-                "default": true,
-                "description": "列表加载后并发探测音源是否可播，不可播曲目置灰并标注原因。关闭可加快列表加载。"
+                "default": false,
+                "description": "关闭后搜索结果立即可用，点击播放时才探测音源。需要提前显示不可播曲目时再开启。"
             },
             {
                 "key": "precheck_workers",

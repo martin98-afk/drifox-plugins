@@ -131,41 +131,76 @@ def decode_body(raw: bytes, content_type: str = "") -> str:
     return raw.decode("utf-8", errors="replace")
 
 
-def probe_audio(url: str, *, headers: Optional[Dict[str, str]] = None, timeout: float = 10.0) -> Tuple[bool, str]:
+def probe_audio_url(
+    url: str,
+    *,
+    headers: Optional[Dict[str, str]] = None,
+    timeout: float = 10.0,
+) -> Tuple[bool, str, str]:
     """探测音频地址是否真的可播。
 
     平台对无版权/需付费曲目返回的是 200 + HTML 提示页，所以必须看
     Content-Type 与首字节。用 Range 只取前 2KB，避免整首下载。
 
     Returns:
-        (可播, 原因)。可播时原因为空串。
+        (可播, 原因, 最终地址)。可播时原因为空串。
     """
     probe_headers = {"Range": "bytes=0-2047"}
     if headers:
         probe_headers.update(headers)
+    req = urllib.request.Request(url, headers={"User-Agent": DEFAULT_UA, **probe_headers}, method="GET")
     try:
-        status, body, resp_headers = request(url, headers=probe_headers, timeout=timeout)
-    except HttpError as e:
-        return False, str(e)
+        with _OPENER.open(req, timeout=timeout) as resp:
+            status = int(resp.status)
+            body = resp.read(2048)
+            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+            final_url = str(resp.geturl() or url)
+    except urllib.error.HTTPError as e:
+        status = int(e.code)
+        try:
+            body = e.read(2048)
+        except Exception:  # noqa: BLE001
+            body = b""
+        resp_headers = {k.lower(): v for k, v in (e.headers or {}).items()}
+        final_url = str(e.geturl() or url)
+    except (urllib.error.URLError, socket.timeout, TimeoutError) as e:
+        reason = getattr(e, "reason", e)
+        return False, f"网络请求失败：{reason}", url
+    except Exception as e:  # noqa: BLE001
+        return False, f"网络请求失败：{e}", url
 
     ctype = (resp_headers.get("content-type") or "").lower()
     if status in (403, 401):
-        return False, "需要登录或会员权限"
+        return False, "需要登录或会员权限", final_url
     if status == 404:
-        return False, "音源不存在或已下架"
+        return False, "音源不存在或已下架", final_url
     if status >= 400:
-        return False, f"音源返回 {status}"
+        return False, f"音源返回 {status}", final_url
     if not ctype.startswith("audio/"):
         if "html" in ctype:
-            return False, "无版权或需付费，平台未提供音频流"
+            return False, "无版权或需付费，平台未提供音频流", final_url
         # B 站的 DASH 音轨是 fMP4 封装，Content-Type 是 video/mp4，
         # 但内容只有音轨。按 MIME 一刀切会把 B 站全部判成不可播。
         if ctype.startswith("video/mp4") or ctype.startswith("application/octet-stream"):
-            return True, ""
-        return False, f"非音频响应（{ctype or '未知类型'}）"
+            return True, "", final_url
+        return False, f"非音频响应（{ctype or '未知类型'}）", final_url
     if len(body) < 512:
-        return False, "音频流为空"
-    return True, ""
+        return False, "音频流为空", final_url
+    return True, "", final_url
+
+
+def probe_audio(url: str, *, headers: Optional[Dict[str, str]] = None, timeout: float = 10.0) -> Tuple[bool, str]:
+    """探测音频地址是否真的可播，并限制读取量避免下载整首歌。"""
+    ok, reason, _ = probe_audio_url(url, headers=headers, timeout=timeout)
+    return ok, reason
+
+
+def resolve_audio_url(url: str, *, headers: Optional[Dict[str, str]] = None, timeout: float = 10.0) -> str:
+    """跟随音源 302 并返回最终 CDN 地址。"""
+    ok, reason, final_url = probe_audio_url(url, headers=headers, timeout=timeout)
+    if not ok:
+        raise HttpError(reason)
+    return final_url
 
 
 _LRC_TIME = re.compile(r"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]")

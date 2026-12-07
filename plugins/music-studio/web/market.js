@@ -17,9 +17,8 @@ const Market = (() => {
     Store.set({ marketLoading: true, marketError: '', charts: [], marketPlaylists: [], podcasts: [] });
     render();
 
-    // 三路并行，但**谁先回来谁先渲染**：播客接口要 5~6s（要打 5 个关键词），
-    // 若等它一起返回，用户会盯着骨架屏白等。榜单 1~2s 就该出现。
-    let pending = 3;
+    // 首屏只等待榜单与歌单。播客需要多个关键词请求，延后加载不阻塞播放器可用。
+    let pending = 2;
     let anyOk = false;
     let anyEmpty = false;
     let firstError = '';
@@ -69,9 +68,17 @@ const Market = (() => {
       .catch((e) => ({ status: 'error', message: e.message }))
       .then((r) => handle('playlists', r));
 
-    Bridge.call('get_podcasts', provider)
-      .catch((e) => ({ status: 'error', message: e.message }))
-      .then((r) => handle('podcasts', r));
+    // 播客是次要内容，延后请求并复用当前页面，避免打开插件时卡在骨架屏。
+    setTimeout(() => {
+      if (Store.get().provider !== provider) return;
+      Bridge.call('get_podcasts', provider)
+        .catch((e) => ({ status: 'error', message: e.message }))
+        .then((r) => {
+          if (Store.get().provider !== provider) return;
+          if (r && r.status === 'ok') Store.setQuiet({ podcasts: r.data || [] });
+          render();
+        });
+    }, 900);
   }
 
   function render() {
@@ -108,6 +115,18 @@ const Market = (() => {
     }
 
     const parts = [];
+    parts.push(`<section class="market-hero">
+      <div class="market-hero-copy">
+        <span class="eyebrow">MUSIC SPACE</span>
+        <h1>今天想听什么？</h1>
+        <p>搜索歌曲、专辑或歌单，播放会自动加入队列。</p>
+        <div class="hero-actions">
+          <button class="btn-primary" id="heroSearchBtn">开始搜索</button>
+          <button class="btn-ghost hero-ghost" id="heroLibraryBtn">打开我的音乐</button>
+        </div>
+      </div>
+      <div class="market-hero-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+    </section>`);
 
     // 榜单
     if (s.charts.length) {
@@ -116,6 +135,25 @@ const Market = (() => {
         <div class="section-sub">${esc(providerName(s.provider))}</div>
       </div>`);
       parts.push(`<div class="rail">${s.charts.map((c, i) => chartCardHTML(c, i)).join('')}</div>`);
+    }
+
+    // 从榜单曲目提取专辑，给发现页一个稳定的专辑入口。
+    const albums = [];
+    const albumKeys = new Set();
+    (s.charts || []).forEach((chart) => (chart.tracks || []).forEach((track) => {
+      const album = track.album;
+      if (!album || !album.name) return;
+      const key = `${track.provider}:${album.id || album.name}`;
+      if (albumKeys.has(key)) return;
+      albumKeys.add(key);
+      albums.push({
+        id: album.id || album.name, provider: track.provider, name: album.name, cover: album.cover || track.cover,
+        artist: track.artist_text || '', tracks: [track],
+      });
+    }));
+    if (albums.length) {
+      parts.push(`<div class="section-head"><div class="section-title">专辑精选</div><div class="section-sub">从当前榜单整理</div></div>`);
+      parts.push(`<div class="album-rail">${albums.slice(0, 8).map(albumCardHTML).join('')}</div>`);
     }
 
     // 推荐歌单
@@ -151,6 +189,14 @@ const Market = (() => {
     }
 
     host.innerHTML = parts.join('');
+    const heroSearch = $('#heroSearchBtn');
+    if (heroSearch) heroSearch.addEventListener('click', () => {
+      UI.switchView('search');
+      const input = $('#searchInput');
+      if (input) input.focus();
+    });
+    const heroLibrary = $('#heroLibraryBtn');
+    if (heroLibrary) heroLibrary.addEventListener('click', () => UI.switchView('library'));
     bindCards();
   }
 
@@ -261,6 +307,15 @@ const Market = (() => {
       }
     });
 
+    // 专辑卡片
+    $$('[data-type="album"]', host).forEach((card) => {
+      const album = {
+        id: card.dataset.albumId, provider: card.dataset.provider, name: card.dataset.albumName,
+        cover: card.dataset.cover, artist: card.dataset.artist,
+      };
+      card.addEventListener('click', () => openAlbumDetail(album));
+    });
+
     // 播客卡片
     $$('[data-type="podcast"]', host).forEach((card) => {
       const idx = parseInt(card.dataset.index, 10);
@@ -268,6 +323,13 @@ const Market = (() => {
       if (!pod) return;
       card.addEventListener('click', () => openPodcastDetail(pod));
     });
+  }
+
+  function albumCardHTML(album) {
+    return `<div class="album-card" data-type="album" data-album-id="${esc(album.id)}" data-provider="${esc(album.provider)}" data-album-name="${esc(album.name)}" data-cover="${esc(album.cover || '')}" data-artist="${esc(album.artist || '')}">
+      <div class="album-cover">${album.cover ? `<img data-src="${esc(album.cover)}" alt="">` : ''}<div class="cover-fallback">${ICONS.music}</div><span class="album-open">打开专辑</span></div>
+      <div class="album-meta"><strong>${esc(album.name)}</strong><span>${esc(album.artist || '多位艺术家')}</span></div>
+    </div>`;
   }
 
   // ── 榜单详情 ────────────────────────────────────────────
@@ -335,6 +397,28 @@ const Market = (() => {
     }
   }
 
+  async function openAlbumDetail(album) {
+    const host = $('#viewMarket');
+    host.innerHTML = `<div class="section-head"><button class="icon-btn" id="backFromAlbum" title="返回">${ICONS.prev}</button><div class="section-title">${esc(album.name)}</div></div><div class="track-list">${UI.skeletonRows(6)}</div>`;
+    $('#backFromAlbum').addEventListener('click', () => render());
+    try {
+      const res = await Bridge.call('get_album_tracks', album.provider, album.id);
+      if (!res || res.status !== 'ok' || !res.data) {
+        host.innerHTML = '';
+        host.appendChild(UI.stateBox(ICONS.error, '专辑加载失败', (res && res.message) || '该音源暂不支持专辑详情', '返回', () => render()));
+        return;
+      }
+      const tracks = res.data.tracks || [];
+      host.innerHTML = `<div class="album-detail-head"><button class="icon-btn" id="backFromAlbum2" title="返回">${ICONS.prev}</button><div class="album-detail-cover">${res.data.cover ? `<img src="${esc(res.data.cover)}" alt="">` : ICONS.music}</div><div class="album-detail-copy"><span class="eyebrow">ALBUM</span><h1>${esc(res.data.name || album.name)}</h1><p>${esc(res.data.artist || album.artist || '专辑')} · ${tracks.length} 首</p><button class="btn-primary" id="playAlbum">${ICONS.play} 播放整张</button></div></div><div class="track-list">${tracks.length ? tracks.map((t, i) => UI.trackRowHTML(t, i, false, false)).join('') : '<div class="state-box"><p>专辑为空</p></div>'}</div>`;
+      $('#backFromAlbum2').addEventListener('click', () => render());
+      $('#playAlbum').addEventListener('click', () => { if (tracks.length) { Player.setQueue(tracks, 0, true); toast(`开始播放「${res.data.name || album.name}」`); } });
+      UI.bindTrackRows(host.querySelector('.track-list'), tracks, {});
+    } catch (e) {
+      host.innerHTML = '';
+      host.appendChild(UI.stateBox(ICONS.error, '专辑加载失败', e.message, '返回', () => render()));
+    }
+  }
+
   async function playRemotePlaylist(pl) {
     try {
       const res = await Bridge.call('get_playlist_tracks', pl.provider, pl.id);
@@ -393,5 +477,6 @@ const Market = (() => {
     }
   }
 
-  return { load, render, invalidate() { loadedKey = ''; } };
+  // 搜索页也复用市场页的详情面板，统一入口避免卡片点击后无动作。
+  return { load, render, openAlbumDetail, openPlaylistDetail, openPodcastDetail, invalidate() { loadedKey = ''; } };
 })();

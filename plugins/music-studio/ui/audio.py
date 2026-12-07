@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Optional
 
 from PyQt5.QtCore import QObject, QTimer, QUrl, pyqtSignal
+from PyQt5.QtNetwork import QNetworkRequest
 from PyQt5.QtMultimedia import QMediaContent, QMediaPlayer
 from loguru import logger
 
@@ -84,11 +85,28 @@ class AudioEngine(QObject):
         elif status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
             self._apply_pending_and_play()
 
-    def _apply_pending_and_play(self) -> None:
-        """媒体就绪后：先 seek 到断点，再播放。幂等。"""
+    def _apply_pending_and_play(self, force: bool = False) -> None:
+        """媒体就绪后：先 seek 到断点，再播放。幂等。
+
+        force=True 由兜底定时器传入。此时媒体**可能还没加载完**（网络流
+        302 + 首包缓冲常常超过 1.2s），所以只推一次 play()，不消费
+        _pending_play / _pending_seek——否则等真正的 LoadedMedia 到来时
+        标志已清空，不会再自动播放，表现为「点歌后没声音，得手动点一次
+        播放按钮」。手动点播放走 resume() → player.play()，那时媒体已就绪
+        所以能出声，正好掩盖了这个 bug。
+        """
         player = self._player
         if player is None:
             return
+
+        if force and player.mediaStatus() not in (
+            QMediaPlayer.LoadedMedia,
+            QMediaPlayer.BufferedMedia,
+        ):
+            # 仍在加载：推一把（个别流式音源不报 LoadedMedia），pending 留着
+            player.play()
+            return
+
         timer = getattr(self, "_seek_fallback_timer", None)
         if timer is not None and timer.isActive():
             timer.stop()
@@ -112,7 +130,7 @@ class AudioEngine(QObject):
         self.errorOccurred.emit(msg or "播放失败")
 
     # ── 对外控制 ──────────────────────────────────────────
-    def play_url(self, url: str, *, start_ms: int = 0) -> None:
+    def play_url(self, url: str, *, headers: Optional[dict[str, str]] = None, start_ms: int = 0) -> None:
         """加载并播放一个音频地址。
 
         顺序很重要：setMedia 后**不能立刻 play**。
@@ -127,11 +145,16 @@ class AudioEngine(QObject):
         self._current_url = url
         self._pending_play = True
         self._pending_seek = max(0, int(start_ms or 0))
-        player.setMedia(QMediaContent(QUrl(url)))
-        # 兜底：若后端不报 LoadedMedia（某些流式音源），1.2s 后强制尝试
+        request = QNetworkRequest(QUrl(url))
+        for key, value in (headers or {}).items():
+            if key and value:
+                request.setRawHeader(str(key).encode("utf-8"), str(value).encode("utf-8"))
+        player.setMedia(QMediaContent(request))
+        # 兜底：若后端不报 LoadedMedia（某些流式音源），1.2s 后推一次 play()。
+        # 用 force 模式：媒体没就绪时不消费 pending，等 LoadedMedia 再正式播。
         self._seek_fallback_timer = QTimer(self)
         self._seek_fallback_timer.setSingleShot(True)
-        self._seek_fallback_timer.timeout.connect(self._apply_pending_and_play)
+        self._seek_fallback_timer.timeout.connect(lambda: self._apply_pending_and_play(force=True))
         self._seek_fallback_timer.start(1200)
 
     def resume(self) -> None:
