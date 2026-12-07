@@ -211,6 +211,15 @@ class MusicBridge(QObject):
         self._auth.logout()
         self._config.pop("netease_session_cookie", None)
         self._reload_registry()
+        # 只清 auth.json 不够：登录窗把 MUSIC_U 存在 Chromium profile 的
+        # Cookies 库里。不清掉的话用户再点「登录网易云」，页面一打开就是
+        # 已登录状态，表现为「退出后一点又直接登上了」。
+        try:
+            from .login_window import clear_profile
+
+            clear_profile()
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[music-studio] 清理登录 profile 失败: {e}")
         return json.dumps({"ok": True}, ensure_ascii=False)
 
     @pyqtSlot(result=str)

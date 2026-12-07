@@ -10,6 +10,8 @@
   - 宿主是 `.app` bundle，`Info.plist` 没有 `NSAppTransportSecurity` 例外，ATS 默认拦截明文 HTTP。QMediaPlayer 走 AVFoundation，拿到 `http://` 地址直接报 `-1022` 且根本不发请求。现在交给播放器前统一升到 `https://`。
   - 官方播放地址接口返回的链接约三分之一落在 `m704`/`m804` 节点，这两个节点对所有请求回 403（`X-AUTH-MSG: auth failed - origin failed`），与账号、Cookie、Referer 无关；同一 path 换到 `m701` 立刻 206。现在按 host 原地替换。抽样 80 条：修复前 19 条可用，修复后 80 条全部可用。
 - 登录态下取流重新走官方接口（音质取账号上限，实测返回 FLAC 无损），官方拿不到再降 Meting、外链。登录态取流约 140ms，比 Meting 匿名路径快约 9 倍。
+- 移除「扫码登录」入口。该路径在部分账号上返回 8821「需要行为验证码验证」，取不到登录态；网页登录窗走完整浏览器环境，能过掉这类风控，已覆盖同一需求。同时删掉扫码弹层、轮询逻辑与对应样式（后端 `create_qr`/`poll_qr` 能力保留，不影响其他调用点）。
+- 退出登录后未清理登录窗的 WebEngine profile。登录窗用 `ForcePersistentCookies`，`MUSIC_U` 落在 `login_profile/Cookies` 里，只清 `auth.json` 的话再点「登录网易云」会直接是已登录状态。现在 `netease_logout` 一并清空该 profile（实测 14 个条目含 `Cookies` 全部删除）。
 - 登录网易云后搜索不到任何结果。旧接口 `/api/search/get` 在带登录态（`MUSIC_U`）时被账号级风控拦下，稳定返回 `code=405`「操作频繁」，而 HTTP 状态码仍是 200，被当成「没有结果」。改用 `/api/cloudsearch/pc`：同样登录态下五类搜索（单曲/专辑/歌手/歌单/电台）全部 `code=200`，结果字段名一致，解析逻辑不变。`get_podcasts` 的五个关键词搜索同样改走该接口，否则发现页播客整块为空。
 - 搜索接口的业务错误码不再被吞：`code≠200` 时返回具体原因（含平台原文），而不是误报「没有找到结果」。
 - 窄屏（面板宽度 ≤ 479px）下音量按钮失灵。音量拖拽的 `mousedown` 挂在 `.volume-wrap` 上，而喇叭按钮和浮层内的静音按钮都在这个容器里，事件会冒泡上来：

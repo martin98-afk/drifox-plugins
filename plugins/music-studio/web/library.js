@@ -87,7 +87,6 @@ const Library = (() => {
   let account = { logged_in: false, nickname: '', uid: '' };
   let accountPlaylists = [];
   let accountLoading = false;
-  let qrTimer = 0;
   let accountLoaded = false;
   let plExpanded = false;
   let plFilter = '';
@@ -123,9 +122,6 @@ const Library = (() => {
       return `<div class="account-login">
         <button class="account-entry" id="neteaseLoginBtn" title="在窗口里登录网易云（推荐）">
           ${ICONS.music}<span>登录网易云</span>
-        </button>
-        <button class="account-entry ghost" id="neteaseQrBtn" title="用手机 App 扫码登录">
-          <span>扫码登录</span>
         </button>
       </div>`;
     }
@@ -181,69 +177,6 @@ const Library = (() => {
     } catch (e) {
       UI.toast(e.message || '登录失败', 'error');
     }
-  }
-
-  /** 扫码登录弹层（备选路径，遇 8821 会提示改用网页登录）。 */
-  function showLoginSheet() {
-    const sheet = document.getElementById('qrSheet');
-    if (!sheet) return;
-    const canvas = document.getElementById('qrCanvas');
-    const statusEl = document.getElementById('qrStatus');
-    statusEl.textContent = '正在获取二维码…';
-    canvas.innerHTML = '';
-    sheet.hidden = false;
-
-    // 后端走线程池，用 call 拿异步结果（callSync 适合本地读写的即时返回）
-    Bridge.call('netease_qr_create').then((res) => {
-      if (!res || !res.ok) {
-        statusEl.textContent = (res && res.error) || '获取二维码失败';
-        return;
-      }
-      renderQr(canvas, res);
-      statusEl.textContent = '请用网易云音乐 App 扫码';
-      pollQr(res.key, statusEl, sheet);
-    }).catch((e) => {
-      statusEl.textContent = e.message || '获取二维码失败';
-    });
-  }
-
-  /**
-   * 显示登录二维码。
-   * 矩阵由后端按标准 QR 编码生成（music_studio_core/qrcode_min.py），
-   * 前端只负责插入 SVG —— 登录链接不经过任何第三方图片服务。
-   */
-  function renderQr(host, res) {
-    if (res && res.svg) {
-      host.innerHTML = res.svg;
-      return;
-    }
-    host.textContent = '二维码生成失败，请重试';
-  }
-
-  function pollQr(key, statusEl, sheet) {
-    clearInterval(qrTimer);
-    qrTimer = setInterval(async () => {
-      try {
-        const res = await Bridge.call('netease_qr_poll', key);
-        if (!res) return;
-        if (res.message) statusEl.textContent = res.message;
-        if (res.state === 'ok') {
-          clearInterval(qrTimer);
-          sheet.hidden = true;
-          UI.toast(`已登录：${res.nickname || res.uid || '网易云'}`);
-          await loadAccount();
-          render();
-        } else if (res.state === 'expired' || res.state === 'error') {
-          clearInterval(qrTimer);
-          if (/88\d\d|验证码|验证/.test(res.message || '')) {
-            statusEl.textContent = '网易云要求人机验证，请点下方「改用网页登录」';
-          }
-        }
-      } catch (e) {
-        clearInterval(qrTimer);
-        statusEl.textContent = e.message || '登录状态查询失败';
-      }
-    }, 2000);
   }
 
   /** 打开账号里的某个云歌单。 */
@@ -363,17 +296,6 @@ const Library = (() => {
     // 网易云账号
     const loginBtn = $('#neteaseLoginBtn');
     if (loginBtn) loginBtn.addEventListener('click', startWebLogin);
-    const qrBtn = $('#neteaseQrBtn');
-    if (qrBtn) qrBtn.addEventListener('click', showLoginSheet);
-    const qrWebBtn = $('#qrWebLogin');
-    if (qrWebBtn) {
-      qrWebBtn.addEventListener('click', () => {
-        clearInterval(qrTimer);
-        const sheet = document.getElementById('qrSheet');
-        if (sheet) sheet.hidden = true;
-        startWebLogin();
-      });
-    }
     const logoutBtn = $('#neteaseLogoutBtn');
     if (logoutBtn) {
       logoutBtn.addEventListener('click', async () => {

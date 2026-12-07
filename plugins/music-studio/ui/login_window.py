@@ -22,7 +22,8 @@
 
 from __future__ import annotations
 
-from typing import Dict
+import shutil
+from typing import Dict, List
 
 from loguru import logger
 
@@ -35,6 +36,37 @@ PROFILE_DIR = "login_profile"
 
 def _cookie_text(cookies: Dict[str, str]) -> str:
     return "; ".join(f"{k}={v}" for k, v in cookies.items() if k and v)
+
+
+def clear_profile() -> List[str]:
+    """删除登录窗的持久化 profile 目录，返回删掉的条目名。
+
+    退出登录必须连这里一起清：登录窗用的是 ForcePersistentCookies，
+    MUSIC_U 会落在这个 Chromium profile 的 Cookies 库里。只清 auth.json
+    的话库里还留着登录态，用户下次点「登录网易云」，页面一打开就是已登录
+    状态，表现为「退出后一点又直接登上了」。
+
+    无法删除的条目（被浏览器进程占用等）跳过并在日志里留名，不抛异常——
+    清不掉登录态是次要缺陷，不该让退出按钮直接失败。
+    """
+    from music_studio_core.store import _data_root
+
+    root = _data_root() / PROFILE_DIR
+    if not root.exists():
+        return []
+    removed: List[str] = []
+    for entry in sorted(root.iterdir()):
+        try:
+            if entry.is_dir():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
+            removed.append(entry.name)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[music-studio] 清理登录 profile 失败 {entry.name}: {e}")
+    if removed:
+        logger.info(f"[music-studio] 已清理登录 profile: {removed}")
+    return removed
 
 
 def open_login_window(parent=None, on_done=None):  # noqa: ANN001

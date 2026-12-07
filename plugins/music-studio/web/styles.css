@@ -2008,62 +2008,6 @@ body { overflow: hidden; background: var(--bg); }
 .account-liked:hover { background: var(--tint-1); color: var(--text); }
 .account-liked svg { width: 14px; height: 14px; color: #ff5d7a; }
 
-/* ── 扫码登录弹层 ──────────────────────────────────────── */
-.qr-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-.qr-sheet[hidden] { display: none; }
-.qr-panel {
-  width: 268px;
-  padding: 18px;
-  border-radius: 16px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 60px var(--shadow-2);
-  text-align: center;
-}
-.qr-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.qr-canvas {
-  width: 180px;
-  height: 180px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  background: #fff;
-  overflow: hidden;
-  font-size: 12px;
-  color: #666;
-}
-.qr-canvas img { width: 180px; height: 180px; display: block; }
-.qr-status { margin-top: 12px; font-size: 12px; color: var(--text-2); }
-.qr-note { margin-top: 6px; font-size: 11px; color: var(--text-3); line-height: 1.5; }
-.qr-web-login {
-  margin-top: 14px;
-  padding: 7px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-.qr-web-login:hover { color: var(--text); background: var(--tint-1); }
-
 /* 详情页批量操作条：播放 / 存为歌单 / 全部喜欢 / 加入队列 */
 .detail-actions {
   display: flex;

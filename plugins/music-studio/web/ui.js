@@ -270,17 +270,6 @@ const UI = (() => {
         els.shortcutSheet.hidden = true;
       });
     }
-    // 扫码弹层
-    const qrSheet = $('#qrSheet');
-    const qrClose = $('#qrClose');
-    if (qrClose && qrSheet) {
-      qrClose.addEventListener('click', () => { qrSheet.hidden = true; });
-    }
-    if (qrSheet) {
-      qrSheet.addEventListener('click', (e) => {
-        if (e.target === qrSheet) qrSheet.hidden = true;
-      });
-    }
     if (els.shortcutSheet) {
       els.shortcutSheet.addEventListener('click', (e) => {
         // 点遮罩关闭，点面板内部不关
