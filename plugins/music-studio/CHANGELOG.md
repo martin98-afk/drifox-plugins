@@ -10,6 +10,10 @@
   - 宿主是 `.app` bundle，`Info.plist` 没有 `NSAppTransportSecurity` 例外，ATS 默认拦截明文 HTTP。QMediaPlayer 走 AVFoundation，拿到 `http://` 地址直接报 `-1022` 且根本不发请求。现在交给播放器前统一升到 `https://`。
   - 官方播放地址接口返回的链接约三分之一落在 `m704`/`m804` 节点，这两个节点对所有请求回 403（`X-AUTH-MSG: auth failed - origin failed`），与账号、Cookie、Referer 无关；同一 path 换到 `m701` 立刻 206。现在按 host 原地替换。抽样 80 条：修复前 19 条可用，修复后 80 条全部可用。
 - 登录态下取流重新走官方接口（音质取账号上限，实测返回 FLAC 无损），官方拿不到再降 Meting、外链。登录态取流约 140ms，比 Meting 匿名路径快约 9 倍。
+- 窄屏（面板宽度 ≤ 479px）下音量按钮失灵。音量拖拽的 `mousedown` 挂在 `.volume-wrap` 上，而喇叭按钮和浮层内的静音按钮都在这个容器里，事件会冒泡上来：
+  - 浮层未展开时 `.slider` 宽度为 0，`(x - left) / 0` 得到 `Infinity`，被 clamp 成 1 —— 点一下喇叭音量直接跳到 100%。
+  - 浮层展开后点静音按钮，会按点击位置把音量改成 13% 之类的位置值。
+  现在拖拽只在 `.slider` 内部启动（`e.target.closest('.slider')`），并在 `volumeFromEvent` 里对零宽直接返回。
 - 播放失败时把 URL、error code、`errorString` 写进宿主日志。此前 `_on_media_status` 只向前端 emit，宿主日志里没有播放器侧证据，排障只能靠猜。
 
 ## [1.3.0] - 2026-12-07

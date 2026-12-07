@@ -221,7 +221,13 @@ const UI = (() => {
     });
 
     // 音量拖拽
+    // 必须限定在滑块内：这条监听挂在 .volume-wrap 上，而喇叭按钮和浮层里的
+    // 静音按钮都是它的子元素，mousedown 会冒泡上来。窄屏浮层未展开时
+    // .slider 宽度是 0，volumeFromEvent 会除以 0 得出 Infinity，被 clamp 成
+    // 1 —— 表现为「点一下喇叭，音量直接跳到 100%」；浮层展开后点静音按钮
+    // 则按点击位置把音量改成 13% 之类的随机值。
     els.volumeWrap.addEventListener('mousedown', (e) => {
+      if (!e.target.closest || !e.target.closest('.slider')) return;
       volumeDragging = true;
       volumeFromEvent(e);
       e.preventDefault();
@@ -517,6 +523,9 @@ const UI = (() => {
   // ── 音量 ────────────────────────────────────────────────
   function volumeFromEvent(e) {
     const rect = els.volumeWrap.querySelector('.slider').getBoundingClientRect();
+    // width 为 0 时（浮层未展开 / 被 display:none 隐藏）不能算比例：
+    // (x - left) / 0 = ±Infinity，再被 clamp 成 0 或 1，音量会被无声改写。
+    if (!rect.width) return;
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     Player.setVolume(ratio);
   }
