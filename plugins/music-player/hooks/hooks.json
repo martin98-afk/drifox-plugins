@@ -1,8 +1,0 @@
-{
-  "description": "经典播放器打开时按当前对话推荐音乐",
-  "hooks": {
-    "UserPromptSubmit": [
-      {"hooks": [{"type": "python", "function": ".music_mood:music_context", "timeout": 4, "enabled": true, "id": "music-player-selected-mood"}]}
-    ]
-  }
-}

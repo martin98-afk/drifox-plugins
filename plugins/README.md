@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 288 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 287 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -60,7 +60,6 @@
 | [meeting-notes](meeting-notes/) | 语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown | ui |
 | [memory-match](memory-match/) | 经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [minesweeper](minesweeper/) | 经典扫雷游戏——在 DriFox 中直接玩的浮動卡片 | ui |
-| [music-player](music-player/) | 按需打开的音乐工作区，内置小花沉浸播放器与 OpenHanako 黑胶 / 歌词 PV 播放器。 | tools, ui, commands, hooks |
 | [music-studio](music-studio/) | 工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听 | ui |
 | [notch-chat](notch-chat/) | macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。 | ui |
 | [pixel-team-studio](pixel-team-studio/) | 像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切窗口/右键直接给成员发消息 | ui |
