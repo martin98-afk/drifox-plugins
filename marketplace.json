@@ -408,7 +408,7 @@
             "display_name": {
                 "zh": "AutoLoop 自动循环"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "autoloop",
                 "loop",
@@ -1018,7 +1018,7 @@
             "display_name": {
                 "zh": "内置浏览器"
             },
-            "downloads": 111,
+            "downloads": 112,
             "keywords": [
                 "browser",
                 "web",
@@ -1269,7 +1269,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 29,
+            "downloads": 30,
             "keywords": [
                 "companion",
                 "mascot",
@@ -1328,7 +1328,7 @@
             "display_name": {
                 "zh": "中国象棋"
             },
-            "downloads": 14,
+            "downloads": 15,
             "keywords": [
                 "chinese",
                 "evolved",
@@ -1836,7 +1836,7 @@
             "display_name": {
                 "zh": "CodeBuddy 国际版服务商"
             },
-            "downloads": 22,
+            "downloads": 24,
             "keywords": [
                 "CodeBuddy",
                 "国际版",
@@ -1881,7 +1881,7 @@
             "display_name": {
                 "zh": "CodeGraph 代码智能"
             },
-            "downloads": 11,
+            "downloads": 12,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -1993,7 +1993,7 @@
             "display_name": {
                 "zh": "Codex OAuth 登录"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "OpenAI",
                 "Codex",
@@ -2052,7 +2052,7 @@
             "display_name": {
                 "zh": "Command Code 服务商"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "command-code",
                 "commandcode",
@@ -2401,7 +2401,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 64,
+            "downloads": 66,
             "keywords": [
                 "cron",
                 "schedule",
@@ -2621,7 +2621,7 @@
             "display_name": {
                 "zh": "桌面自动化"
             },
-            "downloads": 41,
+            "downloads": 42,
             "keywords": [
                 "desktop",
                 "automation",
@@ -4296,7 +4296,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 20,
+            "downloads": 21,
             "keywords": [
                 "document",
                 "docx",
@@ -4758,7 +4758,7 @@
             "display_name": {
                 "zh": "飞书网关"
             },
-            "downloads": 71,
+            "downloads": 72,
             "platforms": [
                 "windows",
                 "linux",
@@ -4830,7 +4830,7 @@
             "display_name": {
                 "zh": "QQ 网关"
             },
-            "downloads": 21,
+            "downloads": 22,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -4995,7 +4995,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 38,
+            "downloads": 39,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -5145,7 +5145,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 154,
+            "downloads": 155,
             "keywords": [
                 "git",
                 "source-control",
@@ -6503,7 +6503,7 @@
             "display_name": {
                 "zh": "即梦生图生视频"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "image-generation",
                 "video-generation",
@@ -7170,7 +7170,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 18,
+            "downloads": 19,
             "keywords": [
                 "magpie",
                 "网关",
@@ -7271,7 +7271,7 @@
             "display_name": {
                 "zh": "插件推荐"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "marketplace",
                 "evolved"
@@ -7409,7 +7409,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 29,
+            "downloads": 30,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -8741,7 +8741,7 @@
             "display_name": {
                 "zh": "HanaAgent 能力适配"
             },
-            "downloads": 16,
+            "downloads": 17,
             "keywords": [
                 "openhanako",
                 "hana",
@@ -9208,7 +9208,7 @@
             "display_name": {
                 "zh": "项目信息看板"
             },
-            "downloads": 36,
+            "downloads": 37,
             "keywords": [
                 "dashboard",
                 "stats",
@@ -9252,7 +9252,7 @@
             "display_name": {
                 "zh": "提示词增强"
             },
-            "downloads": 94,
+            "downloads": 95,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -9411,7 +9411,7 @@
             "display_name": {
                 "zh": "快速截图"
             },
-            "downloads": 50,
+            "downloads": 51,
             "keywords": [
                 "screenshot",
                 "clipboard",
@@ -9737,7 +9737,7 @@
             "display_name": {
                 "zh": "自进化工具集"
             },
-            "downloads": 32,
+            "downloads": 34,
             "keywords": [
                 "self-evolve",
                 "plugin",
@@ -10572,7 +10572,7 @@
             "display_name": {
                 "zh": "SSH 远程工具包"
             },
-            "downloads": 38,
+            "downloads": 39,
             "platforms": [
                 "windows",
                 "linux",
@@ -11452,7 +11452,7 @@
             "display_name": {
                 "zh": "Token 用量统计"
             },
-            "downloads": 29,
+            "downloads": 30,
             "keywords": [
                 "welcome",
                 "token",
@@ -11584,7 +11584,7 @@
             "display_name": {
                 "zh": "侧边聊天"
             },
-            "downloads": 14,
+            "downloads": 15,
             "keywords": [
                 "twin",
                 "dual",
@@ -12012,7 +12012,7 @@
             "display_name": {
                 "zh": "语音朗读"
             },
-            "downloads": 28,
+            "downloads": 29,
             "keywords": [
                 "voice",
                 "tts",
@@ -12360,7 +12360,7 @@
             "display_name": {
                 "zh": "PowerShell 工具"
             },
-            "downloads": 46,
+            "downloads": 48,
             "keywords": [
                 "powershell",
                 "windows",
@@ -12488,7 +12488,7 @@
             "display_name": {
                 "zh": "WorkBuddy 专家模式"
             },
-            "downloads": 11,
+            "downloads": 12,
             "keywords": [
                 "workbuddy",
                 "问答模式",
@@ -12532,7 +12532,7 @@
             "display_name": {
                 "zh": "子智能体编排"
             },
-            "downloads": 5,
+            "downloads": 6,
             "min_host_version": "0.6.10",
             "icon": {
                 "light": "icon.png",
