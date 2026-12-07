@@ -32,6 +32,7 @@ _PLUGIN_ROOT = str(_Path(__file__).resolve().parents[1])
 if _PLUGIN_ROOT not in _sys.path:
     _sys.path.insert(0, _PLUGIN_ROOT)
 
+from music_studio_core.net import fix_netease_cdn_host, https_url
 from music_studio_core.providers import ProviderRegistry
 from music_studio_core.store import Store
 from music_studio_core.netease_auth import NeteaseAuth
@@ -43,7 +44,7 @@ from .audio import AudioEngine
 PRECHECK_WORKERS = 8
 
 #: 构建标记（改动取流/缓存逻辑时更新，便于确认宿主加载了新代码）
-BUILD_TAG = "2026-12-07.2031-rollback"
+BUILD_TAG = "2026-12-07.2125-ats-fix"
 
 
 class MusicBridge(QObject):
@@ -479,6 +480,17 @@ class MusicBridge(QObject):
                 data = payload.get("data") or {}
                 url = data.get("url") or ""
                 if url:
+                    # 先换掉网易云失效节点：m704/m804 对所有请求回 403，
+                    # 同一 path 换 host 立刻 206。必须在 https 升级前做，
+                    # 这两个步骤各自独立，缺一个都会变成「取到了 URL 却播不了」。
+                    url = fix_netease_cdn_host(url)
+                    # 必须升到 https：宿主是 .app bundle，Info.plist 没有
+                    # NSAppTransportSecurity 例外，ATS 默认拦明文 HTTP。
+                    # AVFoundation 拿到 http:// URL 直接报 -1022 而不发起请求，
+                    # 表现为「音源明明可用，宿主内一首也播不了」。命令行进程
+                    # 没有 bundle 约束，所以独立脚本测永远通过，掩盖这个问题。
+                    url = https_url(url)
+                    data["url"] = url
                     # B 站 CDN 返回 application/octet-stream，AVFoundation 按 MIME
                     # 判容器会直接 InvalidMedia。代理把它改写成 audio/mp4，
                     # 非白名单域名原样返回（见 stream_proxy 模块注释）。

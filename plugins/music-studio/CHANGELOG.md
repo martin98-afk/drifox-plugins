@@ -3,6 +3,15 @@
 本文件记录 music-studio 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [1.3.1] - 2026-12-07
+
+### 修复
+- 登录网易云后全部曲目无法播放。两个独立原因叠加：
+  - 宿主是 `.app` bundle，`Info.plist` 没有 `NSAppTransportSecurity` 例外，ATS 默认拦截明文 HTTP。QMediaPlayer 走 AVFoundation，拿到 `http://` 地址直接报 `-1022` 且根本不发请求。现在交给播放器前统一升到 `https://`。
+  - 官方播放地址接口返回的链接约三分之一落在 `m704`/`m804` 节点，这两个节点对所有请求回 403（`X-AUTH-MSG: auth failed - origin failed`），与账号、Cookie、Referer 无关；同一 path 换到 `m701` 立刻 206。现在按 host 原地替换。抽样 80 条：修复前 19 条可用，修复后 80 条全部可用。
+- 登录态下取流重新走官方接口（音质取账号上限，实测返回 FLAC 无损），官方拿不到再降 Meting、外链。登录态取流约 140ms，比 Meting 匿名路径快约 9 倍。
+- 播放失败时把 URL、error code、`errorString` 写进宿主日志。此前 `_on_media_status` 只向前端 emit，宿主日志里没有播放器侧证据，排障只能靠猜。
+
 ## [1.3.0] - 2026-12-07
 ### 新增
 - 设置项 `background_play`（后台播放，默认开）：关页签、切走都不停播，重开瞬时恢复且队列 / 搜索 / 滚动位置都在；关闭则关页签即停播并释放 WebEngine。

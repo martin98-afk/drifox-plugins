@@ -284,3 +284,34 @@ def https_url(url: str) -> str:
     if url.startswith("http://"):
         return "https://" + url[len("http://"):]
     return url
+
+
+#: 网易云 CDN 里会返回 403 的节点前缀。这些 host 上的 path 一模一样，
+#: 只换 host 就能拿到 200，所以按 host 白名单做原地替换。
+#: 实测（2026-12）：m704/m804 的 40 条抽样 0 可用（X-AUTH-MSG: auth failed
+#: - origin failed），m701/m702/m801/m802 全部 200。
+_NETEASE_BAD_HOSTS = (
+    "m704.music.126.net",
+    "m804.music.126.net",
+)
+_NETEASE_GOOD_HOST = "m701.music.126.net"
+
+
+def fix_netease_cdn_host(url: str) -> str:
+    """把网易云失效 CDN 节点换成可用节点，其余 URL 原样返回。
+
+    网易云播放地址接口会返回一批落在 m704/m804 的链接，这些节点对
+    所有请求回 403（即使登录态有效、同一 path 换 host 立刻 206）。
+    这是节点侧的问题，与账号、Cookie、Referer 都无关。
+    """
+    if not url:
+        return url
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return url
+    if parsed.hostname not in _NETEASE_BAD_HOSTS:
+        return url
+    return urllib.parse.urlunsplit(
+        (parsed.scheme, _NETEASE_GOOD_HOST, parsed.path, parsed.query, parsed.fragment)
+    )

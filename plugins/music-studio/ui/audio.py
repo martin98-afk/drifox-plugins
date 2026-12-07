@@ -85,6 +85,14 @@ class AudioEngine(QObject):
         if status == QMediaPlayer.EndOfMedia:
             self.finished.emit()
         elif status == QMediaPlayer.InvalidMedia:
+            # 必须落日志：这个回调是排查「宿主内播不了」的唯一现场，
+            # 只 emit 给前端会让宿主日志里完全没有播放器侧证据。
+            logger.warning(
+                "[music-studio] 媒体状态 InvalidMedia url={} error={} errorString={}",
+                self._current_url,
+                self._player.error() if self._player else "?",
+                self._player.errorString() if self._player else "?",
+            )
             self.errorOccurred.emit("音源无法解码（可能已失效）")
         elif status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
             # 延后一拍：这个回调是在 setMedia 的状态切换过程中触发的，

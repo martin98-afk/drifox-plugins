@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 from loguru import logger
 
 from ..models import Album, Artist, ChartItem, LyricLine, Lyrics, Playlist, Podcast, ProviderResult, Track
-from ..net import HttpError, get_json, https_url, parse_lrc, probe_audio
+from ..net import HttpError, fix_netease_cdn_host, get_json, https_url, parse_lrc, probe_audio
 from .base import MusicProvider, pick, safe_int
 from .meting import MetingProvider
 
@@ -256,13 +256,25 @@ class NeteaseProvider(MusicProvider):
 
     # ── 播放地址 ──────────────────────────────────────────
     def get_stream_url(self, track_id: str) -> ProviderResult:
-        """优先走 Meting 聚合，减少官方外链探测带来的首播等待。
+        """取播放地址。
 
-        网易云官方外链对大量正版曲目返回 HTML 提示页。聚合节点直接返回
-        CDN 音频，成功后缓存于桥接层。官方外链作为最后兜底，覆盖节点短暂
-        不可用但歌曲本身可匿名播放的情况。
+        顺序：
+        1. 有登录态 → 官方 /api/song/enhance/player/url。能拿到账号音质上限
+           （实测登录后返回 FLAC 无损），这是 Meting 匿名节点给不了的。
+        2. 官方失败或无登录态 → Meting 聚合，覆盖官方外链不授权的曲目。
+        3. 官方外链兜底。
+
+        注意官方接口返回的 URL 有两个坑，都在 net 层统一修正：
+        - host 可能落在 m704/m804，这两个节点对所有请求回 403；
+        - scheme 是 http，而宿主 .app 的 ATS 默认拦明文请求。
         """
         last_reason = ""
+        if self._cookie:
+            result = self._stream_via_account(str(track_id))
+            if result.status == "ok":
+                return result
+            last_reason = result.message
+
         try:
             meting = MetingProvider("netease")
             fallback = meting.get_stream_url(str(track_id))
@@ -271,15 +283,45 @@ class NeteaseProvider(MusicProvider):
                 data["provider"] = self.id
                 data["via"] = "meting"
                 return ProviderResult.ok(data, notice="经 Meting 节点播放")
-            last_reason = fallback.message
+            last_reason = fallback.message or last_reason
         except Exception as exc:  # noqa: BLE001
             last_reason = str(exc)
 
         url = f"{BASE}/song/media/outer/url?id={urllib.parse.quote(str(track_id))}.mp3"
         ok, reason = probe_audio(url, headers=self._headers(), timeout=8)
         if ok:
-            return ProviderResult.ok({"url": url, "provider": self.id})
+            return ProviderResult.ok({"url": url, "provider": self.id, "via": "outer"})
         return ProviderResult.error(reason or last_reason or "该曲目暂无可播放音源")
+
+    def _stream_via_account(self, track_id: str) -> ProviderResult:
+        """用登录态取官方播放地址。
+
+        逐级降码率：320k 拿不到就退 192k / 128k，尽量让同一首歌有声音，
+        而不是因为拿不到无损就整首放弃。返回的 URL 已修好节点与 scheme。
+        """
+        for br in (320000, 192000, 128000):
+            params = urllib.parse.urlencode({"ids": json.dumps([track_id]), "br": br})
+            try:
+                data = self._api(f"/api/song/enhance/player/url?{params}")
+            except HttpError as exc:
+                return ProviderResult.error(f"取播放地址失败：{exc}")
+            items = data.get("data") or []
+            if not items or not isinstance(items[0], dict):
+                continue
+            item = items[0]
+            raw = str(item.get("url") or "")
+            if not raw:
+                continue
+            return ProviderResult.ok(
+                {
+                    "url": https_url(fix_netease_cdn_host(raw)),
+                    "provider": self.id,
+                    "via": "account",
+                    "br": safe_int(item.get("br")) or br,
+                    "format": str(item.get("type") or ""),
+                }
+            )
+        return ProviderResult.error("登录态下该曲目无可播放音源")
 
     # ── 歌词 ──────────────────────────────────────────────
     def get_lyrics(self, track_id: str) -> ProviderResult:
