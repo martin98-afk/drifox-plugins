@@ -851,7 +851,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 52,
+            "downloads": 53,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -1018,7 +1018,7 @@
             "display_name": {
                 "zh": "内置浏览器"
             },
-            "downloads": 112,
+            "downloads": 113,
             "keywords": [
                 "browser",
                 "web",
@@ -1269,7 +1269,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 30,
+            "downloads": 31,
             "keywords": [
                 "companion",
                 "mascot",
@@ -1836,7 +1836,7 @@
             "display_name": {
                 "zh": "CodeBuddy 国际版服务商"
             },
-            "downloads": 24,
+            "downloads": 25,
             "keywords": [
                 "CodeBuddy",
                 "国际版",
@@ -2052,7 +2052,7 @@
             "display_name": {
                 "zh": "Command Code 服务商"
             },
-            "downloads": 13,
+            "downloads": 14,
             "keywords": [
                 "command-code",
                 "commandcode",
@@ -2401,7 +2401,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 66,
+            "downloads": 67,
             "keywords": [
                 "cron",
                 "schedule",
@@ -2621,7 +2621,7 @@
             "display_name": {
                 "zh": "桌面自动化"
             },
-            "downloads": 42,
+            "downloads": 43,
             "keywords": [
                 "desktop",
                 "automation",
@@ -4296,7 +4296,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 21,
+            "downloads": 23,
             "keywords": [
                 "document",
                 "docx",
@@ -4758,7 +4758,7 @@
             "display_name": {
                 "zh": "飞书网关"
             },
-            "downloads": 72,
+            "downloads": 73,
             "platforms": [
                 "windows",
                 "linux",
@@ -4995,7 +4995,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 39,
+            "downloads": 40,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -5145,7 +5145,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 155,
+            "downloads": 156,
             "keywords": [
                 "git",
                 "source-control",
@@ -7409,7 +7409,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 30,
+            "downloads": 31,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -8028,6 +8028,7 @@
                 "zh": "音乐工作室",
                 "en": "Music Studio"
             },
+            "downloads": 1,
             "keywords": [
                 "music",
                 "player",
@@ -8195,7 +8196,7 @@
             "display_name": {
                 "zh": "Node.js + npm 运行时"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "node",
                 "npm",
@@ -8638,6 +8639,7 @@
             "display_name": {
                 "zh": "一镜到底动效片"
             },
+            "downloads": 1,
             "keywords": [
                 "video",
                 "motion",
@@ -8741,7 +8743,7 @@
             "display_name": {
                 "zh": "HanaAgent 能力适配"
             },
-            "downloads": 17,
+            "downloads": 18,
             "keywords": [
                 "openhanako",
                 "hana",
@@ -9208,7 +9210,7 @@
             "display_name": {
                 "zh": "项目信息看板"
             },
-            "downloads": 37,
+            "downloads": 38,
             "keywords": [
                 "dashboard",
                 "stats",
@@ -9252,7 +9254,7 @@
             "display_name": {
                 "zh": "提示词增强"
             },
-            "downloads": 95,
+            "downloads": 96,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -9337,7 +9339,7 @@
             "display_name": {
                 "zh": "uv + Python 3.14 运行时"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "python",
                 "uv",
@@ -9411,7 +9413,7 @@
             "display_name": {
                 "zh": "快速截图"
             },
-            "downloads": 51,
+            "downloads": 52,
             "keywords": [
                 "screenshot",
                 "clipboard",
@@ -9674,7 +9676,7 @@
             "display_name": {
                 "zh": "看屏幕"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "see-now",
                 "screen",
@@ -10572,7 +10574,7 @@
             "display_name": {
                 "zh": "SSH 远程工具包"
             },
-            "downloads": 39,
+            "downloads": 40,
             "platforms": [
                 "windows",
                 "linux",
@@ -11452,7 +11454,7 @@
             "display_name": {
                 "zh": "Token 用量统计"
             },
-            "downloads": 30,
+            "downloads": 31,
             "keywords": [
                 "welcome",
                 "token",
@@ -11949,7 +11951,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 52,
+            "downloads": 53,
             "keywords": [
                 "voice",
                 "dictation",
@@ -12360,7 +12362,7 @@
             "display_name": {
                 "zh": "PowerShell 工具"
             },
-            "downloads": 48,
+            "downloads": 49,
             "keywords": [
                 "powershell",
                 "windows",
