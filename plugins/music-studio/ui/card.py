@@ -4,15 +4,19 @@
 形态：container="right" 的浮动卡 → 宿主把它挂成工作台的动态 tab，
 点侧栏/命令打开，关 tab 即移除。不常驻、不占编码区。
 
-生命周期（对应验收标准 1）：
-  构造    → 只建骨架，不加载 WebEngine（工作台会预挂载所有插件页）
+生命周期：
+  构造     → 只建骨架，不加载 WebEngine（工作台会预挂载所有插件页）
   首次显示 → 懒建 WebEngine + 桥
-  关闭 tab → closed 信号 → 停播 + 销毁 WebEngine + 关线程池
+  关闭 tab → 宿主只 setParent(None)，实例仍在 registry 缓存里。
+             后台播放开启（默认）：保留 WebEngine 与音频，重开瞬时恢复；
+             关闭：停播 + 销毁 WebEngine + 关线程池。
+  插件卸载 → 宿主 deleteLater，析构时释放。
 """
 
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
@@ -26,6 +30,128 @@ CARD_ID = "music-studio"
 
 _WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 _INDEX_HTML = _WEB_DIR / "index.html"
+
+#: 模块级单例。QWebEngineProfile 同名并发创建会互相打断存储，
+#: 且卡片重建时若旧 profile 未释放，Qt 会警告并退回 off-the-record。
+_PROFILE = None
+
+#: HTTP 缓存上限。封面是大头（实测 61MB），超了让 Chromium 自己淘汰。
+_HTTP_CACHE_LIMIT = 96 * 1024 * 1024
+#: 本进程是否已清理过旧缓存
+_CACHE_PURGED = False
+
+
+
+
+def _profile_root() -> Path:
+    """WebEngine 缓存与本地存储目录，落在插件数据目录下。
+
+    必须 resolve 成绝对路径：宿主/预览进程的 cwd 不同，相对路径会让
+    「同一个 profile 名」落到不同目录，缓存与 localStorage 又会丢。
+    """
+    try:
+        from music_studio_core.store import _data_root
+
+        root = _data_root() / "webengine"
+    except Exception:  # noqa: BLE001
+        root = Path.home() / ".drifox" / "plugin_data" / PLUGIN_NAME / "webengine"
+    try:
+        root = root.expanduser().resolve()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except Exception:  # noqa: BLE001
+        pass
+    return root
+
+
+def _shared_profile(parent) -> Any:
+    """取（或建）插件唯一的持久 profile。
+
+    三条必须同时成立，否则缓存/历史都会丢：
+    1. profile 名字固定，不能用实例 id；
+    2. 落在插件数据目录，不写宿主 Application Support 根；
+    3. HTTP 缓存走磁盘，封面才不会每次重下。
+    """
+    global _PROFILE
+    from PyQt5.QtWebEngineWidgets import QWebEngineProfile
+
+    existing = _PROFILE
+    if existing is not None:
+        try:
+            from PyQt5 import sip
+
+            if not sip.isdeleted(existing):
+                return existing
+        except Exception:  # noqa: BLE001
+            return existing
+
+    from PyQt5.QtWidgets import QApplication
+
+    root = _profile_root()
+    owner = QApplication.instance() or parent
+    profile = QWebEngineProfile(PLUGIN_NAME, owner)
+    profile.setPersistentStoragePath(str(root / "storage"))
+    profile.setCachePath(str(root / "cache"))
+    profile.setHttpCacheType(QWebEngineProfile.DiskHttpCache)
+    profile.setHttpCacheMaximumSize(_HTTP_CACHE_LIMIT)
+    # cookie 仍不落盘：播放不需要登录态，减少敏感信息驻留。
+    profile.setPersistentCookiesPolicy(QWebEngineProfile.NoPersistentCookies)
+    _PROFILE = profile
+    logger.info(f"[{PLUGIN_NAME}] WebEngine profile 存储于 {root}")
+    return profile
+
+
+def _as_bool(value, default: bool = True) -> bool:
+    """配置里的布尔可能以字符串形式落盘（"false" / "0"），直接 bool() 会判成真。"""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in ("", "0", "false", "no", "off", "none"):
+        return False
+    if text in ("1", "true", "yes", "on"):
+        return True
+    return default
+
+
+def purge_stale_cache(max_age_days: int = 14) -> int:
+    """清理登录 profile 里长期不用的缓存文件，返回删除的字节数。
+
+    播放器主 profile 的 HTTP 缓存交给 Chromium 自己按上限淘汰
+    （见 _HTTP_CACHE_LIMIT）；登录 profile 是一次性登录页留下的，
+    没人管，每次登录还会新增 GPUCache，需要主动清。
+
+    只删缓存类目录，不碰 Cookies / Local Storage —— 删了会丢登录态。
+    """
+    root = _profile_root().parent / "login_profile"
+    if not root.exists():
+        return 0
+    cache_dirs = ("GPUCache", "Cache", "Code Cache", "blob_storage", "Service Worker")
+    cutoff = time.time() - max_age_days * 86400
+    removed = 0
+    for name in cache_dirs:
+        target = root / name
+        if not target.is_dir():
+            continue
+        for path in target.rglob("*"):
+            try:
+                if not path.is_file():
+                    continue
+                stat = path.stat()
+                if stat.st_mtime > cutoff:
+                    continue
+                removed += stat.st_size
+                path.unlink()
+            except Exception:  # noqa: BLE001
+                continue
+    if removed:
+        logger.info(f"[{PLUGIN_NAME}] 已清理登录缓存 {removed / 1024 / 1024:.1f}MB")
+    return removed
 
 
 class MusicCard(QWidget):
@@ -42,6 +168,10 @@ class MusicCard(QWidget):
         self._channel = None
         self._bridge = None
         self._booted = False
+        self._config: Dict[str, Any] = {}
+        self._config_ts = 0.0
+        #: 后台播放关闭时，因隐藏而自动暂停；重新显示要续播
+        self._paused_by_hide = False
         self._theme_timer: Optional[QTimer] = None
 
         self.setObjectName("musicPlayerCard")
@@ -91,6 +221,18 @@ class MusicCard(QWidget):
         # 构造期建 WebEngine 会白付 100~500ms 主线程开销。
         if not self._booted:
             self._ensure_view()
+            # 每进程清一次旧缓存：登录 profile 的一次性资源没人回收
+            global _CACHE_PURGED
+            if not _CACHE_PURGED:
+                _CACHE_PURGED = True
+                try:
+                    purge_stale_cache()
+                except Exception as e:  # noqa: BLE001
+                    logger.warning(f"[{PLUGIN_NAME}] 清理缓存失败: {e}")
+        # 回到页签时重读配置：设置卡改了「后台播放」要立即生效，
+        # 不能等下次重建 WebEngine（它可能再也不会重建）。
+        self._refresh_config(0)
+        self._resume_if_paused_by_hide()
         self._push_theme()
 
     # ── WebEngine 装配 ────────────────────────────────────
@@ -112,10 +254,11 @@ class MusicCard(QWidget):
 
         from .bridge import MusicBridge
 
-        # 独立 off-the-record profile：不污染宿主默认 profile 的缓存与 cookie
-        profile = QWebEngineProfile(f"{PLUGIN_NAME}-{id(self)}", self)
-        profile.setHttpCacheType(QWebEngineProfile.MemoryHttpCache)
-        profile.setPersistentCookiesPolicy(QWebEngineProfile.NoPersistentCookies)
+        # 固定名字的持久 profile：封面 HTTP 缓存与 localStorage（搜索历史）
+        # 必须跨会话复用。早期用 f"{PLUGIN_NAME}-{id(self)}" 做名字，每次构造
+        # 都是全新存储目录——实测同名 profile 跨进程能读到 localStorage，
+        # 换名字读到 null，表现为「搜索历史每次都清空、封面每次重新下载」。
+        profile = _shared_profile(self)
         settings = profile.settings()
         settings.setAttribute(QWebEngineSettings.PlaybackRequiresUserGesture, False)
         settings.setAttribute(QWebEngineSettings.JavascriptCanOpenWindows, False)
@@ -151,7 +294,9 @@ class MusicCard(QWidget):
         page = _LocalPage(profile, view)
         view.setPage(page)
 
-        bridge = MusicBridge(self._load_plugin_config(), page)
+        config = self._load_plugin_config()
+        self._config = dict(config)
+        bridge = MusicBridge(config, page)
         channel = QWebChannel(page)
         channel.registerObject("music", bridge)
         page.setWebChannel(channel)
@@ -201,6 +346,7 @@ class MusicCard(QWidget):
             "precheck_workers": 8,
             "volume": 70,
             "netease_cookie": "",
+            "background_play": True,
         }
         try:
             ctx = self._ctx()
@@ -343,9 +489,43 @@ class MusicCard(QWidget):
             QTimer.singleShot(0, self._release_if_orphaned)
         return super().event(ev)
 
+    def _refresh_config(self, max_age_s: float = 1.5) -> None:
+        """重读插件配置（节流）。
+
+        后台播放开启时 WebEngine 不会重建，_ensure_view 里那次读到的配置
+        会一直是旧值——用户在设置卡关掉「后台播放」，却要重启宿主才生效。
+        这里做带节流的懒读：平时不打扰配置链，隐藏/显示时才查一次。
+        """
+        now = time.monotonic()
+        if now - self._config_ts < max_age_s:
+            return
+        self._config_ts = now
+        try:
+            self._config = self._load_plugin_config()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _background_play(self) -> bool:
+        """后台播放开关：关 tab / 切走后是否继续放。
+
+        默认开启。宿主对卡片实例做全局缓存（见 UIPluginRegistry
+        ._card_widget_instances），关 tab 只 setParent(None)，widget 仍在。
+        开启时若按时释放，重开要重建 WebEngine、重跑整份前端状态，
+        表现为「每次点开都在重新加载」；保留实例则秒开且队列、搜索、
+        滚动位置都还在。
+        """
+        self._refresh_config()
+        return _as_bool(self._config.get("background_play", True), True)
+
     def _release_if_orphaned(self) -> None:
-        """真正无父时才释放（关 tab / 卸载）。"""
+        """真正无父时才释放（关 tab / 卸载）。
+
+        后台播放开启时不释放：音频继续、界面保活，重开瞬时恢复。
+        关闭时维持旧行为（停播 + 销毁 WebEngine）。
+        """
         if not self._booted:
+            return
+        if self._background_play():
             return
         try:
             if self.parent() is None:
@@ -354,16 +534,52 @@ class MusicCard(QWidget):
             # wrapper 已析构，无需再释放
             pass
 
-    def hideEvent(self, event) -> None:  # noqa: N802
-        """隐藏时不暂停。
+    def _pause_if_hidden(self) -> None:
+        """后台播放关闭时，切走后暂停（延后判定，避开布局期的瞬时 hide）。"""
+        if not self._booted or self._background_play():
+            return
+        try:
+            if self.isVisible():
+                return
+        except RuntimeError:
+            return
+        bridge = self._bridge
+        if bridge is None:
+            return
+        if not bridge.audio_is_playing():
+            # 本来就没在放，不要留「需要续播」的标记，
+            # 否则下次显示会凭空开始播放。
+            return
+        self._paused_by_hide = True
+        try:
+            bridge.audio_pause()
+        except Exception:  # noqa: BLE001
+            self._paused_by_hide = False
 
-        早期实现里在这里调 __pauseForHide，结果一播放就没声：工作台的
-        QStackedWidget 在切页、面板收起、甚至首次布局时都会给子页发
-        hideEvent，播放刚起来就被暂停。
-        「切走不停播」也是更符合直觉的行为（编码时听歌不该因为切个 tab 断掉）。
-        真正需要停播的场景只有关闭 tab / 插件卸载，走 release()。
+    def _resume_if_paused_by_hide(self) -> None:
+        """切回来时续上——用户只是切了个页，不该要他手动再点一次播放。"""
+        if not self._paused_by_hide:
+            return
+        self._paused_by_hide = False
+        bridge = self._bridge
+        if bridge is None:
+            return
+        try:
+            bridge.audio_resume()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        """隐藏时按后台播放开关决定是否暂停。
+
+        不能在这里同步暂停：工作台的 QStackedWidget 在切页、面板收起、
+        甚至首次布局时都会给子页发 hideEvent，同步暂停会让「一播放就没声」。
+        延后一拍再确认是否真的不可见，只有确实被藏起来才暂停。
         """
         super().hideEvent(event)
+        if not self._booted or self._background_play():
+            return
+        QTimer.singleShot(150, self._pause_if_hidden)
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(420, 640)
@@ -384,6 +600,10 @@ def _make_interceptor(profile, parent) -> Any:
             try:
                 url = info.requestUrl().toString()
             except Exception:  # noqa: BLE001
+                return
+            # http 目标不要加 https Referer：Chromium 视为「安全→不安全」降级，
+            # 直接取消请求（日志里刷 invalid referrer），封面反而加载不出来。
+            if url.startswith("http://"):
                 return
             try:
                 if "music.126.net" in url or "music.163.com" in url:

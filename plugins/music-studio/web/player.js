@@ -30,7 +30,7 @@ const Player = (() => {
   // 此时音频还没加载，setPosition 会被忽略；等真正 play 时再带上。
   let pendingResumeMs = 0;
   const streamCache = new Map();
-  const STREAM_CACHE_TTL = 5 * 60 * 1000;
+  const STREAM_CACHE_TTL = 60 * 1000;
 
   // ── 工具 ────────────────────────────────────────────────
   function fmtTime(sec) {
@@ -199,6 +199,8 @@ const Player = (() => {
     // 1. 取播放地址
     let stream;
     const streamKey = Store.trackKey(track);
+    // 前端这层缓存也要短：宿主已经缓存过一遍，两层各 5 分钟会叠加成
+    // 「换了节点也不生效」。这里只缓存 60 秒，用于上一首/下一首快速回跳。
     const cachedStream = streamCache.get(streamKey);
     if (cachedStream && Date.now() - cachedStream.timestamp < STREAM_CACHE_TTL) {
       stream = cachedStream.value;

@@ -9,34 +9,36 @@ const UI = (() => {
 
   // 图标（内联 SVG，避免额外请求）
   const ICONS = {
-    play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
-    pause: '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>',
-    prev: '<svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>',
-    next: '<svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>',
-    volume: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
-    mute: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.6 3l2.7-2.7-1.4-1.4L15.2 10.6 12.5 7.9l-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>',
-    search: '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3a6.5 6.5 0 1 0-.7.7l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>',
-    close: '<svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>',
-    heart: '<svg viewBox="0 0 24 24"><path d="M12 21.4l-1.5-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.5 11.6L12 21.4z"/></svg>',
-    heartOutline: '<svg viewBox="0 0 24 24"><path d="M16.5 3c-1.7 0-3.4.8-4.5 2.1C10.9 3.8 9.2 3 7.5 3 4.4 3 2 5.4 2 8.5c0 3.8 3.4 6.9 8.5 11.6l1.5 1.3 1.5-1.3c5.1-4.7 8.5-7.8 8.5-11.6C22 5.4 19.6 3 16.5 3zm-4.4 15.2l-.1.1-.1-.1C7 13.8 4 11 4 8.5 4 6.5 5.5 5 7.5 5c1.5 0 3 1 3.5 2.4h2C13.5 6 15 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.5-3 5.3-7.9 9.7z"/></svg>',
-    plus: '<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
-    queue: '<svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zm17-4v-2h-3V7h-2v3h-3v2h3v3h2v-3h3z"/></svg>',
-    lyrics: '<svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h10v2H4zm0 5h16v2H4z"/></svg>',
-    modeSeq: '<svg viewBox="0 0 24 24"><path d="M4 6h11v2H4zm0 5h11v2H4zm0 5h11v2H4zm13-10l4 4-4 4V6z"/></svg>',
-    modeLoop: '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>',
-    modeSingle: '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/><circle cx="12" cy="12" r="1.6"/></svg>',
-    modeShuffle: '<svg viewBox="0 0 24 24"><path d="M10.6 9.2L7.4 6H3v2h3.6l3.2 3.2 1.4-1.4zM14 6l1.8 1.8L3 20.6 4.4 22 17.2 9.2 19 11V6h-5zm-3.4 8.8l-1.4 1.4 3.2 3.2H16v2l5-3-5-3v2h-3.6l-1.8-1.8z"/></svg>',
-    music: '<svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h5V3h-7z"/></svg>',
-    clock: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.1.8-1.3-4.5-2.7V7z"/></svg>',
-    empty: '<svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5V5h14v14zM7 10h10v2H7z"/></svg>',
-    error: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>',
-    trash: '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
-    edit: '<svg viewBox="0 0 24 24"><path d="M3 17.2V21h3.8L17.8 10 14 6.2 3 17.2zM20.7 7.1a1 1 0 0 0 0-1.4l-2.4-2.4a1 1 0 0 0-1.4 0l-1.8 1.8L19 8.9l1.7-1.8z"/></svg>',
-    download: '<svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>',
-    external: '<svg viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3h-7z"/></svg>',
-    library: '<svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>',
-    more: '<svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>',
-    recenter: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-7a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8.2 5.6 19 12 8.2 18.4Z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9.3 5.8v12.4"/><path d="M14.7 5.8v12.4"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.9 6.2v11.6"/><path d="M19.2 6.8 10 12l9.2 5.2Z" fill="currentColor"/></svg>',
+    // 返回用的左尖括号（prev 是播放器的「上一首」，形态完全不同，不能混用）
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.4 5.8 8 12l6.4 6.2"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.1 6.2v11.6"/><path d="M4.8 6.8 14 12l-9.2 5.2Z" fill="currentColor"/></svg>',
+    volume: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 9.4h3.2l4.2-3.4v12l-4.2-3.4H4.4z"/><path d="M14.8 9.5a3.8 3.8 0 0 1 0 5"/><path d="M17.3 7.2a7.2 7.2 0 0 1 0 9.6"/></svg>',
+    mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 9.4h3.2l4.2-3.4v12l-4.2-3.4H4.4z"/><path d="M15 9.6 19.6 14.4"/><path d="M19.6 9.6 15 14.4"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.4"/><path d="M15.8 15.8 20 20"/></svg>',
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 6.6 17.4 17.4"/><path d="M17.4 6.6 6.6 17.4"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 20.3 4.9 13.2a4.6 4.6 0 0 1 6.5-6.5l.6.6.6-.6a4.6 4.6 0 0 1 6.5 6.5z"/></svg>',
+    heartOutline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.3 4.9 13.2a4.6 4.6 0 0 1 6.5-6.5l.6.6.6-.6a4.6 4.6 0 0 1 6.5 6.5z"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.4v13.2"/><path d="M5.4 12h13.2"/></svg>',
+    queue: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 7h9"/><path d="M4.6 12h9"/><path d="M4.6 17h9"/><path d="M17 8.4 21 12l-4 3.6z" fill="currentColor" stroke-linejoin="round"/></svg>',
+    lyrics: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 5.6h15.2v10.2h-8.4L6.6 19v-3.2H4.4z"/><path d="M8 9.2h8"/><path d="M8 12.2h5"/></svg>',
+    modeSeq: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 7h14.4"/><path d="M4.8 12h14.4"/><path d="M4.8 17h9"/><path d="M18.4 15.2 21 17l-2.6 1.8"/></svg>',
+    modeLoop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8.6A5.5 5.5 0 0 1 12.5 5.2H17"/><path d="M14.9 3 17.1 5.2 14.9 7.4"/><path d="M17 15.4a5.5 5.5 0 0 1-5.5 3.4H7"/><path d="M9.1 21 6.9 18.8 9.1 16.6"/></svg>',
+    modeSingle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8.6A5.5 5.5 0 0 1 12.5 5.2H17"/><path d="M14.9 3 17.1 5.2 14.9 7.4"/><path d="M17 15.4a5.5 5.5 0 0 1-5.5 3.4H7"/><path d="M9.1 21 6.9 18.8 9.1 16.6"/><path d="M11.3 10.6 12.8 9.5v5"/><path d="M11.1 14.5h3"/></svg>',
+    modeShuffle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.8h3.3c1.3 0 2.5.7 3.2 1.8l3 4.8c.7 1.1 1.9 1.8 3.2 1.8H20"/><path d="M4 17.2h3.3c1.3 0 2.5-.7 3.2-1.8l.9-1.4"/><path d="M14.1 9.4l.9-1.4c.7-1.1 1.9-1.8 3.2-1.8H20"/><path d="M17.7 4.2 20 6.4l-2.3 2.2"/><path d="M17.7 15.4 20 17.6l-2.3 2.2"/></svg>',
+    music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V6.6l8.5-1.9v10.6"/><circle cx="6.4" cy="17.6" r="2.6"/><circle cx="14.9" cy="15.3" r="2.6"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4V12l3.2 2"/></svg>',
+    empty: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.6"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>',
+    error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.4v6"/><path d="M12 16.6h.01" stroke-width="2.2"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 7.4h12.8"/><path d="M9.6 7.4V5.6h4.8v1.8"/><path d="M7.2 7.4l.8 11h8l.8-11"/><path d="M10.4 10.6v4.8"/><path d="M13.6 10.6v4.8"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19h3.2L18.6 8.6a2.26 2.26 0 0 0-3.2-3.2L5 15.8z"/><path d="M14.4 6.6l3 3"/></svg>',
+    download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 10.5 12 14.5l4-4"/><path d="M5 19h14"/></svg>',
+    external: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-8.6 8.6"/><path d="M18 14v5.4H4.6V6H10"/></svg>',
+    library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 5.6h2.6v12.8H4.6z"/><path d="M10 5.6h2.6v12.8H10z"/><path d="M15.4 6.2l2.6-.6 2.4 12.2-2.6.6z"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6.2 12h.01"/><path d="M12 12h.01"/><path d="M17.8 12h.01"/></svg>',
+    recenter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="3"/></svg>',
   };
 
   let els = {};
@@ -57,8 +59,8 @@ const UI = (() => {
       providerDropdown: $('#providerDropdown'),
       btnQueue: $('#btnQueue'),
       btnLyrics: $('#btnLyrics'),
-      btnLibrary: $('#btnLibrary'),
-      btnLowDistraction: $('#btnLowDistraction'),
+
+      btnMore: $('#btnMore'),
 
       // 播放器
       progressWrap: $('#progressWrap'),
@@ -76,6 +78,7 @@ const UI = (() => {
       btnNext: $('#btnNext'),
       btnMode: $('#btnMode'),
       btnMute: $('#btnMute'),
+      btnPopMute: $('#btnPopMute'),
       volumeWrap: $('#volumeWrap'),
       volumeFill: $('#volumeFill'),
       volumeThumb: $('#volumeThumb'),
@@ -91,11 +94,11 @@ const UI = (() => {
       viewSearch: $('#viewSearch'),
       viewLyrics: $('#viewLyrics'),
       viewLibrary: $('#viewLibrary'),
+      viewDetail: $('#viewDetail'),
 
       viewSwitch: $('#viewSwitch'),
       toastHost: $('#toastHost'),
       contextMenu: $('#contextMenu'),
-      btnShortcuts: $('#btnShortcuts'),
       shortcutSheet: $('#shortcutSheet'),
       closeShortcuts: $('#closeShortcuts'),
       playerError: $('#playerError'),
@@ -117,7 +120,7 @@ const UI = (() => {
         return;
       }
       searchTimer = setTimeout(() => {
-        if (typeof Search !== 'undefined') Search.doSearch(v);
+        if (typeof Search !== 'undefined') Search.doSearch(v, { record: false });
       }, 420);
     });
     // 聚焦/输入时显示最近搜索下拉
@@ -174,17 +177,24 @@ const UI = (() => {
     els.btnMute.addEventListener('click', (e) => {
       const narrow = window.innerWidth <= 479;
       if (narrow) {
-        // 窄屏：第一次点击展开滑杆，已展开时点击才静音
+        // 窄屏没有 hover，只能靠点击开合音量浮层。
+        // 早期实现是「展开 → 再点一次收起并静音」：用户第二次点击看到
+        // 浮层消失、图标却变成静音，读起来像「点没反应」。
+        // 现在开关只管浮层，静音交给浮层里的独立按钮。
+        e.stopPropagation();
         const wrap = els.volumeWrap;
-        if (!wrap.classList.contains('open')) {
-          wrap.classList.add('open');
-          e.stopPropagation();
-          return;
-        }
-        wrap.classList.remove('open');
+        const open = !wrap.classList.contains('open');
+        wrap.classList.toggle('open', open);
+        return;
       }
       Player.toggleMute();
     });
+    if (els.btnPopMute) {
+      els.btnPopMute.addEventListener('click', (e) => {
+        e.stopPropagation();
+        Player.toggleMute();
+      });
+    }
     // 点别处收起音量浮层
     document.addEventListener('click', (e) => {
       if (els.volumeWrap && !els.volumeWrap.contains(e.target)) {
@@ -215,6 +225,7 @@ const UI = (() => {
       volumeDragging = true;
       volumeFromEvent(e);
       e.preventDefault();
+      e.stopPropagation();
     });
 
     // 队列
@@ -223,25 +234,45 @@ const UI = (() => {
 
     // 视图切换
     els.btnLyrics.addEventListener('click', () => switchView(Store.get().view === 'lyrics' ? 'market' : 'lyrics'));
-    els.btnLibrary.addEventListener('click', () => switchView('library'));
-    els.btnLowDistraction.addEventListener('click', () => {
-      const s = Store.get();
-      const next = !s.lowDistraction;
-      Store.set({ lowDistraction: next });
-      document.body.classList.toggle('low-distraction', next);
-      els.btnLowDistraction.classList.toggle('active', next);
-      toast(next ? '已开启低干扰模式' : '已关闭低干扰模式');
-    });
 
-    // 快捷键说明弹层
-    if (els.btnShortcuts) {
-      els.btnShortcuts.addEventListener('click', () => {
-        els.shortcutSheet.hidden = false;
+    // 溢出菜单：低干扰模式与快捷键说明。
+    // 顶栏只保留品牌 / 搜索 / 音源 / 更多，避免一排同权重图标分不清主次。
+    if (els.btnMore) {
+      els.btnMore.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const rect = els.btnMore.getBoundingClientRect();
+        const low = Store.get().lowDistraction;
+        showContextMenu(rect.left - 130, rect.bottom + 6, [
+          {
+            label: `${low ? '\u2713 ' : ''}低干扰模式`,
+            action: () => {
+              const next = !Store.get().lowDistraction;
+              Store.set({ lowDistraction: next });
+              document.body.classList.toggle('low-distraction', next);
+              toast(next ? '已开启低干扰模式' : '已关闭低干扰模式');
+            },
+          },
+          {
+            label: '键盘快捷键',
+            action: () => { if (els.shortcutSheet) els.shortcutSheet.hidden = false; },
+          },
+        ]);
       });
     }
     if (els.closeShortcuts) {
       els.closeShortcuts.addEventListener('click', () => {
         els.shortcutSheet.hidden = true;
+      });
+    }
+    // 扫码弹层
+    const qrSheet = $('#qrSheet');
+    const qrClose = $('#qrClose');
+    if (qrClose && qrSheet) {
+      qrClose.addEventListener('click', () => { qrSheet.hidden = true; });
+    }
+    if (qrSheet) {
+      qrSheet.addEventListener('click', (e) => {
+        if (e.target === qrSheet) qrSheet.hidden = true;
       });
     }
     if (els.shortcutSheet) {
@@ -303,6 +334,12 @@ const UI = (() => {
         case 'Q':
           toggleQueue();
           break;
+        case 'Escape':
+          // 详情页用 Esc 返回，和浏览器/编辑器的返回直觉一致
+          if (Store.get().view === 'detail' && typeof Market !== 'undefined' && Market.backFromDetail) {
+            Market.backFromDetail();
+          }
+          break;
         default:
           break;
       }
@@ -311,9 +348,11 @@ const UI = (() => {
     // 窗口尺寸变化 → 记录容器宽度（用于 JS 侧布局决策）
     window.addEventListener('resize', () => {
       document.documentElement.style.setProperty('--vw', `${window.innerWidth}px`);
+      syncPlayerLayout();
       syncPlayerHeight();
       syncSearchPlaceholder();
     });
+    syncPlayerLayout();
     document.documentElement.style.setProperty('--vw', `${window.innerWidth}px`);
 
     // 播放器高度随宽度变化（窄屏两行、宽屏一行），队列面板贴在它上沿，
@@ -347,6 +386,29 @@ const UI = (() => {
         const s = Store.get();
         if (s.currentTrack) Player.playTrack(s.currentTrack, { forceReload: true });
       });
+    }
+  }
+
+  /**
+   * 窄屏「模式」按钮的归属。
+   *
+   * 第二行只放 上一首/播放/下一首，播放键才会落在正中（六个按钮挤一行
+   * 均分时播放键排第 3 位，重心明显偏左）。
+   * 但模式按钮也不能塞进第一行的辅助区：那里已经有 队列 + 音量，
+   * 再加一个会把曲目信息压成省略号（实测曲名只剩「Eternal Return ~」）。
+   * 所以窄屏干脆隐藏模式按钮——切播放模式不是高频操作，用快捷键或
+   * 宽屏再调；信息可读性优先。
+   */
+  function syncPlayerLayout() {
+    const mode = document.getElementById('btnMode');
+    const controls = document.querySelector('.controls');
+    const extra = document.querySelector('.player-extra');
+    if (!mode || !controls || !extra) return;
+    const narrow = window.innerWidth <= 479;
+    if (!narrow && mode.parentElement === extra) {
+      controls.insertBefore(mode, controls.firstChild);
+    } else if (narrow && mode.parentElement === controls) {
+      extra.insertBefore(mode, extra.firstChild);
     }
   }
 
@@ -415,8 +477,7 @@ const UI = (() => {
 
   // ── 进度条 ──────────────────────────────────────────────
   function seekPreviewFromEvent(e) {
-    const rect = els.progressWrap.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left - 12) / (rect.width - 24)));
+    const ratio = seekRatio(e);
     const dur = Player.state.duration || Store.get().duration || 0;
     if (!dur) return;
     const pos = ratio * dur;
@@ -425,9 +486,16 @@ const UI = (() => {
     els.timeCurrent.textContent = Player.fmtTime(pos);
   }
 
+  /** 指针位置 → 0~1。用轨道自身矩形算，不写死内边距，改了布局也不会错位。 */
+  function seekRatio(e) {
+    const track = els.progressWrap.querySelector('.progress-track');
+    const rect = (track || els.progressWrap).getBoundingClientRect();
+    if (!rect.width) return 0;
+    return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  }
+
   function seekFromEvent(e) {
-    const rect = els.progressWrap.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left - 12) / (rect.width - 24)));
+    const ratio = seekRatio(e);
     const dur = Player.state.duration || Store.get().duration || 0;
     if (!dur) return;
     Player.seek(ratio * dur);
@@ -459,6 +527,7 @@ const UI = (() => {
     els.volumeThumb.style.left = `${v * 100}%`;
     els.btnMute.innerHTML = muted || vol === 0 ? ICONS.mute : ICONS.volume;
     els.btnMute.classList.toggle('active', muted || vol === 0);
+    if (els.btnPopMute) els.btnPopMute.classList.toggle('active', muted || vol === 0);
   }
 
   // ── 播放状态 ────────────────────────────────────────────
@@ -705,6 +774,8 @@ const UI = (() => {
   // ── 视图切换 ────────────────────────────────────────────
   function switchView(view) {
     const s = Store.get();
+    // 进详情时记住来源，返回能回到用户真正来的那个视图
+    if (view === 'detail' && s.view !== 'detail') Store.setQuiet({ detailFrom: s.view });
     Store.set({ view });
     $$('.view').forEach((el) => el.classList.remove('active'));
     const map = {
@@ -712,16 +783,21 @@ const UI = (() => {
       search: els.viewSearch,
       lyrics: els.viewLyrics,
       library: els.viewLibrary,
+      detail: els.viewDetail,
     };
     const target = map[view];
     if (target) target.classList.add('active');
     // 切视图回到顶部：否则从长列表切到歌词会停在半截
     if (els.content) els.content.scrollTop = 0;
 
+    // 歌词视图要铺满：内容区的 padding / 限宽会把封面背景挤成一块圆角矩形
+    document.body.classList.toggle('view-lyrics', view === 'lyrics');
     els.btnLyrics.classList.toggle('active', view === 'lyrics');
-    els.btnLibrary.classList.toggle('active', view === 'library');
+
     if (els.viewSwitch) {
-      $$('button', els.viewSwitch).forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+      // 详情页不属于任何 tab：保持来源 tab 高亮，避免整条空白
+      const tabView = view === 'detail' ? Store.get().detailFrom : view;
+      $$('button', els.viewSwitch).forEach((b) => b.classList.toggle('active', b.dataset.view === tabView));
     }
 
     if (view === 'lyrics') {
@@ -1037,7 +1113,11 @@ const UI = (() => {
     menu.style.top = `${Math.min(y, maxY)}px`;
 
     $$('.context-item', menu).forEach((el) => {
-      el.addEventListener('click', () => {
+      el.addEventListener('click', (e) => {
+        // 必须掐断冒泡：document 上有个「点任意处关菜单」的监听，
+        // 菜单项打开二级菜单（如「加入歌单…」）后，事件继续冒泡到
+        // document 会把刚打开的子菜单立刻关掉 —— 表现就是点了没反应。
+        e.stopPropagation();
         const idx = parseInt(el.dataset.idx, 10);
         hideContextMenu();
         const item = items[idx];
@@ -1051,11 +1131,24 @@ const UI = (() => {
   }
 
   // ── Toast ───────────────────────────────────────────────
+  // 连续失败时每条错误都会来一个 toast，屏上会叠成一列（实测 5 条）。
+  // 相同文案只保留最新一条，总数也压到 3 条以内。
+  const TOAST_MAX = 3;
+  let lastToast = { msg: '', at: 0 };
+
   function toast(msg, type) {
+    const text = String(msg || '');
+    const now = Date.now();
+    if (text === lastToast.msg && now - lastToast.at < 1200) return;
+    lastToast = { msg: text, at: now };
+
     const el = document.createElement('div');
     el.className = `toast ${type === 'error' ? 'error' : ''}`;
-    el.textContent = msg;
+    el.textContent = text;
     els.toastHost.appendChild(el);
+    while (els.toastHost.children.length > TOAST_MAX) {
+      els.toastHost.removeChild(els.toastHost.firstChild);
+    }
     setTimeout(() => {
       el.classList.add('out');
       setTimeout(() => el.remove(), 220);
@@ -1106,7 +1199,7 @@ const UI = (() => {
     bindTrackRows, trackRowHTML, refreshTrackStates,
     toggleFavorite, addToPlaylist, createPlaylistAndAdd,
     showAddToPlaylistMenu, showContextMenu, hideContextMenu, showTrackMoreMenu, showPartsPicker,
-    bindLyricScrollLock, showPlayerError, renderSearchDropdown,
+    bindLyricScrollLock, showPlayerError, renderSearchDropdown, syncPlayerLayout,
     get els() { return els; },
   };
 })();

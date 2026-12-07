@@ -21,7 +21,11 @@ from .qq import QQProvider
 _FACTORIES = {
     # 网易云：官方接口取元数据/歌词/榜单，播放走 Meting 节点
     # （官方外链对正版热门曲目一律不可播，实测周杰伦原唱 0/6）
-    "netease": lambda cfg: NeteaseProvider(cookie=str(cfg.get("netease_cookie") or "")),
+    # 扫码登录拿到的 Cookie 优先于手填的：两者都在时以登录态为准，
+    # 否则用户明明扫码成功，却还在用配置里那份过期 Cookie 发请求。
+    "netease": lambda cfg: NeteaseProvider(
+        cookie=str(cfg.get("netease_session_cookie") or cfg.get("netease_cookie") or "")
+    ),
     # Meting 聚合：独立音源，播放成功率最高
     "meting": lambda cfg: MetingProvider("netease"),
     "bilibili": lambda cfg: BilibiliProvider(),

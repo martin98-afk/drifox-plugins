@@ -10,9 +10,26 @@ const Market = (() => {
   async function load(force) {
     const s = Store.get();
     const provider = s.provider;
-    if (!force && loadedKey === provider && (s.charts.length || s.marketPlaylists.length || s.podcasts.length)) {
-      return;
+
+    if (!force) {
+      // 同一音源已有数据：直接复用，不重请求、不闪骨架屏
+      if (loadedKey === provider && (s.charts.length || s.marketPlaylists.length || s.podcasts.length)) return;
+      const cached = ResponseCache.get(`market:${provider}`);
+      if (cached) {
+        loadedKey = provider;
+        Store.set({
+          charts: cached.charts || [],
+          marketPlaylists: cached.playlists || [],
+          podcasts: cached.podcasts || [],
+          marketLoading: false,
+          marketError: '',
+          marketNotice: cached.notice || '',
+        });
+        render();
+        return;
+      }
     }
+
     loadedKey = provider;
     Store.set({ marketLoading: true, marketError: '', charts: [], marketPlaylists: [], podcasts: [] });
     render();
@@ -34,11 +51,18 @@ const Market = (() => {
       if (!anyOk && !anyEmpty) {
         error = firstError || '市场数据加载失败';
       }
+      const notice = anyEmpty && !anyOk ? firstEmptyMsg : '';
       Store.set({
         marketLoading: false,
         marketError: error,
-        marketNotice: anyEmpty && !anyOk ? firstEmptyMsg : '',
+        marketNotice: notice,
       });
+      if (!error) {
+        const cur = Store.get();
+        ResponseCache.put(`market:${provider}`, {
+          charts: cur.charts, playlists: cur.marketPlaylists, podcasts: cur.podcasts, notice,
+        }, 5 * 60 * 1000);
+      }
       render();
     };
 
@@ -115,17 +139,18 @@ const Market = (() => {
     }
 
     const parts = [];
+    // 发现页头图：只留一句引导 + 两个入口。
+    // 早期版本堆了英文 eyebrow 和三层装饰圆环，视觉抢过内容本身，
+    // 与「音乐播放器」该有的克制相反。
     parts.push(`<section class="market-hero">
       <div class="market-hero-copy">
-        <span class="eyebrow">MUSIC SPACE</span>
         <h1>今天想听什么？</h1>
         <p>搜索歌曲、专辑或歌单，播放会自动加入队列。</p>
-        <div class="hero-actions">
-          <button class="btn-primary" id="heroSearchBtn">开始搜索</button>
-          <button class="btn-ghost hero-ghost" id="heroLibraryBtn">打开我的音乐</button>
-        </div>
       </div>
-      <div class="market-hero-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="hero-actions">
+        <button class="btn-primary" id="heroSearchBtn">开始搜索</button>
+        <button class="btn-ghost hero-ghost" id="heroLibraryBtn">打开我的音乐</button>
+      </div>
     </section>`);
 
     // 榜单
@@ -332,42 +357,175 @@ const Market = (() => {
     </div>`;
   }
 
+  // ── 详情页公共入口 ──────────────────────────────────────
+  // 详情必须渲染到独立的 #viewDetail：早期直接写进 #viewMarket，
+  // 从搜索页点专辑时市场页是 display:none，内容进了隐藏容器，
+  // 表现就是「点了完全没反应」。
+  const TTL_DETAIL = 5 * 60 * 1000;
+  // 连续点两张专辑时，先发的那张可能后返回。没有 token 就会出现
+  // 「标题是 B、曲目是 A」。每次开详情自增，回调里比对后再写 DOM。
+  let detailToken = 0;
+
+  function detailHost() {
+    detailToken += 1;
+    const host = $('#viewDetail');
+    UI.switchView('detail');
+    return host;
+  }
+
+  /** 当前这次详情请求是否仍是最新的一次 */
+  function isCurrentDetail(token) {
+    return token === detailToken;
+  }
+
+  function backFromDetail() {
+    detailToken += 1;
+    const from = Store.get().detailFrom || 'market';
+    UI.switchView(from);
+    // search / library 由 switchView 自己重绘，这里只补市场页
+    if (from === 'market') render();
+  }
+
+  /**
+   * 详情页的批量操作条。
+   * 之前详情页只有「播放全部」，整张专辑想收藏得一首首点小心心，
+   * 这是功能缺口而不是取舍。
+   */
+  function detailActionsHTML(tracks) {
+    const s = Store.get();
+    const count = (tracks || []).length;
+    const allLiked = count > 0 && tracks.every((t) => s.favorites.has(Store.trackKey(t)));
+    return `<div class="detail-actions">
+      <button class="btn-primary" data-bulk="play">${ICONS.play}<span>播放全部</span></button>
+      <button class="btn-ghost" data-bulk="save">${ICONS.plus}<span>存为歌单</span></button>
+      <button class="btn-ghost ${allLiked ? 'liked' : ''}" data-bulk="like">${allLiked ? ICONS.heart : ICONS.heartOutline}<span>${allLiked ? '取消喜欢' : '全部喜欢'}</span></button>
+      <button class="btn-ghost" data-bulk="queue">${ICONS.queue}<span>加入队列</span></button>
+    </div>`;
+  }
+
+  /** 绑定批量操作。title 用于歌单命名。 */
+  function bindDetailActions(host, tracks, opts) {
+    const options = opts || {};
+    const list = tracks || [];
+    UI.$$('[data-bulk]', host).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const action = btn.dataset.bulk;
+        if (!list.length) {
+          toast('没有可操作的曲目', 'error');
+          return;
+        }
+        if (action === 'play') {
+          Player.setQueue(list, 0, true);
+          toast(`开始播放「${options.title || '列表'}」`);
+          return;
+        }
+        if (action === 'queue') {
+          Player.enqueue(list);
+          return;
+        }
+        if (action === 'save') {
+          await saveAsPlaylist(options.title || '新歌单', list, options.sourceKey || '');
+          return;
+        }
+        if (action === 'like') {
+          const s = Store.get();
+          const allLiked = list.every((t) => s.favorites.has(Store.trackKey(t)));
+          await setTracksFavorite(list, !allLiked);
+          // 重绘操作条，让按钮文案跟着状态走
+          if (isCurrentDetail(detailToken)) {
+            const bar = host.querySelector('.detail-actions');
+            if (bar) {
+              const holder = document.createElement('div');
+              holder.innerHTML = detailActionsHTML(list);
+              bar.replaceWith(holder.firstElementChild);
+              bindDetailActions(host, list, options);
+            }
+          }
+        }
+      });
+    });
+  }
+
+  /** 整批存成本地歌单（我的音乐里可见）。 */
+  async function saveAsPlaylist(name, tracks, sourceKey) {
+    try {
+      const res = await Bridge.callSync(
+        'save_as_playlist', name, JSON.stringify(tracks), sourceKey || ''
+      );
+      if (!res || !res.ok) {
+        toast((res && res.error) || '保存失败', 'error');
+        return;
+      }
+      if (typeof Library !== 'undefined') await Library.reloadPlaylists();
+      if (res.reused) toast(`已更新歌单「${res.name}」（新增 ${res.added} 首）`);
+      else toast(`已存为歌单「${res.name}」· ${res.added} 首`);
+    } catch (e) {
+      toast(e.message || '保存失败', 'error');
+    }
+  }
+
+  /** 批量喜欢 / 取消喜欢。 */
+  async function setTracksFavorite(tracks, favorite) {
+    try {
+      const res = await Bridge.callSync(
+        'set_tracks_favorite', JSON.stringify(tracks), !!favorite
+      );
+      if (!res || !res.ok) {
+        toast((res && res.error) || '操作失败', 'error');
+        return;
+      }
+      const s = Store.get();
+      tracks.forEach((t) => {
+        const key = Store.trackKey(t);
+        if (favorite) s.favorites.add(key);
+        else s.favorites.delete(key);
+      });
+      Store.emit(['favorites']);
+      UI.refreshTrackStates();
+      toast(favorite ? `已喜欢 ${res.changed} 首` : `已取消喜欢 ${res.changed} 首`);
+    } catch (e) {
+      toast(e.message || '操作失败', 'error');
+    }
+  }
+
   // ── 榜单详情 ────────────────────────────────────────────
   function openChartDetail(chart) {
-    const host = $('#viewMarket');
+    const host = detailHost();
     const tracks = chart.tracks || [];
     host.innerHTML = `
       <div class="section-head">
-        <button class="icon-btn" id="backFromChart" title="返回">${ICONS.prev}</button>
+        <button class="detail-back" id="backFromChart" title="返回">${ICONS.back}</button>
         <div class="section-title">${esc(chart.name)}</div>
         <div class="section-sub">${esc(chart.update_frequency || '')}</div>
-        <button class="section-more" id="playAllChart">播放全部</button>
       </div>
+      ${detailActionsHTML(tracks)}
       <div class="track-list">
         ${tracks.length ? tracks.map((t, i) => UI.trackRowHTML(t, i, false, false)).join('') : '<div class="state-box"><p>该榜单暂无曲目</p></div>'}
       </div>`;
-    $('#backFromChart').addEventListener('click', () => render());
-    $('#playAllChart').addEventListener('click', () => {
-      if (!tracks.length) return;
-      Player.setQueue(tracks, 0, true);
-      toast(`开始播放「${chart.name}」`);
-    });
+    $('#backFromChart').addEventListener('click', backFromDetail);
+    bindDetailActions(host, tracks, { title: chart.name });
     UI.bindTrackRows(host.querySelector('.track-list'), tracks, {});
   }
 
   // ── 歌单详情（平台歌单） ─────────────────────────────────
   async function openPlaylistDetail(pl) {
-    const host = $('#viewMarket');
+    const host = detailHost();
+    const token = detailToken;
     host.innerHTML = `
       <div class="section-head">
-        <button class="icon-btn" id="backFromPl" title="返回">${ICONS.prev}</button>
+        <button class="detail-back" id="backFromPl" title="返回">${ICONS.back}</button>
         <div class="section-title">${esc(pl.name)}</div>
       </div>
       <div class="track-list">${UI.skeletonRows(6)}</div>`;
-    $('#backFromPl').addEventListener('click', () => render());
+    $('#backFromPl').addEventListener('click', backFromDetail);
 
     try {
-      const res = await Bridge.call('get_playlist_tracks', pl.provider, pl.id);
+      const provider = pl.provider || Store.get().provider;
+      const key = `playlist:${provider}:${pl.id}`;
+      const res = await loadCached(key, TTL_DETAIL, () =>
+        Bridge.call('get_playlist_tracks', provider, pl.id)
+      );
+      if (!isCurrentDetail(token)) return;
       if (!res || res.status !== 'ok' || !res.data) {
         host.innerHTML = '';
         host.appendChild(UI.stateBox(ICONS.error, '歌单加载失败', (res && res.message) || '未知错误', '重试', () => openPlaylistDetail(pl)));
@@ -375,53 +533,69 @@ const Market = (() => {
       }
       const tracks = res.data.tracks || [];
       host.innerHTML = `
+        <div class="detail-top"><button class="detail-back" id="backFromPl2" title="返回">${ICONS.back}<span>返回</span></button></div>
         <div class="section-head">
-          <button class="icon-btn" id="backFromPl2" title="返回">${ICONS.prev}</button>
           <div class="section-title">${esc(res.data.name || pl.name)}</div>
           <div class="section-sub">${tracks.length} 首</div>
-          <button class="section-more" id="playAllPl">播放全部</button>
         </div>
+        ${detailActionsHTML(tracks)}
         <div class="track-list">
           ${tracks.length ? tracks.map((t, i) => UI.trackRowHTML(t, i, false, false)).join('') : '<div class="state-box"><p>歌单为空</p></div>'}
         </div>`;
-      $('#backFromPl2').addEventListener('click', () => render());
-      $('#playAllPl').addEventListener('click', () => {
-        if (!tracks.length) return;
-        Player.setQueue(tracks, 0, true);
-        toast('开始播放');
+      $('#backFromPl2').addEventListener('click', backFromDetail);
+      bindDetailActions(host, tracks, {
+        title: res.data.name || pl.name,
+        sourceKey: `playlist:${provider}:${pl.id}`,
       });
       UI.bindTrackRows(host.querySelector('.track-list'), tracks, {});
     } catch (e) {
+      if (!isCurrentDetail(token)) return;
       host.innerHTML = '';
       host.appendChild(UI.stateBox(ICONS.error, '歌单加载失败', e.message, '重试', () => openPlaylistDetail(pl)));
     }
   }
 
   async function openAlbumDetail(album) {
-    const host = $('#viewMarket');
-    host.innerHTML = `<div class="section-head"><button class="icon-btn" id="backFromAlbum" title="返回">${ICONS.prev}</button><div class="section-title">${esc(album.name)}</div></div><div class="track-list">${UI.skeletonRows(6)}</div>`;
-    $('#backFromAlbum').addEventListener('click', () => render());
+    const host = detailHost();
+    const token = detailToken;
+    host.innerHTML = `<div class="section-head"><button class="detail-back" id="backFromAlbum" title="返回">${ICONS.back}</button><div class="section-title">${esc(album.name)}</div></div><div class="track-list">${UI.skeletonRows(6)}</div>`;
+    $('#backFromAlbum').addEventListener('click', backFromDetail);
     try {
-      const res = await Bridge.call('get_album_tracks', album.provider, album.id);
+      // 搜索结果的专辑条目没有 provider 字段，回落到当前音源，
+      // 否则桥收到 undefined 会退回默认源，跨源搜索时开错专辑。
+      const provider = album.provider || Store.get().provider;
+      const key = `album:${provider}:${album.id}`;
+      const res = await loadCached(key, TTL_DETAIL, () =>
+        Bridge.call('get_album_tracks', provider, album.id)
+      );
+      if (!isCurrentDetail(token)) return;
       if (!res || res.status !== 'ok' || !res.data) {
         host.innerHTML = '';
-        host.appendChild(UI.stateBox(ICONS.error, '专辑加载失败', (res && res.message) || '该音源暂不支持专辑详情', '返回', () => render()));
+        host.appendChild(UI.stateBox(ICONS.error, '专辑加载失败', (res && res.message) || '该音源暂不支持专辑详情', '返回', backFromDetail));
         return;
       }
       const tracks = res.data.tracks || [];
-      host.innerHTML = `<div class="album-detail-head"><button class="icon-btn" id="backFromAlbum2" title="返回">${ICONS.prev}</button><div class="album-detail-cover">${res.data.cover ? `<img src="${esc(res.data.cover)}" alt="">` : ICONS.music}</div><div class="album-detail-copy"><span class="eyebrow">ALBUM</span><h1>${esc(res.data.name || album.name)}</h1><p>${esc(res.data.artist || album.artist || '专辑')} · ${tracks.length} 首</p><button class="btn-primary" id="playAlbum">${ICONS.play} 播放整张</button></div></div><div class="track-list">${tracks.length ? tracks.map((t, i) => UI.trackRowHTML(t, i, false, false)).join('') : '<div class="state-box"><p>专辑为空</p></div>'}</div>`;
-      $('#backFromAlbum2').addEventListener('click', () => render());
+      host.innerHTML = `<div class="detail-top"><button class="detail-back" id="backFromAlbum2" title="返回">${ICONS.back}<span>返回</span></button></div><div class="album-detail-head"><div class="album-detail-cover">${res.data.cover ? `<img src="${esc(res.data.cover)}" alt="">` : ICONS.music}</div><div class="album-detail-copy"><span class="eyebrow">ALBUM</span><h1>${esc(res.data.name || album.name)}</h1><p>${esc(res.data.artist || album.artist || '专辑')} · ${tracks.length} 首</p><button class="btn-primary" id="playAlbum">${ICONS.play} 播放整张</button></div></div>${detailActionsHTML(tracks)}<div class="track-list">${tracks.length ? tracks.map((t, i) => UI.trackRowHTML(t, i, false, false)).join('') : '<div class="state-box"><p>专辑为空</p></div>'}</div>`;
+      $('#backFromAlbum2').addEventListener('click', backFromDetail);
       $('#playAlbum').addEventListener('click', () => { if (tracks.length) { Player.setQueue(tracks, 0, true); toast(`开始播放「${res.data.name || album.name}」`); } });
+      bindDetailActions(host, tracks, {
+        title: res.data.name || album.name,
+        sourceKey: `album:${provider}:${album.id}`,
+      });
       UI.bindTrackRows(host.querySelector('.track-list'), tracks, {});
     } catch (e) {
+      if (!isCurrentDetail(token)) return;
       host.innerHTML = '';
-      host.appendChild(UI.stateBox(ICONS.error, '专辑加载失败', e.message, '返回', () => render()));
+      host.appendChild(UI.stateBox(ICONS.error, '专辑加载失败', e.message, '返回', backFromDetail));
     }
   }
 
   async function playRemotePlaylist(pl) {
     try {
-      const res = await Bridge.call('get_playlist_tracks', pl.provider, pl.id);
+      const provider = pl.provider || Store.get().provider;
+      const res = await loadCached(`playlist:${provider}:${pl.id}`, 5 * 60 * 1000, () =>
+        Bridge.call('get_playlist_tracks', provider, pl.id)
+      );
       if (!res || res.status !== 'ok' || !res.data || !res.data.tracks || !res.data.tracks.length) {
         toast((res && res.message) || '歌单无曲目', 'error');
         return;
@@ -435,48 +609,56 @@ const Market = (() => {
 
   // ── 播客详情 ────────────────────────────────────────────
   async function openPodcastDetail(pod) {
-    const host = $('#viewMarket');
+    const host = detailHost();
+    const token = detailToken;
     host.innerHTML = `
       <div class="section-head">
-        <button class="icon-btn" id="backFromPod" title="返回">${ICONS.prev}</button>
+        <button class="detail-back" id="backFromPod" title="返回">${ICONS.back}</button>
         <div class="section-title">${esc(pod.name)}</div>
       </div>
       <div class="track-list">${UI.skeletonRows(6)}</div>`;
-    $('#backFromPod').addEventListener('click', () => render());
+    $('#backFromPod').addEventListener('click', backFromDetail);
 
     try {
-      const res = await Bridge.call('get_podcast_episodes', pod.provider, pod.id);
+      const provider = pod.provider || Store.get().provider;
+      const key = `podcast:${provider}:${pod.id}`;
+      const res = await loadCached(key, TTL_DETAIL, () =>
+        Bridge.call('get_podcast_episodes', provider, pod.id)
+      );
+      if (!isCurrentDetail(token)) return;
       if (!res || res.status !== 'ok' || !res.data) {
         host.innerHTML = '';
-        host.appendChild(UI.stateBox(ICONS.empty, '播客节目不可用', (res && res.message) || '该平台暂不支持播客单集', '返回', () => render()));
+        host.appendChild(UI.stateBox(ICONS.empty, '播客节目不可用', (res && res.message) || '该平台暂不支持播客单集', '返回', backFromDetail));
         return;
       }
       const tracks = res.data || [];
       host.innerHTML = `
+        <div class="detail-top"><button class="detail-back" id="backFromPod2" title="返回">${ICONS.back}<span>返回</span></button></div>
         <div class="section-head">
-          <button class="icon-btn" id="backFromPod2" title="返回">${ICONS.prev}</button>
           <div class="section-title">${esc(pod.name)}</div>
           <div class="section-sub">${tracks.length} 集</div>
-          ${tracks.length ? '<button class="section-more" id="playAllPod">播放全部</button>' : ''}
         </div>
+        ${detailActionsHTML(tracks)}
         <div class="track-list">
           ${tracks.length ? tracks.map((t, i) => UI.trackRowHTML(t, i, false, false)).join('') : '<div class="state-box"><p>暂无节目</p></div>'}
         </div>`;
-      $('#backFromPod2').addEventListener('click', () => render());
-      const playAll = $('#playAllPod');
-      if (playAll) {
-        playAll.addEventListener('click', () => {
-          Player.setQueue(tracks, 0, true);
-          toast('开始播放');
-        });
-      }
+      $('#backFromPod2').addEventListener('click', backFromDetail);
+      bindDetailActions(host, tracks, {
+        title: pod.name,
+        sourceKey: `podcast:${provider}:${pod.id}`,
+      });
       UI.bindTrackRows(host.querySelector('.track-list'), tracks, {});
     } catch (e) {
+      if (!isCurrentDetail(token)) return;
       host.innerHTML = '';
-      host.appendChild(UI.stateBox(ICONS.error, '节目加载失败', e.message, '返回', () => render()));
+      host.appendChild(UI.stateBox(ICONS.error, '节目加载失败', e.message, '返回', backFromDetail));
     }
   }
 
   // 搜索页也复用市场页的详情面板，统一入口避免卡片点击后无动作。
-  return { load, render, openAlbumDetail, openPlaylistDetail, openPodcastDetail, invalidate() { loadedKey = ''; } };
+  return {
+    load, render, backFromDetail,
+    openAlbumDetail, openPlaylistDetail, openPodcastDetail,
+    invalidate() { loadedKey = ''; },
+  };
 })();

@@ -267,7 +267,7 @@ input {
 }
 .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
 .icon-btn.active { color: var(--accent); background: var(--accent-soft); }
-.icon-btn svg { width: 17px; height: 17px; fill: currentColor; }
+.icon-btn svg { width: 17px; height: 17px; display: block; }
 .icon-btn.small { width: 26px; height: 26px; }
 .icon-btn.small svg { width: 13px; height: 13px; }
 
@@ -393,6 +393,11 @@ input {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  /* 宽面板下不限宽，卡片会被拉到 600px 宽、封面只剩一条扁条。
+     限宽后 3 列每列约 360px，比例回到正常专辑卡的样子。 */
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
   overflow-x: hidden;
   padding: 16px;
   scroll-behavior: smooth;
@@ -501,7 +506,7 @@ input {
   justify-content: center;
   color: var(--cover-fallback);
 }
-.cover-fallback svg { width: 38%; height: 38%; max-width: 56px; max-height: 56px; fill: currentColor; }
+.cover-fallback svg { width: 38%; height: 38%; max-width: 56px; max-height: 56px; }
 
 /* 播放中封面上的浮层按钮 */
 .cover-play {
@@ -708,6 +713,8 @@ input {
 }
 
 /* ── 歌词视图 ─────────────────────────────────────────────── */
+/* 歌词视图铺满内容区：padding 与限宽只服务于列表页 */
+body.view-lyrics .content { padding: 0; max-width: none; }
 .lyrics-view {
   display: flex;
   flex-direction: column;
@@ -831,7 +838,7 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
   background: var(--accent);
   transform: scale(1.06);
 }
-.lyric-recenter svg { width: 17px; height: 17px; fill: currentColor; }
+.lyric-recenter svg { width: 17px; height: 17px; display: block; }
 
 .lyrics-empty {
   position: relative;
@@ -846,7 +853,7 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
   padding: 40px 20px;
   text-align: center;
 }
-.lyrics-empty svg { width: 48px; height: 48px; fill: currentColor; opacity: 0.5; }
+.lyrics-empty svg { width: 48px; height: 48px; opacity: 0.5; }
 .lyrics-empty p { font-size: 13px; line-height: 1.6; }
 
 /* ── 播放器底栏 ───────────────────────────────────────────── */
@@ -856,28 +863,46 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
   background: var(--chrome-bg);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+  padding: 7px 18px 9px;
   z-index: 30;
 }
 
-/* 进度条 */
-.progress-wrap {
-  position: relative;
-  height: 18px;
+/* 进度行：时间 - 轨道 - 时间，同一行读起来才连得上 */
+.progress-row {
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  gap: 10px;
+}
+.time {
+  flex: 0 0 auto;
+  min-width: 32px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  user-select: none;
+}
+
+.progress-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 16px;
+  display: flex;
+  align-items: center;
   cursor: pointer;
 }
 .progress-track {
   position: relative;
   width: 100%;
-  height: 3px;
+  height: 2px;
   border-radius: 2px;
   background: var(--tint-2);
   overflow: visible;
   transition: height 160ms var(--ease);
 }
-.progress-wrap:hover .progress-track { height: 5px; }
+.progress-wrap:hover .progress-track { height: 4px; }
 .progress-buffer {
   position: absolute;
   left: 0; top: 0; bottom: 0;
@@ -895,8 +920,8 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
 .progress-thumb {
   position: absolute;
   top: 50%;
-  width: 11px;
-  height: 11px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #fff;
   transform: translate(-50%, -50%) scale(0);
@@ -906,50 +931,39 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
 }
 .progress-wrap:hover .progress-thumb { transform: translate(-50%, -50%) scale(1); }
 
-.time-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 14px 2px;
-  font-size: 10px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 控制区 */
+/* 控制区：左信息 / 中传输 / 右辅助 */
 .player-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: 4px 12px 10px;
-  min-height: 62px;
-  /* 窄屏时允许换行：控制区掉到第二行，避免按钮被挤到看不见 */
-  flex-wrap: wrap;
+  padding-top: 1px;
+  min-height: 52px;
 }
 
 .now-playing {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1 1 auto;
   min-width: 0;
+  justify-self: start;
+  max-width: 100%;
   cursor: pointer;
-  padding: 4px;
-  border-radius: var(--radius-sm);
+  padding: 4px 6px 4px 4px;
+  border-radius: 10px;
   transition: background var(--dur);
-  grid-column: 1;
 }
 .now-playing:hover { background: var(--tint-1); }
 
 .np-cover {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
   flex: 0 0 auto;
   position: relative;
   overflow: hidden;
   background: linear-gradient(135deg, var(--cover-a), var(--cover-b));
-  box-shadow: 0 4px 14px var(--shadow-1);
+  box-shadow: 0 3px 12px var(--shadow-1);
 }
 .np-cover img {
   width: 100%; height: 100%;
@@ -959,10 +973,11 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
 }
 .np-cover img.loaded { opacity: 1; }
 
-.np-info { min-width: 0; flex: 1 1 auto; }
+.np-info { min-width: 0; flex: 0 1 auto; }
 .np-title {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.1px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -979,15 +994,21 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
 .controls {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   flex: 0 0 auto;
-  grid-column: 2;
-  grid-row: 1;
+  justify-self: center;
+}
+
+.player-extra {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  justify-self: end;
 }
 
 .ctrl-btn {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -997,16 +1018,20 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
 }
 .ctrl-btn:hover { background: var(--bg-hover); color: var(--text); }
 .ctrl-btn:active { transform: scale(0.92); }
-.ctrl-btn svg { width: 18px; height: 18px; fill: currentColor; }
+/* 不在这里写 fill：图标分两套——传输键是实心字形，其余是细线条
+   （stroke 由 SVG 自带属性决定），统一 fill 会把线条图标糊成实心块。 */
+.ctrl-btn svg { width: 18px; height: 18px; display: block; }
+.ctrl-btn.active { color: var(--accent); }
 
 .ctrl-play {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
+  margin: 0 4px;
   background: var(--accent);
   color: #fff;
-  box-shadow: 0 4px 16px rgba(79, 140, 255, 0.4);
+  box-shadow: 0 4px 14px rgba(79, 140, 255, 0.36);
 }
-.ctrl-play:hover { background: var(--accent-hover); color: #fff; transform: scale(1.04); }
+.ctrl-play:hover { background: var(--accent-hover); color: #fff; transform: scale(1.05); }
 .ctrl-play svg { width: 20px; height: 20px; }
 
 /* 音量 */
@@ -1017,6 +1042,19 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
   flex: 0 0 auto;
   position: relative;
 }
+/* 只在窄屏浮层里出现（默认隐藏，宽屏用喇叭单击静音） */
+.volume-pop-mute {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: var(--text-3);
+}
+.volume-pop-mute:hover { color: var(--text); background: var(--bg-hover); }
+.volume-pop-mute svg { width: 15px; height: 15px; }
 .volume-slider {
   width: 0;
   overflow: hidden;
@@ -1050,7 +1088,8 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
     width: 140px;
     opacity: 1;
   }
-  .volume-wrap:hover .volume-slider { width: 140px; }
+  /* 浮层里也放一个静音开关：喇叭按钮现在只管开合浮层 */
+  .volume-pop-mute { display: flex; }
 }
 .slider {
   position: relative;
@@ -1104,7 +1143,7 @@ body.light .player-error {
   color: #b3261e;
 }
 .player-error[hidden] { display: none; }
-.player-error svg { width: 13px; height: 13px; fill: currentColor; flex: 0 0 auto; }
+.player-error svg { width: 13px; height: 13px; flex: 0 0 auto; }
 .player-error span { flex: 1 1 auto; min-width: 0; }
 .player-error button {
   flex: 0 0 auto;
@@ -1451,7 +1490,7 @@ kbd {
 }
 .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
 .btn-primary:active { transform: scale(0.97); }
-.btn-primary svg { width: 14px; height: 14px; fill: currentColor; }
+.btn-primary svg { width: 15px; height: 15px; }
 
 .btn-ghost {
   display: inline-flex;
@@ -1464,7 +1503,7 @@ kbd {
   transition: all var(--dur);
 }
 .btn-ghost:hover { background: var(--bg-hover); color: var(--text); }
-.btn-ghost svg { width: 16px; height: 16px; fill: currentColor; }
+.btn-ghost svg { width: 16px; height: 16px; }
 
 /* ── 状态：骨架 / 空 / 错误 ───────────────────────────────── */
 .skeleton {
@@ -1508,7 +1547,7 @@ kbd {
   text-align: center;
   color: var(--text-3);
 }
-.state-box svg { width: 44px; height: 44px; fill: currentColor; opacity: 0.4; }
+.state-box svg { width: 44px; height: 44px; opacity: 0.4; }
 .state-box h4 { font-size: 14px; font-weight: 500; color: var(--text-2); }
 .state-box p { font-size: 12px; line-height: 1.6; max-width: 320px; }
 .state-box .btn {
@@ -1581,7 +1620,7 @@ kbd {
 }
 .context-item:hover { background: var(--bg-hover); }
 .context-item.danger { color: var(--danger); }
-.context-item svg { width: 13px; height: 13px; fill: currentColor; flex: 0 0 auto; }
+.context-item svg { width: 13px; height: 13px; flex: 0 0 auto; }
 .context-sep { height: 1px; margin: 4px 6px; background: var(--border); }
 
 /* ═══ 响应式：三档 ═══════════════════════════════════════════
@@ -1617,55 +1656,78 @@ kbd {
   .card-sm { width: 132px; }
   .card-md { width: 148px; }
 
-  /* 播放器：单行紧凑布局 */
+  /* 播放器：窄屏拆两行，信息一行、控制一行，播放键仍居中 */
+  .player { padding: 6px 10px 8px; }
+  /* 窄屏两行：
+     第一行 曲目信息 + 辅助按钮（模式 / 队列 / 音量，由 JS 把模式挪过来）
+     第二行 只有 上一首 / 播放 / 下一首，居中 → 播放键永远在正中。
+     早期把六个按钮塞一行均分，播放键排在第 3 位，视觉重心明显偏左。 */
   .player-main {
-    display: flex;
-    gap: 6px;
-    padding: 4px 8px 10px;
-    /* 信息区独占一行，控制区独占一行 */
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 2px 8px;
+    padding-top: 2px;
+    min-height: 0;
   }
-  .now-playing { flex: 1 1 100%; order: 1; padding: 2px 0; }
-  .np-cover { width: 38px; height: 38px; }
-  .np-info { min-width: 0; }
+  .now-playing { grid-column: 1; grid-row: 1; padding: 2px 0; max-width: 100%; }
+  .np-cover { width: 36px; height: 36px; }
+  .np-info { min-width: 0; flex: 1 1 auto; }
   .np-title { font-size: 13px; }
   .np-artist { font-size: 10px; }
-  .controls {
-    flex: 1 1 100%;
-    order: 2;
-    /* 均分而不是 space-between：两端贴边会让首尾按钮离边缘太近 */
-    justify-content: space-evenly;
+  .player-extra {
+    grid-column: 2;
+    grid-row: 1;
     gap: 0;
+    justify-self: end;
   }
-  .ctrl-btn { width: 34px; height: 34px; }
-  .ctrl-btn svg { width: 17px; height: 17px; }
-  .ctrl-play { width: 42px; height: 42px; }
-  .ctrl-play svg { width: 19px; height: 19px; }
+  .controls {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .ctrl-btn { width: 32px; height: 32px; }
+  .ctrl-btn svg { width: 16px; height: 16px; }
+  .ctrl-play { width: 38px; height: 38px; margin: 0 2px; }
+  .ctrl-play svg { width: 17px; height: 17px; }
   /* 窄屏隐藏音量滑杆，保留静音按钮 */
   .volume-wrap .volume-slider { display: none; }
-  /* 窄屏：歌词与我的音乐由上方视图切换条承担，播放器里只留队列 */
-  .controls .ctrl-btn.optional { display: none; }
-  .controls #btnQueue { display: flex; }
-  .controls #btnLibrary { display: none; }
+  /* 窄屏辅助区只留队列 + 音量：再加按钮会把曲名压成省略号 */
+  .player-extra #btnLyrics { display: none; }
+  .player-extra #btnMode { display: none; }
 
   .lyric-line { font-size: 14px; }
   .lyric-line.active { font-size: 16px; }
 
   /* 歌单页：侧栏折叠成横向滚动条 */
   .playlist-layout { flex-direction: column; }
+  /* 窄屏：侧栏整体仍是纵向，只有「歌单条目本身」横排滚动。
+     早期把整个 sidebar 设成 flex-direction:row，结果账号名、分组标题、
+     歌单条目全被挤成一排竖排文字块（截图里「本 地 歌 单」竖着写）。 */
   .playlist-sidebar {
     width: 100%;
-    flex-direction: row;
-    overflow-x: auto;
-    gap: 6px;
+    gap: 2px;
     padding-bottom: 6px;
   }
-  .playlist-sidebar-head { display: none; }
-  .playlist-item {
+  .playlist-sidebar-head { display: flex; }
+  .playlist-sidebar-head h3 { font-size: 12px; }
+  /* 本地歌单条目：横向滚动的药丸 */
+  .playlist-sidebar .playlist-item {
+    display: inline-flex;
     flex: 0 0 auto;
-    max-width: 140px;
+    max-width: 150px;
+    margin-right: 6px;
     border: 1px solid var(--border);
     background: var(--bg-card);
+  }
+  .playlist-sidebar .pl-scroll {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
   }
   .playlist-hero { flex-direction: column; align-items: flex-start; }
   .playlist-hero-cover { width: 80px; height: 80px; }
@@ -1684,14 +1746,15 @@ kbd {
    一屏只能看一行半。固定 132px 让一屏能看到 3 行，信息密度接近
    Spotify / Apple Music 的「浏览」页。 */
 .grid-cards .cover {
-  padding-bottom: 0;
-  height: 132px;
+  /* 固定高度在宽屏会把封面压成横条，改成按宽度取比例 */
+  height: 0;
+  padding-bottom: 76%;
 }
 .grid-cards .cover img { position: absolute; inset: 0; }
 
 /* 宽屏时封面可以更高一点，视觉更舒展 */
 @media (min-width: 720px) {
-  .grid-cards .cover { height: 156px; }
+  .grid-cards .cover { padding-bottom: 68%; }
 }
 
 /* 极窄（< 300px）：单列。320px 双列每列约 145px，仍可读，不必退到单列 */
@@ -1708,8 +1771,8 @@ kbd {
     gap: 14px;
   }
   .grid-cards .card { width: auto; }
-  .player-main { gap: 16px; padding: 6px 16px 12px; }
-  .np-cover { width: 48px; height: 48px; }
+  .player-main { gap: 16px; }
+  .np-cover { width: 44px; height: 44px; }
 }
 
 /* 超宽（>= 1000px，如用户把面板拖到最大或未来支持全屏） */
@@ -1759,28 +1822,36 @@ body { overflow: hidden; background: var(--bg); }
 .card-body { padding: 11px 12px 13px; }
 .card-title { font-size: 13px; line-height: 1.35; }
 .card-sub { font-size: 11px; margin-top: 5px; }
+/* 发现页头图：横向排布，高度压到一行半，不抢内容 */
 .market-hero {
-  position: relative; min-height: 168px; overflow: hidden; display: flex; align-items: center;
-  padding: 24px 26px; margin: 2px 0 4px; border-radius: 20px;
-  background: linear-gradient(112deg, #1d2c4c 0%, #273d67 52%, #4d3b68 100%);
-  box-shadow: 0 16px 34px rgba(25, 36, 61, .24);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 20px 22px;
+  margin: 2px 0 6px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(120% 180% at 0% 0%, var(--accent-soft) 0%, transparent 62%),
+    var(--bg-card);
 }
-.market-hero-copy { position: relative; z-index: 2; max-width: 76%; }
-.eyebrow { display: block; margin-bottom: 8px; color: rgba(255,255,255,.62); font-size: 10px; font-weight: 700; letter-spacing: 1.8px; }
-.market-hero h1 { color: #fff; font-size: 25px; line-height: 1.15; letter-spacing: -.7px; }
-.market-hero p { margin-top: 8px; color: rgba(255,255,255,.7); font-size: 12px; }
-.market-hero .hero-actions { margin-top: 16px; }
-.market-hero .btn-primary { background: #fff; color: #203456; box-shadow: none; }
-.market-hero .btn-primary:hover { background: #edf2ff; }
-.hero-ghost { width: auto; height: auto; padding: 8px 10px; color: rgba(255,255,255,.8); }
-.hero-ghost:hover { color: #fff; background: rgba(255,255,255,.1); }
-.market-hero-orbit { position: absolute; right: 34px; width: 150px; height: 150px; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; transform: rotate(-18deg); }
-.market-hero-orbit:before, .market-hero-orbit:after { content: ""; position: absolute; inset: 18px; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; }
-.market-hero-orbit:after { inset: 48px; background: rgba(255,255,255,.12); border: 0; }
-.market-hero-orbit span { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #f0b5d4; box-shadow: 0 0 15px #f0b5d4; }
-.market-hero-orbit span:nth-child(1) { top: 7px; left: 72px; }
-.market-hero-orbit span:nth-child(2) { right: 7px; bottom: 32px; background: #a8d0ff; box-shadow: 0 0 15px #a8d0ff; }
-.market-hero-orbit span:nth-child(3) { left: 20px; bottom: 14px; background: #f7db9b; box-shadow: 0 0 15px #f7db9b; }
+.market-hero-copy { min-width: 0; flex: 1 1 260px; }
+.market-hero h1 {
+  font-size: 19px;
+  line-height: 1.25;
+  letter-spacing: -0.3px;
+  font-weight: 650;
+}
+.market-hero p {
+  margin-top: 6px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.market-hero .hero-actions { margin-top: 0; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.hero-ghost { width: auto; height: 34px; padding: 0 12px; }
 .album-rail { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
 .album-card { flex: 0 0 142px; min-width: 0; cursor: pointer; }
 .album-cover { position: relative; width: 142px; height: 142px; overflow: hidden; border-radius: 13px; background: linear-gradient(135deg, var(--cover-a), var(--cover-b)); box-shadow: 0 8px 20px var(--shadow-1); }
@@ -1794,9 +1865,275 @@ body { overflow: hidden; background: var(--bg); }
 .album-meta strong { font-size: 12px; font-weight: 600; }
 .album-meta span { margin-top: 4px; color: var(--text-3); font-size: 10px; }
 .album-detail-head { display: flex; align-items: center; gap: 16px; padding: 10px 0 22px; }
+/* ── 网易云账号区（我的音乐侧栏） ───────────────────────── */
+.account-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-2);
+  font-size: 12px;
+  transition: all var(--dur) var(--ease);
+}
+.account-login { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.account-entry.ghost {
+  border-style: solid;
+  border-color: var(--border);
+  padding: 7px 11px;
+  font-size: 11px;
+  color: var(--text-3);
+  justify-content: center;
+}
+.account-entry.ghost:hover { color: var(--text-2); background: var(--tint-1); border-color: var(--border-strong); }
+.account-entry:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.account-entry svg { width: 15px; height: 15px; }
+
+.account-box { margin-bottom: 10px; }
+/* 分组标题：把「云音乐」与「本地歌单」在视觉上分开 */
+.pl-group-title {
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: var(--text-3);
+  padding: 8px 2px 4px;
+}
+.pl-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 2px 4px;
+  margin-top: 2px;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: var(--text-3);
+  text-align: left;
+}
+.pl-group-toggle:hover { color: var(--text-2); }
+.pl-caret {
+  display: inline-block;
+  width: 10px;
+  transition: transform 160ms var(--ease);
+  font-size: 12px;
+  line-height: 1;
+}
+.pl-caret.open { transform: rotate(90deg); }
+.pl-group-count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--tint-1);
+  font-size: 10px;
+}
+.pl-filter {
+  width: 100%;
+  height: 28px;
+  margin: 4px 0 6px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--tint-1);
+  font-size: 12px;
+  color: var(--text);
+}
+.pl-filter:focus { border-color: var(--border-strong); outline: none; }
+.account-pl-list { max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; }
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 8px;
+}
+.account-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-logout {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--text-3);
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.account-logout:hover { color: var(--danger); background: var(--tint-1); }
+.account-section {
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  color: var(--text-3);
+  padding: 6px 2px 4px;
+}
+.account-pl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background var(--dur);
+}
+.account-pl:hover { background: var(--tint-1); color: var(--text); }
+.account-pl-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-pl-count { flex: 0 0 auto; font-size: 10px; color: var(--text-3); }
+.account-liked {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 8px;
+  margin-top: 4px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.account-liked:hover { background: var(--tint-1); color: var(--text); }
+.account-liked svg { width: 14px; height: 14px; color: #ff5d7a; }
+
+/* ── 扫码登录弹层 ──────────────────────────────────────── */
+.qr-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.qr-sheet[hidden] { display: none; }
+.qr-panel {
+  width: 268px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 60px var(--shadow-2);
+  text-align: center;
+}
+.qr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.qr-canvas {
+  width: 180px;
+  height: 180px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  font-size: 12px;
+  color: #666;
+}
+.qr-canvas img { width: 180px; height: 180px; display: block; }
+.qr-status { margin-top: 12px; font-size: 12px; color: var(--text-2); }
+.qr-note { margin-top: 6px; font-size: 11px; color: var(--text-3); line-height: 1.5; }
+.qr-web-login {
+  margin-top: 14px;
+  padding: 7px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.qr-web-login:hover { color: var(--text); background: var(--tint-1); }
+
+/* 详情页批量操作条：播放 / 存为歌单 / 全部喜欢 / 加入队列 */
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 0 0 14px;
+}
+.detail-actions .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.detail-actions .btn-ghost:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--tint-1);
+}
+.detail-actions .btn-ghost.liked { color: #ff5d7a; border-color: rgba(255, 93, 122, 0.36); }
+.detail-actions .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.detail-actions svg { width: 15px; height: 15px; }
+
+/* 详情页返回：独立一行，做成胶囊按钮，比孤立的方向箭头好认 */
+.detail-top { display: flex; align-items: center; padding: 4px 0 10px; }
+.detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--tint-1);
+  color: var(--text-2);
+  font-size: 12px;
+  transition: all var(--dur) var(--ease);
+}
+.detail-back:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+.detail-back svg { width: 14px; height: 14px; }
 .album-detail-cover { flex: 0 0 auto; width: 132px; height: 132px; overflow: hidden; border-radius: 16px; background: linear-gradient(135deg, var(--cover-a), var(--cover-b)); box-shadow: 0 14px 30px var(--shadow-2); }
 .album-detail-cover img { width: 100%; height: 100%; object-fit: cover; }
 .album-detail-copy { min-width: 0; }
+.eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
 .album-detail-copy .eyebrow { color: var(--accent); }
 .album-detail-copy h1 { font-size: 22px; line-height: 1.25; }
 .album-detail-copy p { margin: 7px 0 14px; color: var(--text-3); font-size: 12px; }
@@ -1806,16 +2143,85 @@ body { overflow: hidden; background: var(--bg); }
 .track-title { font-size: 13px; }
 .track-artist { font-size: 11px; }
 .player { background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); }
-.player-main { padding: 5px 20px 10px; gap: 18px; }
-.np-cover { width: 50px; height: 50px; border-radius: 10px; }
-.np-title { font-size: 13px; font-weight: 600; }
-.np-artist { font-size: 11px; }
-.ctrl-play { width: 46px; height: 46px; }
-.progress-wrap { padding: 0 20px; }
-.time-row { padding-left: 22px; padding-right: 22px; }
+.player { background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); }
 
 /* QtWebEngine 5.15/Chromium 87 lacks color-mix. Keep a solid fallback above it. */
 .player { background: var(--chrome-bg); }
+
+/* ── 顶栏：品牌降到辅助层级，搜索是主角 ─────────────────── */
+.topbar {
+  height: 54px;
+  padding: 0 16px;
+  gap: 10px;
+}
+.brand { gap: 8px; padding-right: 2px; }
+/* 品牌降为辅助标识：饱和渐变方块会和内容抢注意力，
+   换成低对比底色 + 强调色图标，顶栏整体安静下来。 */
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--tint-2);
+  box-shadow: none;
+  color: var(--accent);
+}
+.brand-mark svg { fill: currentColor; }
+.brand-mark svg { width: 13px; height: 13px; }
+.brand-text {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--text-2);
+}
+.search-box {
+  height: 34px;
+  border-radius: 999px;
+  background: var(--tint-1);
+  border-color: var(--border);
+}
+.search-box:focus-within {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: var(--tint-1);
+}
+.provider-btn {
+  height: 30px;
+  border-radius: 999px;
+  padding: 0 11px;
+  background: transparent;
+}
+.provider-btn:hover { background: var(--tint-1); }
+.topbar .icon-btn {
+  width: 30px;
+  height: 30px;
+  color: var(--text-3);
+}
+.topbar .icon-btn:hover { color: var(--text); }
+
+.view-switch { gap: 2px; padding: 10px 18px 0; }
+.view-switch button {
+  min-width: 60px;
+  padding: 6px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  border-radius: 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.view-switch button:hover { color: var(--text-2); background: transparent; }
+.view-switch button.active {
+  background: transparent;
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  box-shadow: none;
+}
+
+/* 播放器在宽面板里放宽一点，但不要大到自己抢戏 */
+.player { padding: 8px 20px 10px; }
+.player-main { gap: 16px; }
+.np-cover { width: 42px; height: 42px; }
+
 @media (max-width: 560px) {
   .topbar { padding: 0 10px; gap: 7px; }
   .brand-text { display: none; }
@@ -1823,13 +2229,11 @@ body { overflow: hidden; background: var(--bg); }
   .content { padding: 12px 12px 18px; }
   .market-hero { min-height: 154px; padding: 20px; }
   .market-hero h1 { font-size: 21px; }
-  .market-hero-orbit { right: -24px; opacity: .75; }
   .album-card { flex-basis: 118px; }
   .album-cover { width: 118px; height: 118px; }
   .album-detail-head { align-items: flex-start; }
   .album-detail-cover { width: 96px; height: 96px; }
   .album-detail-copy h1 { font-size: 18px; }
-  .player-main { padding: 4px 10px 10px; gap: 8px; }
-  .progress-wrap { padding: 0 10px; }
-  .time-row { padding-left: 12px; padding-right: 12px; }
+  .player { padding: 6px 12px 8px; }
+  .player-main { gap: 8px; }
 }

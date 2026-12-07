@@ -42,12 +42,23 @@
   UI.switchView('market');
   await Market.load();
 
+  // 构建标记写进 DOM，用户与排障时能直接确认宿主加载的是哪一版
+  if (boot.build) {
+    document.body.setAttribute('data-build', boot.build);
+    console.log('[boot] build', boot.build);
+  }
+
   // 6. 绑定歌词滚动锁
   UI.bindLyricScrollLock();
 
   // 7. 监听状态变化做局部刷新
   Store.subscribe((state, changed) => {
     if (changed.includes('provider')) {
+      // 详情页内容属于旧音源，留着会「标题 A 源、播放 B 源」，
+      // 直接退回来源视图，让用户在新音源下重新选。
+      if (state.view === 'detail' && Market.backFromDetail) {
+        Market.backFromDetail();
+      }
       Market.invalidate();
       Market.load();
       renderProviderDropdown();

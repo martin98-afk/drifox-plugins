@@ -13,10 +13,14 @@ const Search = (() => {
     { id: 'podcast', label: '播客' },
   ];
 
+  // 搜索结果缓存时长。短于详情：曲库变动比专辑曲目频繁。
+  const TTL_SEARCH = 2 * 60 * 1000;
+
   let currentToken = 0;
   let precheckToken = 0;
 
-  async function doSearch(keyword) {
+  async function doSearch(keyword, opts) {
+    const options = opts || {};
     const s = Store.get();
     const kw = (keyword || '').trim();
 
@@ -28,6 +32,11 @@ const Search = (() => {
       render();
       return;
     }
+
+    // 历史在发起搜索时就记：只在成功且有结果时记，会让「搜不到东西的词」
+    // 永远进不了历史，和用户直觉相反。输入防抖触发的自动搜索不记，
+    // 否则打一个词会留下十几个半截前缀。
+    if (options.record !== false) rememberKeyword(kw);
 
     const token = ++currentToken;
     Store.set({
@@ -41,7 +50,15 @@ const Search = (() => {
     render();
 
     try {
-      const res = await Bridge.call('search', s.provider, kw, s.searchKind);
+      const provider = s.provider;
+      // 条数上限也算键的一部分：用户把「搜索结果条数」从 30 调到 100 后，
+      // 不该还命中 30 条的旧缓存。
+      const limit = (s.config && s.config.search_limit) || 30;
+      const res = await loadCached(
+        `search:${provider}:${s.searchKind}:${limit}:${kw}`,
+        TTL_SEARCH,
+        () => Bridge.call('search', provider, kw, s.searchKind)
+      );
       if (token !== currentToken) return;
 
       if (!res || res.status === 'error') {
@@ -64,7 +81,6 @@ const Search = (() => {
       }
       const results = res.data || [];
       Store.set({ searchLoading: false, searchResults: results, searchStatus: '' });
-      rememberKeyword(kw);
       render();
 
       // 单曲结果做可播性预检

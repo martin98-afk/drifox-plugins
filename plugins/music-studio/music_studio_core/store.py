@@ -25,7 +25,13 @@ FAVORITES_ID = "__favorites__"
 
 
 def _data_root() -> Path:
-    """插件数据目录。优先宿主能力，回退用户目录。"""
+    """插件数据目录（绝对路径）。优先宿主能力，回退用户目录。
+
+    必须 resolve：宿主能力可能返回相对路径（取决于进程 cwd），而同一份
+    数据会在不同进程里读写。相对路径会让「保存」与「读取」落到不同文件，
+    表现为「刚存的歌单 / 登录态下次打开就没了」。
+    """
+    root = None
     try:
         from app.plugins.sdk import caps_for
 
@@ -33,11 +39,20 @@ def _data_root() -> Path:
         if getter is not None:
             base = getter() if callable(getter) else getter
             if base:
-                return Path(str(base)) / "plugin_data" / PLUGIN_NAME
+                root = Path(str(base)) / "plugin_data" / PLUGIN_NAME
+    except Exception:  # noqa: BLE001
+        root = None
+    if root is None:
+        root = Path.home() / ".drifox" / "plugin_data" / PLUGIN_NAME
+    # 宿主在开发环境返回相对路径（get_app_data_dir 未打包时给 '.drifox'），
+    # 打包环境才是绝对路径。相对值按 cwd 解析即可——宿主自己也是这么用的，
+    # 这里只保证「同一进程内解析结果稳定」，不要改写基准目录，
+    # 否则会和宿主写数据的位置错开（实测会读到空目录）。
+    try:
+        root = root.expanduser().resolve()
     except Exception:  # noqa: BLE001
         pass
-    return Path.home() / ".drifox" / "plugin_data" / PLUGIN_NAME
-
+    return root
 
 class Store:
     """单文件 JSON 存储。
@@ -150,6 +165,55 @@ class Store:
         self._save()
         return playlist
 
+    def create_playlist_with_tracks(
+        self, name: str, tracks: List[Dict[str, Any]], source_key: str = ""
+    ) -> Dict[str, Any]:
+        """一次性建歌单并灌入曲目，只落盘一次。
+
+        专辑 / 平台歌单「收藏为歌单」走这里：先建空单再逐首 add_track
+        会写 N+1 次整个 JSON 文件。
+
+        source_key 记来源（如 album:netease:123）。同一个来源重复收藏时
+        复用已有歌单并补齐缺的曲目，而不是堆一串同名歌单。
+        """
+        tracks = [t for t in tracks if isinstance(t, dict)]
+        if source_key:
+            for pl in self._data.get("playlists") or []:
+                if pl.get("source_key") == source_key:
+                    result = self.add_tracks(str(pl.get("id", "")), tracks)
+                    result["playlist_id"] = pl.get("id", "")
+                    result["name"] = pl.get("name", "")
+                    result["reused"] = True
+                    return result
+
+        base = (name or "").strip() or "新建歌单"
+        existing = {str(pl.get("name", "")) for pl in self._data.get("playlists") or []}
+        final = base
+        if final in existing:
+            index = 2
+            while f"{base} {index}" in existing:
+                index += 1
+            final = f"{base} {index}"
+
+        playlist = {
+            "id": f"pl_{uuid.uuid4().hex[:12]}",
+            "name": final,
+            "created_at": int(time.time()),
+            "tracks": list(tracks),
+        }
+        if source_key:
+            playlist["source_key"] = source_key
+        self._data.setdefault("playlists", []).append(playlist)
+        self._save()
+        return {
+            "ok": True,
+            "playlist_id": playlist["id"],
+            "name": final,
+            "added": len(tracks),
+            "duplicate": 0,
+            "reused": False,
+        }
+
     def rename_playlist(self, playlist_id: str, name: str) -> bool:
         name = (name or "").strip()
         if not name or playlist_id == FAVORITES_ID:
@@ -245,6 +309,78 @@ class Store:
 
     def favorite_keys(self) -> List[str]:
         return [self._track_key(t) for t in self._data.get("favorites") or []]
+
+    # ── 批量 ──────────────────────────────────────────────
+    def add_tracks(self, playlist_id: str, tracks: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """批量加曲目，只落盘一次。
+
+        整张专辑 30~40 首，逐首走 add_track 会写 30~40 次 JSON，
+        每次都原子替换整个文件；批量走一次能省掉这部分开销。
+        """
+        added = 0
+        duplicate = 0
+        if playlist_id == FAVORITES_ID:
+            target = self._data.setdefault("favorites", [])
+            existing = {self._track_key(t) for t in target}
+            fresh = []
+            for track in tracks:
+                key = self._track_key(track)
+                if key in existing:
+                    duplicate += 1
+                    continue
+                existing.add(key)
+                fresh.append(track)
+            if fresh:
+                # 保持「新加的在前」：整批倒序插到最前面
+                target[0:0] = list(reversed(fresh))
+                added = len(fresh)
+                self._save()
+            return {"ok": True, "added": added, "duplicate": duplicate}
+
+        for pl in self._data.get("playlists") or []:
+            if pl.get("id") != playlist_id:
+                continue
+            target = pl.setdefault("tracks", [])
+            existing = {self._track_key(t) for t in target}
+            fresh = []
+            for track in tracks:
+                key = self._track_key(track)
+                if key in existing:
+                    duplicate += 1
+                    continue
+                existing.add(key)
+                fresh.append(track)
+            if fresh:
+                target.extend(fresh)
+                added = len(fresh)
+                self._save()
+            return {"ok": True, "added": added, "duplicate": duplicate}
+        return {"ok": False, "added": 0, "duplicate": 0}
+
+    def set_favorites(self, tracks: List[Dict[str, Any]], favorite: bool = True) -> Dict[str, Any]:
+        """批量喜欢 / 取消喜欢，只落盘一次。"""
+        favorites = self._data.setdefault("favorites", [])
+        existing = {self._track_key(t) for t in favorites}
+        changed = 0
+        if favorite:
+            fresh = []
+            for track in tracks:
+                key = self._track_key(track)
+                if key in existing:
+                    continue
+                existing.add(key)
+                fresh.append(track)
+            if fresh:
+                favorites[0:0] = list(reversed(fresh))
+                changed = len(fresh)
+        else:
+            drop = {self._track_key(t) for t in tracks}
+            before = len(favorites)
+            self._data["favorites"] = [t for t in favorites if self._track_key(t) not in drop]
+            changed = before - len(self._data["favorites"])
+        if changed:
+            self._save()
+        return {"ok": True, "changed": changed, "favorite": favorite}
 
     # ── 播放状态 ──────────────────────────────────────────
     def save_state(self, state: Dict[str, Any]) -> bool:

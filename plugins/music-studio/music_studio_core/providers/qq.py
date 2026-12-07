@@ -96,6 +96,7 @@ class QQProvider(MusicProvider):
             items = [
                 {
                     "id": str(a.get("albumMID") or a.get("albumMid") or ""),
+                    "provider": self.id,
                     "name": str(a.get("albumName", "")),
                     "cover": f"https://y.gtimg.cn/music/photo_new/T002R300x300M000{a.get('albumMID', '')}.jpg",
                     "artist": str(a.get("singerName", "")),

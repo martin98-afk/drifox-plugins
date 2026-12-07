@@ -47,6 +47,10 @@ class AudioEngine(QObject):
         self._current_url = ""
         self._pending_play = False
         self._pending_seek = 0
+        #: 用户是否希望「正在播放」。pause/stop 会清掉，用来区分
+        #: 「被状态机吞掉的 play()」和「用户主动暂停」，避免兜底误续播。
+        self._want_play = False
+        self._play_watchdog: Optional[QTimer] = None
 
     # ── 惰性建后端 ────────────────────────────────────────
     def _ensure(self) -> QMediaPlayer:
@@ -83,7 +87,10 @@ class AudioEngine(QObject):
         elif status == QMediaPlayer.InvalidMedia:
             self.errorOccurred.emit("音源无法解码（可能已失效）")
         elif status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
-            self._apply_pending_and_play()
+            # 延后一拍：这个回调是在 setMedia 的状态切换过程中触发的，
+            # 同步调 play() 会被随后的状态复位吞掉（实测切歌后停在
+            # StoppedState，媒体已就绪、时长也拿到了，就是不播）。
+            QTimer.singleShot(0, self._apply_pending_and_play)
 
     def _apply_pending_and_play(self, force: bool = False) -> None:
         """媒体就绪后：先 seek 到断点，再播放。幂等。
@@ -105,6 +112,7 @@ class AudioEngine(QObject):
         ):
             # 仍在加载：推一把（个别流式音源不报 LoadedMedia），pending 留着
             player.play()
+            self._arm_play_watchdog()
             return
 
         timer = getattr(self, "_seek_fallback_timer", None)
@@ -115,6 +123,36 @@ class AudioEngine(QObject):
             self._pending_seek = 0
         if self._pending_play:
             self._pending_play = False
+            player.play()
+            self._arm_play_watchdog()
+
+    def _arm_play_watchdog(self) -> None:
+        """play() 之后复查一次：仍停着就再推一把。
+
+        实测「播放中点另一首」：mediaStatus 已到 LoadedMedia、duration
+        也拿到了，但 state 停在 StoppedState —— setMedia 的状态机把
+        那次 play() 吞掉了。用户看到的就是「点了不播，必须再点一次
+        播放键」。这里在 450ms 后复查，只在用户确实想播时补一次。
+        """
+        if self._play_watchdog is not None:
+            try:
+                self._play_watchdog.stop()
+            except RuntimeError:
+                pass
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(self._recheck_playing)
+        timer.start(450)
+        self._play_watchdog = timer
+
+    def _recheck_playing(self) -> None:
+        player = self._player
+        if player is None or not self._want_play:
+            return
+        if player.state() == QMediaPlayer.PlayingState:
+            return
+        status = player.mediaStatus()
+        if status in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
             player.play()
 
     def _on_position(self, pos: int) -> None:
@@ -143,6 +181,7 @@ class AudioEngine(QObject):
             return
         player = self._ensure()
         self._current_url = url
+        self._want_play = True
         self._pending_play = True
         self._pending_seek = max(0, int(start_ms or 0))
         request = QNetworkRequest(QUrl(url))
@@ -152,21 +191,38 @@ class AudioEngine(QObject):
         player.setMedia(QMediaContent(request))
         # 兜底：若后端不报 LoadedMedia（某些流式音源），1.2s 后推一次 play()。
         # 用 force 模式：媒体没就绪时不消费 pending，等 LoadedMedia 再正式播。
-        self._seek_fallback_timer = QTimer(self)
-        self._seek_fallback_timer.setSingleShot(True)
-        self._seek_fallback_timer.timeout.connect(lambda: self._apply_pending_and_play(force=True))
-        self._seek_fallback_timer.start(1200)
+        #
+        # 必须先停掉上一个定时器：早期实现每次都 new 一个 QTimer 却不停旧的，
+        # 连续切歌时旧定时器会在「新媒体还在加载」时触发 force play()，
+        # 把刚 setMedia 的状态机打乱 —— 表现为后续歌曲全部 InvalidMedia，
+        # 用户看到的就是「一首都播不了」。
+        old_timer = getattr(self, "_seek_fallback_timer", None)
+        if old_timer is not None:
+            try:
+                old_timer.stop()
+            except RuntimeError:
+                pass
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(lambda: self._apply_pending_and_play(force=True))
+        timer.start(1200)
+        self._seek_fallback_timer = timer
 
     def resume(self) -> None:
         if self._player is None:
             return
+        self._want_play = True
         self._player.play()
 
     def pause(self) -> None:
+        self._want_play = False
+        self._pending_play = False
         if self._player is not None:
             self._player.pause()
 
     def stop(self) -> None:
+        self._want_play = False
+        self._pending_play = False
         if self._player is not None:
             self._player.stop()
 

@@ -38,18 +38,15 @@
       <div class="dropdown" id="providerDropdown"></div>
     </div>
 
-    <button class="icon-btn" id="btnLowDistraction" title="低干扰模式">
-      <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5c-1.7-4.4-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
-    </button>
-
-    <button class="icon-btn" id="btnShortcuts" title="键盘快捷键">
-      <svg viewBox="0 0 24 24"><path d="M20 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zM11 8h2v2h-2V8zm0 3h2v2h-2v-2zm-3-3h2v2H8V8zm0 3h2v2H8v-2zm-1 5H5v-2h2v2zm10 0H7v-2h10v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>
+    <!-- 低频操作收进溢出菜单，顶栏只留品牌 / 搜索 / 音源 / 更多 -->
+    <button class="icon-btn" id="btnMore" title="更多">
+      <svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
     </button>
   </header>
 
   <!-- ── 主体 ───────────────────────────────────────────── -->
   <div class="main">
-    <!-- 窄屏视图切换条（宽屏隐藏，用播放器里的按钮） -->
+    <!-- 视图切换条：各宽度都显示，播放器里不再重复放「歌词 / 我的」按钮 -->
     <nav class="view-switch" id="viewSwitch">
       <button data-view="market" class="active">发现</button>
       <button data-view="search">搜索</button>
@@ -62,6 +59,8 @@
       <div class="view" id="viewSearch"></div>
       <div class="view" id="viewLyrics"></div>
       <div class="view" id="viewLibrary"></div>
+      <!-- 专辑/歌单/播客详情：独立一层，任何视图点进来都能看见 -->
+      <div class="view" id="viewDetail"></div>
     </div>
 
     <!-- 队列面板 -->
@@ -80,18 +79,21 @@
     <footer class="player">
       <!-- 播放失败原因常驻展示（toast 会消失，这里保留可读状态） -->
       <div class="player-error" id="playerError" hidden></div>
-      <div class="progress-wrap" id="progressWrap">
-        <div class="progress-track">
-          <div class="progress-buffer" id="progressBuffer"></div>
-          <div class="progress-fill" id="progressFill"></div>
-          <div class="progress-thumb" id="progressThumb"></div>
+
+      <!-- 第一行：时间 - 进度 - 时间 -->
+      <div class="progress-row">
+        <span class="time" id="timeCurrent">0:00</span>
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-track">
+            <div class="progress-buffer" id="progressBuffer"></div>
+            <div class="progress-fill" id="progressFill"></div>
+            <div class="progress-thumb" id="progressThumb"></div>
+          </div>
         </div>
-      </div>
-      <div class="time-row">
-        <span id="timeCurrent">0:00</span>
-        <span id="timeTotal">0:00</span>
+        <span class="time" id="timeTotal">0:00</span>
       </div>
 
+      <!-- 第二行：曲目信息 / 传输控制 / 辅助控制 -->
       <div class="player-main">
         <div class="now-playing">
           <div class="np-cover" id="npCover">
@@ -108,29 +110,29 @@
 
         <div class="controls">
           <button class="ctrl-btn" id="btnMode" title="顺序播放">
-            <svg viewBox="0 0 24 24"><path d="M4 6h11v2H4zm0 5h11v2H4zm0 5h11v2H4zm13-10l4 4-4 4V6z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8.6A5.5 5.5 0 0 1 12.5 5.2H17"/><path d="M14.9 3 17.1 5.2 14.9 7.4"/><path d="M17 15.4a5.5 5.5 0 0 1-5.5 3.4H7"/><path d="M9.1 21 6.9 18.8 9.1 16.6"/></svg>
           </button>
           <button class="ctrl-btn" id="btnPrev" title="上一首">
-            <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.9 6.2v11.6"/><path d="M19.2 6.8 10 12l9.2 5.2Z" fill="currentColor" stroke-linejoin="round"/></svg>
           </button>
           <button class="ctrl-btn ctrl-play" id="btnPlay" title="播放/暂停">
-            <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8.2 5.6 19 12 8.2 18.4Z"/></svg>
           </button>
           <button class="ctrl-btn" id="btnNext" title="下一首">
-            <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17.1 6.2v11.6"/><path d="M4.8 6.8 14 12l-9.2 5.2Z" fill="currentColor" stroke-linejoin="round"/></svg>
           </button>
-          <button class="ctrl-btn optional" id="btnLyrics" title="歌词">
-            <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h10v2H4zm0 5h16v2H4z"/></svg>
+        </div>
+
+        <div class="player-extra">
+          <button class="ctrl-btn" id="btnLyrics" title="歌词">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 5.6h15.2v10.2h-8.4L6.6 19v-3.2H4.4z"/><path d="M8 9.2h8"/><path d="M8 12.2h5"/></svg>
           </button>
-          <button class="ctrl-btn" id="btnLibrary" title="我的音乐">
-            <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>
-          </button>
-          <button class="ctrl-btn optional" id="btnQueue" title="播放队列">
-            <svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zm17-4v-2h-3V7h-2v3h-3v2h3v3h2v-3h3z"/></svg>
+          <button class="ctrl-btn" id="btnQueue" title="播放队列">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 7h9"/><path d="M4.6 12h9"/><path d="M4.6 17h9"/><path d="M17 8.4 21 12l-4 3.6z" fill="currentColor" stroke-linejoin="round"/></svg>
           </button>
           <div class="volume-wrap" id="volumeWrap">
             <button class="ctrl-btn" id="btnMute" title="静音">
-              <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 9.4h3.2l4.2-3.4v12l-4.2-3.4H4.4z"/><path d="M14.8 9.5a3.8 3.8 0 0 1 0 5"/><path d="M17.3 7.2a7.2 7.2 0 0 1 0 9.6"/></svg>
             </button>
             <div class="volume-slider">
               <div class="slider">
@@ -139,11 +141,31 @@
                   <div class="slider-thumb" id="volumeThumb"></div>
                 </div>
               </div>
+              <!-- 窄屏浮层里的静音开关：喇叭按钮只管开合浮层 -->
+              <button class="volume-pop-mute" id="btnPopMute" title="静音">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.4 9.4h3.2l4.2-3.4v12l-4.2-3.4H4.4z"/><path d="M15 9.6 19.6 14.4"/><path d="M19.6 9.6 15 14.4"/></svg>
+              </button>
             </div>
           </div>
         </div>
       </div>
     </footer>
+  </div>
+</div>
+
+<!-- 网易云扫码登录弹层 -->
+<div class="qr-sheet" id="qrSheet" hidden>
+  <div class="qr-panel">
+    <div class="qr-head">
+      <span>登录网易云音乐</span>
+      <button class="icon-btn small" id="qrClose" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6.6 6.6 17.4 17.4"/><path d="M17.4 6.6 6.6 17.4"/></svg>
+      </button>
+    </div>
+    <div class="qr-canvas" id="qrCanvas"></div>
+    <p class="qr-status" id="qrStatus">正在获取二维码…</p>
+    <p class="qr-note">登录后可读取你账号里的歌单与「我喜欢的音乐」</p>
+    <button class="qr-web-login" id="qrWebLogin">改用网页登录</button>
   </div>
 </div>
 

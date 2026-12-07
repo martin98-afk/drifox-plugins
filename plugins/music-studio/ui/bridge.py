@@ -34,11 +34,16 @@ if _PLUGIN_ROOT not in _sys.path:
 
 from music_studio_core.providers import ProviderRegistry
 from music_studio_core.store import Store
+from music_studio_core.netease_auth import NeteaseAuth
+from music_studio_core.stream_proxy import get_proxy, shutdown_proxy
 from .audio import AudioEngine
 
 #: 预检可播放性的并发上限。实测 8 并发对 24 首约 6.6s，
 #: 再高会触发平台限流（16 并发反而更慢）。
 PRECHECK_WORKERS = 8
+
+#: 构建标记（改动取流/缓存逻辑时更新，便于确认宿主加载了新代码）
+BUILD_TAG = "2026-12-07.2031-rollback"
 
 
 class MusicBridge(QObject):
@@ -55,6 +60,9 @@ class MusicBridge(QObject):
         super().__init__(parent)
         self._config = dict(config or {})
         self._store = Store()
+        # 网易云扫码登录：登录态是账号级 Cookie，存 auth.json
+        self._auth = NeteaseAuth()
+        self._apply_auth_cookie()
         self._registry = ProviderRegistry(self._config)
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="music-api")
         self._precheck_pool = ThreadPoolExecutor(
@@ -69,6 +77,8 @@ class MusicBridge(QObject):
         self._stream_cache_ttl = 300.0
         # 音频后端：QMediaPlayer（WebEngine 的 HTML5 Audio 在打包宿主里不出声）
         self._audio = AudioEngine(self)
+        # 本地流代理：修正上游 MIME，让 AVFoundation 能认 B 站音频
+        self._proxy = get_proxy()
         self._audio.positionChanged.connect(self._on_audio_position)
         self._audio.stateChanged.connect(self._on_audio_state)
         self._audio.finished.connect(self._on_audio_finished)
@@ -96,6 +106,159 @@ class MusicBridge(QObject):
 
     def _on_audio_error(self, message: str) -> None:
         self._emit_audio({"type": "error", "message": message})
+
+    # ── 网易云登录 ────────────────────────────────────────
+    def _apply_auth_cookie(self) -> None:
+        """把登录态 Cookie 注入配置，供 provider 工厂读取。"""
+        cookie = self._auth.cookie
+        if cookie:
+            self._config["netease_session_cookie"] = cookie
+
+    def _reload_registry(self) -> None:
+        """登录态变化后重建 provider，让新 Cookie 立即生效。"""
+        self._apply_auth_cookie()
+        try:
+            self._registry.update_config(self._config)
+        except Exception:  # noqa: BLE001
+            pass
+
+    @pyqtSlot(result=str)
+    def netease_status(self) -> str:
+        data = self._auth.status()
+        data["ok"] = True
+        return json.dumps(data, ensure_ascii=False)
+
+    @pyqtSlot(result=str)
+    def netease_qr_create(self) -> str:
+        """申请登录二维码。
+
+        必须走线程池：这是同步网络请求，直接在 GUI 线程里跑会把整个界面
+        卡住；而前端每 2 秒轮询一次，卡顿会叠加成「扫码后没反应」。
+        桥方法统一返回 request id，结果经 resultReady 回传。
+        """
+        rid = self._next_id()
+        self._run_async(rid, lambda: self._auth.create_qr())
+        return rid
+
+    @pyqtSlot(str, result=str)
+    def netease_qr_poll(self, key: str) -> str:
+        """轮询扫码状态（同样走线程池）。"""
+        rid = self._next_id()
+
+        def work() -> Dict[str, Any]:
+            result = self._auth.poll_qr(key)
+            if result.get("state") == "ok":
+                # 登录成功：重建 provider，让新 Cookie 立刻生效
+                self._reload_registry()
+            result.setdefault("ok", False)
+            return result
+
+        self._run_async(rid, work)
+        return rid
+
+    @pyqtSlot(result=str)
+    def netease_login_window(self) -> str:
+        """弹出网易云网页登录窗（异步，结果经 resultReady 回传）。
+
+        为什么不能用模态 exec_()：
+            exec_() 在 GUI 线程里开嵌套事件循环，QWebChannel 把本方法
+            的返回值送回 JS 依赖主循环，嵌套期间可能送不出去，JS 侧
+            就永远等不到，表现为「点登录没反应」。
+            这里立即返回 request id，窗口关闭时再回传结果。
+
+        为什么不在线程池：QWebEngineView 只能在主线程创建。
+        """
+        rid = self._next_id()
+
+        def done(cookie: str) -> None:
+            try:
+                if not cookie:
+                    self._emit(rid, {"ok": False, "error": "已取消"})
+                    return
+                result = self._auth.set_cookie(cookie)
+                if not result.get("ok"):
+                    self._emit(rid, {"ok": False, "error": result.get("error") or "登录失败"})
+                    return
+                self._reload_registry()
+                # 成功后 data 里带 uid/nickname，供前端直接显示
+                self._emit(rid, {"ok": True, "data": {
+                    "uid": result.get("uid", ""),
+                    "nickname": result.get("nickname", ""),
+                }})
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"[music-studio] 网页登录收尾失败: {e}")
+                self._emit(rid, {"ok": False, "error": str(e)})
+
+        try:
+            from .login_window import open_login_window
+
+            parent = None
+            try:
+                from PyQt5.QtWidgets import QApplication
+
+                parent = QApplication.activeWindow()
+            except Exception:  # noqa: BLE001
+                parent = None
+            open_login_window(parent, done)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[music-studio] 打开登录窗失败: {e}")
+            QTimer.singleShot(0, lambda: done(""))
+        return rid
+
+    @pyqtSlot(result=str)
+    def netease_logout(self) -> str:
+        self._auth.logout()
+        self._config.pop("netease_session_cookie", None)
+        self._reload_registry()
+        return json.dumps({"ok": True}, ensure_ascii=False)
+
+    @pyqtSlot(result=str)
+    def netease_account_playlists(self) -> str:
+        """账号歌单列表（需登录）。"""
+        rid = self._next_id()
+        self._run_async(rid, lambda: self._netease_playlists_payload())
+        return rid
+
+    def _netease_playlists_payload(self) -> Dict[str, Any]:
+        ok, data = self._auth.fetch_playlists()
+        if not ok:
+            logger.info(f"[music-studio] 读账号歌单失败: {data}")
+            return {"status": "error", "message": str(data)}
+        count = len(data) if isinstance(data, list) else 0
+        logger.info(f"[music-studio] 读到账号歌单 {count} 个")
+        return {"status": "ok", "data": data, "message": ""}
+
+    @pyqtSlot(result=str)
+    def netease_account_liked(self) -> str:
+        """我的喜欢：拉 id 列表再批量补详情，返回完整曲目。"""
+        rid = self._next_id()
+        self._run_async(rid, lambda: self._netease_liked_payload())
+        return rid
+
+    def _netease_liked_payload(self) -> Dict[str, Any]:
+        ok, data = self._auth.fetch_liked_ids()
+        if not ok:
+            logger.info(f"[music-studio] 读我喜欢失败: {data}")
+            return {"status": "error", "message": str(data)}
+        ids: List[str] = list(data or [])
+        if not ids:
+            return {"status": "empty", "message": "还没有喜欢的音乐"}
+        provider = self._registry.get("netease")
+        tracks: List[Dict[str, Any]] = []
+        # v3/song/detail 一次能补几十首，分批避免 URL 过长
+        for i in range(0, len(ids), 50):
+            chunk = ids[i : i + 50]
+            try:
+                result = provider.get_tracks_detail(chunk) if hasattr(provider, "get_tracks_detail") else None
+            except Exception:  # noqa: BLE001
+                result = None
+            if result is None:
+                continue
+            if getattr(result, "status", "") == "ok":
+                tracks.extend(result.data or [])
+        if not tracks:
+            return {"status": "empty", "message": "喜欢的音乐详情拉取失败"}
+        return {"status": "ok", "data": tracks, "message": ""}
 
     # ── 播放控制（JS 调用） ────────────────────────────────
     @pyqtSlot(str, int, result=str)
@@ -150,6 +313,13 @@ class MusicBridge(QObject):
         self._audio.set_muted(bool(muted))
         return json.dumps({"ok": True, "muted": self._audio.muted}, ensure_ascii=False)
 
+    def audio_is_playing(self) -> bool:
+        """给卡片按后台播放开关决定是否暂停用，不走 JSON。"""
+        try:
+            return self._audio.is_playing()
+        except Exception:  # noqa: BLE001
+            return False
+
     @pyqtSlot(result=str)
     def audio_status(self) -> str:
         """当前播放状态快照（前端初始化时对齐用）。"""
@@ -174,6 +344,11 @@ class MusicBridge(QObject):
             self._closed = True
         try:
             self._audio.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        # 代理是模块级单例，插件卸载时一并停掉，避免端口与线程残留
+        try:
+            shutdown_proxy()
         except Exception:  # noqa: BLE001
             pass
         for pool in (self._pool, self._precheck_pool):
@@ -251,6 +426,8 @@ class MusicBridge(QObject):
                             "search_limit": int(self._config.get("search_limit") or 30),
                             "volume": int(self._config.get("volume") or 70),
                         },
+                        # 构建标记：宿主里跑的是新代码还是旧实例，一眼可辨
+                        "build": BUILD_TAG,
                     },
                 },
                 ensure_ascii=False,
@@ -298,9 +475,20 @@ class MusicBridge(QObject):
             result = provider.get_stream_url(track_id)
             payload = result.to_dict()
             payload["stream_headers"] = provider.stream_headers()
-            if payload.get("status") == "ok" and payload.get("data", {}).get("url"):
-                with self._lock:
-                    self._stream_cache[key] = (time.monotonic(), payload)
+            if payload.get("status") == "ok":
+                data = payload.get("data") or {}
+                url = data.get("url") or ""
+                if url:
+                    # B 站 CDN 返回 application/octet-stream，AVFoundation 按 MIME
+                    # 判容器会直接 InvalidMedia。代理把它改写成 audio/mp4，
+                    # 非白名单域名原样返回（见 stream_proxy 模块注释）。
+                    proxied = self._proxy.register(url, "audio/mp4")
+                    if proxied != url:
+                        data["url"] = proxied
+                        # 目标站已由代理侧补齐请求头，播放器这层不再需要
+                        payload["stream_headers"] = {}
+                    with self._lock:
+                        self._stream_cache[key] = (time.monotonic(), payload)
             return payload
 
         self._run_async(rid, work)
@@ -473,6 +661,50 @@ class MusicBridge(QObject):
         except json.JSONDecodeError:
             return json.dumps({"ok": False, "error": "曲目数据格式错误"}, ensure_ascii=False)
         result = self._store.toggle_favorite(track)
+        return json.dumps(result, ensure_ascii=False)
+
+    @pyqtSlot(str, str, result=str)
+    def add_tracks_to_playlist(self, playlist_id: str, tracks_json: str) -> str:
+        """批量加曲目（整张专辑 / 整个歌单）。只落盘一次。"""
+        try:
+            tracks = json.loads(tracks_json)
+        except json.JSONDecodeError:
+            return json.dumps({"ok": False, "error": "曲目数据格式错误"}, ensure_ascii=False)
+        if not isinstance(tracks, list):
+            return json.dumps({"ok": False, "error": "曲目数据格式错误"}, ensure_ascii=False)
+        result = self._store.add_tracks(playlist_id, [t for t in tracks if isinstance(t, dict)])
+        return json.dumps(result, ensure_ascii=False)
+
+    @pyqtSlot(str, str, str, result=str)
+    def save_as_playlist(self, name: str, tracks_json: str, source_key: str = "") -> str:
+        """把整张专辑 / 平台歌单存成本地歌单（我的音乐里可见）。
+
+        source_key 用来去重：同一张专辑重复收藏会复用已有歌单并补齐曲目，
+        不会堆一串同名歌单。
+        """
+        try:
+            tracks = json.loads(tracks_json)
+        except json.JSONDecodeError:
+            return json.dumps({"ok": False, "error": "曲目数据格式错误"}, ensure_ascii=False)
+        if not isinstance(tracks, list) or not tracks:
+            return json.dumps({"ok": False, "error": "没有可保存的曲目"}, ensure_ascii=False)
+        result = self._store.create_playlist_with_tracks(
+            name, [t for t in tracks if isinstance(t, dict)], source_key=str(source_key or "")
+        )
+        return json.dumps(result, ensure_ascii=False)
+
+    @pyqtSlot(str, bool, result=str)
+    def set_tracks_favorite(self, tracks_json: str, favorite: bool = True) -> str:
+        """批量喜欢 / 取消喜欢。只落盘一次。"""
+        try:
+            tracks = json.loads(tracks_json)
+        except json.JSONDecodeError:
+            return json.dumps({"ok": False, "error": "曲目数据格式错误"}, ensure_ascii=False)
+        if not isinstance(tracks, list):
+            return json.dumps({"ok": False, "error": "曲目数据格式错误"}, ensure_ascii=False)
+        result = self._store.set_favorites(
+            [t for t in tracks if isinstance(t, dict)], bool(favorite)
+        )
         return json.dumps(result, ensure_ascii=False)
 
     @pyqtSlot(result=str)

@@ -24,8 +24,10 @@ import json
 import urllib.parse
 from typing import Any, Dict, List, Optional
 
+from loguru import logger
+
 from ..models import Album, Artist, ChartItem, LyricLine, Lyrics, Playlist, Podcast, ProviderResult, Track
-from ..net import HttpError, get_json, parse_lrc, probe_audio
+from ..net import HttpError, get_json, https_url, parse_lrc, probe_audio
 from .base import MusicProvider, pick, safe_int
 from .meting import MetingProvider
 
@@ -196,8 +198,9 @@ class NeteaseProvider(MusicProvider):
             items = [
                 {
                     "id": str(a.get("id", "")),
+                    "provider": self.id,
                     "name": str(a.get("name", "")),
-                    "cover": str(a.get("picUrl", "")),
+                    "cover": https_url(str(a.get("picUrl", ""))),
                     "album_size": safe_int(a.get("albumSize")),
                 }
                 for a in artists
@@ -209,8 +212,9 @@ class NeteaseProvider(MusicProvider):
             items = [
                 {
                     "id": str(a.get("id", "")),
+                    "provider": self.id,
                     "name": str(a.get("name", "")),
-                    "cover": str(a.get("picUrl", "")),
+                    "cover": https_url(str(a.get("picUrl", ""))),
                     "artist": str(pick(a, "artist", "name", default="")),
                 }
                 for a in albums
@@ -230,6 +234,25 @@ class NeteaseProvider(MusicProvider):
         if not songs:
             return ProviderResult.empty("歌曲不存在或已下架")
         return ProviderResult.ok(self._track_from_song(songs[0]).to_dict())
+
+    def get_tracks_detail(self, track_ids: List[str]) -> ProviderResult:
+        """批量取曲目详情。账号歌单 / 喜欢的音乐用得上。
+
+        v3/song/detail 的 c 参数是 JSON 数组，一次几十首；
+        批量拉比逐首请求快一个数量级。
+        """
+        ids = [str(i) for i in (track_ids or []) if str(i or "").strip()]
+        if not ids:
+            return ProviderResult.empty("没有曲目")
+        try:
+            c = json.dumps([{"id": i} for i in ids], ensure_ascii=False)
+            data = self._api("/api/v3/song/detail", {"c": c})
+        except HttpError as e:
+            return ProviderResult.error(f"取歌曲详情失败：{e}")
+        songs = data.get("songs") or []
+        if not songs:
+            return ProviderResult.empty("曲目不存在或已下架")
+        return ProviderResult.ok([self._track_from_song(s).to_dict() for s in songs if isinstance(s, dict)])
 
     # ── 播放地址 ──────────────────────────────────────────
     def get_stream_url(self, track_id: str) -> ProviderResult:
