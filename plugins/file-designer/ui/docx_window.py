@@ -350,6 +350,12 @@ class DocxWindowCard(QWidget):
         """>1.5MB 走本地文件加载：setHtml 超 ~2MB 静默不渲染（售前 PPT 39MB HTML
         表现为状态栏「已打开」但内容不刷新）。图片落盘后也必须走 file://：
         setHtml 的 http baseUrl 下 file 子资源被 Chromium 拦掉。"""
+        # Servo 直接从本地文档加载生成的 HTML，图片按本次预览目录解析。
+        if getattr(self._view, "supportsLocalHtmlChannel", False):
+            if self._preview_assets is not None:
+                html, _ = self._preview_assets.rewrite_html(html)
+            self._view.setHtml(html, QUrl.fromLocalFile(str(self._preview_dir()) + "/"))
+            return
         payload = self._inline_qwebchannel(html)
         has_assets = False
         if self._preview_assets is not None:
