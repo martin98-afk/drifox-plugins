@@ -97,6 +97,12 @@ class AuthStore:
                 self._fails = 0
             return self._code
 
+    def current_invite(self):
+        """读取配对码与剩余时长，刷新设置卡不会续期或生成新邀请。"""
+        with self._lock:
+            left = self.pair_code_left()
+            return (self._code if left > 0 else ""), left
+
     def pair_code_left(self) -> int:
         with self._lock:
             if not self._code:
@@ -152,6 +158,10 @@ class AuthStore:
             digest = _hash(token)
             for record in self._devices:
                 device_id = str(record.get("device_id") or "")
+                if record.get("token_hash"):
+                    if secrets.compare_digest(str(record["token_hash"]), digest):
+                        return record
+                    continue
                 if record.get("in_keychain"):
                     reader = _cap("secret.read")
                     try:
@@ -160,15 +170,25 @@ class AuthStore:
                         stored = ""
                     if stored and secrets.compare_digest(stored, token):
                         return record
-                if record.get("token_hash") and secrets.compare_digest(str(record["token_hash"]), digest):
-                    return record
         return None
+
+    def is_valid(self, token: str) -> bool:
+        """长连接复核本地摘要，避免每个事件都访问密钥库。"""
+        with self._lock:
+            digest = _hash(token)
+            return any(secrets.compare_digest(str(r.get("token_hash", "")), digest) for r in self._devices)
+
+    def invalidate_code(self):
+        with self._lock:
+            self._code = ""
 
     def touch(self, device_id: str) -> None:
         with self._lock:
             self._load()
             for record in self._devices:
                 if str(record.get("device_id") or "") == device_id:
+                    if time.time() - record.get("last_seen", 0) < 30:
+                        return
                     record["last_seen"] = int(time.time())
                     self._save()
                     return

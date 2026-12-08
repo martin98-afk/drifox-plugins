@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 手机远程对话 0.2.0
+- 设置页支持一次性二维码、Cloudflare 临时公网隧道和固定 HTTPS 入口。
+- 重做手机会话页，补齐生成状态、历史窗口恢复、逐题回答、断线同步与发送失败草稿。
+- 新建会话传入宿主要求的当前会话 ID，窗口与授权操作在 Qt 主线程执行。
+
 ### 🔧 58 个插件统一迁移到插件 SDK 契约面
 - **依赖面收敛**：把 57 个插件里分散的 `app.core.*` / `app.utils.*` / `app.tools.*` / `app.widgets.*` / `app.gateway.*` import 统一换成 `app.plugins.sdk`（`ToolResult`、`Colors`、`theme_manager`、`BasePlatformAdapter`、`PluginConfigStore` 等），主程序内部模块重构不再波及插件
 - **接口签名对齐**：provider/gateway/tools/ui 各类插件同步调整到新签名，`app.plugins.sdk` 新增的平台适配基类与工具注册入口全部接上

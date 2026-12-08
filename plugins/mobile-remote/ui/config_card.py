@@ -2,19 +2,23 @@
 """手机远程对话自绘设置卡。
 
 自绘原因：E1 自动卡放不下配对码、访问地址、已配对设备列表与吊销入口。
-``priority=1`` 覆盖自动卡，故 ``config_schema`` 的四个字段都在本卡补回。
+``priority=1`` 覆盖自动卡，故 ``config_schema`` 的全部字段都在本卡补回。
 本模块在宿主缺 qfluentwidgets 时会 import 失败，由 ``ui/__init__.py`` 的
 try/except 兜住并回退到 E1 自动卡。
 """
 
 from __future__ import annotations
 
+import io
+import sys
 import threading
+from pathlib import Path
 from typing import Any
 
 from loguru import logger
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
-from PyQt5.QtWidgets import QApplication, QHBoxLayout, QMessageBox, QWidget
+from PyQt5.QtGui import QPixmap
+from PyQt5.QtWidgets import QLabel, QComboBox, QApplication, QHBoxLayout, QMessageBox, QWidget
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
@@ -33,6 +37,9 @@ except Exception:  # noqa: BLE001
 
 PLUGIN_NAME = "mobile-remote"
 LABEL_WIDTH = 120
+_DEPS = Path(__file__).resolve().parents[1] / "deps"
+if _DEPS.is_dir() and str(_DEPS) not in sys.path:
+    sys.path.insert(0, str(_DEPS))
 
 
 class MobileRemoteConfigCard(ExpandSettingCard):
@@ -78,17 +85,32 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._poll.setSuffix(" ms")
         self.viewLayout.addWidget(self._row("流式刷新间隔", self._poll))
 
+        self._public_url = LineEdit(self.view)
+        self._public_url.setPlaceholderText("https://chat.example.com（可选）")
+        self.viewLayout.addWidget(self._row("固定公网地址", self._public_url))
+        self._tunnel_status = CaptionLabel("使用 Cloudflare 临时地址", self.view)
+        self._tunnel_btn = PushButton("开启临时公网", self.view)
+        self._tunnel_btn.setFixedWidth(140)
+        self._tunnel_btn.clicked.connect(self._on_tunnel)
+        self._tunnel_row = self._row("公网隧道", self._tunnel_status, self._tunnel_btn)
+        self.viewLayout.addWidget(self._tunnel_row)
+        self._apply_error = ""
         self._status = CaptionLabel("未启用", self.view)
         self.viewLayout.addWidget(self._row("状态", self._status))
 
-        self._url_edit = LineEdit(self.view)
-        self._url_edit.setReadOnly(True)
-        self._url_edit.setClearButtonEnabled(False)
+        self._addresses = QComboBox(self.view)
+        self._addresses.currentIndexChanged.connect(self._show_qr)
         self._copy_btn = PushButton("复制", self.view)
         self._copy_btn.setFixedWidth(96)
         self._copy_btn.clicked.connect(self._on_copy)
-        self.viewLayout.addWidget(self._row("访问地址", self._url_edit, self._copy_btn))
+        self.viewLayout.addWidget(self._row("访问地址", self._addresses, self._copy_btn))
 
+        self._qr = QLabel(self.view)
+        self._qr.setMinimumHeight(190)
+        self._qr.setWordWrap(True)
+        self._qr_key = None
+        self._code = ""
+        self.viewLayout.addWidget(self._row("扫码连接", self._qr))
         self._code_label = BodyLabel("—", self.view)
         self._code_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self._new_code_btn = PushButton("重新生成", self.view)
@@ -109,9 +131,8 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self.viewLayout.addWidget(self._row("已配对设备", self._devices_box))
 
         guide = CaptionLabel(
-            "外网访问不在本插件内完成：先在电脑上装 Tailscale 并登录同一账号，"
-            "手机用 Tailscale 分配的地址访问上面的端口；或用 Cloudflare Tunnel 把该端口"
-            "映射成 https 域名。两种方式都建议只在需要时开启。",
+            "同一 Wi-Fi 下开启局域网访问；使用手机流量可开启临时公网。"
+            "已有 Cloudflare Tunnel、Tailscale Serve/Funnel 或 ngrok 地址时，填入固定公网地址并保存。",
             self.view,
         )
         guide.setWordWrap(True)
@@ -198,25 +219,43 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             widget.blockSignals(True)
             widget.setChecked(bool(value))
             widget.blockSignals(False)
+        self._public_url.setText(cfg["public_url"])
+        self._fixed_url = cfg["public_url"]
+        self._public_url.setCursorPosition(0)
         self._port.setValue(int(cfg["port"]))
         self._poll.setValue(int(cfg["poll_ms"]))
 
     def _refresh(self) -> None:
         svc = self._get_service()
-        if svc.running():
-            urls = svc.urls()
-            self._status.setText(f"运行中 · {svc.host}:{svc.port} · {self._subscriber_text(svc)}")
-            self._url_edit.setText(urls[0] if urls else "")
-            self._url_edit.setToolTip("\n".join(urls))
-            left = svc.auth.pair_code_left()
-            if left <= 0:
-                svc.auth.pair_code()
-                left = svc.auth.pair_code_left()
-            self._code_label.setText(f"{svc.auth.pair_code()}（{left} 秒后失效）")
+        running = svc.running()
+        opened, quick_url, tunnel_status = svc.tunnel.snapshot()
+        self._tunnel_row.setEnabled(running)
+        self._tunnel_status.setText(tunnel_status or "使用 Cloudflare 临时地址")
+        self._tunnel_btn.setText("关闭临时公网" if opened else "开启临时公网")
+        self._new_code_btn.parentWidget().setEnabled(running)
+        urls = []
+        if running:
+            urls = [u for u in (quick_url, self._fixed_url, *svc.urls()) if u]
+            self._status.setText(self._apply_error or f"运行中 · {svc.host}:{svc.port}")
+            # 配对成功、过期或尝试次数耗尽后须手动生成下一张邀请。
+            self._code, left = svc.auth.current_invite()
+            self._code_label.setText(f"{self._code}（{left} 秒后失效）" if self._code else "请重新生成配对码")
         else:
-            self._status.setText("未启用")
-            self._url_edit.setText("")
+            self._status.setText(self._apply_error or "未启用")
+            self._code = ""
             self._code_label.setText("启用服务后生成")
+        urls = list(dict.fromkeys(urls))
+        old = [self._addresses.itemText(i) for i in range(self._addresses.count())]
+        if urls != old:
+            selected = self._addresses.currentText()
+            self._addresses.blockSignals(True)
+            self._addresses.clear()
+            self._addresses.addItems(urls)
+            if selected in urls and urls[0] in old:
+                self._addresses.setCurrentText(selected)
+            self._addresses.blockSignals(False)
+        self._addresses.parentWidget().setEnabled(running)
+        self._show_qr()
         devices = svc.auth.devices()
         if devices:
             names = "、".join(d["name"] for d in devices[:4])
@@ -227,23 +266,64 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             self._devices_label.setText("暂无已配对设备")
             self._revoke_btn.setEnabled(False)
 
-    @staticmethod
-    def _subscriber_text(svc: Any) -> str:
-        count = svc.hub.subscriber_count()
-        return f"{count} 台手机在线" if count else "等待手机连接"
+    def _show_qr(self):
+        base = self._addresses.currentText()
+        key = (base, self._code)
+        if key == self._qr_key:
+            return
+        self._qr_key = key
+        self._qr.clear()
+        if not base or base.startswith("http://127.") or not self._code:
+            self._qr.setText("开启局域网或公网访问，并生成有效配对码后即可扫码。")
+            return
+        try:
+            import segno
+
+            qr = segno.make_qr(base + "#pair=" + self._code, error="m")
+            output = io.BytesIO()
+            qr.save(output, kind="png", scale=max(2, 190 // qr.symbol_size()[0]), border=4)
+            pix = QPixmap()
+            pix.loadFromData(output.getvalue(), "PNG")
+            self._qr.setPixmap(pix)
+        except Exception as exc:
+            self._qr.setText(f"二维码生成失败，请复制地址并输入配对码。{exc}")
+
+    def _on_tunnel(self):
+        self._get_service().toggle_tunnel()
+        self._refresh()
 
     # ── 动作 ──
 
     def _on_toggle(self, checked: bool) -> None:
-        self._get_service().write_config("enabled", bool(checked))
+        if not self._get_service().write_config("enabled", bool(checked)):
+            self._apply_error = "服务开关保存失败，请重试"
+            self._echo()
+            self._refresh()
+            return
         self._apply_async()
 
     def _on_save(self) -> None:
         svc = self._get_service()
-        svc.write_config("enabled", bool(self._switch.isChecked()))
-        svc.write_config("port", int(self._port.value()))
-        svc.write_config("lan_access", bool(self._lan.isChecked()))
-        svc.write_config("poll_ms", int(self._poll.value()))
+        from mobile_remote_core.tunnel import https_origin
+
+        try:
+            public_url = https_origin(self._public_url.text())
+        except ValueError as exc:
+            self._apply_error = str(exc)
+            self._refresh()
+            return
+        fields = {
+            "public_url": public_url, "port": int(self._port.value()),
+            "lan_access": bool(self._lan.isChecked()), "poll_ms": int(self._poll.value()),
+            "enabled": bool(self._switch.isChecked()),
+        }
+        for key, value in fields.items():
+            if not svc.write_config(key, value):
+                self._apply_error = f"设置项 {key} 保存失败，请重试"
+                self._echo()
+                self._refresh()
+                return
+        self._fixed_url = public_url
         self._apply_async()
 
     def _apply_async(self) -> None:
@@ -259,7 +339,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._applied.emit(ok, message)
 
     def _on_applied(self, ok: bool, message: str) -> None:
-        self._status.setText(message if ok else f"失败：{message}")
+        self._apply_error = "" if ok else message
         self._refresh()
 
     def _on_new_code(self) -> None:
@@ -271,7 +351,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._refresh()
 
     def _on_copy(self) -> None:
-        text = self._url_edit.text().strip()
+        text = self._addresses.currentText()
         if not text:
             return
         QApplication.clipboard().setText(text)

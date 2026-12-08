@@ -2,7 +2,7 @@
 """宿主能力桥接层。
 
 只经能力池（``caps_for``）访问宿主，不 import 任何 ``app.core`` / ``app.widgets``。
-所有函数都可能在 HTTP 线程或主线程被调用：能力本身是入队或只读语义，线程安全。
+会话读写经设置组件的 Qt 调度器在宿主主线程执行。
 
 实测约束（打包版宿主 v0.7.11，2026-12-08）：
 - 后台线程 ``caps_for(cap_id, surface="ui")`` 全部可取，无需 ctx。
@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 PLUGIN_NAME = "mobile-remote"
 
@@ -155,7 +155,7 @@ def history(project: str = "", limit: int = 30) -> List[Dict[str, Any]]:
             {
                 "session_id": str(row.get("session_id") or ""),
                 "title": str(row.get("title") or row.get("name") or ""),
-                "updated_at": row.get("updated_at") or row.get("timestamp") or "",
+                "updated_at": row.get("updated_at") or row.get("last_time") or row.get("timestamp") or "",
                 "project": str(row.get("project") or ""),
             }
         )
@@ -194,26 +194,25 @@ def interrupt(window_id: str, session_id: str) -> bool:
         return False
 
 
-def new_session(window_id: str, title: str = "") -> bool:
+def new_session(window_id: str, session_id: str, title: str = "") -> bool:
     """在指定窗口新建空会话。"""
     fn = _cap("session.new")
     if not fn:
         return False
     try:
-        return bool(fn(title, window_id=window_id))
+        return bool(fn(title, window_id=window_id, expected_session_id=session_id))
     except Exception:  # noqa: BLE001
         return False
 
 
 def select_session(window_id: str, session_id: str) -> bool:
-    """把指定历史会话加载进目标窗口。
-
-    ``session.manage`` 绑定的 host 由 caps_for 解析，无法按 window_id 定向；
-    目标窗口不是桌面当前选中窗口时返回 False，由前端提示先切窗口。
-    """
-    if not session_id:
+    """优先聚焦已打开的会话，历史记录由宿主恢复到新标签。"""
+    if not window_id or not session_id:
         return False
-    if window_id and active_window_id() and window_id != active_window_id():
+    focus = _cap("session.focus")
+    if focus:
+        return bool(focus(window_id, session_id, reopen=True))
+    if window_id != active_window_id():
         return False
     manage = _cap("session.manage")
     if not manage:

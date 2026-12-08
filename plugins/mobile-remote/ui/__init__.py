@@ -31,7 +31,13 @@ def get_service():
 
     svc = getattr(builtins, _KEY, None)
     if svc is None:
-        svc = RemoteService()
+        from .dispatch import HostDispatcher
+        from PyQt5.QtWidgets import QApplication
+
+        dispatcher = HostDispatcher()
+        dispatcher.moveToThread(QApplication.instance().thread())
+        svc = RemoteService(dispatcher.call)
+        QApplication.instance().aboutToQuit.connect(svc.tunnel.stop)
         setattr(builtins, _KEY, svc)
     return svc
 
@@ -58,13 +64,22 @@ def _stop_previous() -> None:
             pass
 
 
-def apply_config() -> tuple[bool, str]:
+_apply_lock = threading.Lock()
+
+
+def apply_config():
+    with _apply_lock:
+        return _apply_config()
+
+
+def _apply_config() -> tuple[bool, str]:
     """按当前配置启停服务；端口/网卡/轮询间隔变化时重启。"""
     svc = get_service()
     cfg = svc.config()
     if not cfg["enabled"]:
         if svc.running():
             svc.stop()
+            svc.auth.revoke_all()
             return True, "服务已停止"
         return True, "未启用"
 
@@ -100,4 +115,5 @@ def register_ui(registry) -> None:
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"[{PLUGIN_NAME}] 设置卡注册失败，回退自动卡: {exc}")
 
+    get_service()
     threading.Thread(target=apply_config, name="mobile-remote-boot", daemon=True).start()

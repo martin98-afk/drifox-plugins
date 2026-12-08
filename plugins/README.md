@@ -60,7 +60,7 @@
 | [meeting-notes](meeting-notes/) | 语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown | ui |
 | [memory-match](memory-match/) | 经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [minesweeper](minesweeper/) | 经典扫雷游戏——在 DriFox 中直接玩的浮動卡片 | ui |
-| [mobile-remote](mobile-remote/) | 手机端远程访问当前对话状态并可直接对话：局域网 PWA，配对码鉴权，支持发消息、停流、远程授权与答提问卡、切换与新建会话 | ui |
+| [mobile-remote](mobile-remote/) | 手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问 | ui |
 | [music-studio](music-studio/) | 工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听 | ui |
 | [notch-chat](notch-chat/) | macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。 | ui |
 | [pixel-team-studio](pixel-team-studio/) | 像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切窗口/右键直接给成员发消息 | ui |

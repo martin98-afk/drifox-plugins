@@ -4,8 +4,8 @@
     "zh": "手机远程对话",
     "en": "Mobile Remote Chat"
   },
-  "description": "手机端远程访问当前对话状态并可直接对话：局域网 PWA，配对码鉴权，支持发消息、停流、远程授权与答提问卡、切换与新建会话",
-  "version": "0.1.0",
+  "description": "手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问",
+  "version": "0.2.0",
   "author": "dingma",
   "license": "GPL-3.0-or-later",
   "type": "user",
@@ -25,6 +25,7 @@
     "session.interrupt",
     "session.new",
     "session.manage",
+    "session.focus",
     "session.history",
     "conversation.activity",
     "permission.control",
@@ -39,6 +40,7 @@
     "plugin.config.write",
     "ui.notify"
   ],
+  "dependencies": {"pip": {"default": ["segno==1.6.6"]}},
   "components": {
     "ui": true
   },
@@ -67,6 +69,13 @@
         "type": "bool",
         "default": false,
         "description": "关闭时仅本机 127.0.0.1 可访问；开启后绑定 0.0.0.0，手机与电脑须在同一网络"
+      },
+      {
+        "key": "public_url",
+        "label": "固定公网地址",
+        "type": "text",
+        "default": "",
+        "description": "已有 HTTPS 隧道的根地址，留空可使用临时公网连接"
       },
       {
         "key": "poll_ms",

@@ -1,0 +1,152 @@
+"""手机远程对话的 HTTP 与宿主契约回归。"""
+import json
+import sys
+import threading
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/mobile-remote"))
+from mobile_remote_core import auth, bridge, service
+from mobile_remote_core.httpd import build_server
+
+
+@pytest.fixture
+def remote(monkeypatch, tmp_path):
+    monkeypatch.setattr(auth, "_cap", lambda cap: None)
+    svc = service.RemoteService()
+    monkeypatch.setattr(svc.auth, "data_dir", lambda: tmp_path)
+    server = build_server("127.0.0.1", 0, svc)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    token = svc.auth.pair(svc.auth.pair_code())["token"]
+
+    def request(path, data=None):
+        body = json.dumps(data).encode() if data is not None else None
+        req = Request(f"http://127.0.0.1:{server.server_port}{path}", data=body,
+                      headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+        try:
+            response = urlopen(req, timeout=3)
+        except HTTPError as exc:
+            response = exc
+        with response:
+            return json.load(response)
+
+    yield svc, request
+    server.shutdown()
+    server.server_close()
+    thread.join()
+
+
+def test_new_session_targets_current_session(remote, monkeypatch):
+    def new(title, *, window_id="", expected_session_id=""):
+        return (window_id, expected_session_id) == ("window", "current")
+
+    monkeypatch.setattr(bridge, "_cap", lambda cap: new if cap == "session.new" else None)
+    assert remote[1]("/api/session/new", {"window_id": "window", "session_id": "current"})["ok"]
+    assert not remote[1]("/api/session/new", {"window_id": "window", "session_id": "stale"})["ok"]
+
+
+def test_closed_window_falls_back_to_live_window(remote, monkeypatch):
+    row = dict(window_id="live", session_id="session", permission_id="", question_id="")
+    monkeypatch.setattr(service, "list_windows", lambda: [row])
+    monkeypatch.setattr(service, "active_window_id", lambda: "closed")
+    monkeypatch.setattr(service, "read_snapshot", lambda wid: {"session_id": row["session_id"]})
+    assert remote[1]("/api/state?window_id=closed")["window_id"] == "live"
+
+
+def test_credential_revocation_and_invite_replay(remote):
+    svc, request = remote
+    code = svc.auth.pair_code(renew=True)
+    assert svc.auth.pair(code, "第二台手机")
+    assert svc.auth.pair(code) is None
+    assert request("/api/unpair", {})["ok"]
+    assert not request("/api/state")["ok"]
+    assert len(svc.auth.devices()) == 1
+
+
+def test_fixed_url_and_tunnel_lifecycle(monkeypatch):
+    from io import StringIO
+    from threading import Event
+    from mobile_remote_core import tunnel
+
+    assert tunnel.https_origin(" https://chat.example.org:8443 ") == "https://chat.example.org:8443/"
+    for value in ("http://host", "https://user@host", "https://host/path", "https://host/#pair=code"):
+        with pytest.raises(ValueError):
+            tunnel.https_origin(value)
+
+    closed = Event()
+
+    class Process:
+        stdout = StringIO("allocated https://example-test.trycloudflare.com\nRegistered tunnel connection\n")
+
+        def terminate(self):
+            closed.set()
+
+        def wait(self, timeout=None):
+            assert closed.wait(3)
+            return 0
+
+    import time
+
+    calls = []
+    def launch(args, **kwargs):
+        calls.append(args)
+        return Process()
+
+    monkeypatch.setattr(tunnel, "_executable", lambda: "/bin/cloudflared")
+    monkeypatch.setattr(tunnel.subprocess, "Popen", launch)
+    quick = tunnel.QuickTunnel()
+    quick.start(8766)
+    quick.start(8766)
+    deadline = time.monotonic() + 2
+    while not quick.snapshot()[1] and time.monotonic() < deadline:
+        time.sleep(.01)
+    assert quick.snapshot()[1] == "https://example-test.trycloudflare.com/"
+    assert len(calls) == 1 and calls[0][-1] == "http://127.0.0.1:8766"
+    quick.stop()
+    assert quick.snapshot()[:2] == (False, "")
+
+
+def test_qt_dispatches_http_worker_to_ui_thread():
+    import importlib.util
+    import time
+    qt = pytest.importorskip("PyQt5.QtCore")
+    spec = importlib.util.spec_from_file_location("remote_dispatch", Path(bridge.__file__).parents[1] / "ui/dispatch.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    app = qt.QCoreApplication.instance() or qt.QCoreApplication([])
+    dispatcher = module.HostDispatcher()
+    seen = []
+    worker = threading.Thread(target=lambda: seen.append(dispatcher.call(threading.get_ident)))
+    worker.start()
+    deadline = time.monotonic() + 3
+    while worker.is_alive() and time.monotonic() < deadline:
+        app.processEvents()
+        worker.join(.005)
+    assert seen == [threading.get_ident()]
+
+
+def test_revoking_device_closes_existing_event_stream(monkeypatch, tmp_path):
+    monkeypatch.setattr(auth, "_cap", lambda cap: None)
+    monkeypatch.setattr(service, "subscribe_activity", lambda callback: False)
+    monkeypatch.setattr(service, "list_windows", lambda: [])
+    monkeypatch.setattr(service, "active_window_id", lambda: "")
+    svc = service.RemoteService()
+    monkeypatch.setattr(svc.auth, "data_dir", lambda: tmp_path)
+    assert svc.start(port=0)[0]
+    try:
+        device = svc.auth.pair(svc.auth.pair_code())
+        req = Request(f"http://127.0.0.1:{svc.port}/api/events",
+                      headers={"Authorization": "Bearer " + device["token"]})
+        with urlopen(req, timeout=3) as response:
+            assert b'"hello"' in response.readline()
+            response.readline()
+            assert svc.auth.revoke(device["device_id"])
+            svc.hub.publish({"type": "message", "content": "吊销后内容"})
+            assert b"message" not in response.read()
+        assert svc.hub.subscriber_count() == 0
+    finally:
+        svc.stop()

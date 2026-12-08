@@ -18,6 +18,7 @@ from .bridge import active_window_id, permission_snapshot, question_snapshot, su
 from .bridge import snapshot as read_snapshot
 from .bridge import windows as list_windows
 from .auth import AuthStore
+from .tunnel import QuickTunnel
 from .httpd import EventHub, build_server
 
 PLUGIN_NAME = "mobile-remote"
@@ -61,7 +62,9 @@ def lan_ips() -> List[str]:
 class RemoteService:
     """手机远程服务的唯一入口，线程安全。"""
 
-    def __init__(self) -> None:
+    def __init__(self, host_call=None) -> None:
+        self.host_call = host_call or (lambda fn, *args: fn(*args))
+        self.tunnel = QuickTunnel()
         self.auth = AuthStore()
         self.hub = EventHub()
         self._lock = threading.RLock()
@@ -91,6 +94,7 @@ class RemoteService:
             "enabled": bool(values.get("enabled", False)),
             "port": int(values.get("port") or DEFAULT_PORT),
             "lan_access": bool(values.get("lan_access", False)),
+            "public_url": str(values.get("public_url") or ""),
             "poll_ms": int(values.get("poll_ms") or DEFAULT_POLL_MS),
         }
 
@@ -120,9 +124,10 @@ class RemoteService:
                 return False, f"端口 {port} 不可用：{exc}"
             self._httpd = httpd
             self.host = host
-            self.port = int(port)
+            self.port = httpd.server_port
             self.poll_ms = max(100, min(3000, int(poll_ms or DEFAULT_POLL_MS)))
-            self._stop.clear()
+            self._stop = threading.Event()
+            self.auth.pair_code(renew=True)
             self._streaming.clear()
             self._dirty_final.clear()
             self._last.clear()
@@ -131,11 +136,11 @@ class RemoteService:
             )
             self._http_thread.start()
             self._watch_thread = threading.Thread(
-                target=self._watch_loop, name="mobile-remote-watch", daemon=True
+                target=self._watch_loop, args=(self._stop,), name="mobile-remote-watch", daemon=True
             )
             self._watch_thread.start()
         if not self._subscribed:
-            self._subscribed = subscribe_activity(self._on_activity)
+            self._subscribed = self.host_call(subscribe_activity, self._on_activity)
         return True, f"已启动，监听 {self.host}:{self.port}"
 
     def stop(self) -> None:
@@ -145,6 +150,8 @@ class RemoteService:
             self._http_thread = None
             self._watch_thread = None
         self._stop.set()
+        self.tunnel.stop()
+        self.auth.invalidate_code()
         if httpd is not None:
             try:
                 httpd.shutdown()
@@ -157,6 +164,13 @@ class RemoteService:
         self._streaming.clear()
         self._dirty_final.clear()
         self._last.clear()
+
+    def toggle_tunnel(self):
+        with self._lock:
+            if self.tunnel.snapshot()[0]:
+                self.tunnel.stop()
+            elif self._httpd is not None:
+                self.tunnel.start(self.port)
 
     def urls(self) -> List[str]:
         if not self.running():
@@ -172,11 +186,14 @@ class RemoteService:
     def state(self, window_id: str = "") -> Dict[str, Any]:
         rows = list_windows()
         active = active_window_id()
-        chosen = window_id or active or (rows[0]["window_id"] if rows else "")
-        snap = read_snapshot(chosen)
+        live = {r["window_id"] for r in rows}
+        chosen = next((wid for wid in (window_id, active) if wid in live), rows[0]["window_id"] if rows else "")
+        snap = read_snapshot(chosen) if chosen else {}
         pending: Dict[str, Any] = {}
         row = next((r for r in rows if r["window_id"] == chosen), None)
         if row:
+            if not snap.get("session_id"):
+                snap.update(session_id=row["session_id"], name=row.get("title", ""))
             if row["permission_id"]:
                 pending["permission"] = permission_snapshot(chosen, row["session_id"], row["permission_id"])
             if row["question_id"]:
@@ -225,11 +242,14 @@ class RemoteService:
         except Exception:  # noqa: BLE001
             pass
 
-    def _watch_loop(self) -> None:
+    def _watch_loop(self, stop) -> None:
         last_windows_key = ""
         last_windows_at = 0.0
-        while not self._stop.is_set():
+        while not stop.is_set():
             try:
+                if not self.hub.subscriber_count():
+                    stop.wait(self.poll_ms / 1000.0)
+                    continue
                 now = time.time()
                 for window_id in list(self._streaming.keys()):
                     if now - self._streaming[window_id] > STREAM_IDLE_S:
@@ -239,20 +259,20 @@ class RemoteService:
                 for window_id in list(self._dirty_final):
                     self._dirty_final.discard(window_id)
                     self._pull_message(window_id, force=True)
-                if now - last_windows_at >= WINDOW_REFRESH_S and self.hub.subscriber_count() > 0:
+                if now - last_windows_at >= WINDOW_REFRESH_S:
                     last_windows_at = now
-                    rows = list_windows()
-                    active = active_window_id()
+                    rows = self.host_call(list_windows)
+                    active = self.host_call(active_window_id)
                     key = json.dumps([rows, active], ensure_ascii=False, sort_keys=True)
                     if key != last_windows_key:
                         last_windows_key = key
                         self.hub.publish({"type": "windows", "windows": rows, "active": active})
             except Exception:  # noqa: BLE001
                 pass
-            self._stop.wait(self.poll_ms / 1000.0)
+            stop.wait(self.poll_ms / 1000.0)
 
     def _pull_message(self, window_id: str, force: bool = False) -> None:
-        snap = read_snapshot(window_id, tail=3)
+        snap = self.host_call(read_snapshot, window_id, 3)
         messages = snap.get("messages") or []
         if not messages:
             return

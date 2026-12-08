@@ -18,11 +18,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 from urllib.parse import parse_qs, urlparse
 
 from .bridge import history as _history
 from .bridge import interrupt as _interrupt
+from .bridge import windows as _windows
 from .bridge import new_session as _new_session
 from .bridge import permission_answer as _permission_answer
 from .bridge import question_answer as _question_answer
@@ -36,6 +37,8 @@ MAX_BODY = 256 * 1024
 
 _STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/chat.js": ("chat.js", "application/javascript; charset=utf-8"),
+    "/chat.css": ("chat.css", "text/css; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/sw.js": ("sw.js", "application/javascript; charset=utf-8"),
@@ -80,7 +83,7 @@ class EventHub:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server_version = "DriFoxMobileRemote/0.1"
+    server_version = "DriFoxMobileRemote/0.2"
     protocol_version = "HTTP/1.1"
 
     # ── 基础工具 ──
@@ -119,6 +122,8 @@ class _Handler(BaseHTTPRequestHandler):
         auth = self.headers.get("Authorization") or ""
         if auth.lower().startswith("bearer "):
             return auth[7:].strip()
+        if urlparse(self.path).path != "/api/events":
+            return ""
         query = parse_qs(urlparse(self.path).query)
         return (query.get("token") or [""])[0]
 
@@ -158,12 +163,12 @@ class _Handler(BaseHTTPRequestHandler):
         if route == "/api/state":
             if not self._authed():
                 return
-            self._json(self.service.state(self._query_one("window_id")))
+            self._json(self.service.host_call(self.service.state, self._query_one("window_id")))
             return
         if route == "/api/history":
             if not self._authed():
                 return
-            self._json({"ok": True, "sessions": _history(self._query_one("project"))})
+            self._json({"ok": True, "sessions": self.service.host_call(_history, self._query_one("project"))})
             return
         if route == "/api/events":
             if not self._authed():
@@ -189,41 +194,46 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._authed():
             return
         body = self._body()
+        if route == "/api/unpair":
+            record = self.service.auth.verify(self._token())
+            self._json({"ok": bool(record and self.service.auth.revoke(record["device_id"]))})
+            return
         window_id = str(body.get("window_id") or "")
         session_id = str(body.get("session_id") or "")
 
+        call = self.service.host_call
+        if not window_id or not session_id:
+            self._json({"ok": False, "error": "窗口或会话信息已过期，请刷新手机页面"}, 409)
+            return
+
         if route == "/api/send":
-            ok = _send_message(window_id, session_id, str(body.get("text") or ""))
-            self._json({"ok": ok, "error": "" if ok else "发送失败：窗口或会话已变化"})
+            ok = call(_send_message, window_id, session_id, str(body.get("text") or ""))
+            error = "发送失败，窗口或会话已变化"
+        elif route == "/api/interrupt":
+            ok = call(_interrupt, window_id, session_id)
+            error = "当前会话已停止生成，或窗口已经切换"
+        elif route == "/api/session/new":
+            ok = call(_new_session, window_id, session_id, str(body.get("title") or ""))
+            error = "无法新建会话，请刷新后重试"
+        elif route == "/api/session/select":
+            ok = call(_select_session, window_id, session_id)
+            if ok:
+                rows = call(_windows)
+                target = next((r["window_id"] for r in rows if r["session_id"] == session_id), "")
+                self._json({"ok": True, "window_id": target})
+                return
+            error = "无法恢复该会话，请检查历史记录和桌面窗口"
+        elif route == "/api/permission":
+            ok = call(_permission_answer, window_id, session_id, str(body.get("call_id") or ""), str(body.get("decision") or ""))
+            error = "授权未提交，请确认桌面请求仍在等待"
+        elif route == "/api/question":
+            answer = str(body.get("text") or "").strip()
+            ok = bool(answer) and call(_question_answer, window_id, session_id, str(body.get("call_id") or ""), answer)
+            error = "请填写答案，并确认提问仍在等待"
+        else:
+            self._json({"ok": False, "error": "not found"}, 404)
             return
-        if route == "/api/interrupt":
-            self._json({"ok": _interrupt(window_id, session_id)})
-            return
-        if route == "/api/session/new":
-            self._json({"ok": _new_session(window_id, str(body.get("title") or ""))})
-            return
-        if route == "/api/session/select":
-            ok = _select_session(window_id, session_id)
-            self._json(
-                {
-                    "ok": ok,
-                    "error": "" if ok else "只能在桌面当前选中的窗口切换会话，请先切到该窗口",
-                }
-            )
-            return
-        if route == "/api/permission":
-            ok = _permission_answer(
-                window_id, session_id, str(body.get("call_id") or ""), str(body.get("decision") or "")
-            )
-            self._json({"ok": ok, "error": "" if ok else "授权请求已失效"})
-            return
-        if route == "/api/question":
-            ok = _question_answer(
-                window_id, session_id, str(body.get("call_id") or ""), str(body.get("text") or "")
-            )
-            self._json({"ok": ok, "error": "" if ok else "提问卡已失效"})
-            return
-        self._json({"ok": False, "error": "not found"}, 404)
+        self._json({"ok": ok, "error": "" if ok else error}, 200 if ok else 409)
 
     def _query_one(self, key: str) -> str:
         return (parse_qs(urlparse(self.path).query).get(key) or [""])[0]
@@ -252,11 +262,14 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self._sse_send({"type": "hello", "ts": time.time()})
             last_beat = time.time()
-            while True:
+            token = self._token()
+            while self.service.running() and self.service._httpd is self.server:
                 try:
                     event = q.get(timeout=1.0)
                 except queue.Empty:
                     event = None
+                if not self.service.auth.is_valid(token):
+                    break
                 if event is not None:
                     self._sse_send(event)
                 now = time.time()
@@ -267,6 +280,7 @@ class _Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
         finally:
+            self.close_connection = True
             hub.unsubscribe(q)
 
     def _sse_send(self, event: Dict[str, Any]) -> None:
