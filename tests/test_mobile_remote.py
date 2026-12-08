@@ -194,3 +194,48 @@ def test_older_messages_keep_indices_and_reject_changed_session(remote, monkeypa
     page = request("/api/messages?window_id=w&session_id=s&before=75")
     assert [m["index"] for m in page["messages"]] == list(range(15, 75))
     assert not request("/api/messages?window_id=w&session_id=old&before=75")["ok"]
+
+
+def test_hook_filter_uses_visible_indices_for_live_and_history(monkeypatch):
+    rows = [
+        {"role": "user", "_hook_event": "SessionStart", "content": "内部通知"},
+        {"role": "user", "_hook_event": "TeamMail", "content": "普通任务邮件"},
+        {"role": "user", "_hook_event": "TeamMail", "content": "<team-mail-hook>内部邮件</team-mail-hook>"},
+        {"role": "user", "content": [{"type": "text", "text": "<system-reminder><old-hook>旧通知</old-hook></system-reminder>"}]},
+        {"role": "user", "_turn_id": "turn", "_hook_event": "SessionSend", "content": "独立提问"},
+        {"role": "assistant", "content": "讨论 hook 的回复"},
+    ]
+    record = {"session_id": "s", "messages": rows}
+    caps = {"session.read": lambda w: record, "session.history": {"session": lambda sid: record},
+            "conversation.activity": {"sessions": lambda: [{"window_id": "w", "session_id": "s"}]}}
+    monkeypatch.setattr(bridge, "_cap", caps.get)
+    for read in (lambda w: record, lambda w: {}):
+        caps["session.read"] = read
+        snap = bridge.snapshot("w", tail=2)
+        assert (snap["offset"], snap["total"]) == (1, 3)
+        assert [m["content"] for m in snap["messages"]] == ["独立提问", "讨论 hook 的回复"]
+        page = bridge.snapshot("w", before=1)["messages"]
+        assert [(m["index"], m["content"]) for m in page] == [(0, "普通任务邮件")]
+
+
+def test_model_switch_binds_session_and_provider(remote, monkeypatch):
+    calls = []
+    def apply(**args):
+        calls.append(args)
+        return {"ok": True, "model": args["model"]}
+
+    caps = {"window.current": lambda: {"window_id": "w1"},
+            "conversation.activity": {"sessions": lambda: [{"window_id": "w2", "session_id": "s2"}]},
+            "provider.list": lambda: [{"id": "copy", "display_name": "实例", "is_current": True},
+                                      {"id": "image", "capability_type": "image_generation"}],
+            "model.enumerate": lambda provider: [{"name": "chat", "is_current": True}],
+            "model.set": apply}
+    monkeypatch.setattr(bridge, "_cap", caps.get)
+    request = remote[1]
+    target = dict(window_id="w2", session_id="s2", provider="copy", model="chat")
+    choices = request("/api/models?window_id=w2&session_id=s2")
+    assert choices["current"] == "" and choices["providers"] == [{"id": "copy", "label": "实例"}]
+    for override in ({"session_id": "stale"}, {"provider": "image"}, {"model": "removed"}):
+        assert not request("/api/model", {**target, **override})["ok"]
+    assert request("/api/model", target)["ok"]
+    assert calls == [{"model": "chat", "config_id": "copy", "window_id": "w2"}]

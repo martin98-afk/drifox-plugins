@@ -39,12 +39,20 @@
     </div>
     <section id="pending" aria-label="待处理请求" hidden></section>
     <footer>
+      <button id="modelBtn" aria-haspopup="dialog">模型</button>
       <label class="sr" for="input">消息</label>
       <textarea id="input" rows="1" placeholder="给当前会话发消息…"></textarea>
       <button class="primary" id="sendBtn">发送</button>
       <button id="stopBtn" hidden>停止</button>
     </footer>
   </main>
+  <dialog id="modelSheet" aria-labelledby="modelTitle">
+    <div class="sheet-head"><h2 id="modelTitle">切换模型</h2><button id="modelClose">关闭</button></div>
+    <label for="providerSel">服务商</label><select id="providerSel"></select>
+    <label for="modelSel">聊天模型</label><select id="modelSel"></select>
+    <p id="modelStatus" role="status"></p>
+    <button class="primary" id="modelApply">应用到当前窗口</button>
+  </dialog>
   <dialog id="sheet" aria-labelledby="sheetTitle">
     <div class="sheet-head"><h2 id="sheetTitle">项目与会话</h2><button id="closeBtn" aria-label="关闭历史会话">关闭</button></div>
     <label for="projectSel">项目</label>

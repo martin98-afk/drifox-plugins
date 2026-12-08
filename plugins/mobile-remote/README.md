@@ -28,6 +28,9 @@ Cloudflare Quick Tunnel 用于临时访问，提供方不支持 SSE，手机会�
 
 ## 手机操作
 
+- 点输入框左侧「模型」，选择服务商和聊天模型，再点「应用到当前窗口」。下一次回复使用新模型，正在生成的回复沿用原模型。可选模型来自电脑上已配置的聊天服务商。
+- 手机对话会过滤宿主内部 hook 通知，历史分页与实时更新使用同一组可见消息编号。独立用户轮次及普通团队任务邮件按桌面显示规则保留。
+
 - 默认跟随电脑，可从顶部下拉框固定查看另一个窗口。窗口关闭后会回到存活窗口。首次展示最近 60 条，上翻点「查看更早消息」可每次继续读取 60 条并保持阅读位置。
 - 在底部发送消息。发送失败时保留草稿，生成中可点「停止」。工具授权与提问出现在输入框上方，多题卡可逐题选择或填写答案。
 - 「项目与会话」可选择电脑上的项目，包括空项目。选择后可按标题搜索、每次加载 30 条历史记录，或点「在此项目新建」。新建会调用电脑端切换项目的操作，桌面也会切到该项目。「全部项目」下的新建操作作用于当前窗口。
@@ -56,7 +59,7 @@ python3 -m pip install --target plugins/mobile-remote/deps segno==1.6.6
 
 - mobile_remote_core 负责 HTTP、配对凭证、事件和临时隧道。ui/dispatch.py 将会话与窗口操作投递到 Qt 主线程。设置卡用 segno 在本机生成二维码。
 - web/index.html、chat.css 和 chat.js 提供手机页，sw.js 仅缓存静态资源。
-- POST /api/pair 凭一次性码配对。GET /api/state、/api/projects、/api/history、/api/events 读取快照、项目列表、历史、事件流。历史接口支持 project、q 和 offset 参数。GET /api/messages 接受 window_id、session_id 和 before，按消息位置向前分页。POST /api/send、/api/interrupt、/api/session/new、/api/session/select、/api/permission、/api/question 和 /api/unpair 执行对应动作。客户端通过 Authorization Bearer 请求头鉴权；旧客户端的 token 查询参数仅在事件流入口兼容。
+- POST /api/pair 凭一次性码配对。GET /api/state、/api/projects、/api/history、/api/events 读取快照、项目列表、历史、事件流。历史接口支持 project、q 和 offset 参数。GET /api/messages 接受 window_id、session_id 和 before，按消息位置向前分页。POST /api/send、/api/interrupt、/api/session/new、/api/session/select、/api/permission、/api/question 和 /api/unpair 执行对应动作。GET /api/models 按窗口和会话列出可选服务商与模型；POST /api/model 提交 window_id、session_id、provider 和 model 并应用到指定窗口。客户端通过 Authorization Bearer 请求头鉴权；旧客户端的 token 查询参数仅在事件流入口兼容。
 - 新建会话同时传当前 window_id 和 session_id。历史切换传目标 session_id。授权/提问额外携带当前请求的 call_id，过期操作返回具体错误。
 - 回归测试命令为 `python -m pytest -q tests/test_mobile_remote.py`。
 

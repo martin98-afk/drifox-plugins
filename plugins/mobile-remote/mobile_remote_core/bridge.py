@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List
 
 PLUGIN_NAME = "mobile-remote"
@@ -74,6 +75,30 @@ def active_window_id() -> str:
     return ""
 
 
+_HOOK_BLOCK = re.compile(r"<system-reminder>\s*<([a-z0-9-]+-hook)>.*?</\1>\s*</system-reminder>", re.DOTALL)
+
+
+def _visible_message(message: Any) -> bool:
+    """与桌面一致，独立用户轮次和普通任务邮件保留，内部 hook 通知隐藏。"""
+    if not isinstance(message, dict):
+        return True
+    if message.get("role") == "user" and isinstance(message.get("_turn_id"), str) and message["_turn_id"]:
+        return True
+    event = message.get("_hook_event")
+    if event and event != "TeamMail":
+        return False
+    content = message.get("content")
+    if isinstance(content, list):
+        texts = (b.get("text") for b in content if isinstance(b, dict) and b.get("type") == "text")
+    else:
+        texts = (content,)
+    for text in texts:
+        if isinstance(text, str) and "<" in text:
+            if "<team-mail-hook>" in text.lower() or (not event and _HOOK_BLOCK.search(text)):
+                return False
+    return True
+
+
 def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL, before: int | None = None) -> Dict[str, Any]:
     """当前会话快照：消息列表按 tail 截断，保留 total/offset 供前端对齐。
 
@@ -96,7 +121,7 @@ def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL, before: int | None =
     if not isinstance(snap, dict):
         return empty
 
-    raw = list(snap.get("messages") or [])
+    raw = [m for m in (snap.get("messages") or []) if _visible_message(m)]
     total = len(raw)
     limit = tail if tail and tail > 0 else total
     end = total if before is None else min(total, max(0, before))
@@ -137,6 +162,42 @@ def _snapshot_from_history(window_id: str) -> Dict[str, Any]:
         "name": str(record.get("title") or record.get("name") or ""),
         "messages": list(record.get("messages") or []),
     }
+
+
+def model_choices(window_id: str, session_id: str, provider: str) -> Dict[str, Any]:
+    """只返回聊天模型的显示字段；非当前桌面窗口不猜测当前模型。"""
+    if not session_id or _window_session_id(window_id) != session_id:
+        return {"ok": False, "error": "窗口已切换会话，请重新打开模型选择器"}
+    providers_fn = _cap("provider.list")
+    models_fn = _cap("model.enumerate")
+    if not providers_fn or not models_fn or not _cap("model.set"):
+        return {"ok": False, "error": "宿主未提供模型切换能力，请在桌面会话中选择模型"}
+    rows = [p for p in providers_fn() if p.get("id") and p.get("capability_type", "chat") == "chat"]
+    providers = [{"id": p["id"], "label": p.get("display_name") or p["id"]} for p in rows]
+    active = window_id == active_window_id()
+    current = next((p["id"] for p in rows if active and p.get("is_current")), "")
+    if provider and not any(p["id"] == provider for p in rows):
+        return {"ok": False, "error": "服务商已不可用，请重新打开模型选择器"}
+    selected = provider or current or (providers[0]["id"] if providers else "")
+    models = models_fn(selected) if selected else []
+    return {
+        "ok": True, "providers": providers, "provider": selected,
+        "models": [m["name"] for m in models if m.get("name")],
+        "current": next((m["name"] for m in models if m.get("name") and m.get("is_current")
+                         and current == selected), ""),
+    }
+
+
+def change_model(window_id: str, session_id: str, provider: str, model: str) -> Dict[str, Any]:
+    choices = model_choices(window_id, session_id, provider)
+    if not choices["ok"]:
+        return choices
+    if not provider or model not in choices["models"]:
+        return {"ok": False, "error": "请选择该服务商下可用的聊天模型"}
+    result = _cap("model.set")(model=model, config_id=provider, window_id=window_id)
+    if not result or not result.get("ok"):
+        return {"ok": False, "error": "桌面无法为该窗口切换模型，请确认窗口仍在标签栏中"}
+    return {"ok": True, "model": result["model"]}
 
 
 def projects() -> List[str]:

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Dict
 from urllib.parse import parse_qs, urlparse
 
+from .bridge import change_model, model_choices
 from .bridge import history_page, new_project_session, projects
 from .bridge import interrupt as _interrupt
 from .bridge import windows as _windows
@@ -84,7 +85,7 @@ class EventHub:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server_version = "DriFoxMobileRemote/0.3"
+    server_version = "DriFoxMobileRemote/0.4"
     protocol_version = "HTTP/1.1"
 
     # ── 基础工具 ──
@@ -166,6 +167,13 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             self._json(self.service.host_call(self.service.state, self._query_one("window_id")))
             return
+        if route == "/api/models":
+            if not self._authed():
+                return
+            result = self.service.host_call(model_choices, self._query_one("window_id"),
+                                            self._query_one("session_id"), self._query_one("provider"))
+            self._json(result, 200 if result["ok"] else 409)
+            return
         if route == "/api/messages":
             if not self._authed():
                 return
@@ -230,6 +238,12 @@ class _Handler(BaseHTTPRequestHandler):
         call = self.service.host_call
         if not window_id or not session_id:
             self._json({"ok": False, "error": "窗口或会话信息已过期，请刷新手机页面"}, 409)
+            return
+
+        if route == "/api/model":
+            result = call(change_model, window_id, session_id, str(body.get("provider") or ""),
+                          str(body.get("model") or ""))
+            self._json(result, 200 if result["ok"] else 409)
             return
 
         if route == "/api/send":

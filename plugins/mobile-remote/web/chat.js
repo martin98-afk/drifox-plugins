@@ -157,6 +157,7 @@ function controls() {
   $('sendBtn').hidden = busy;
   $('stopBtn').hidden = !busy;
   $('input').disabled = switching || !sessionId;
+  $('modelBtn').disabled = switching || !online || !windowId || !sessionId;
   $('sendBtn').disabled = !online || switching || sending || !sessionId || !$('input').value.trim();
   $('stopBtn').disabled = switching || !online;
   $('newSessionBtn').disabled = switching || !online || !windowId || !sessionId;
@@ -237,6 +238,7 @@ async function refresh() {
     sessionId = snap.session_id || '';
     online = true;
     switching = false;
+    if (changed && $('modelSheet').open) $('modelSheet').close();
     if (changed) { $('input').value = drafts.get(sessionId) || ''; fitInput(); }
     if (chosen && chosen !== windowId) chosen = '';
     const sel = $('winSel');
@@ -351,6 +353,7 @@ function logout(message = '') {
   sessionStorage.removeItem(DRAFTS_KEY);
   $('input').value = '';
   $('sheet').close();
+  $('modelSheet').close();
   $('historyList').replaceChildren();
   $('historySearch').value = '';
   $('projectSel').replaceChildren(new Option('全部项目', ''));
@@ -437,6 +440,57 @@ async function historyList(append = false) {
     else list.textContent = err.message;
   }
 }
+
+let modelRequest = 0, modelTarget = null;
+async function loadModels(provider = '') {
+  const request = ++modelRequest;
+  const target = modelTarget;
+  const sel = $('modelSel');
+  sel.replaceChildren();
+  sel.disabled = $('modelApply').disabled = true;
+  $('modelStatus').textContent = '正在读取电脑上的模型…';
+  try {
+    const data = await api('/api/models?' + new URLSearchParams({...target, provider}));
+    if (request !== modelRequest || modelTarget !== target || !$('modelSheet').open) return;
+    $('providerSel').replaceChildren(...data.providers.map(p => new Option(p.label,p.id)));
+    $('providerSel').value = data.provider;
+    sel.replaceChildren(new Option('选择模型',''), ...data.models.map(name => new Option(name,name)));
+    sel.value = data.current;
+    sel.disabled = !data.models.length;
+    $('modelApply').disabled = !sel.value;
+    $('modelStatus').textContent = !data.models.length ? '此服务商没有可用的聊天模型，请检查桌面配置。' :
+      data.current ? '当前模型 · ' + data.current : '请选择下一次回复使用的模型。';
+    if (!data.providers.length) $('modelStatus').textContent = '请先在电脑端配置聊天服务商和模型。';
+  } catch (err) {
+    if (request === modelRequest && modelTarget === target) $('modelStatus').textContent = err.message;
+  }
+}
+$('modelBtn').onclick = () => {
+  modelTarget = {window_id:windowId, session_id:sessionId};
+  $('providerSel').replaceChildren();
+  $('modelSheet').showModal();
+  loadModels();
+};
+$('providerSel').onchange = e => loadModels(e.target.value);
+$('modelSel').onchange = e => { $('modelApply').disabled = !e.target.value; };
+$('modelClose').onclick = () => $('modelSheet').close();
+$('modelSheet').onclose = () => { modelRequest++; modelTarget = null; };
+$('modelApply').onclick = async () => {
+  const target = modelTarget;
+  if (!target || target.window_id !== windowId || target.session_id !== sessionId) return;
+  $('modelApply').disabled = $('providerSel').disabled = $('modelSel').disabled = true;
+  try {
+    const data = await api('/api/model', {...target, provider:$('providerSel').value, model:$('modelSel').value});
+    if (target !== modelTarget) return;
+    $('modelSheet').close();
+    notify('下一次回复使用 ' + data.model);
+  } catch (err) {
+    if (target === modelTarget) $('modelStatus').textContent = err.message;
+  } finally {
+    $('providerSel').disabled = false;
+    if (target === modelTarget) $('modelSel').disabled = $('modelApply').disabled = false;
+  }
+};
 
 $('pairForm').onsubmit = e => { e.preventDefault(); pair(); };
 $('winSel').onchange = e => { chosen = e.target.value; switching = true; controls(); refresh(); };
