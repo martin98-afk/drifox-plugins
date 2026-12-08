@@ -31,7 +31,7 @@
 | 配置来源 | 插件内手填 | 下拉列出主程序「服务商设置」里 `capability_type=speech_generation` 的实例，每个实例再展开到具体模型（「语音合成 · 实例名 · 模型名」）；选中后端点/模型/Key 三行置灰并以该实例为准 |
 | 服务商 | 硅基流动 | 界面辅助行（不落盘）：选中即预填 API 地址，并联动行尾「获取 Key」链接 |
 | API 地址 | 硅基流动端点 | 真实 URL 输入框，可手改；改成已知平台域名时服务商自动跟随，认不出则显示「自定义」并收起 Key 链接 |
-| 模型 | `FunAudioLLM/CosyVoice2-0.5B` | 可编辑下拉：CosyVoice2-0.5B / Fish-Speech 1.5 / MOSS-TTSD-v0.5 / 手填 |
+| 模型 | `FunAudioLLM/CosyVoice2-0.5B` | 普通下拉：CosyVoice2-0.5B / Fish-Speech 1.5 / MOSS-TTSD-v0.5 |
 | 音色 | `FunAudioLLM/CosyVoice2-0.5B:alex` | 可编辑下拉，随模型换批；CosyVoice2 与 Fish-Speech 1.5 共用 8 个预置音色 |
 | API Key | 空 | 环境变量 `TTS_API_KEY` 可覆盖；行尾「获取 Key」直达对应平台密钥页 |
 
@@ -61,13 +61,13 @@ pool_for(plugin="voice-reply", surface="ui")["model.config_for"]
 | MiniMax | `api.minimaxi.com` | https://platform.minimaxi.com/user-center/basic-information/interface-key |
 | 月之暗面 Kimi | `api.moonshot.cn` | https://platform.moonshot.cn/console/api-keys |
 
-「模型」「音色」为可编辑下拉（qfluentwidgets `EditableComboBox`）：
-既可从预置项里选，也能直接键入任意值（回车后该值进入下拉列表）。
+「音色」为可编辑下拉（qfluentwidgets `EditableComboBox`）：既可从预置项里选，也能直接键入任意值；
+「模型」为普通下拉，只能从预置模型里选。
 切换模型时音色下拉整体换批，且 `音色` 存储值的模型前缀同步跟随，避免用旧模型的音色名请求新模型报错。
 「API 地址」是普通输入框（显示真实 URL 而非平台名），平台选择交给「服务商」下拉。
 
 > 为什么自绘设置卡：主程序 E1 自动卡（plugin.json config_schema）只把字段渲染成
-> 不可编辑 ComboBox 或纯 LineEdit，无法「下拉选 + 手填」二合一。插件用更高 priority
+> 无法让音色随模型换批并可手填。插件用更高 priority
 > 注册自绘卡覆盖自动卡；注册失败时自动降级回 config_schema 自动卡，朗读功能不受影响。
 
 在线合成固定请求 wav 格式：Windows 走 winmm `mciSendStringW`、macOS 走 `afplay` 播放，音频文件落在系统临时目录、播完即删。日志会打印 wav 摘要（采样率/声道/位深/时长），便于排查「提示播放中但听不到」。

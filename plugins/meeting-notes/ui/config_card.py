@@ -23,7 +23,6 @@ try:
     from qfluentwidgets import (
         BodyLabel,
         ComboBox,
-        EditableComboBox,
         ExpandSettingCard,
         FluentIcon,
         HyperlinkButton,
@@ -110,12 +109,11 @@ if _UI_AVAILABLE:
 
             # ── 配置来源（宿主语音识别实例，两级：实例 + 模型） ──
             self._source = ComboBox(self.view)
-            self._source.addItem("不使用（用下面的 Key）", userData="")
+            self._source.addItem("插件自定义", userData="")
             for config_id, label in _host_providers():
                 self._source.addItem(label, userData=config_id)
             self._source.setToolTip(
-                "选主程序「服务商设置」里的语音识别实例：端点/Key/模型以它为准；\n"
-                "不选或实例失效时用下面的自填或复用 Key（行为与旧版一致）"
+                "选主程序语音识别实例时，仅使用该实例的端点、模型和 Key。"
             )
             self._source.currentIndexChanged.connect(self._on_source_changed)
             self.viewLayout.addWidget(_FieldRow("配置来源", self._source, self.view))
@@ -137,25 +135,24 @@ if _UI_AVAILABLE:
             link.setIcon(FluentIcon.LINK)
             link.setText("获取 Key")
             link.setUrl(_SF_KEY_URL)
-            self.viewLayout.addWidget(
-                _FieldRow("硅基流动 Key", _InlineRow(self._key, link, self.view), self.view)
-            )
+            self._key_row = _FieldRow("硅基流动 Key", _InlineRow(self._key, link, self.view), self.view)
+            self.viewLayout.addWidget(self._key_row)
 
             # ── 复用开关 ──
             self._reuse = SwitchButton(self.view)
             self._reuse.checkedChanged.connect(
                 lambda checked: _save({"reuse_voice_input_key": bool(checked)})
             )
-            self.viewLayout.addWidget(
-                _FieldRow("复用语音输入 Key", self._reuse, self.view)
-            )
+            self._reuse_row = _FieldRow("复用语音输入 Key", self._reuse, self.view)
+            self.viewLayout.addWidget(self._reuse_row)
 
             # ── 识别模型 ──
             self._asr_model = ComboBox(self.view)
             for value, label in _ASR_MODELS:
                 self._asr_model.addItem(label, userData=value)
             self._asr_model.currentIndexChanged.connect(self._on_asr_model_changed)
-            self.viewLayout.addWidget(_FieldRow("识别模型", self._asr_model, self.view))
+            self._asr_model_row = _FieldRow("识别模型", self._asr_model, self.view)
+            self.viewLayout.addWidget(self._asr_model_row)
 
             # ── 切片时长 ──
             self._chunk = SpinBox(self.view)
@@ -192,10 +189,9 @@ if _UI_AVAILABLE:
             self._summary_provider_combo.currentIndexChanged.connect(self._on_summary_provider_changed)
             self.viewLayout.addWidget(_FieldRow("纪要服务商", self._summary_provider_combo, self.view))
 
-            self._summary_model = EditableComboBox(self.view)
+            self._summary_model = ComboBox(self.view)
             self._summary_model.setPlaceholderText("选择具体模型")
             self._summary_model.currentIndexChanged.connect(self._on_summary_model_changed)
-            self._summary_model.textChanged.connect(self._on_summary_model_text)
             refresh = PushButton("刷新", self.view)
             refresh.setFixedWidth(72)
             refresh.clicked.connect(self._fill_models)
@@ -287,6 +283,7 @@ if _UI_AVAILABLE:
             self._prompt.blockSignals(True)
             self._prompt.setPlainText(prompt or DEFAULT_PROMPT_TEMPLATE)
             self._prompt.blockSignals(False)
+            self._apply_source_state()
 
         # ── 纪要模型下拉 ──
 
@@ -314,9 +311,10 @@ if _UI_AVAILABLE:
 
             self._refill_summary_models(str(self._summary_provider_combo.currentData() or ""), model_name)
             if pidx < 0 and current:
-                # 存量值（配置 ID / 手填值）保住显示，不丢配置
+                # 服务商认不出（存量配置 ID / 旧手填值）：模型层只显示原始存量
                 self._summary_model.blockSignals(True)
-                self._summary_model.setText(current)
+                self._summary_model.clear()
+                self._summary_model.addItem(current, userData=current)
                 self._summary_model.blockSignals(False)
 
         def _models_from_host(self) -> List[Dict[str, Any]]:
@@ -357,9 +355,10 @@ if _UI_AVAILABLE:
                 return []
 
         def _refill_summary_models(self, provider_id: str, selected_model: str = "") -> None:
-            """按服务商重填纪要模型下拉；跟随态置灰，保留手填兜底。"""
+            """按服务商重填纪要模型下拉；跟随态置灰，存量值不在列表时补一项。"""
             self._summary_model.blockSignals(True)
             self._summary_model.clear()
+            self._summary_model.setPlaceholderText("选择具体模型")
             for item in getattr(self, "_summary_entries", []):
                 if str(item.get("provider_id") or "") != provider_id:
                     continue
@@ -371,6 +370,8 @@ if _UI_AVAILABLE:
                 idx = self._summary_model.findData(selected_model)
                 if idx < 0:
                     self._summary_model.insertItem(0, selected_model, userData=selected_model)
+                    idx = 0
+                self._summary_model.setCurrentIndex(idx)
             self._summary_model.blockSignals(False)
 
         @staticmethod
@@ -384,22 +385,39 @@ if _UI_AVAILABLE:
             """按语音识别实例重填模型下拉；不使用宿主实例（config_id 空）时置灰。"""
             self._source_model.blockSignals(True)
             self._source_model.clear()
+            current_name = ""
+            if config_id:
+                self._source_model.addItem("使用实例默认模型", userData="")
             for name, is_current in _host_models(config_id):
                 label = f"{name}（当前）" if is_current else name
                 self._source_model.addItem(label, userData=name)
+                if is_current and not current_name:
+                    current_name = name
             if selected:
                 idx = self._source_model.findData(selected)
                 if idx < 0:
                     self._source_model.insertItem(0, selected, userData=selected)
                     idx = 0
                 self._source_model.setCurrentIndex(idx)
+            elif current_name:
+                # 没存过实例模型：显示实例当前模型，与实际生效一致（不写盘）
+                self._source_model.setCurrentIndex(self._source_model.findData(current_name))
             self._source_model.blockSignals(False)
             self._source_model_row.setEnabled(bool(config_id) and self._source_model.count() > 0)
+
+        def _apply_source_state(self) -> None:
+            host_mode = bool(self._source.currentData())
+            self._source_model_row.setVisible(host_mode)
+            for row in (self._key_row, self._reuse_row, self._asr_model_row):
+                row.setVisible(not host_mode)
+            self.viewLayout.activate()
+            self._adjustViewSize()
 
         def _on_source_changed(self) -> None:
             config_id = str(self._source.currentData() or "")
             _save({"host_provider": config_id, "host_model": ""})
             self._refill_source_models(config_id)
+            self._apply_source_state()
 
         def _on_source_model_changed(self, _index: int) -> None:
             _save({"host_model": str(self._source_model.currentData() or "")})
@@ -423,12 +441,6 @@ if _UI_AVAILABLE:
             if data is None or not provider_id:
                 return
             _save({"summary_model": f"{provider_id}:{data}"})
-
-        def _on_summary_model_text(self, text: str) -> None:
-            # 手填兜底：仅当选中项无 userData（纯手输）时拼回完整字符串
-            provider_id = str(self._summary_provider_combo.currentData() or "")
-            if provider_id and self._summary_model.currentData() is None and text:
-                _save({"summary_model": f"{provider_id}:{text.strip()}"})
 
         # ── 提示词 ──
 

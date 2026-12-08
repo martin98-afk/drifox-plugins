@@ -1,16 +1,5 @@
 # -*- coding: utf-8 -*-
-"""宿主服务商配置接入层（voice-reply）。
-
-设计口径：**宿主有配置就用宿主，没有就回退插件自存**。
-- 插件配置项 `host_provider` 存主程序里的服务商实例 id（空 = 不用宿主）
-- `resolve_override()` 经能力池 `model.config_for(query, capability_type=...)`
-  拿到该实例的明文 Key / 完整端点 / 模型名
-- 任何一步失败（能力未授权、宿主未提供、解析不到、旧宿主忽略 capability_type
-  解析成 chat 实例）一律返回 None，调用方沿用插件自存配置，行为与改造前一致
-
-为什么独立成模块：能力池取值要能脱离 Qt 单测，也避免 ui/__init__.py 与
-config_card.py 各写一份解析逻辑。
-"""
+"""读取语音朗读所选的主程序语音合成实例。"""
 
 from __future__ import annotations
 
@@ -23,6 +12,7 @@ HOST_PROVIDER_KEY = "host_provider"
 HOST_MODEL_KEY = "host_model"
 # 本插件消费的能力类型
 CAPABILITY_TYPE = "speech_generation"
+HOST_CONFIG_ERROR = "主程序语音合成配置不可用，请检查所选实例的地址、模型和 API Key"
 
 
 def host_providers(plugin: str) -> List[Tuple[str, str]]:
@@ -97,18 +87,15 @@ def resolve_override(plugin: str, query: str, current_voice: str = "") -> Option
         url = str(resolved.get("API_URL") or "").strip()
         key = str(resolved.get("API_KEY") or "").strip()
         model = str(resolved.get("模型名称") or "").strip()
-        if not url or not key:
+        if not url or not key or not model:
             return None
-        out: Dict[str, str] = {"api_url": url, "api_key": key}
-        if model:
-            out["api_model"] = model
-            voice_name = _split_voice(current_voice)
-            if voice_name:
-                # SiliconFlow 等网关的 voice 是「模型:音色」，前缀不跟着换会报音色不存在
-                out["api_voice"] = f"{model}:{voice_name}"
+        out: Dict[str, str] = {"api_url": url, "api_key": key, "api_model": model}
+        voice_name = _split_voice(current_voice)
+        if voice_name:
+            out["api_voice"] = f"{model}:{voice_name}"
         return out
     except Exception as e:  # noqa: BLE001 — 解析失败走回退
-        logger.warning(f"[voice-reply] 宿主服务商解析失败，回退插件配置: {e}")
+        logger.warning(f"[voice-reply] 宿主服务商解析失败: {e}")
         return None
 
 

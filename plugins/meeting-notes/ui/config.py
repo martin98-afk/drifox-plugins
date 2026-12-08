@@ -84,21 +84,30 @@ def read_config() -> Dict[str, Any]:
     except (TypeError, ValueError):
         cfg["summary_timeout_sec"] = DEFAULT_SUMMARY_TIMEOUT_SEC
 
-    # 宿主服务商：显式选中且解析成功时，端点/Key/模型三项以宿主为准
+    # 配置来源互斥：选了主程序实例就只用该实例（解析失败时置 asr_error，
+    # 不套用界面上已隐藏的自填 Key），否则用插件自定义配置
     host = resolve_host_provider(cfg)
-    if host:
-        cfg["asr_url"] = host["api_url"]
-        cfg["asr_key"] = host["api_key"]
-        if host["api_model"]:
-            cfg["asr_model"] = host["api_model"]
+    cfg["asr_error"] = ""
+    if str(cfg.get(HOST_PROVIDER_KEY) or "").strip():
+        if host:
+            cfg["asr_url"] = host["api_url"]
+            cfg["asr_key"] = host["api_key"]
+            if host["api_model"]:
+                cfg["asr_model"] = host["api_model"]
+        else:
+            cfg["asr_key"] = ""
+            cfg["asr_error"] = HOST_CONFIG_ERROR
     return cfg
 
 
 def resolve_api_key(cfg: Dict[str, Any]) -> str:
-    """宿主实例 Key 优先，其次本插件，最后复用 voice-input 的硅基流动 Key。"""
+    """当前来源下的识别 Key：主程序实例优先；插件自定义时用本插件或 voice-input 的 Key。"""
+    host_provider = str(cfg.get(HOST_PROVIDER_KEY) or "").strip()
     host_key = str(cfg.get("asr_key") or "").strip()
     if host_key:
         return host_key
+    if host_provider:
+        return ""  # 主程序实例失效：不回退到已隐藏的自填 Key
     key = str(cfg.get("siliconflow_api_key") or "").strip()
     if key:
         return key
@@ -119,12 +128,14 @@ def model_supports_diarize(model: str) -> bool:
 
 HOST_PROVIDER_KEY = "host_provider"
 ASR_CAPABILITY = "speech_recognition"
+HOST_CONFIG_ERROR = "主程序语音识别配置不可用，请检查所选实例的端点、模型和 API Key"
+
 
 def resolve_host_provider(cfg: Dict[str, Any]) -> Dict[str, str]:
     """宿主语音识别实例 → {api_url, api_key, api_model}；未选/失败返回空 dict。
 
-    空 dict 即「回退」：调用方继续用内置硅基流动端点 + 自填/复用 Key，
-    行为与接入前完全一致。
+    空 dict 即「不可用」：当前来源为主程序实例时调用方报错，插件自定义时才用
+    内置硅基流动端点 + 自填/复用 Key。
     """
     query = str(cfg.get(HOST_PROVIDER_KEY) or "").strip()
     host_model = str(cfg.get("host_model") or "").strip()
@@ -146,15 +157,16 @@ def resolve_host_provider(cfg: Dict[str, Any]) -> Dict[str, str]:
             return {}
         url = str(resolved.get("API_URL") or "").strip()
         key = str(resolved.get("API_KEY") or "").strip()
-        if not url or not key:
+        model = str(resolved.get("模型名称") or "").strip()
+        if not url or not key or not model:
             return {}
         return {
             "api_url": url,
             "api_key": key,
-            "api_model": str(resolved.get("模型名称") or "").strip(),
+            "api_model": model,
         }
     except Exception as e:  # noqa: BLE001 — 解析失败走回退
-        logger.warning(f"[meeting-notes] 宿主服务商解析失败，回退插件配置: {e}")
+        logger.warning(f"[meeting-notes] 宿主服务商解析失败: {e}")
         return {}
 
 def asr_url(cfg: Dict[str, Any]) -> str:

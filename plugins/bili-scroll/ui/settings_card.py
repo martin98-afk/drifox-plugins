@@ -26,7 +26,6 @@ try:
         BodyLabel,
         CaptionLabel,
         ComboBox,
-        EditableComboBox,
         FluentIcon,
         LineEdit,
         PrimaryPushButton,
@@ -278,10 +277,9 @@ class BiliSettingsCard(QWidget):
             "使用服务商", self._model_provider_combo, self,
             "选「跟随当前会话」表示沿用当前会话模型；其余为已配置的服务商",
         ))
-        self._model_combo = EditableComboBox(self)
+        self._model_combo = ComboBox(self)
         self._model_combo.setPlaceholderText("选择具体模型")
         self._model_combo.currentIndexChanged.connect(self._on_model_changed)
-        self._model_combo.textChanged.connect(self._on_model_text)
         refresh_models = PushButton("刷新列表", self)
         refresh_models.setFixedWidth(96)
         refresh_models.clicked.connect(self._fill_models)
@@ -296,7 +294,7 @@ class BiliSettingsCard(QWidget):
                 "使用模型",
                 model_box,
                 self,
-                "只列所选服务商的具体模型，也支持手填；跟随态下不可用",
+                "只列所选服务商的具体模型；跟随态下不可用",
             )
         )
         root.addWidget(model_group)
@@ -577,15 +575,17 @@ class BiliSettingsCard(QWidget):
 
         self._refill_models(str(self._model_provider_combo.currentData() or ""), model_name)
         if pidx < 0 and current:
-            # 存量字符串（配置 ID / 服务商名 / 手填值）保住显示，不丢配置
+            # 服务商认不出（存量配置 ID / 旧手填值）：模型层只显示原始存量，不丢配置
             self._model_combo.blockSignals(True)
-            self._model_combo.setText(current)
+            self._model_combo.clear()
+            self._model_combo.addItem(current, userData=current)
             self._model_combo.blockSignals(False)
 
     def _refill_models(self, provider_id: str, selected_model: str = "") -> None:
-        """按服务商重填模型下拉；跟随态置灰，保留手填兜底。"""
+        """按服务商重填模型下拉；跟随态置灰，存量值不在列表时补一项保住显示。"""
         self._model_combo.blockSignals(True)
         self._model_combo.clear()
+        self._model_combo.setPlaceholderText("选择具体模型")
         for item in getattr(self, "_model_entries", []):
             if str(item.get("provider_id") or "") != provider_id:
                 continue
@@ -597,6 +597,8 @@ class BiliSettingsCard(QWidget):
             idx = self._model_combo.findData(selected_model)
             if idx < 0:
                 self._model_combo.insertItem(0, selected_model, userData=selected_model)
+                idx = 0
+            self._model_combo.setCurrentIndex(idx)
         self._model_combo.blockSignals(False)
 
     def _on_model_provider_changed(self, _index: int) -> None:
@@ -614,12 +616,6 @@ class BiliSettingsCard(QWidget):
         if data is None or not provider_id:
             return
         _save({"duty_model": f"{provider_id}:{data}"})
-
-    def _on_model_text(self, text: str):
-        # 手填兜底：仅当选中项无 userData（纯手输）时拼回完整字符串
-        provider_id = str(self._model_provider_combo.currentData() or "")
-        if provider_id and self._model_combo.currentData() is None and text:
-            _save({"duty_model": f"{provider_id}:{text.strip()}"})
 
     # ── 线程 ────────────────────────────────────────────
     def _start(self, fn, on_done):

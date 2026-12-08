@@ -19,7 +19,7 @@ from typing import Any, List, Tuple
 
 from loguru import logger
 
-from .host_source import HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
+from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
 
 _UI_AVAILABLE = False
 try:  # 宿主必然装有 qfluentwidgets；缺失时降级不注册卡
@@ -28,7 +28,6 @@ try:  # 宿主必然装有 qfluentwidgets；缺失时降级不注册卡
     from qfluentwidgets import (
         BodyLabel,
         ComboBox,
-        EditableComboBox,
         ExpandSettingCard,
         FluentIcon,
         HyperlinkButton,
@@ -181,14 +180,13 @@ if _UI_AVAILABLE:
             self._sf_rows: List[QWidget] = []
             self._mm_rows: List[QWidget] = []
 
-            # ── 配置来源（宿主服务商，排识别链首位） ──
+            # ── 配置来源（主程序服务商 / 插件自定义） ──
             self._source_combo = ComboBox(self.view)
-            self._source_combo.addItem("不使用（只用下面的 Key）", userData="")
+            self._source_combo.addItem("插件自定义", userData="")
             for config_id, label in host_providers(PLUGIN_NAME):
                 self._source_combo.addItem(label, userData=config_id)
             self._source_combo.setToolTip(
-                "选主程序「服务商设置」里的语音识别实例：它的端点/Key/模型排识别链第一位；\n"
-                "不选或实例失效时只用下面的自填 Key（行为与旧版一致）"
+                "选主程序语音识别实例时，仅使用该实例的端点、模型和 Key。"
             )
             self._source_combo.currentIndexChanged.connect(self._on_source_changed)
             self.viewLayout.addWidget(_FieldRow("配置来源", self._source_combo, self.view))
@@ -205,7 +203,8 @@ if _UI_AVAILABLE:
             self._provider_combo.addItem("仅硅基流动（免费）", userData="siliconflow")
             self._provider_combo.addItem("仅 MiniMax", userData="minimax")
             self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
-            self.viewLayout.addWidget(_FieldRow("识别引擎", self._provider_combo, self.view))
+            self._provider_row = _FieldRow("识别引擎", self._provider_combo, self.view)
+            self.viewLayout.addWidget(self._provider_row)
 
             # ── 硅基流动 ──
             self._sf_key = PasswordLineEdit(self.view)
@@ -223,12 +222,11 @@ if _UI_AVAILABLE:
                 _FieldRow("硅基流动 Key", _InlineRow(self._sf_key, sf_link, self.view), self.view)
             )
 
-            self._sf_model = EditableComboBox(self.view)
+            self._sf_model = ComboBox(self.view)
             for value, label in _MODEL_PRESETS:
                 self._sf_model.addItem(label, userData=value)
-            self._sf_model.setToolTip("可手填任意硅基流动 ASR 模型名；预置项均为免费模型")
+            self._sf_model.setToolTip("预置项均为免费模型")
             self._sf_model.currentIndexChanged.connect(self._on_sf_model_changed)
-            self._sf_model.textChanged.connect(self._on_sf_model_text_changed)
             self._sf_rows.append(_FieldRow("硅基流动模型", self._sf_model, self.view))
 
             # ── MiniMax ──
@@ -294,12 +292,12 @@ if _UI_AVAILABLE:
 
             self._sf_model.blockSignals(True)
             model_index = self._sf_model.findData(sf_model)
-            if model_index >= 0:
-                self._sf_model.setCurrentIndex(model_index)
-            else:
-                self._sf_model.setText(sf_model)
+            if model_index < 0:
+                # 存量手填值不在预置表里：补一项保住显示，不静默换成其他模型
+                self._sf_model.addItem(sf_model, userData=sf_model)
+                model_index = self._sf_model.count() - 1
+            self._sf_model.setCurrentIndex(model_index)
             self._sf_model.blockSignals(False)
-            self._move_cursor_to_start(self._sf_model)
 
             # 宿主语音实例（两级）：兼容旧值 `config_id:model` → 拆成实例 + 模型
             host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
@@ -323,41 +321,46 @@ if _UI_AVAILABLE:
             """按语音实例重填模型下拉；不使用宿主实例（config_id 空）时置灰。"""
             self._source_model_combo.blockSignals(True)
             self._source_model_combo.clear()
+            current_name = ""
+            if config_id:
+                self._source_model_combo.addItem("使用实例默认模型", userData="")
             for name, is_current in host_models(PLUGIN_NAME, config_id):
                 label = f"{name}（当前）" if is_current else name
                 self._source_model_combo.addItem(label, userData=name)
+                if is_current and not current_name:
+                    current_name = name
             if selected:
                 idx = self._source_model_combo.findData(selected)
                 if idx < 0:
                     self._source_model_combo.insertItem(0, selected, userData=selected)
                     idx = 0
                 self._source_model_combo.setCurrentIndex(idx)
+            elif current_name:
+                # 没存过实例模型：显示实例当前模型，与实际生效一致（不写盘）
+                self._source_model_combo.setCurrentIndex(self._source_model_combo.findData(current_name))
             self._source_model_combo.blockSignals(False)
             self._source_model_row.setEnabled(bool(config_id) and self._source_model_combo.count() > 0)
 
         @staticmethod
-        def _move_cursor_to_start(combo) -> None:
-            """可编辑下拉回显后光标在末尾，长模型名会只显示后半截。"""
-            try:
-                combo.setCursorPosition(0)
-            except Exception:  # noqa: BLE001 — 不可编辑下拉无光标概念
-                return
-
         def _current_model(self) -> str:
             data = self._sf_model.currentData()
-            if data:
-                return str(data)
-            return self._sf_model.text().strip() or _DEFAULT_MODEL
+            return str(data) if data else _DEFAULT_MODEL
 
         # ── 引擎联动 ────────────────────────────────────────
 
         def _apply_engine_state(self) -> None:
-            """按引擎选择置灰无关平台（保持布局稳定，不隐藏）。"""
+            """切换来源时隐藏另一套配置；自定义模式下保留平台置灰规则。"""
+            host_mode = bool(self._source_combo.currentData())
+            self._source_model_row.setVisible(host_mode)
+            self._provider_row.setVisible(not host_mode)
             provider = str(self._provider_combo.currentData() or "auto")
             for row in self._sf_rows:
+                row.setVisible(not host_mode)
                 row.setEnabled(provider in ("auto", "siliconflow"))
             for row in self._mm_rows:
+                row.setVisible(not host_mode)
                 row.setEnabled(provider in ("auto", "minimax"))
+            self._adjustViewSize()
 
         # ── 事件 ────────────────────────────────────────────
 
@@ -367,10 +370,13 @@ if _UI_AVAILABLE:
             # 换实例后模型清单全变，清空实例模型避免指向别的实例
             self._save(HOST_MODEL_KEY, "")
             self._refill_source_models(config_id)
+            self._test_result.clear()
+            self._apply_engine_state()
 
         def _on_source_model_changed(self, _index: int) -> None:
             model = str(self._source_model_combo.currentData() or "")
             self._save(HOST_MODEL_KEY, model)
+            self._test_result.clear()
 
         def _on_provider_changed(self, _index: int) -> None:
             self._save("provider", str(self._provider_combo.currentData() or "auto"))
@@ -380,11 +386,6 @@ if _UI_AVAILABLE:
             data = str(self._sf_model.currentData() or "")
             if data:
                 self._save("siliconflow_model", data)
-
-        def _on_sf_model_text_changed(self, text: str) -> None:
-            value = text.strip()
-            if value:
-                self._save("siliconflow_model", value)
 
         # ── 连通性测试 ──────────────────────────────────────
 
@@ -399,15 +400,9 @@ if _UI_AVAILABLE:
             if host_query:
                 full_query = f"{host_query}:{host_model}" if host_model else host_query
                 host = resolve_override(PLUGIN_NAME, full_query)
-                if host:
-                    chain.append(
-                        (
-                            host["api_url"],
-                            host["api_model"] or _DEFAULT_MODEL,
-                            host["api_key"],
-                            host["name"],
-                        )
-                    )
+                if not host:
+                    return []
+                return [(host["api_url"], host["api_model"], host["api_key"], host["name"])]
             sf_key = self._sf_key.text().strip()
             mm_key = self._mm_key.text().strip()
             if provider in ("auto", "siliconflow") and sf_key:
@@ -419,7 +414,8 @@ if _UI_AVAILABLE:
         def _on_test(self) -> None:
             chain = self._probe_chain()
             if not chain:
-                self._show_probe(False, "当前引擎未填写 API Key")
+                message = HOST_CONFIG_ERROR if self._source_combo.currentData() else "当前引擎未填写 API Key"
+                self._show_probe(False, message)
                 return
             self._test_btn.setEnabled(False)
             self._test_btn.setText("测试中…")

@@ -99,8 +99,8 @@ def _cleanup_wav() -> None:
 def _read_config() -> Dict[str, Any]:
     """读插件配置。主程序未注入配置系统/读取失败时返回空 dict（调用方拦截并提示）。
 
-    额外返回 `host_chain`：宿主语音识别实例解析成功时的链首项，失败为 None，
-    此时行为与改造前完全一致（只用自存 Key）。
+    额外返回 `host_chain` 与 `config_error`：选了主程序实例时只用该实例，
+    解析失败不套用插件自填 Key（界面上看不见的旧配置不应生效）。
 
     普通项与两个 API key 都走 plugin.config.read；key 是 password 类型字段，
     存储层自动走系统密钥库（插件侧无感知）。
@@ -108,14 +108,15 @@ def _read_config() -> Dict[str, Any]:
     try:
         from app.plugins.sdk import caps_for
 
-        from .host_source import HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
+        from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
 
         read = caps_for("plugin.config.read")
         host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
         host_model = str(read(HOST_MODEL_KEY, "") or "").strip()
         host_query = f"{host_provider}:{host_model}" if host_provider and host_model else host_provider
-        host = resolve_override(PLUGIN_NAME, host_query)
+        host = resolve_override(PLUGIN_NAME, host_query) if host_provider else None
         host_chain = None
+        config_error = ""
         if host:
             host_chain = (
                 host["api_url"],
@@ -123,6 +124,8 @@ def _read_config() -> Dict[str, Any]:
                 host["api_key"],
                 host["name"],
             )
+        elif host_provider:
+            config_error = HOST_CONFIG_ERROR
         return {
             "provider": str(read("provider", "") or "auto"),
             "sf_key": str(read("siliconflow_api_key", "") or "").strip(),
@@ -130,6 +133,7 @@ def _read_config() -> Dict[str, Any]:
             or _SILICONFLOW_DEFAULT_MODEL,
             "mm_key": str(read("minimax_api_key", "") or "").strip(),
             "host_chain": host_chain,
+            "config_error": config_error,
         }
     except Exception as e:  # noqa: BLE001 — 配置不可用不崩，交给调用方提示
         logger.warning(f"[voice-input] 读取插件配置失败: {e}")
@@ -137,17 +141,18 @@ def _read_config() -> Dict[str, Any]:
 
 
 def _build_chain(cfg: Dict[str, Any]) -> list:
-    """按引擎选择生成识别链 [(url, model, key, 名称), ...]，头部优先。
+    """按当前配置来源生成识别链 [(url, model, key, 名称), ...]，头部优先。
 
-    - 宿主实例（选了且解析成功）排首位，不受「识别引擎」开关影响：
-      用户显式选中它本身就是偏好表达；
+    - 选了主程序实例：只用该实例（解析失败时链为空，由调用方提示）；
     - auto：硅基流动优先，MiniMax（配了 key）作备用；
     - siliconflow / minimax：仅用对应单引擎。
     """
     p = cfg.get("provider", "auto")
     chain: list = []
     if cfg.get("host_chain"):
-        chain.append(cfg["host_chain"])
+        return [cfg["host_chain"]]
+    if cfg.get("config_error"):
+        return []
     if p in ("auto", "siliconflow") and cfg.get("sf_key"):
         chain.append((_SILICONFLOW_URL, cfg["sf_model"], cfg["sf_key"], "硅基流动"))
     if p in ("auto", "minimax") and cfg.get("mm_key"):
@@ -246,14 +251,16 @@ def _start_recording(context: Dict[str, Any]) -> None:
         return
 
     try:
-        chain = _build_chain(_read_config())
+        cfg = _read_config()
+        chain = _build_chain(cfg)
         if not chain:
-            logger.warning("[voice-input] 未配置任何云端识别 Key，无法使用")
+            message = str(cfg.get("config_error") or "请先到 设置 → 语音听写配置 填写云端识别 API Key")
+            logger.warning(f"[voice-input] 无可用识别链: {message}")
             _notify(
                 main_widget,
                 "error",
                 "语音听写",
-                "请先到 设置 → 语音听写配置 填写云端识别 API Key",
+                message,
             )
             return
 
@@ -315,7 +322,7 @@ def _stop_and_recognize(context: Dict[str, Any]) -> None:
     if not chain:
         _close_overlay()
         _reset_state()
-        _notify(main_widget, "error", "语音听写", "未配置云端识别 API Key")
+        _notify(main_widget, "error", "语音听写", "配置来源不可用，请到 设置 → 语音听写配置 检查")
         return
 
     if _overlay is not None:

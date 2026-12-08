@@ -20,6 +20,7 @@ from loguru import logger
 HOST_PROVIDER_KEY = "host_provider"
 HOST_MODEL_KEY = "host_model"
 CAPABILITY_TYPE = "speech_recognition"
+HOST_CONFIG_ERROR = "主程序语音识别配置不可用，请检查所选实例的端点、模型和 API Key"
 
 
 def host_providers(plugin: str) -> List[Tuple[str, str]]:
@@ -88,7 +89,7 @@ def resolve_override(plugin: str, query: str) -> Optional[Dict[str, str]]:
         url = str(resolved.get("API_URL") or "").strip()
         key = str(resolved.get("API_KEY") or "").strip()
         model = str(resolved.get("模型名称") or "").strip()
-        if not url or not key:
+        if not url or not key or not model:
             return None
         name = str(
             resolved.get("name")
@@ -98,5 +99,5 @@ def resolve_override(plugin: str, query: str) -> Optional[Dict[str, str]]:
         ).strip()
         return {"api_url": url, "api_key": key, "api_model": model, "name": name}
     except Exception as e:  # noqa: BLE001 — 解析失败走回退
-        logger.warning(f"[voice-input] 宿主服务商解析失败，回退插件配置: {e}")
+        logger.warning(f"[voice-input] 宿主服务商解析失败: {e}")
         return None

@@ -3,8 +3,7 @@
 
 为什么不用主程序 E1 自动卡（plugin.json config_schema）：
 宿主 PluginConfigCard 只把字段渲染成 text/password/bool/select/number/textarea，
-其中 select 是不可编辑的 ComboBox，text 是纯 LineEdit。「既能下拉选、又能手填」
-需要 EditableComboBox，主程序当前没有对应字段类型（FIELD_TYPES 闭集），
+「音色」需要随模型换批并允许手填，主程序当前没有对应字段类型（FIELD_TYPES 闭集），
 故按 prompt-enhancer 的范式自绘设置卡，用更高 priority 覆盖 E1 自动卡。
 
 布局口径（与宿主 PluginConfigCard 一致）：每行「定宽 label + 控件撑满剩余宽度」，
@@ -21,7 +20,7 @@ from typing import Any, List
 
 from loguru import logger
 
-from .host_source import HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
+from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
 from .voice_presets import (
     DEFAULT_API_URL,
     DEFAULT_MODEL,
@@ -178,10 +177,7 @@ if _UI_AVAILABLE:
             self.viewLayout.setContentsMargins(48, 8, 48, 8)
             self.viewLayout.setSpacing(4)
 
-            # 在线引擎专属行：本地引擎时整行置灰，避免「一堆填了没用的空框」
-            self._api_rows: List[QWidget] = []
-            # 选了宿主服务商时被接管的行（地址/模型/Key 一律以宿主为准）
-            self._host_locked_rows: List[QWidget] = []
+            self._custom_rows: List[QWidget] = []
 
             # ── 语音引擎 ──
             self._engine_combo = ComboBox(self.view)
@@ -192,7 +188,7 @@ if _UI_AVAILABLE:
 
             # ── 配置来源（宿主服务商 / 插件内手填） ──
             self._source_combo = ComboBox(self.view)
-            self._source_combo.addItem("插件内手填（下面自己填）", userData="")
+            self._source_combo.addItem("插件自定义", userData="")
             for config_id, label in host_providers("voice-reply"):
                 self._source_combo.addItem(label, userData=config_id)
             self._source_combo.setToolTip(
@@ -200,7 +196,8 @@ if _UI_AVAILABLE:
                 "选「插件内手填」则用下面自己的配置（行为与旧版一致）"
             )
             self._source_combo.currentIndexChanged.connect(self._on_source_changed)
-            self.viewLayout.addWidget(_FieldRow("配置来源", self._source_combo, self.view))
+            self._source_row = _FieldRow("配置来源", self._source_combo, self.view)
+            self.viewLayout.addWidget(self._source_row)
 
             self._source_model_combo = ComboBox(self.view)
             self._source_model_combo.setToolTip("所选语音合成实例的具体模型；插件内手填时不可用。")
@@ -215,8 +212,7 @@ if _UI_AVAILABLE:
             self._provider_combo.addItem("自定义（手填地址）", userData=_CUSTOM_PROVIDER)
             self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
             self._provider_row = _FieldRow("服务商", self._provider_combo, self.view)
-            self._api_rows.append(self._provider_row)
-            self._host_locked_rows.append(self._provider_row)
+            self._custom_rows.append(self._provider_row)
 
             # ── API 地址（纯输入框：显示真实 URL，服务商下拉负责预填） ──
             self._url_edit = LineEdit(self.view)
@@ -224,28 +220,28 @@ if _UI_AVAILABLE:
             self._url_edit.setClearButtonEnabled(True)
             self._url_edit.editingFinished.connect(self._on_url_finished)
             self._url_row = _FieldRow("API 地址", self._url_edit, self.view)
-            self._api_rows.append(self._url_row)
-            self._host_locked_rows.append(self._url_row)
+            self._custom_rows.append(self._url_row)
 
-            # ── 模型（可编辑下拉：显示真实模型名，可手填） ──
-            self._model_combo = EditableComboBox(self.view)
+            # ── 模型（普通下拉：只列预置模型） ──
+            self._model_combo = ComboBox(self.view)
             self._model_combo.setPlaceholderText(DEFAULT_MODEL)
             for preset in MODEL_PRESETS:
                 self._model_combo.addItem(preset.model, userData=preset.model)
             self._model_combo.setToolTip(
-                "可手填任意模型名。预置：" + "；".join(p.model + " — " + p.label for p in MODEL_PRESETS)
+                "预置：" + "；".join(p.model + " — " + p.label for p in MODEL_PRESETS)
             )
             self._model_combo.currentIndexChanged.connect(self._on_model_changed)
-            self._model_combo.textChanged.connect(self._on_model_text_changed)
             self._model_row = _FieldRow("模型", self._model_combo, self.view)
-            self._api_rows.append(self._model_row)
-            self._host_locked_rows.append(self._model_row)
+            self._custom_rows.append(self._model_row)
+            for row in self._custom_rows:
+                self.viewLayout.addWidget(row)
 
             # ── 音色（可编辑下拉：随模型换批 + 手填） ──
             self._voice_combo = EditableComboBox(self.view)
             self._voice_combo.setPlaceholderText(default_voice_value())
             self._voice_combo.textChanged.connect(self._on_voice_changed)
-            self._api_rows.append(_FieldRow("音色", self._voice_combo, self.view))
+            self._voice_row = _FieldRow("音色", self._voice_combo, self.view)
+            self.viewLayout.addWidget(self._voice_row)
 
             # ── API Key（行尾挂「获取 Key」外链，随服务商联动） ──
             self._key_edit = PasswordLineEdit(self.view)
@@ -257,11 +253,8 @@ if _UI_AVAILABLE:
             self._key_link.setText("获取 Key")
             self._key_link.setVisible(False)
             self._key_row = _FieldRow("API Key", _InlineRow(self._key_edit, self._key_link, self.view), self.view)
-            self._api_rows.append(self._key_row)
-            self._host_locked_rows.append(self._key_row)
-
-            for row in self._api_rows:
-                self.viewLayout.addWidget(row)
+            self._custom_rows.append(self._key_row)
+            self.viewLayout.addWidget(self._key_row)
 
             # ── 底部：测试连接（左） + 结果（中） + 恢复默认（右） ──
             action_row = QWidget(self.view)
@@ -301,39 +294,31 @@ if _UI_AVAILABLE:
                 (self._model_combo, model),
             ):
                 combo.blockSignals(True)
-                self._select_or_set_text(combo, value)
+                self._select_or_add(combo, value)
                 combo.blockSignals(False)
             self._move_cursor_to_start(self._engine_combo)
-            self._move_cursor_to_start(self._model_combo)
 
             self._url_edit.blockSignals(True)
             self._url_edit.setText(url)
             self._url_edit.blockSignals(False)
             self._sync_provider_from_url()
 
-            # 音色：先按模型重建选项，再选中（存储值里音色名可能不在新模型音色包中）
-            _model, voice_name = split_voice(voice)
-            self._rebuild_voices(model, select_name=voice_name or DEFAULT_VOICE_NAME)
-            self._voice_combo.blockSignals(True)
-            self._select_or_set_text(self._voice_combo, voice_name or voice)
-            self._voice_combo.blockSignals(False)
-            self._move_cursor_to_start(self._voice_combo)
-
             self._key_edit.blockSignals(True)
             self._key_edit.setText(api_key)
             self._key_edit.blockSignals(False)
 
-            host_provider = str(store.get("voice-reply", HOST_PROVIDER_KEY) or "").strip()
-            host_model = str(store.get("voice-reply", HOST_MODEL_KEY) or "").strip()
+            host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
+            host_model = str(read(HOST_MODEL_KEY, "") or "").strip()
             if not host_model and ":" in host_provider:
                 host_provider, host_model = host_provider.split(":", 1)
             self._echo_source(host_provider)
             self._refill_source_models(str(self._source_combo.currentData() or ""), host_model)
 
+            self._refresh_voice_choices(split_voice(voice)[1] or voice)
             self._apply_engine_state()
 
         def _echo_source(self, host_provider: str) -> None:
-            """回显配置来源；宿主实例已被删时补一条失效项（不写盘，运行期自然回退）。"""
+            """回显来源，保留被删除的实例，不修改存量配置。"""
             index = self._source_combo.findData(host_provider) if host_provider else 0
             if host_provider and index < 0:
                 self._source_combo.addItem(
@@ -348,17 +333,39 @@ if _UI_AVAILABLE:
             """按语音合成实例重填模型下拉；插件内手填（config_id 空）时置灰。"""
             self._source_model_combo.blockSignals(True)
             self._source_model_combo.clear()
+            if config_id:
+                self._source_model_combo.addItem("使用实例默认模型", userData="")
+            current_name = None
             for name, is_current in host_models("voice-reply", config_id):
                 label = f"{name}（当前）" if is_current else name
                 self._source_model_combo.addItem(label, userData=name)
+                if is_current and current_name is None:
+                    current_name = name
             if selected:
                 idx = self._source_model_combo.findData(selected)
                 if idx < 0:
                     self._source_model_combo.insertItem(0, selected, userData=selected)
                     idx = 0
                 self._source_model_combo.setCurrentIndex(idx)
+            elif current_name:
+                # 没存过实例模型：显示实例当前模型，与实际生效一致（不写盘）
+                self._source_model_combo.setCurrentIndex(self._source_model_combo.findData(current_name))
             self._source_model_combo.blockSignals(False)
             self._source_model_row.setEnabled(bool(config_id) and self._source_model_combo.count() > 0)
+
+        @staticmethod
+        def _select_or_add(combo, value: str) -> None:
+            """普通下拉回显：有该项则选中，没有则补一项并选中。
+
+            普通 ComboBox 没有自由文本态，直接 setText 只改按钮文字、
+            currentData() 仍为 None，会把存量配置洗成空值。
+            """
+            index = combo.findData(value) if value else -1
+            if index < 0 and value:
+                combo.addItem(value, userData=value)
+                index = combo.count() - 1
+            if index >= 0:
+                combo.setCurrentIndex(index)
 
         @staticmethod
         def _select_or_set_text(combo, value: str) -> None:
@@ -434,14 +441,27 @@ if _UI_AVAILABLE:
 
         # ── 引擎状态 ────────────────────────────────────────
 
+        def _refresh_voice_choices(self, name: str) -> None:
+            model = self._current_model()
+            if self._source_combo.currentData():
+                model = str(self._source_model_combo.currentData() or "")
+            self._rebuild_voices(model, select_name=name)
+            self._voice_combo.blockSignals(True)
+            self._select_or_set_text(self._voice_combo, name)
+            self._voice_combo.blockSignals(False)
+            self._move_cursor_to_start(self._voice_combo)
+
         def _apply_engine_state(self) -> None:
-            """本地引擎 / 宿主服务商模式下置灰不生效的行（结构可见，避免布局跳动）。"""
-            online = str(self._engine_combo.currentData() or "local") == "api"
-            host_mode = bool(str(self._source_combo.currentData() or "").strip())
-            locked = {id(row) for row in self._host_locked_rows}
-            for row in self._api_rows:
-                row.setEnabled(online and not (host_mode and id(row) in locked))
-            self._test_btn.setEnabled(online)
+            online = self._engine_combo.currentData() == "api"
+            host_mode = bool(self._source_combo.currentData())
+            self._source_row.setVisible(online)
+            self._source_model_row.setVisible(online and host_mode)
+            for row in self._custom_rows:
+                row.setVisible(online and not host_mode)
+            self._voice_row.setVisible(online)
+            self._test_btn.setVisible(online)
+            self._test_result.setVisible(online)
+            self._adjustViewSize()
 
         def _on_source_changed(self, _index: int) -> None:
             config_id = str(self._source_combo.currentData() or "")
@@ -449,10 +469,14 @@ if _UI_AVAILABLE:
             # 换实例后模型清单全变，清空实例模型避免指向别的实例
             self._save(HOST_MODEL_KEY, "")
             self._refill_source_models(config_id)
+            self._refresh_voice_choices(split_voice(self._current_voice())[1])
+            self._test_result.clear()
             self._apply_engine_state()
 
         def _on_source_model_changed(self, _index: int) -> None:
             self._save(HOST_MODEL_KEY, str(self._source_model_combo.currentData() or ""))
+            self._refresh_voice_choices(split_voice(self._current_voice())[1])
+            self._test_result.clear()
 
         # ── 事件 ────────────────────────────────────────────
 
@@ -486,12 +510,6 @@ if _UI_AVAILABLE:
             voice_name = str(self._voice_combo.currentData() or DEFAULT_VOICE_NAME)
             self._save("api_voice", f"{model}:{voice_name}")
 
-        def _on_model_text_changed(self, text: str) -> None:
-            """手填模型名：同步写盘（与 currentIndexChanged 互补，覆盖非预设值）。"""
-            value = text.strip()
-            if value:
-                self._save("api_model", value)
-
         def _on_voice_changed(self, text: str) -> None:
             """选中或手填音色：存完整 voice 值（模型名:音色名）。
 
@@ -511,10 +529,9 @@ if _UI_AVAILABLE:
             self._save("api_voice", f"{self._current_model()}:{name}")
 
         def _current_model(self) -> str:
-            """当前生效模型名：选中预设项取 userData，手填文本取输入内容。
+            """当前生效模型名：取选中项 userData，无选中项时回退默认模型。
 
-            手填时 EditableComboBox.currentIndex 为 -1、currentData() 返回 None，
-            若直接 fallback 到默认模型，会把用户自填的模型名洗掉，voice 前缀跟着错。
+            存量手填值回显时会补成一项，所以这里正常能拿到 currentData。
             """
             data = self._model_combo.currentData()
             if data:
@@ -546,7 +563,7 @@ if _UI_AVAILABLE:
                 full_query = f"{host_provider}:{host_model}" if host_model else host_provider
                 override = resolve_override("voice-reply", full_query, voice)
                 if not override:
-                    self._show_probe(False, "宿主服务商配置不可用：确认该实例已填 API Key")
+                    self._show_probe(False, HOST_CONFIG_ERROR)
                     return
                 url = override["api_url"]
                 key = override["api_key"]

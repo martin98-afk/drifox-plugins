@@ -78,6 +78,10 @@ _AUDIO_EXTS = {".wav", ".m4a", ".mp3", ".aac", ".flac", ".ogg", ".wma", ".amr", 
 # 内容面板最大宽度：屏幕很宽时铺满会把转写行长拉到难读
 _PANEL_MAX_WIDTH = 1280
 
+# 工具栏「导入」按钮的两种文案：宿主侧栏比卡片内栏窄，四字会被裁成半截
+_IMPORT_LABEL_FULL = "导入音频"
+_IMPORT_LABEL_SHORT = "导入"
+
 
 class MeetingNotesCard(QWidget):
     """会议纪要主卡片。"""
@@ -103,6 +107,8 @@ class MeetingNotesCard(QWidget):
         self._items: Dict[str, MeetingListItem] = {}
         self._list_compact = False
         self._search_open = False
+        # 按钮文案宽度缓存：按主题字号实测，resize 时只读不算
+        self._toolbar_hints: Dict[str, int] = {}
 
         # 录音状态
         self._recorder = None
@@ -210,6 +216,7 @@ class MeetingNotesCard(QWidget):
                 item.set_compact(compact)
             self._on_search("" if compact else self._search.text())
             self._sync_search_btn()
+            self._fit_toolbar()
 
     def _toggle_search(self) -> None:
         """搜索框按需展开：收起时清空关键字，避免隐藏状态下仍在过滤列表。"""
@@ -220,6 +227,44 @@ class MeetingNotesCard(QWidget):
         else:
             self._search.clear()
         self._sync_search_btn()
+
+    def _fit_toolbar(self) -> None:
+        """按侧栏实际宽度选按钮文案。
+
+        卡片内的左栏固定 284px，放得下「导入音频」；宿主侧栏常只有 240 上下，
+        按钮宽度低于 sizeHint 时 Qt 会把文字居中裁成半截（只剩「入音」），
+        这里实测每按钮可分配宽度，装不下四字就退成「导入」。
+        """
+        if self._list_compact:
+            return
+        panel = self._side_panel
+        lay = panel.layout()
+        if panel.width() <= 0 or lay is None:
+            return
+        margins = lay.contentsMargins()
+        avail = panel.width() - margins.left() - margins.right()
+        # 「新建」按 sizeHint 固定，剩下的宽度归「导入」
+        per = avail - self._search_btn.width() - self._btn_row.spacing() * 2
+        per -= self._toolbar_hint(self._new_btn, "new", "新建")
+        text = _IMPORT_LABEL_FULL
+        if per < self._toolbar_hint(self._import_btn, "import_full", _IMPORT_LABEL_FULL):
+            text = _IMPORT_LABEL_SHORT
+        if self._import_btn.text() != text:
+            self._import_btn.setText(text)
+
+    def _toolbar_hint(self, btn: QPushButton, key: str, text: str) -> int:
+        """按钮放下某段文案需要的宽度，按字号缓存。
+
+        不改按钮文字（改文字会让可见帧闪一下），用「当前 sizeHint 减去当前文字宽」
+        得到图标 + 内边距的固定开销，再加上目标文字宽。
+        """
+        width = self._toolbar_hints.get(key)
+        if width is None:
+            metrics = btn.fontMetrics()
+            fixed = btn.sizeHint().width() - metrics.horizontalAdvance(btn.text())
+            width = fixed + metrics.horizontalAdvance(text)
+            self._toolbar_hints[key] = width
+        return width
 
     def _sync_search_btn(self) -> None:
         t = self._theme
@@ -327,6 +372,9 @@ class MeetingNotesCard(QWidget):
             "}"
         )
         self._sync_search_btn()
+        # 字号由主题决定，缓存作废后按当前宽度重选文案
+        self._toolbar_hints.clear()
+        self._fit_toolbar()
 
         self._render_meta()
 
@@ -399,11 +447,12 @@ class MeetingNotesCard(QWidget):
         # 新建会议 + 导入音频：两个入口并排，都不与「录音」混在一起
         btn_row = QHBoxLayout()
         btn_row.setSpacing(8)
+        self._btn_row = btn_row
         self._new_btn = PushButton(FluentIcon.ADD, "新建", panel)
         self._new_btn.setCursor(Qt.PointingHandCursor)
         self._new_btn.setToolTip("新建一场空会议")
         self._new_btn.clicked.connect(self._on_new_meeting)
-        self._import_btn = PushButton(FluentIcon.FOLDER, "导入音频", panel)
+        self._import_btn = PushButton(FluentIcon.FOLDER, _IMPORT_LABEL_FULL, panel)
         self._import_btn.setCursor(Qt.PointingHandCursor)
         self._import_btn.setToolTip("把已有录音（16bit WAV）导入成一场会议并识别")
         self._import_btn.clicked.connect(self._on_import_audio)
@@ -414,7 +463,7 @@ class MeetingNotesCard(QWidget):
         self._search_btn.setIcon(FluentIcon.SEARCH.icon())
         self._search_btn.setIconSize(QSize(16, 16))
         self._search_btn.clicked.connect(self._toggle_search)
-        btn_row.addWidget(self._new_btn, 1)
+        btn_row.addWidget(self._new_btn, 0)
         btn_row.addWidget(self._import_btn, 1)
         btn_row.addWidget(self._search_btn, 0)
         lay.addLayout(btn_row)
@@ -855,12 +904,12 @@ class MeetingNotesCard(QWidget):
         if self._recording or self._finished_pending or self._refining:
             self._notify("info", "正在处理", "结束当前录音或整理完再导入")
             return
-        # 导入前先确认能识别：没 Key 的话导入完只会得到一场空会议
-        if not config.resolve_api_key(config.read_config()):
+        cfg = config.read_config()
+        if not config.resolve_api_key(cfg):
             self._notify(
                 "error",
-                "缺少 API Key",
-                "请先到 设置 → 会议纪要配置 填写硅基流动 Key（或配置「语音输入」插件）",
+                "识别配置不可用",
+                str(cfg.get("asr_error") or "请先到 设置 → 会议纪要配置 填写硅基流动 Key（或配置「语音输入」插件）"),
             )
             return
         if not src.exists():
@@ -939,6 +988,9 @@ class MeetingNotesCard(QWidget):
         """左侧列表区拖拽导入：音频文件拖进来高亮提示，松手即走导入链路。"""
         if obj is not self._side_panel:
             return super().eventFilter(obj, event)
+        if event.type() == QEvent.Resize:
+            self._fit_toolbar()
+            return super().eventFilter(obj, event)
         if event.type() in (QEvent.DragEnter, QEvent.DragMove):
             files = self._dropped_audio_files(event.mimeData())
             if files:
@@ -994,8 +1046,8 @@ class MeetingNotesCard(QWidget):
         if not key:
             self._notify(
                 "error",
-                "缺少 API Key",
-                "请到 设置 → 会议纪要配置 填写硅基流动 Key（或先配置「语音输入」插件）",
+                "识别配置不可用",
+                str(cfg.get("asr_error") or "请到 设置 → 会议纪要配置 填写硅基流动 Key（或先配置「语音输入」插件）"),
             )
             return
         if not recorder_mod.is_supported():

@@ -29,7 +29,7 @@ from typing import Any, Dict
 
 from loguru import logger
 
-from .host_source import HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
+from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
 from .tts_text import build_speakable_text
 from .voice_presets import (
     DEFAULT_API_URL,
@@ -200,9 +200,9 @@ def _notify(main_widget, kind: str, title: str, msg: str) -> None:
 def _read_config() -> Dict[str, str]:
     """读插件配置。主程序未注入配置系统/读取失败时按默认值降级。
 
-    宿主服务商优先：配置项 `host_provider` 选中了主程序里的语音合成实例且
-    解析成功时，用它的端点/Key/模型覆盖插件自存值；没选或解析失败则原样
-    使用插件配置（行为与改造前一致）。
+    配置来源互斥：选了主程序实例就只用它的端点/模型/Key，解析失败置
+    `config_error` 交调用方提示，**不**套用隐藏着的插件自填值——否则界面上
+    看不见的旧配置会悄悄生效。没选实例时用插件自定义配置。
 
     普通项走 plugin.config.read；api_key 是 password 类型字段，存储层自动
     走系统密钥库（插件侧无感知）。
@@ -220,17 +220,28 @@ def _read_config() -> Dict[str, str]:
             "api_voice": str(read("api_voice", "") or "").strip()
             or _DEFAULT_API_VOICE,
             "api_key": str(read("api_key", "") or "").strip(),
+            "config_error": "",
         }
         host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
         host_model = str(read(HOST_MODEL_KEY, "") or "").strip()
-        host_query = f"{host_provider}:{host_model}" if host_provider and host_model else host_provider
-        override = resolve_override(PLUGIN_NAME, host_query, cfg["api_voice"])
-        if override:
-            cfg.update(override)
+        if host_provider:
+            host_query = f"{host_provider}:{host_model}" if host_model else host_provider
+            override = resolve_override(PLUGIN_NAME, host_query, cfg["api_voice"])
+            if override:
+                cfg.update(override)
+            else:
+                cfg["config_error"] = HOST_CONFIG_ERROR
         return cfg
     except Exception as e:  # noqa: BLE001 — 配置不可用走默认值
         logger.warning(f"[voice-reply] 读取插件配置失败，按默认: {e}")
-        return {"engine": "local", "api_url": "", "api_model": "", "api_voice": "", "api_key": ""}
+        return {
+            "engine": "local",
+            "api_url": "",
+            "api_model": "",
+            "api_voice": "",
+            "api_key": "",
+            "config_error": "",
+        }
 
 
 # ============================================================
@@ -373,6 +384,14 @@ def _stop_api() -> None:
 def _start_api(cfg: Dict[str, str], text: str, ctx: Dict[str, Any], btn) -> None:
     """启动在线合成 worker。"""
     global _worker
+    if cfg.get("config_error"):
+        _notify(
+            ctx.get("main_widget"),
+            "warning",
+            "语音播报",
+            str(cfg["config_error"]),
+        )
+        return
     if not cfg.get("api_key"):
         _notify(ctx.get("main_widget"), "warning", "语音播报", "未配置 API Key，请到 设置 → 语音播报配置 填写")
         return
@@ -471,8 +490,8 @@ def register_ui(registry) -> None:
 def _register_config_card(registry) -> None:
     """注册自绘配置卡，覆盖主程序 E1 自动卡（priority 1 > 0）。
 
-    E1 自动卡把 api_model/api_voice 渲染成纯 LineEdit（或不可编辑 ComboBox），
-    无法「下拉选 + 手填」。自绘卡用 EditableComboBox 兼顾两者，并做音色随模型联动。
+    E1 自动卡把 api_voice 渲染成纯 LineEdit（无法随模型换批），
+    自绘卡做音色随模型联动并允许手填。
     注册失败（旧版宿主无 register_settings_card）时静默降级回 E1 自动卡，
     不影响朗读功能。
     """
