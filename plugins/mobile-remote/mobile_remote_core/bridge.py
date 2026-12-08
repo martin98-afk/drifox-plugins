@@ -1,0 +1,354 @@
+# -*- coding: utf-8 -*-
+"""宿主能力桥接层。
+
+只经能力池（``caps_for``）访问宿主，不 import 任何 ``app.core`` / ``app.widgets``。
+所有函数都可能在 HTTP 线程或主线程被调用：能力本身是入队或只读语义，线程安全。
+
+实测约束（打包版宿主 v0.7.11，2026-12-08）：
+- 后台线程 ``caps_for(cap_id, surface="ui")`` 全部可取，无需 ctx。
+- ``conversation.activity`` 回调在 MainThread，回调内禁止阻塞。
+- ``stream.subscribe`` 能绑定 backend 信号但收不到回调，事件源以 activity 为准。
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+PLUGIN_NAME = "mobile-remote"
+
+# 会话快照默认只带最后 N 条消息，避免长会话把手机端拖死
+DEFAULT_TAIL = 60
+
+
+def _cap(cap_id: str) -> Any:
+    """取能力对象；未声明、未注册或解析失败一律返回 None。
+
+    不做缓存：``caps_for`` 每次重新解析宿主窗口，窗口重建后不会拿到过期引用。
+    """
+    try:
+        from app.plugins.sdk import caps_for
+
+        return caps_for(cap_id, plugin=PLUGIN_NAME, surface="ui")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+# ──────────────────── 窗口与会话 ────────────────────
+
+
+def windows() -> List[Dict[str, Any]]:
+    """存活对话窗口列表（含状态与待决授权/提问 id）。"""
+    act = _cap("conversation.activity")
+    if not act:
+        return []
+    try:
+        rows = act["sessions"]() or []
+    except Exception:  # noqa: BLE001
+        return []
+    out: List[Dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        out.append(
+            {
+                "window_id": str(row.get("window_id") or ""),
+                "session_id": str(row.get("session_id") or ""),
+                "title": str(row.get("title") or ""),
+                "state": str(row.get("state") or ""),
+                "question_id": str(row.get("question_id") or ""),
+                "permission_id": str(row.get("permission_id") or ""),
+            }
+        )
+    return out
+
+
+def active_window_id() -> str:
+    """桌面当前选中窗口 id（手机端默认跟随它）。"""
+    cur = _cap("window.current")
+    try:
+        snap = cur() if cur else None
+    except Exception:  # noqa: BLE001
+        snap = None
+    if isinstance(snap, dict):
+        return str(snap.get("window_id") or "")
+    return ""
+
+
+def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL) -> Dict[str, Any]:
+    """当前会话快照：消息列表按 tail 截断，保留 total/offset 供前端对齐。
+
+    ``session.read(window_id)`` 只能定向到 Tab 管理器内的窗口；独立窗口（如弹出窗口）
+    解析不到，此时回退读 ``session.history`` 的持久化记录，保证手机端仍能看到内容
+    （发送/停止/授权走 ``_live_session``，那条链路支持所有存活窗口）。
+    """
+    empty = {"session_id": "", "name": "", "total": 0, "offset": 0, "messages": []}
+    read = _cap("session.read")
+    snap: Any = None
+    if read:
+        try:
+            snap = read(window_id) if window_id else read()
+        except Exception:  # noqa: BLE001
+            snap = None
+    if not isinstance(snap, dict) or not str(snap.get("session_id") or ""):
+        fallback = _snapshot_from_history(window_id)
+        if fallback:
+            snap = fallback
+    if not isinstance(snap, dict):
+        return empty
+
+    raw = list(snap.get("messages") or [])
+    total = len(raw)
+    limit = tail if tail and tail > 0 else total
+    sliced = raw[-limit:] if total > limit else raw
+    offset = total - len(sliced)
+    return {
+        "session_id": str(snap.get("session_id") or ""),
+        "name": str(snap.get("name") or ""),
+        "total": total,
+        "offset": offset,
+        "messages": [_normalize_message(m, offset + i) for i, m in enumerate(sliced)],
+    }
+
+
+def _window_session_id(window_id: str) -> str:
+    for row in windows():
+        if row["window_id"] == window_id:
+            return row["session_id"]
+    return ""
+
+
+def _snapshot_from_history(window_id: str) -> Dict[str, Any]:
+    """按窗口当前会话 id 读持久化记录（``session.read`` 定向失败时的回退）。"""
+    session_id = _window_session_id(window_id)
+    if not session_id:
+        return {}
+    hist = _cap("session.history")
+    if not hist:
+        return {}
+    try:
+        record = hist["session"](session_id)
+    except Exception:  # noqa: BLE001
+        return {}
+    if not isinstance(record, dict):
+        return {}
+    return {
+        "session_id": session_id,
+        "name": str(record.get("title") or record.get("name") or ""),
+        "messages": list(record.get("messages") or []),
+    }
+
+
+def history(project: str = "", limit: int = 30) -> List[Dict[str, Any]]:
+    """持久化历史会话列表（只取元数据）。"""
+    hist = _cap("session.history")
+    if not hist:
+        return []
+    try:
+        rows = hist["list"](project or None) or []
+    except Exception:  # noqa: BLE001
+        return []
+    out: List[Dict[str, Any]] = []
+    for row in rows[:limit] if limit else rows:
+        if not isinstance(row, dict):
+            continue
+        out.append(
+            {
+                "session_id": str(row.get("session_id") or ""),
+                "title": str(row.get("title") or row.get("name") or ""),
+                "updated_at": row.get("updated_at") or row.get("timestamp") or "",
+                "project": str(row.get("project") or ""),
+            }
+        )
+    return out
+
+
+# ──────────────────── 对话动作 ────────────────────
+
+
+def send(window_id: str, session_id: str, text: str) -> bool:
+    """发消息驱动一轮对话。必须带 window_id + expected_session_id 定向。"""
+    fn = _cap("session.send")
+    if not fn or not str(text or "").strip():
+        return False
+    try:
+        return bool(
+            fn(
+                text,
+                mode="queue",
+                window_id=window_id,
+                expected_session_id=session_id,
+            )
+        )
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def interrupt(window_id: str, session_id: str) -> bool:
+    """停止当前流式输出。"""
+    fn = _cap("session.interrupt")
+    if not fn:
+        return False
+    try:
+        return bool(fn(window_id=window_id, expected_session_id=session_id))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def new_session(window_id: str, title: str = "") -> bool:
+    """在指定窗口新建空会话。"""
+    fn = _cap("session.new")
+    if not fn:
+        return False
+    try:
+        return bool(fn(title, window_id=window_id))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def select_session(window_id: str, session_id: str) -> bool:
+    """把指定历史会话加载进目标窗口。
+
+    ``session.manage`` 绑定的 host 由 caps_for 解析，无法按 window_id 定向；
+    目标窗口不是桌面当前选中窗口时返回 False，由前端提示先切窗口。
+    """
+    if not session_id:
+        return False
+    if window_id and active_window_id() and window_id != active_window_id():
+        return False
+    manage = _cap("session.manage")
+    if not manage:
+        return False
+    try:
+        return bool(manage["select"](session_id))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# ──────────────────── 授权与提问卡 ────────────────────
+
+
+def permission_snapshot(window_id: str, session_id: str, call_id: str) -> Dict[str, Any]:
+    ctrl = _cap("permission.control")
+    if not ctrl or not call_id:
+        return {}
+    try:
+        return dict(ctrl["snapshot"](window_id, session_id, call_id) or {})
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def permission_answer(window_id: str, session_id: str, call_id: str, decision: str) -> bool:
+    """代用户提交工具授权决定（allow / deny）。"""
+    ctrl = _cap("permission.control")
+    if not ctrl or decision not in ("allow", "deny"):
+        return False
+    try:
+        return bool(ctrl["answer"](window_id, session_id, call_id, decision))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def question_snapshot(window_id: str = "", session_id: str = "") -> Dict[str, Any]:
+    ctrl = _cap("question.control")
+    if not ctrl:
+        return {}
+    try:
+        return dict(ctrl["snapshot"](window_id, session_id) or {})
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def question_answer(window_id: str, session_id: str, call_id: str, text: str) -> bool:
+    """代用户回答提问卡。"""
+    ctrl = _cap("question.control")
+    if not ctrl:
+        return False
+    try:
+        return bool(
+            ctrl["answer"](str(text or ""), window_id=window_id, session_id=session_id, call_id=call_id)
+        )
+    except Exception:  # noqa: BLE001
+        return False
+
+
+# ──────────────────── 事件订阅 ────────────────────
+
+
+def subscribe_activity(callback) -> bool:
+    """订阅跨窗口对话活动。回调在 MainThread，禁止阻塞。"""
+    act = _cap("conversation.activity")
+    if not act:
+        return False
+    try:
+        return bool(act["subscribe"](callback))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def activity_snapshot(limit: int = 20) -> List[Dict[str, Any]]:
+    act = _cap("conversation.activity")
+    if not act:
+        return []
+    try:
+        return list(act["snapshot"](limit) or [])
+    except Exception:  # noqa: BLE001
+        return []
+
+
+# ──────────────────── 消息规范化 ────────────────────
+
+
+def _content_to_text(content: Any) -> str:
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: List[str] = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                text = block.get("text") or block.get("content") or ""
+                if isinstance(text, str) and text:
+                    parts.append(text)
+        return "\n".join(parts)
+    if isinstance(content, dict):
+        text = content.get("text") or content.get("content")
+        return text if isinstance(text, str) else str(content)
+    return str(content)
+
+
+def _tool_calls(message: Dict[str, Any]) -> List[Dict[str, Any]]:
+    raw = message.get("tool_calls")
+    if not raw:
+        params = message.get("params")
+        if isinstance(params, dict):
+            raw = params.get("tool_calls")
+    out: List[Dict[str, Any]] = []
+    for call in raw or []:
+        if not isinstance(call, dict):
+            continue
+        fn = call.get("function") if isinstance(call.get("function"), dict) else {}
+        out.append(
+            {
+                "id": str(call.get("id") or ""),
+                "name": str(fn.get("name") or call.get("name") or ""),
+                "arguments": str(fn.get("arguments") or call.get("arguments") or "")[:2000],
+            }
+        )
+    return out
+
+
+def _normalize_message(message: Any, index: int) -> Dict[str, Any]:
+    if not isinstance(message, dict):
+        return {"index": index, "role": "unknown", "content": str(message)[:4000]}
+    return {
+        "index": index,
+        "role": str(message.get("role") or ""),
+        "content": _content_to_text(message.get("content")),
+        "name": str(message.get("name") or ""),
+        "tool_call_id": str(message.get("tool_call_id") or ""),
+        "tool_calls": _tool_calls(message),
+        "ts_ms": message.get("ts_ms") or message.get("timestamp") or 0,
+    }

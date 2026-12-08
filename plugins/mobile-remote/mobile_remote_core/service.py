@@ -1,0 +1,279 @@
+# -*- coding: utf-8 -*-
+"""服务生命周期 + 事件桥接 + 流式增量轮询。
+
+事件源只有一条：``conversation.activity``（实测 ``stream.subscribe`` 在打包版收不到回调）。
+- ``started`` / ``tool_started`` → 标记窗口进入流式，开始按 poll_ms 拉增量
+- ``finished`` / ``failed`` → 结束流式并强制推一次最终消息（summary 即回复预览）
+"""
+
+from __future__ import annotations
+
+import json
+import socket
+import threading
+import time
+from typing import Any, Dict, List, Tuple
+
+from .bridge import active_window_id, permission_snapshot, question_snapshot, subscribe_activity
+from .bridge import snapshot as read_snapshot
+from .bridge import windows as list_windows
+from .auth import AuthStore
+from .httpd import EventHub, build_server
+
+PLUGIN_NAME = "mobile-remote"
+DEFAULT_PORT = 8766
+DEFAULT_POLL_MS = 400
+WINDOW_REFRESH_S = 2.0
+STREAM_IDLE_S = 90.0
+SUMMARY_MAX = 2000
+
+_ACTIVE_KINDS = {"started", "tool_started"}
+_END_KINDS = {"finished", "failed"}
+
+
+def _cap(cap_id: str) -> Any:
+    try:
+        from app.plugins.sdk import caps_for
+
+        return caps_for(cap_id, plugin=PLUGIN_NAME, surface="ui")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def lan_ips() -> List[str]:
+    """本机局域网 IPv4（不含回环）。"""
+    found = set()
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(("8.8.8.8", 80))
+        found.add(probe.getsockname()[0])
+        probe.close()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.add(info[4][0])
+    except Exception:  # noqa: BLE001
+        pass
+    return sorted(ip for ip in found if ip and not ip.startswith("127."))
+
+
+class RemoteService:
+    """手机远程服务的唯一入口，线程安全。"""
+
+    def __init__(self) -> None:
+        self.auth = AuthStore()
+        self.hub = EventHub()
+        self._lock = threading.RLock()
+        self._httpd: Any = None
+        self._http_thread: Any = None
+        self._watch_thread: Any = None
+        self._stop = threading.Event()
+        self._streaming: Dict[str, float] = {}
+        self._dirty_final: set[str] = set()
+        self._last: Dict[str, Tuple[int, int, int, int]] = {}
+        self._subscribed = False
+        self.host = "127.0.0.1"
+        self.port = 0
+        self.poll_ms = DEFAULT_POLL_MS
+
+    # ──────────────────── 配置 ────────────────────
+
+    def config(self) -> Dict[str, Any]:
+        reader = _cap("plugin.config.read")
+        try:
+            values = (reader() if reader else {}) or {}
+        except Exception:  # noqa: BLE001
+            values = {}
+        if not isinstance(values, dict):
+            values = {}
+        return {
+            "enabled": bool(values.get("enabled", False)),
+            "port": int(values.get("port") or DEFAULT_PORT),
+            "lan_access": bool(values.get("lan_access", False)),
+            "poll_ms": int(values.get("poll_ms") or DEFAULT_POLL_MS),
+        }
+
+    def write_config(self, key: str, value: Any) -> bool:
+        writer = _cap("plugin.config.write")
+        if not writer:
+            return False
+        try:
+            return bool(writer(key, value))
+        except Exception:  # noqa: BLE001
+            return False
+
+    # ──────────────────── 生命周期 ────────────────────
+
+    def running(self) -> bool:
+        with self._lock:
+            return self._httpd is not None
+
+    def start(self, port: int = DEFAULT_PORT, lan: bool = False, poll_ms: int = DEFAULT_POLL_MS) -> Tuple[bool, str]:
+        with self._lock:
+            if self._httpd is not None:
+                return False, "服务已在运行"
+            host = "0.0.0.0" if lan else "127.0.0.1"
+            try:
+                httpd = build_server(host, int(port), self)
+            except OSError as exc:
+                return False, f"端口 {port} 不可用：{exc}"
+            self._httpd = httpd
+            self.host = host
+            self.port = int(port)
+            self.poll_ms = max(100, min(3000, int(poll_ms or DEFAULT_POLL_MS)))
+            self._stop.clear()
+            self._streaming.clear()
+            self._dirty_final.clear()
+            self._last.clear()
+            self._http_thread = threading.Thread(
+                target=httpd.serve_forever, name="mobile-remote-http", daemon=True
+            )
+            self._http_thread.start()
+            self._watch_thread = threading.Thread(
+                target=self._watch_loop, name="mobile-remote-watch", daemon=True
+            )
+            self._watch_thread.start()
+        if not self._subscribed:
+            self._subscribed = subscribe_activity(self._on_activity)
+        return True, f"已启动，监听 {self.host}:{self.port}"
+
+    def stop(self) -> None:
+        with self._lock:
+            httpd, http_thread, watch_thread = self._httpd, self._http_thread, self._watch_thread
+            self._httpd = None
+            self._http_thread = None
+            self._watch_thread = None
+        self._stop.set()
+        if httpd is not None:
+            try:
+                httpd.shutdown()
+                httpd.server_close()
+            except Exception:  # noqa: BLE001
+                pass
+        for thread in (http_thread, watch_thread):
+            if thread is not None and thread.is_alive():
+                thread.join(timeout=3)
+        self._streaming.clear()
+        self._dirty_final.clear()
+        self._last.clear()
+
+    def urls(self) -> List[str]:
+        if not self.running():
+            return []
+        if self.host == "0.0.0.0":
+            ips = lan_ips()
+            if ips:
+                return [f"http://{ip}:{self.port}/" for ip in ips]
+        return [f"http://127.0.0.1:{self.port}/"]
+
+    # ──────────────────── 状态 ────────────────────
+
+    def state(self, window_id: str = "") -> Dict[str, Any]:
+        rows = list_windows()
+        active = active_window_id()
+        chosen = window_id or active or (rows[0]["window_id"] if rows else "")
+        snap = read_snapshot(chosen)
+        pending: Dict[str, Any] = {}
+        row = next((r for r in rows if r["window_id"] == chosen), None)
+        if row:
+            if row["permission_id"]:
+                pending["permission"] = permission_snapshot(chosen, row["session_id"], row["permission_id"])
+            if row["question_id"]:
+                pending["question"] = question_snapshot(chosen, row["session_id"])
+        return {
+            "ok": True,
+            "windows": rows,
+            "active_window_id": active,
+            "window_id": chosen,
+            "snapshot": snap,
+            "pending": pending,
+        }
+
+    # ──────────────────── 事件 ────────────────────
+
+    def _on_activity(self, payload: Any) -> None:
+        """MainThread 回调：只做标记与入队，禁止阻塞。"""
+        if not self.running():
+            return
+        try:
+            row = payload if isinstance(payload, dict) else {}
+            kind = str(row.get("event_type") or "")
+            window_id = str(row.get("window_id") or "")
+            now = time.time()
+            if kind in _ACTIVE_KINDS:
+                self._streaming[window_id] = now
+            elif kind in _END_KINDS:
+                self._streaming.pop(window_id, None)
+                if window_id:
+                    self._dirty_final.add(window_id)
+            self.hub.publish(
+                {
+                    "type": "activity",
+                    "event": {
+                        "event_id": str(row.get("event_id") or ""),
+                        "window_id": window_id,
+                        "session_id": str(row.get("session_id") or ""),
+                        "title": str(row.get("title") or ""),
+                        "event_type": kind,
+                        "summary": str(row.get("summary") or "")[:SUMMARY_MAX],
+                        "call_id": str(row.get("call_id") or ""),
+                        "timestamp": row.get("timestamp") or now,
+                    },
+                }
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _watch_loop(self) -> None:
+        last_windows_key = ""
+        last_windows_at = 0.0
+        while not self._stop.is_set():
+            try:
+                now = time.time()
+                for window_id in list(self._streaming.keys()):
+                    if now - self._streaming[window_id] > STREAM_IDLE_S:
+                        self._streaming.pop(window_id, None)
+                        continue
+                    self._pull_message(window_id)
+                for window_id in list(self._dirty_final):
+                    self._dirty_final.discard(window_id)
+                    self._pull_message(window_id, force=True)
+                if now - last_windows_at >= WINDOW_REFRESH_S and self.hub.subscriber_count() > 0:
+                    last_windows_at = now
+                    rows = list_windows()
+                    active = active_window_id()
+                    key = json.dumps([rows, active], ensure_ascii=False, sort_keys=True)
+                    if key != last_windows_key:
+                        last_windows_key = key
+                        self.hub.publish({"type": "windows", "windows": rows, "active": active})
+            except Exception:  # noqa: BLE001
+                pass
+            self._stop.wait(self.poll_ms / 1000.0)
+
+    def _pull_message(self, window_id: str, force: bool = False) -> None:
+        snap = read_snapshot(window_id, tail=3)
+        messages = snap.get("messages") or []
+        if not messages:
+            return
+        last = messages[-1]
+        total = int(snap.get("total") or 0)
+        signature = (
+            total,
+            int(last.get("index") or -1),
+            len(str(last.get("content") or "")),
+            len(last.get("tool_calls") or []),
+        )
+        if not force and self._last.get(window_id) == signature:
+            return
+        self._last[window_id] = signature
+        self.hub.publish(
+            {
+                "type": "message",
+                "window_id": window_id,
+                "session_id": str(snap.get("session_id") or ""),
+                "total": total,
+                "offset": int(snap.get("offset") or 0),
+                "message": last,
+            }
+        )

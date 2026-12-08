@@ -7718,6 +7718,42 @@
             }
         },
         {
+            "name": "mobile-remote",
+            "description": "手机端远程访问当前对话状态并可直接对话：局域网 PWA，配对码鉴权，支持发消息、停流、远程授权与答提问卡、切换与新建会话",
+            "version": "0.1.0",
+            "author": "dingma",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/mobile-remote",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "手机远程对话",
+                "en": "Mobile Remote Chat"
+            },
+            "keywords": [
+                "mobile",
+                "remote",
+                "pwa",
+                "chat",
+                "phone"
+            ],
+            "min_host_version": "0.7.8",
+            "api_version": 2,
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            }
+        },
+        {
             "name": "modelscope",
             "description": "魔搭 MCP — 接入魔搭 MCP 广场上的托管服务。",
             "version": "1.0.0",

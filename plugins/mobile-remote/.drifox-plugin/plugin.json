@@ -1,0 +1,82 @@
+{
+  "name": "mobile-remote",
+  "display_name": {
+    "zh": "手机远程对话",
+    "en": "Mobile Remote Chat"
+  },
+  "description": "手机端远程访问当前对话状态并可直接对话：局域网 PWA，配对码鉴权，支持发消息、停流、远程授权与答提问卡、切换与新建会话",
+  "version": "0.1.0",
+  "author": "dingma",
+  "license": "GPL-3.0-or-later",
+  "type": "user",
+  "min_host_version": "0.7.8",
+  "api_version": 2,
+  "module_prefixes": [
+    "mobile_remote_core"
+  ],
+  "keywords": ["mobile", "remote", "pwa", "chat", "phone"],
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  },
+  "capabilities": [
+    "session.read",
+    "session.send",
+    "session.interrupt",
+    "session.new",
+    "session.manage",
+    "session.history",
+    "conversation.activity",
+    "permission.control",
+    "question.control",
+    "stream.subscribe",
+    "window.active",
+    "window.current",
+    "storage.data_dir",
+    "secret.read",
+    "secret.write",
+    "plugin.config.read",
+    "plugin.config.write",
+    "ui.notify"
+  ],
+  "components": {
+    "ui": true
+  },
+  "config_schema": {
+    "title": "手机远程对话",
+    "fields": [
+      {
+        "key": "enabled",
+        "label": "启用服务",
+        "type": "bool",
+        "default": false,
+        "description": "关闭后手机端立即无法访问，已配对设备需重新配对"
+      },
+      {
+        "key": "port",
+        "label": "监听端口",
+        "type": "number",
+        "default": 8766,
+        "min": 1024,
+        "max": 65535,
+        "description": "避开宿主本地 API 服务占用的 8765"
+      },
+      {
+        "key": "lan_access",
+        "label": "允许局域网访问",
+        "type": "bool",
+        "default": false,
+        "description": "关闭时仅本机 127.0.0.1 可访问；开启后绑定 0.0.0.0，手机与电脑须在同一网络"
+      },
+      {
+        "key": "poll_ms",
+        "label": "流式刷新间隔（毫秒）",
+        "type": "number",
+        "default": 400,
+        "min": 100,
+        "max": 3000,
+        "description": "对话输出期间拉取增量的间隔，越小越跟手、越费 CPU"
+      }
+    ]
+  }
+}
