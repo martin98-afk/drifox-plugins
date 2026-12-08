@@ -2513,6 +2513,44 @@
             }
         },
         {
+            "name": "darktide-skills",
+            "description": "战锤 40K：暗潮（Darktide）模组开发技能集——11 个技能覆盖模组脚手架、DML/DMF 框架、原生 UI、联机与后端、资源提取、日志诊断、本地化检索、Lua 源码检索与 dt-cli 实时调试。",
+            "version": "1.0.0",
+            "author": "deluxghost",
+            "license": "MIT",
+            "categories": [
+                "workflow"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/darktide-skills",
+                "ref": "main"
+            },
+            "components": {
+                "skills": true
+            },
+            "display_name": {
+                "zh": "暗潮模组开发",
+                "en": "Darktide Modding"
+            },
+            "keywords": [
+                "darktide",
+                "warhammer",
+                "modding",
+                "lua",
+                "game",
+                "dmf",
+                "dml"
+            ],
+            "min_host_version": "0.5.0",
+            "homepage": "https://github.com/deluxghost/darktide-skills",
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            }
+        },
+        {
             "name": "darth-vader",
             "description": "达斯·维达 — 深动画主题，Wallpaper Engine 创意工坊 3726523866 完整一轮转制动画 WebP 整窗铺底。",
             "version": "1.0.1",
