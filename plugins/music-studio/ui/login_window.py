@@ -13,7 +13,7 @@
       留不住。
     - 登录成功不靠猜 URL：监听 cookieStore.cookieAdded，出现 MUSIC_U
       即视为登录完成，收集当时全部 cookie 拼成请求头交给调用方。
-    - 模态对话框阻塞到完成；取消返回空串。
+    - 对话框异步回调，取消或关闭时回传空串。
 
 关闭时的坑（宿主有过 WebEngine 崩溃记录）：
     含 QWebEngineView 的窗口在**可见状态**直接销毁会走 Chromium 绑定层
@@ -95,7 +95,7 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
         )
     except ImportError as e:  # noqa: BLE001
         logger.warning(f"[music-studio] 无法创建登录窗: {e}")
-        return ""
+        raise RuntimeError("当前宿主无法加载内嵌浏览器") from e
 
     dialog = QDialog(parent)
     dialog.setWindowTitle("登录网易云音乐")
@@ -109,7 +109,8 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
 
     bar = QHBoxLayout()
     bar.setContentsMargins(12, 8, 12, 8)
-    tip = QLabel("请登录网易云音乐，登录成功后窗口会自动关闭")
+    instruction = "用网易云音乐 App 扫码，并在手机上确认登录。完成后窗口会自动关闭。"
+    tip = QLabel(instruction)
     tip.setWordWrap(True)
     bar.addWidget(tip, 1)
     cancel_btn = QPushButton("取消")
@@ -140,20 +141,14 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
     cookies: Dict[str, str] = {}
     result: Dict[str, str] = {"cookie": ""}
 
-    def close_window() -> None:
-        # 先隐形再脱父，避开可见态销毁 WebEngine 的崩溃路径
-        try:
-            view.hide()
-            view.setParent(None)
-        except Exception:  # noqa: BLE001
-            pass
-        dialog.accept()  # 触发 finished → notify
-
     def on_cookie_added(cookie) -> None:  # noqa: ANN001
         try:
             name = bytes(cookie.name()).decode("utf-8", "ignore")
             value = bytes(cookie.value()).decode("utf-8", "ignore")
         except Exception:  # noqa: BLE001
+            return
+        domain = cookie.domain().lower().lstrip(".")
+        if domain not in {"music.163.com", "163.com"}:
             return
         if not name or not value:
             return
@@ -161,39 +156,29 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
         if name == AUTH_COOKIE:
             result["cookie"] = _cookie_text(cookies)
             logger.info(f"[music-studio] 网页登录成功，Cookie 键: {list(cookies.keys())}")
-            close_window()
+            dialog.accept()
 
     profile.cookieStore().cookieAdded.connect(on_cookie_added)
 
-    def on_cancel() -> None:
-        logger.info("[music-studio] 网页登录已取消")
-        close_window()
+    cancel_btn.clicked.connect(dialog.reject)
 
-    cancel_btn.clicked.connect(on_cancel)
-    # 点窗口 X：走 rejected，直接结束
-    dialog.rejected.connect(lambda: None)
-
-    finished: Dict[str, bool] = {"done": False}
-
-    def notify(cookie: str) -> None:
-        if finished["done"]:
-            return
-        finished["done"] = True
-        try:
-            view.deleteLater()
-        except Exception:  # noqa: BLE001
-            pass
-        if callable(on_done):
-            on_done(cookie)
-
-    # 关闭窗口 / 取消都要回调，避免调用方永远等不到结果
     def on_finished(_code: int) -> None:
-        notify(result["cookie"])
+        # 先隐藏页面，再按页面、profile 的顺序释放 Chromium 资源。
+        profile.cookieStore().cookieAdded.disconnect(on_cookie_added)
+        view.hide()
+        view.setParent(None)
+        view.destroyed.connect(profile.deleteLater)
+        view.deleteLater()
+        dialog.deleteLater()
+        if callable(on_done):
+            on_done(result["cookie"])
 
     dialog.finished.connect(on_finished)
-
+    view.loadFinished.connect(lambda ok: tip.setText(
+        instruction if ok else "网易云登录页加载失败，请检查网络后关闭窗口并重试。"
+    ))
     view.setUrl(QUrl(LOGIN_URL))
     dialog.show()
     dialog.raise_()
     dialog.activateWindow()
-    return None
+    return dialog

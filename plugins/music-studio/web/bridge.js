@@ -95,12 +95,10 @@ const Bridge = (() => {
       throw new Error(`${method} 未返回请求 id`);
     }
     return new Promise((resolve, reject) => {
-      // 30s 超时，避免 Promise 永久挂起
-      const timer = setTimeout(() => {
-        if (pending.has(requestId)) {
-          pending.delete(requestId);
-          reject(new Error('请求超时'));
-        }
+      // 网页登录由用户确认或关窗结束。普通网络请求仍限时 30 秒。
+      const timer = method === 'netease_login_window' ? null : setTimeout(() => {
+        pending.delete(requestId);
+        reject(new Error('请求超时'));
       }, 30000);
       pending.set(requestId, { resolve, reject, timer });
     });

@@ -86,6 +86,7 @@ const Library = (() => {
   // ── 网易云账号 ────────────────────────────────────────
   let account = { logged_in: false, nickname: '', uid: '' };
   let accountPlaylists = [];
+  let loginPending = false;
   let accountLoading = false;
   let accountLoaded = false;
   let plExpanded = false;
@@ -104,24 +105,25 @@ const Library = (() => {
   }
 
   async function loadAccountPlaylists() {
-    if (accountLoading) return;
+    const owner = account;
     accountLoading = true;
     try {
       const res = await Bridge.call('netease_account_playlists');
+      if (owner !== account) return;
       if (res && res.status === 'ok') accountPlaylists = res.data || [];
       else accountPlaylists = [];
     } catch (e) {
-      accountPlaylists = [];
+      if (owner === account) accountPlaylists = [];
     } finally {
-      accountLoading = false;
+      if (owner === account) accountLoading = false;
     }
   }
 
   function accountHTML() {
     if (!account.logged_in) {
       return `<div class="account-login">
-        <button class="account-entry" id="neteaseLoginBtn" title="在窗口里登录网易云（推荐）">
-          ${ICONS.music}<span>登录网易云</span>
+        <button class="account-entry" id="neteaseLoginBtn" title="在网易云官方窗口完成登录" ${loginPending ? 'disabled' : ''}>
+          ${ICONS.music}<span>${loginPending ? '正在等待登录结果…' : '登录网易云'}</span>
         </button>
       </div>`;
     }
@@ -147,7 +149,7 @@ const Library = (() => {
       <button class="pl-group-toggle" id="cloudPlToggle" aria-expanded="${plExpanded ? 'true' : 'false'}">
         <span class="pl-caret ${plExpanded ? 'open' : ''}">›</span>
         <span>云音乐歌单</span>
-        <span class="pl-group-count">${total}</span>
+        <span class="pl-group-count">${accountLoading ? '读取中' : total}</span>
       </button>
       ${plExpanded ? `
         ${total > 8 ? `<input class="pl-filter" id="plFilter" type="text" placeholder="筛选歌单…" value="${esc(plFilter)}">` : ''}
@@ -164,18 +166,21 @@ const Library = (() => {
    * 网页登录走完整浏览器环境，能过掉这类风控。
    */
   async function startWebLogin() {
-    UI.toast('请在弹出的窗口里登录网易云');
+    if (loginPending) return;
+    loginPending = true;
+    render();
     try {
-      // 异步：宿主弹窗后立即返回 request id，窗口关闭时回传结果
-      // Bridge.call 在宿主回 ok:false 时会 reject，成功时直接给 data
       const res = await Bridge.call('netease_login_window');
-      accountLoaded = false;
-      await loadAccount();
+      account = { logged_in: true, uid: res.uid, nickname: res.nickname };
+      UI.toast(`已登录：${res.nickname || res.uid || '网易云'}`);
+      const loading = loadAccountPlaylists();
       render();
-      const name = (res && (res.nickname || res.uid)) || '网易云';
-      UI.toast(`已登录：${name}`);
+      await loading;
     } catch (e) {
-      UI.toast(e.message || '登录失败', 'error');
+      UI.toast(e.message || '登录失败', e.message === '已取消' ? 'info' : 'error');
+    } finally {
+      loginPending = false;
+      render();
     }
   }
 
@@ -302,6 +307,7 @@ const Library = (() => {
         await Bridge.callSync('netease_logout');
         account = { logged_in: false, nickname: '', uid: '' };
         accountPlaylists = [];
+        accountLoading = false;
         toast('已退出网易云');
         render();
       });

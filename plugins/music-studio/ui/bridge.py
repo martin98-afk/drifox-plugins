@@ -62,6 +62,7 @@ class MusicBridge(QObject):
         self._config = dict(config or {})
         self._store = Store()
         # 网易云扫码登录：登录态是账号级 Cookie，存 auth.json
+        self._login_dialog = None
         self._auth = NeteaseAuth()
         self._apply_auth_cookie()
         self._registry = ProviderRegistry(self._config)
@@ -171,39 +172,39 @@ class MusicBridge(QObject):
         """
         rid = self._next_id()
 
+        def save_session(cookie: str) -> Dict[str, Any]:
+            result = self._auth.set_cookie(cookie)
+            if not result.get("ok"):
+                raise ValueError(result.get("error") or "登录失败")
+            self._reload_registry()
+            return {"uid": result.get("uid", ""), "nickname": result.get("nickname", "")}
+
         def done(cookie: str) -> None:
-            try:
-                if not cookie:
-                    self._emit(rid, {"ok": False, "error": "已取消"})
-                    return
-                result = self._auth.set_cookie(cookie)
-                if not result.get("ok"):
-                    self._emit(rid, {"ok": False, "error": result.get("error") or "登录失败"})
-                    return
-                self._reload_registry()
-                # 成功后 data 里带 uid/nickname，供前端直接显示
-                self._emit(rid, {"ok": True, "data": {
-                    "uid": result.get("uid", ""),
-                    "nickname": result.get("nickname", ""),
-                }})
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"[music-studio] 网页登录收尾失败: {e}")
-                self._emit(rid, {"ok": False, "error": str(e)})
+            self._login_dialog = None
+            if not cookie:
+                self._emit(rid, {"ok": False, "error": "已取消"})
+                return
+            # set_cookie 会联网取账号资料，必须让 GUI 线程先处理关窗与重绘。
+            self._run_async(rid, lambda: save_session(cookie))
 
-        try:
-            from .login_window import open_login_window
-
-            parent = None
+        def show_dialog() -> None:
+            if self._closed:
+                return
             try:
                 from PyQt5.QtWidgets import QApplication
+                from .login_window import open_login_window
 
-                parent = QApplication.activeWindow()
-            except Exception:  # noqa: BLE001
-                parent = None
-            open_login_window(parent, done)
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"[music-studio] 打开登录窗失败: {e}")
-            QTimer.singleShot(0, lambda: done(""))
+                if self._login_dialog is not None:
+                    self._login_dialog.raise_()
+                    self._emit(rid, {"ok": False, "error": "登录窗口已打开"})
+                    return
+                self._login_dialog = open_login_window(QApplication.activeWindow(), done)
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"[music-studio] 打开登录窗失败: {e}")
+                self._emit(rid, {"ok": False, "error": f"无法打开网易云登录窗口：{e}"})
+
+        # 先返回请求编号，再开窗。创建失败也能回到发起登录的页面。
+        QTimer.singleShot(0, show_dialog)
         return rid
 
     @pyqtSlot(result=str)
@@ -352,6 +353,8 @@ class MusicBridge(QObject):
         """关闭时调用：取消排队任务，拒绝新请求。"""
         with self._lock:
             self._closed = True
+        if self._login_dialog is not None:
+            self._login_dialog.reject()
         try:
             self._audio.shutdown()
         except Exception:  # noqa: BLE001

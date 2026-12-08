@@ -69,7 +69,7 @@ const Theme = (() => {
       root.style.setProperty('--bg-active', '#2b3542');
       root.style.setProperty('--text', theme.text_primary || 'rgba(255,255,255,0.92)');
       root.style.setProperty('--text-2', theme.text_secondary || 'rgba(255,255,255,0.58)');
-      root.style.setProperty('--text-3', 'rgba(255,255,255,0.34)');
+      root.style.setProperty('--text-3', 'rgba(255,255,255,0.62)');
       root.style.setProperty('--border', theme.border || 'rgba(255,255,255,0.09)');
       root.style.setProperty('--border-strong', 'rgba(255,255,255,0.16)');
       root.style.setProperty('--chrome-bg', 'rgba(14, 17, 22, 0.72)');
@@ -93,7 +93,7 @@ const Theme = (() => {
       root.style.setProperty('--bg-active', '#e3e8f0');
       root.style.setProperty('--text', theme.text_primary || 'rgba(0,0,0,0.88)');
       root.style.setProperty('--text-2', theme.text_secondary || 'rgba(0,0,0,0.52)');
-      root.style.setProperty('--text-3', 'rgba(0,0,0,0.34)');
+      root.style.setProperty('--text-3', 'rgba(0,0,0,0.60)');
       root.style.setProperty('--border', theme.border || 'rgba(0,0,0,0.08)');
       root.style.setProperty('--border-strong', 'rgba(0,0,0,0.14)');
       // 浅色主题：顶栏/播放器用半透明白，与浅色内容区连成一片

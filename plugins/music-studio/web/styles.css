@@ -506,6 +506,7 @@ input {
   justify-content: center;
   color: var(--cover-fallback);
 }
+img.loaded + .cover-fallback { visibility: hidden; }
 .cover-fallback svg { width: 38%; height: 38%; max-width: 56px; max-height: 56px; }
 
 /* 播放中封面上的浮层按钮 */
@@ -1818,40 +1819,61 @@ body { overflow: hidden; background: var(--bg); }
 .card { border-radius: 14px; border-color: var(--border-strong); box-shadow: 0 8px 24px var(--shadow-1); }
 .card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px var(--shadow-2); }
 .grid-cards { gap: 12px; }
-.grid-cards .cover { height: 148px; }
+
 .card-body { padding: 11px 12px 13px; }
 .card-title { font-size: 13px; line-height: 1.35; }
 .card-sub { font-size: 11px; margin-top: 5px; }
-/* 发现页头图：横向排布，高度压到一行半，不抢内容 */
 .market-hero {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  padding: 20px 22px;
-  margin: 2px 0 6px;
+  position: relative;
+  overflow: hidden;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 13px;
+  min-height: 168px;
+  padding: 24px 28px;
   border-radius: 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
+  margin: 2px 0 6px;
+  box-shadow: 0 16px 34px var(--shadow-1);
+  --sleeve: #1e3639;
+  --sleeve-ink: #e4f4eb;
+  background: linear-gradient(110deg, var(--sleeve) 35%, #2f5b5b);
+  color: var(--sleeve-ink);
+}
+body.light .market-hero {
+  --sleeve: #dbeae1;
+  --sleeve-ink: #1b3938;
+  background: linear-gradient(110deg, var(--sleeve) 35%, #afc9bb);
+}
+/* 静态黑胶纹路，低干扰模式下收起；文字始终有独立的底色。 */
+.market-hero::before {
+  content: "";
+  position: absolute;
+  right: -30px;
+  top: -51px;
+  width: 252px;
+  height: 252px;
+  border-radius: 50%;
   background:
-    radial-gradient(120% 180% at 0% 0%, var(--accent-soft) 0%, transparent 62%),
-    var(--bg-card);
+    radial-gradient(circle, #181f21 0 3px, #ce926d 4px 23%, transparent 23.5%),
+    linear-gradient(122deg, transparent 25%, rgba(231,248,244,.2) 47%, transparent 59%),
+    repeating-radial-gradient(circle, #263436 0 1px, #182224 2px 4px);
+  box-shadow: -9px 12px 20px rgba(9,24,25,.22);
+  pointer-events: none;
 }
-.market-hero-copy { min-width: 0; flex: 1 1 260px; }
-.market-hero h1 {
-  font-size: 19px;
-  line-height: 1.25;
-  letter-spacing: -0.3px;
-  font-weight: 650;
-}
-.market-hero p {
-  margin-top: 6px;
-  color: var(--text-3);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.market-hero .hero-actions { margin-top: 0; flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.market-hero-copy, .market-hero .hero-actions { position: relative; }
+.market-hero-copy { flex: 0 1 auto; max-width: calc(100% - 208px); }
+.market-hero h1 { font-size: 26px; letter-spacing: -.5px; }
+.market-hero p { margin-top: 6px; line-height: 1.5; font-size: 12px; color: inherit; opacity: .8; }
+.market-hero .hero-actions { margin-top: 0; }
 .hero-ghost { width: auto; height: 34px; padding: 0 12px; }
+.market-hero .btn-primary { background: var(--sleeve-ink); color: var(--sleeve); box-shadow: none; }
+.market-hero .hero-ghost { color: inherit; border-radius: 18px; border: 1px solid currentColor; }
+.market-hero .hero-ghost:hover { background: var(--tint-2); }
+body.low-distraction .market-hero::before { display: none; }
+body.low-distraction .market-hero-copy { max-width: 100%; }
 .album-rail { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
 .album-card { flex: 0 0 142px; min-width: 0; cursor: pointer; }
 .album-cover { position: relative; width: 142px; height: 142px; overflow: hidden; border-radius: 13px; background: linear-gradient(135deg, var(--cover-a), var(--cover-b)); box-shadow: 0 8px 20px var(--shadow-1); }
@@ -2086,11 +2108,6 @@ body { overflow: hidden; background: var(--bg); }
 .track-cover { width: 38px; height: 38px; border-radius: 7px; }
 .track-title { font-size: 13px; }
 .track-artist { font-size: 11px; }
-.player { background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); }
-.player { background: color-mix(in srgb, var(--bg-elevated) 92%, transparent); }
-
-/* QtWebEngine 5.15/Chromium 87 lacks color-mix. Keep a solid fallback above it. */
-.player { background: var(--chrome-bg); }
 
 /* ── 顶栏：品牌降到辅助层级，搜索是主角 ─────────────────── */
 .topbar {
@@ -2171,8 +2188,6 @@ body { overflow: hidden; background: var(--bg); }
   .brand-text { display: none; }
   .provider-name { max-width: 48px; }
   .content { padding: 12px 12px 18px; }
-  .market-hero { min-height: 154px; padding: 20px; }
-  .market-hero h1 { font-size: 21px; }
   .album-card { flex-basis: 118px; }
   .album-cover { width: 118px; height: 118px; }
   .album-detail-head { align-items: flex-start; }
@@ -2181,3 +2196,68 @@ body { overflow: hidden; background: var(--bg); }
   .player { padding: 6px 12px 8px; }
   .player-main { gap: 8px; }
 }
+
+/* 顶栏与播放区沿用宿主主题色。 */
+.topbar {
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.main { background: var(--tint-1); }
+.view-switch {
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome-bg);
+}
+.view-switch button { transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.section-head { align-items: baseline; }
+.section-title { font-weight: 700; }
+.rail, .album-rail { padding-top: 4px; }
+.card {
+  border-radius: 16px;
+  background: var(--bg-card);
+  box-shadow: 0 7px 20px var(--shadow-1);
+}
+.card:hover { box-shadow: 0 16px 32px var(--shadow-2); }
+.cover, .album-cover, .playlist-hero-cover, .album-detail-cover {
+  background: var(--bg-active);
+}
+.cover-fallback { color: var(--text-3); fill: currentColor; }
+.card-title { font-weight: 600; }
+.player {
+  border-top: 1px solid var(--border-strong);
+  box-shadow: 0 -14px 28px var(--shadow-1);
+  background: var(--chrome-bg);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+.player .progress-track { height: 3px; background: var(--tint-2); }
+.player .progress-fill { background: var(--accent); }
+.ctrl-play { box-shadow: 0 7px 18px rgba(79, 140, 255, 0.28); }
+.playlist-sidebar, .playlist-detail { border-color: var(--border-strong); }
+.account-box {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--tint-1);
+}
+.account-login { margin: 0; }
+.account-entry {
+  min-height: 38px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-2);
+  background: var(--bg-card);
+}
+.account-entry:hover { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.detail-back { background: var(--bg-card); }
+@media (max-width: 560px) {
+  .market-hero { min-height: 0; padding: 18px; }
+  .market-hero h1 { font-size: 20px; }
+  .market-hero::before { width: 136px; height: 136px; right: -56px; top: -32px; }
+  .market-hero-copy { max-width: calc(100% - 48px); }
+  .market-hero .hero-actions { flex-wrap: wrap; gap: 6px; }
+  .view-switch { padding-left: 10px; padding-right: 10px; }
+}
+
+.account-entry:disabled { cursor: wait; color: var(--text-2); }
