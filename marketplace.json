@@ -7751,6 +7751,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.1.0/mobile-remote-0.1.0-all.tar.gz",
+                    "sha256": "0c08d41a9bc7c812f21f2928d74e46343fd5e66c5aa022114a585e16ebb87a3d",
+                    "size": 24552
+                }
             }
         },
         {
