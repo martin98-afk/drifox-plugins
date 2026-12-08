@@ -7375,7 +7375,7 @@
         {
             "name": "meeting-notes",
             "description": "语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown",
-            "version": "0.4.2",
+            "version": "0.4.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7433,9 +7433,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.4.2/meeting-notes-0.4.2-all.tar.gz",
-                    "sha256": "6ef8516e25311082eca1f8e9a3ccee73de1a4f2beaa269289795bd25126fcab2",
-                    "size": 165816
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.4.3/meeting-notes-0.4.3-all.tar.gz",
+                    "sha256": "884909455c89ae542193a14f9af5bb0c85a9fb8163220b1b0176d9ef6354f9b2",
+                    "size": 166982
                 }
             }
         },
@@ -11977,7 +11977,7 @@
         {
             "name": "voice-input",
             "description": "输入框工具栏语音听写按钮：点击开始录音，再次点击结束并把识别文字插入输入框光标处。纯云端识别：硅基流动（免费模型，默认）与 MiniMax 双引擎可配，云端失败自动互为备用",
-            "version": "0.7.2",
+            "version": "0.7.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -12031,16 +12031,16 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.7.2/voice-input-0.7.2-all.tar.gz",
-                    "sha256": "2997dcd72641847d45d27a90ed26fe533594a0a99ed8f678aa8a792c51fb5952",
-                    "size": 137412
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.7.3/voice-input-0.7.3-all.tar.gz",
+                    "sha256": "8c29254139587f7202699ec56dde18c2becd9ca745ca7d28c623d9a077aaf150",
+                    "size": 137523
                 }
             }
         },
         {
             "name": "voice-reply",
             "description": "消息卡片页脚「朗读」按钮：点击播报本条 AI 回复。双引擎：本地系统语音（Windows SAPI5 / macOS say，免费零配置，默认）+ OpenAI 兼容在线 TTS API（默认预填硅基流动 CosyVoice2，可指向任意兼容服务）",
-            "version": "1.8.3",
+            "version": "1.8.4",
             "author": "DriFox",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -12095,9 +12095,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-reply-v1.8.3/voice-reply-1.8.3-all.tar.gz",
-                    "sha256": "4af8e7e1dccb26fe97a4728da98de93c9a68a9aa2fdd08078bcb19059cac8a5d",
-                    "size": 129029
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-reply-v1.8.4/voice-reply-1.8.4-all.tar.gz",
+                    "sha256": "4226de9bbd6912bd41496d2f34906327be3678feb988dac8f037fe7e19f20340",
+                    "size": 128655
                 }
             }
         },
