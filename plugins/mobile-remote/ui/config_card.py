@@ -76,6 +76,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._lan = SwitchButton(self.view)
         self._lan.setOnText("允许局域网访问")
         self._lan.setOffText("允许局域网访问")
+        self._lan.checkedChanged.connect(self._on_lan_toggle)
         self.viewLayout.addWidget(self._row("网络范围", self._lan))
 
         self._poll = _SpinBox(self.view)
@@ -219,7 +220,9 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             widget.blockSignals(True)
             widget.setChecked(bool(value))
             widget.blockSignals(False)
+        self._public_url.blockSignals(True)
         self._public_url.setText(cfg["public_url"])
+        self._public_url.blockSignals(False)
         self._fixed_url = cfg["public_url"]
         self._public_url.setCursorPosition(0)
         self._port.setValue(int(cfg["port"]))
@@ -293,6 +296,14 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._refresh()
 
     # ── 动作 ──
+
+    def _on_lan_toggle(self, checked: bool) -> None:
+        if self._get_service().write_config("lan_access", bool(checked)):
+            self._apply_async()
+        else:
+            self._apply_error = "局域网开关保存失败，请点保存并应用重试"
+            self._echo()
+            self._refresh()
 
     def _on_toggle(self, checked: bool) -> None:
         if not self._get_service().write_config("enabled", bool(checked)):
