@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1796658966.719608,
+  "fetched_at": 1796705066.6502695,
   "downloads": {
     "ai-image-gen": 1,
     "ai-video-gen": 1,
@@ -175,6 +175,7 @@
     "minesweeper": 9,
     "minimax-h3": 5,
     "miro": 0,
+    "mobile-remote": 0,
     "modelscope": 1,
     "modlens": 1,
     "modsearch": 1,
@@ -182,7 +183,7 @@
     "moomoo-mcp": 0,
     "moonshot": 1,
     "multimodal-providers": 2,
-    "music-studio": 1,
+    "music-studio": 2,
     "mystical-landscape": 3,
     "neon": 0,
     "netlify": 0,
