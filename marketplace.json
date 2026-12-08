@@ -7409,7 +7409,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 31,
+            "downloads": 33,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -8044,7 +8044,7 @@
             "display_name": {
                 "zh": "多模态服务商"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "provider",
                 "multimodal",
@@ -8088,7 +8088,7 @@
                 "zh": "音乐工作室",
                 "en": "Music Studio"
             },
-            "downloads": 2,
+            "downloads": 6,
             "keywords": [
                 "music",
                 "player",
@@ -10263,7 +10263,7 @@
                 "zh": "滑翔鸟",
                 "en": "Sky Glide"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "game",
                 "flappy",
@@ -12011,7 +12011,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 53,
+            "downloads": 56,
             "keywords": [
                 "voice",
                 "dictation",
@@ -12074,7 +12074,7 @@
             "display_name": {
                 "zh": "语音朗读"
             },
-            "downloads": 29,
+            "downloads": 32,
             "keywords": [
                 "voice",
                 "tts",
