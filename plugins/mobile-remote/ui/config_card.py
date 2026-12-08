@@ -16,9 +16,17 @@ from pathlib import Path
 from typing import Any
 
 from loguru import logger
-from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QEvent, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QPixmap
-from PyQt5.QtWidgets import QLabel, QSizePolicy, QApplication, QHBoxLayout, QMessageBox, QWidget
+from PyQt5.QtWidgets import (
+    QLabel,
+    QSizePolicy,
+    QApplication,
+    QHBoxLayout,
+    QMessageBox,
+    QWidget,
+    QWIDGETSIZE_MAX,
+)
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
@@ -197,6 +205,10 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         return row
 
     def _adjustViewSize(self) -> None:
+        # 二维码在 QLabel 内从文本切成 pixmap 后，布局缓存不会立即失效，
+        # sizeHint/heightForWidth 会返回上一状态的旧高度，导致卡片被压扁。
+        # 先同步派发挂起的布局请求，再取高度。
+        QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
         height = self.viewLayout.sizeHint().height()
         try:
             self.spaceWidget.setFixedHeight(0)
@@ -204,7 +216,8 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             pass
         width = self.viewport().width()
         if width > 200 and self.viewLayout.hasHeightForWidth():
-            height = self.viewLayout.heightForWidth(width)
+            # heightForWidth 只按换行文本算，pixmap 行会被算矮，取两者较大值。
+            height = max(height, self.viewLayout.heightForWidth(width))
         self.setFixedHeight(self.card.height() + (height if self.isExpand else 0))
 
     def setExpand(self, isExpand: bool) -> None:
@@ -284,6 +297,8 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             return
         self._qr_key = key
         self._qr.clear()
+        self._qr.setMinimumSize(0, 0)
+        self._qr.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
         if not base or base.startswith("http://127.") or not self._code:
             if not base:
                 hint = "启用服务后可配对手机。"
@@ -301,6 +316,9 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             qr.save(output, kind="png", scale=max(2, 190 // qr.symbol_size()[0]), border=4)
             pix = QPixmap()
             pix.loadFromData(output.getvalue(), "PNG")
+            # 先锁尺寸再放图：QLabel 在 wordWrap 下切到 pixmap 时
+            # heightForWidth 返回 -1，锁死尺寸让布局按固定高度计算。
+            self._qr.setFixedSize(pix.size())
             self._qr.setPixmap(pix)
         except Exception as exc:
             self._qr.setText(f"二维码生成失败，请复制地址并输入配对码。{exc}")
