@@ -63,16 +63,31 @@ def windows() -> List[Dict[str, Any]]:
     return out
 
 
-def active_window_id() -> str:
-    """桌面当前选中窗口 id（手机端默认跟随它）。"""
+def current_window() -> Dict[str, str]:
+    """只取窗口、会话与项目标识，宿主对象留在能力池内。"""
     cur = _cap("window.current")
     try:
         snap = cur() if cur else None
     except Exception:  # noqa: BLE001
         snap = None
     if isinstance(snap, dict):
-        return str(snap.get("window_id") or "")
-    return ""
+        return {key: str(snap.get(key) or "") for key in ("window_id", "session_id", "project")}
+    return {}
+
+
+def active_window_id() -> str:
+    return current_window().get("window_id", "")
+
+
+def history_projects(session_ids: set[str]) -> Dict[str, str]:
+    """为未聚焦的窗口查已保存会话的项目，只读取历史索引。"""
+    hist = _cap("session.history")
+    try:
+        rows = hist["list"](None) if hist else []
+        return {r["session_id"]: str(r.get("project") or "") for r in rows
+                if isinstance(r, dict) and r.get("session_id") in session_ids}
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 _HOOK_BLOCK = re.compile(r"<system-reminder>\s*<([a-z0-9-]+-hook)>.*?</\1>\s*</system-reminder>", re.DOTALL)
@@ -130,6 +145,7 @@ def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL, before: int | None =
     return {
         "session_id": str(snap.get("session_id") or ""),
         "name": str(snap.get("name") or ""),
+        "project": str(snap.get("project") or ""),
         "total": total,
         "offset": offset,
         "messages": [_normalize_message(m, offset + i) for i, m in enumerate(sliced)],
@@ -160,6 +176,7 @@ def _snapshot_from_history(window_id: str) -> Dict[str, Any]:
     return {
         "session_id": session_id,
         "name": str(record.get("title") or record.get("name") or ""),
+        "project": str(record.get("project") or ""),
         "messages": list(record.get("messages") or []),
     }
 
@@ -231,10 +248,10 @@ def history_page(project: str, search: str, offset: int) -> Dict[str, Any]:
 # ──────────────────── 对话动作 ────────────────────
 
 
-def send(window_id: str, session_id: str, text: str) -> bool:
+def send(window_id: str, session_id: str, text: str, attachments: List[str] | None = None) -> bool:
     """发消息驱动一轮对话。必须带 window_id + expected_session_id 定向。"""
     fn = _cap("session.send")
-    if not fn or not str(text or "").strip():
+    if not fn or not (str(text or "").strip() or attachments):
         return False
     try:
         return bool(
@@ -243,6 +260,7 @@ def send(window_id: str, session_id: str, text: str) -> bool:
                 mode="queue",
                 window_id=window_id,
                 expected_session_id=session_id,
+                **({"attachments": attachments} if attachments else {}),
             )
         )
     except Exception:  # noqa: BLE001

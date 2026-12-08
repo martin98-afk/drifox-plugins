@@ -8,6 +8,8 @@ let pendingKey = '', busy = false, sending = false, generation = 0, revision = 0
 let timer, stream, connected = false, switching = false, online = false;
 const DRAFTS_KEY = 'mobile_remote_drafts';
 let drafts = new Map();
+const fileDrafts = new Map();
+let pickerSession = '';
 try { drafts = new Map(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) || '[]')); } catch { /* 当前标签内保留草稿。 */ }
 
 function node(tag, text, className) {
@@ -158,7 +160,9 @@ function controls() {
   $('stopBtn').hidden = !busy;
   $('input').disabled = switching || !sessionId;
   $('modelBtn').disabled = switching || !online || !windowId || !sessionId;
-  $('sendBtn').disabled = !online || switching || sending || !sessionId || !$('input').value.trim();
+  $('attachBtn').disabled = switching || sending || !sessionId;
+  $('sendBtn').textContent = sending ? '发送中…' : '发送';
+  $('sendBtn').disabled = !online || switching || sending || !sessionId || !($('input').value.trim() || fileDrafts.get(sessionId)?.length);
   $('stopBtn').disabled = switching || !online;
   $('newSessionBtn').disabled = switching || !online || !windowId || !sessionId;
 }
@@ -239,7 +243,8 @@ async function refresh() {
     online = true;
     switching = false;
     if (changed && $('modelSheet').open) $('modelSheet').close();
-    if (changed) { $('input').value = drafts.get(sessionId) || ''; fitInput(); }
+    $('currentProject').textContent = snap.project || (windowId ? '项目名暂不可用' : '等待电脑窗口');
+    if (changed) { $('input').value = drafts.get(sessionId) || ''; fitInput(); renderFiles(); }
     if (chosen && chosen !== windowId) chosen = '';
     const sel = $('winSel');
     const opts = [node('option', '跟随电脑' + (!chosen && snap.name ? ' · ' + snap.name : ''))];
@@ -350,6 +355,10 @@ function logout(message = '') {
   localStorage.removeItem(TOKEN_KEY);
   token = chosen = windowId = sessionId = pendingKey = '';
   drafts.clear();
+  fileDrafts.clear();
+  pickerSession = '';
+  $('files').value = '';
+  renderFiles();
   sessionStorage.removeItem(DRAFTS_KEY);
   $('input').value = '';
   $('sheet').close();
@@ -537,21 +546,71 @@ $('logoutBtn').onclick = async () => {
   finally { btn.disabled = false; }
 };
 $('stopBtn').onclick = () => submitAction($('stopBtn'), '/api/interrupt', {window_id:windowId, session_id:sessionId});
+function renderFiles() {
+  const list = $('fileList');
+  const files = fileDrafts.get(sessionId) || [];
+  list.replaceChildren(...files.map((file, index) => {
+    const item = node('li');
+    const remove = node('button', '×');
+    remove.setAttribute('aria-label', '移除 ' + file.name);
+    remove.disabled = sending;
+    remove.onclick = () => {
+      files.splice(index, 1);
+      if (!files.length) fileDrafts.delete(sessionId);
+      renderFiles();
+      controls();
+    };
+    item.append(node('span', file.name), remove);
+    return item;
+  }));
+  list.hidden = !files.length;
+}
+$('attachBtn').onclick = () => { pickerSession = sessionId; $('files').click(); };
+$('files').onchange = e => {
+  const selected = [...e.target.files];
+  e.target.value = '';
+  if (!selected.length) return;
+  if (pickerSession !== sessionId || !sessionId) { notify('会话已切换，请重新选择附件'); return; }
+  const files = [...(fileDrafts.get(sessionId) || []), ...selected];
+  if (files.length > 8 || files.reduce((sum, file) => sum + file.size, 0) > 16 * 1024 * 1024) {
+    notify('每条消息最多 8 个附件，合计不超过 16 MiB');
+    return;
+  }
+  fileDrafts.set(sessionId, files);
+  renderFiles();
+  controls();
+};
+function encodeFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({name:file.name, data:reader.result.split(',')[1]});
+    reader.onerror = () => reject(new Error('无法读取 ' + file.name + '，请重新选择'));
+    reader.readAsDataURL(file);
+  });
+}
 $('sendBtn').onclick = async () => {
   const input = $('input');
   const draft = input.value;
   const target = sessionId;
-  if (sending || !sessionId || !draft.trim()) return;
+  const body = {window_id:windowId, session_id:target, text:draft.trim()};
+  const files = fileDrafts.get(target);
+  const epoch = generation;
+  if (sending || !sessionId || !(draft.trim() || files?.length)) return;
   sending = true;
+  renderFiles();
   controls();
   try {
-    await api('/api/send', {window_id:windowId, session_id:sessionId, text:draft.trim()});
+    if (files?.length) body.files = await Promise.all(files.map(encodeFile));
+    if (epoch !== generation) return;
+    await api(body.files ? '/api/send-files' : '/api/send', body);
+    if (epoch !== generation) return;
+    fileDrafts.delete(target);
     $('toast').hidden = true;
     if (drafts.get(target) === draft) saveDraft(target, '');
     if (target === sessionId && input.value === draft) { input.value = ''; fitInput(); }
     await refresh();
   } catch (err) { notify(err.message); await refresh(); }
-  finally { sending = false; controls(); }
+  finally { sending = false; renderFiles(); controls(); }
 };
 $('input').oninput = e => {
   saveDraft(sessionId, e.target.value);

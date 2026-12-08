@@ -28,6 +28,9 @@ Cloudflare Quick Tunnel 用于临时访问，提供方不支持 SSE，手机会�
 
 ## 手机操作
 
+- 顶部「当前项目」显示正在查看的窗口所属项目。点「项目与会话」里的「全部项目」可筛选历史；点具体会话后，首页项目名随会话更新。宿主尚未提供归属信息时显示「项目名暂不可用」。
+- 点输入区的「附件」，从手机选择照片或文件。可继续添加，也可点文件名旁的 × 移除。可只发附件，或输入说明后一起发送。每条最多 8 个文件，合计不超过 16 MiB。待发附件按会话暂存在当前页面，发送失败时保留，刷新页面后需重选。
+
 - 点输入框左侧「模型」，选择服务商和聊天模型，再点「应用到当前窗口」。下一次回复使用新模型，正在生成的回复沿用原模型。可选模型来自电脑上已配置的聊天服务商。
 - 手机对话会过滤宿主内部 hook 通知，历史分页与实时更新使用同一组可见消息编号。独立用户轮次及普通团队任务邮件按桌面显示规则保留。
 
@@ -61,6 +64,7 @@ python3 -m pip install --target plugins/mobile-remote/deps segno==1.6.6
 - web/index.html、chat.css 和 chat.js 提供手机页，sw.js 仅缓存静态资源。
 - POST /api/pair 凭一次性码配对。GET /api/state、/api/projects、/api/history、/api/events 读取快照、项目列表、历史、事件流。历史接口支持 project、q 和 offset 参数。GET /api/messages 接受 window_id、session_id 和 before，按消息位置向前分页。POST /api/send、/api/interrupt、/api/session/new、/api/session/select、/api/permission、/api/question 和 /api/unpair 执行对应动作。GET /api/models 按窗口和会话列出可选服务商与模型；POST /api/model 提交 window_id、session_id、provider 和 model 并应用到指定窗口。客户端通过 Authorization Bearer 请求头鉴权；旧客户端的 token 查询参数仅在事件流入口兼容。
 - 新建会话同时传当前 window_id 和 session_id。历史切换传目标 session_id。授权/提问额外携带当前请求的 call_id，过期操作返回具体错误。
+- 带附件的消息通过已鉴权的 POST /api/send-files 提交 window_id、session_id、text 和 files（每项为 name 与 Base64 编码的 data）。插件将文件保存到自身数据目录的 uploads 子目录，再通过能力池 session.send 交给指定会话。宿主拒收时清理该批文件；已接收的文件保留供会话再次读取，需要释放空间时可在电脑上删除已不用的附件。
 - 回归测试命令为 `python -m pytest -q tests/test_mobile_remote.py`。
 
 本机 HanaAgent 1.5.118-beta 的移动端为独立 PWA，服务端提供局域网移动二维码和设备配对。它的公网中继由已登录的账号申请 relay ticket 后建立 WebSocket。DriFox 沿用自己的设备鉴权，并让临时或自管 HTTPS 隧道承载手机访问。

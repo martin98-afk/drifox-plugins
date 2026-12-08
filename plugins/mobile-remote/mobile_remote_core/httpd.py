@@ -31,11 +31,13 @@ from .bridge import question_answer as _question_answer
 from .bridge import select_session as _select_session
 from .bridge import send as _send_message
 from .bridge import DEFAULT_TAIL, snapshot
+from .uploads import MAX_BYTES, UploadError, send_files
 
 PLUGIN_NAME = "mobile-remote"
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 SSE_HEARTBEAT = 15.0
 MAX_BODY = 256 * 1024
+MAX_FILE_BODY = (MAX_BYTES + 2) // 3 * 4 + MAX_BODY
 
 _STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -85,7 +87,7 @@ class EventHub:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server_version = "DriFoxMobileRemote/0.4"
+    server_version = "DriFoxMobileRemote/0.5"
     protocol_version = "HTTP/1.1"
 
     # ── 基础工具 ──
@@ -132,24 +134,32 @@ class _Handler(BaseHTTPRequestHandler):
     def _authed(self) -> bool:
         record = self.service.auth.verify(self._token())
         if not record:
+            if self.command == "POST":
+                self.close_connection = True
             self._json({"ok": False, "error": "unauthorized"}, 401)
             return False
         self.service.auth.touch(str(record.get("device_id") or ""))
         return True
 
-    def _body(self) -> Dict[str, Any]:
+    def _body(self, limit: int = MAX_BODY) -> Dict[str, Any] | None:
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except (TypeError, ValueError):
-            return {}
-        if length <= 0 or length > MAX_BODY:
-            return {}
+            length = -1
+        if not 0 < length <= limit:
+            self.close_connection = True
+            self._json({"ok": False, "error": "请求过大，请减少附件或文字" if length > limit else "请求长度无效"},
+                       413 if length > limit else 400)
+            return None
         try:
             raw = self.rfile.read(length)
             data = json.loads(raw.decode("utf-8"))
         except Exception:  # noqa: BLE001
-            return {}
-        return data if isinstance(data, dict) else {}
+            data = None
+        if not isinstance(data, dict):
+            self._json({"ok": False, "error": "请求内容无效"}, 400)
+            return None
+        return data
 
     # ── 路由 ──
 
@@ -218,6 +228,8 @@ class _Handler(BaseHTTPRequestHandler):
         route = urlparse(self.path).path
         if route == "/api/pair":
             body = self._body()
+            if body is None:
+                return
             result = self.service.auth.pair(str(body.get("code") or ""), str(body.get("device_name") or ""))
             if not result:
                 self._json({"ok": False, "error": "配对码无效或已过期"}, 403)
@@ -227,7 +239,9 @@ class _Handler(BaseHTTPRequestHandler):
 
         if not self._authed():
             return
-        body = self._body()
+        body = self._body(MAX_FILE_BODY if route == "/api/send-files" else MAX_BODY)
+        if body is None:
+            return
         if route == "/api/unpair":
             record = self.service.auth.verify(self._token())
             self._json({"ok": bool(record and self.service.auth.revoke(record["device_id"]))})
@@ -246,7 +260,18 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(result, 200 if result["ok"] else 409)
             return
 
-        if route == "/api/send":
+        if route == "/api/send-files":
+            try:
+                ok = send_files(self.service.auth.data_dir(), body.get("files"),
+                                lambda paths: call(_send_message, window_id, session_id, str(body.get("text") or ""), paths))
+            except UploadError as exc:
+                self._json({"ok": False, "error": str(exc)}, 400)
+                return
+            except OSError:
+                self._json({"ok": False, "error": "电脑无法保存附件，请检查磁盘空间与目录权限"}, 500)
+                return
+            error = "附件未发送，请确认桌面会话仍在此窗口，并检查宿主是否支持附件"
+        elif route == "/api/send":
             ok = call(_send_message, window_id, session_id, str(body.get("text") or ""))
             error = "发送失败，窗口或会话已变化"
         elif route == "/api/interrupt":

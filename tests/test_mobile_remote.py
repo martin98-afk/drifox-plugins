@@ -1,4 +1,5 @@
 """手机远程对话的 HTTP 与宿主契约回归。"""
+import base64
 import json
 import sys
 import threading
@@ -52,7 +53,7 @@ def test_new_session_targets_current_session(remote, monkeypatch):
 def test_closed_window_falls_back_to_live_window(remote, monkeypatch):
     row = dict(window_id="live", session_id="session", permission_id="", question_id="")
     monkeypatch.setattr(service, "list_windows", lambda: [row])
-    monkeypatch.setattr(service, "active_window_id", lambda: "closed")
+    monkeypatch.setattr(service, "current_window", lambda: {"window_id": "closed"})
     monkeypatch.setattr(service, "read_snapshot", lambda wid: {"session_id": row["session_id"]})
     assert remote[1]("/api/state?window_id=closed")["window_id"] == "live"
 
@@ -239,3 +240,58 @@ def test_model_switch_binds_session_and_provider(remote, monkeypatch):
         assert not request("/api/model", {**target, **override})["ok"]
     assert request("/api/model", target)["ok"]
     assert calls == [{"model": "chat", "config_id": "copy", "window_id": "w2"}]
+
+
+def test_project_belongs_to_viewed_session(remote, monkeypatch):
+    rows = [{"window_id": f"w{i}", "session_id": f"s{i}"} for i in range(3)]
+    current = {"window_id": "w0", "session_id": "s0", "project": "桌面项目"}
+    reads = []
+    def metadata(project):
+        reads.append(project)
+        return [{"session_id": "s1", "project": "历史项目"}]
+
+    caps = {"window.current": lambda: current, "conversation.activity": {"sessions": lambda: rows},
+            "session.read": lambda wid: {"session_id": "s" + wid[1:]}, "session.history": {"list": metadata}}
+    monkeypatch.setattr(bridge, "_cap", caps.get)
+    request = remote[1]
+    assert request("/api/state")["snapshot"]["project"] == "桌面项目"
+    current["project"] = "新项目"
+    assert request("/api/state")["snapshot"]["project"] == "新项目"
+    assert request("/api/state?window_id=w1")["snapshot"]["project"] == "历史项目"
+    assert request("/api/state?window_id=w2")["snapshot"]["project"] == ""
+    assert reads == [None]
+
+
+def test_upload_sends_bytes_only_to_target_session(remote, monkeypatch, tmp_path):
+    captured = []
+    def enqueue(text, *, mode, window_id, expected_session_id, attachments):
+        assert mode == "queue"
+        if (window_id, expected_session_id) != ("w", "s"):
+            return False
+        captured.append((text, [Path(path) for path in attachments]))
+        return True
+
+    monkeypatch.setattr(bridge, "_cap", lambda key: enqueue if key == "session.send" else None)
+    blobs = [b"\x00\xff\x89", "第二份".encode()]
+    files = [{"name": "手机照片.png", "data": base64.b64encode(blob).decode()} for blob in blobs]
+    body = {"window_id": "w", "session_id": "s", "files": files}
+    _, request = remote
+    for text in ("", "请看附件"):
+        assert request("/api/send-files", dict(body, text=text))["ok"]
+        actual, paths = captured[-1]
+        assert text == actual and all(p.is_relative_to(tmp_path / "uploads") for p in paths)
+        assert [p.read_bytes() for p in paths] == blobs
+        assert [p.name for p in paths] == ["手机照片.png"] * 2
+    batches = set((tmp_path / "uploads").iterdir())
+    for overrides in ({"session_id": "stale"}, {"files": [{"name": "bad", "data": "!invalid"}]},
+                      {"files": files + [{"name": "../outside", "data": ""}]},
+                      {"files": files * 5}, {"files": [], "attachments": [str(tmp_path)]}):
+        assert not request("/api/send-files", {**body, **overrides})["ok"]
+        assert set((tmp_path / "uploads").iterdir()) == batches
+    from mobile_remote_core import uploads
+    monkeypatch.setattr(uploads, "MAX_BYTES", len(blobs[0]))
+    assert not request("/api/send-files", body)["ok"]
+    assert set((tmp_path / "uploads").iterdir()) == batches
+    assert request("/api/unpair", {})["ok"]
+    assert not request("/api/send-files", body)["ok"]
+    assert len(captured) == 2

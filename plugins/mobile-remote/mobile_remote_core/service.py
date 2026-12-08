@@ -15,6 +15,7 @@ import time
 from typing import Any, Dict, List, Tuple
 
 from .bridge import active_window_id, permission_snapshot, question_snapshot, subscribe_activity
+from .bridge import current_window, history_projects
 from .bridge import snapshot as read_snapshot
 from .bridge import windows as list_windows
 from .auth import AuthStore
@@ -76,6 +77,8 @@ class RemoteService:
         self._dirty_final: set[str] = set()
         self._last: Dict[str, Tuple[int, int, int, int]] = {}
         self._subscribed = False
+        self._projects: Dict[str, str] = {}
+        self._projects_until = 0.0
         self.host = "127.0.0.1"
         self.port = 0
         self.poll_ms = DEFAULT_POLL_MS
@@ -185,7 +188,8 @@ class RemoteService:
 
     def state(self, window_id: str = "") -> Dict[str, Any]:
         rows = list_windows()
-        active = active_window_id()
+        current = current_window()
+        active = current.get("window_id", "")
         live = {r["window_id"] for r in rows}
         chosen = next((wid for wid in (window_id, active) if wid in live), rows[0]["window_id"] if rows else "")
         snap = read_snapshot(chosen) if chosen else {}
@@ -194,6 +198,16 @@ class RemoteService:
         if row:
             if not snap.get("session_id"):
                 snap.update(session_id=row["session_id"], name=row.get("title", ""))
+            sid = snap["session_id"]
+            if active == chosen and sid and current.get("session_id") == sid and current.get("project"):
+                snap["project"] = current["project"]
+            elif sid and not snap.get("project"):
+                now = time.monotonic()
+                if sid not in self._projects or now >= self._projects_until:
+                    ids = {r["session_id"] for r in rows} | {sid}
+                    self._projects = dict.fromkeys(ids, "") | history_projects(ids)
+                    self._projects_until = now + 10
+                snap["project"] = self._projects[sid]
             if row["permission_id"]:
                 pending["permission"] = permission_snapshot(chosen, row["session_id"], row["permission_id"])
             if row["question_id"]:
