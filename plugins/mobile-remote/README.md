@@ -28,9 +28,11 @@ Cloudflare Quick Tunnel 用于临时访问，提供方不支持 SSE，手机会�
 
 ## 手机操作
 
-- 默认跟随电脑，可从顶部下拉框固定查看另一个窗口。窗口关闭后会回到存活窗口。每次快照最多展示最近 60 条消息。
+- 默认跟随电脑，可从顶部下拉框固定查看另一个窗口。窗口关闭后会回到存活窗口。首次展示最近 60 条，上翻点「查看更早消息」可每次继续读取 60 条并保持阅读位置。
 - 在底部发送消息。发送失败时保留草稿，生成中可点「停止」。工具授权与提问出现在输入框上方，多题卡可逐题选择或填写答案。
-- 「历史会话」可恢复历史记录或在当前窗口新建会话。支持 session.focus 的宿主优先复用已开窗口，已关闭的记录可恢复到新标签；旧版宿主仅支持在当前桌面窗口切历史。
+- 「项目与会话」可选择电脑上的项目，包括空项目。选择后可按标题搜索、每次加载 30 条历史记录，或点「在此项目新建」。新建会调用电脑端切换项目的操作，桌面也会切到该项目。「全部项目」下的新建操作作用于当前窗口。
+- 手机按会话在当前浏览器标签页保留草稿，刷新或切换会话可继续输入；断开配对会清除草稿。回复支持标题、粗体、列表和代码块；工具输出可展开，上翻阅读后可点「回到最新」。
+- 点击历史记录即可恢复对应对话。支持 session.focus 的宿主优先复用已开窗口，已关闭的记录可恢复到新标签；旧版宿主仅支持在当前桌面窗口切历史。
 - 「断开此设备」吊销当前手机的凭证。「全部吊销」或关闭服务后需要重新配对。扫码邀请保存在 URL 片段中，页面打开时清除。设备凭证通过认证请求头使用。
 - HTTPS 支持离线打开页面外壳。查看会话和执行动作需要能连到电脑。
 
@@ -54,7 +56,7 @@ python3 -m pip install --target plugins/mobile-remote/deps segno==1.6.6
 
 - mobile_remote_core 负责 HTTP、配对凭证、事件和临时隧道。ui/dispatch.py 将会话与窗口操作投递到 Qt 主线程。设置卡用 segno 在本机生成二维码。
 - web/index.html、chat.css 和 chat.js 提供手机页，sw.js 仅缓存静态资源。
-- POST /api/pair 凭一次性码配对。GET /api/state、/api/history、/api/events 读取快照、历史、事件流。POST /api/send、/api/interrupt、/api/session/new、/api/session/select、/api/permission、/api/question 和 /api/unpair 执行对应动作。客户端通过 Authorization Bearer 请求头鉴权；旧客户端的 token 查询参数仅在事件流入口兼容。
+- POST /api/pair 凭一次性码配对。GET /api/state、/api/projects、/api/history、/api/events 读取快照、项目列表、历史、事件流。历史接口支持 project、q 和 offset 参数。GET /api/messages 接受 window_id、session_id 和 before，按消息位置向前分页。POST /api/send、/api/interrupt、/api/session/new、/api/session/select、/api/permission、/api/question 和 /api/unpair 执行对应动作。客户端通过 Authorization Bearer 请求头鉴权；旧客户端的 token 查询参数仅在事件流入口兼容。
 - 新建会话同时传当前 window_id 和 session_id。历史切换传目标 session_id。授权/提问额外携带当前请求的 call_id，过期操作返回具体错误。
 - 回归测试命令为 `python -m pytest -q tests/test_mobile_remote.py`。
 

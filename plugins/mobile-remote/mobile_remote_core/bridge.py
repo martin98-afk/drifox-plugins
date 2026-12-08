@@ -74,7 +74,7 @@ def active_window_id() -> str:
     return ""
 
 
-def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL) -> Dict[str, Any]:
+def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL, before: int | None = None) -> Dict[str, Any]:
     """当前会话快照：消息列表按 tail 截断，保留 total/offset 供前端对齐。
 
     ``session.read(window_id)`` 只能定向到 Tab 管理器内的窗口；独立窗口（如弹出窗口）
@@ -99,8 +99,9 @@ def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL) -> Dict[str, Any]:
     raw = list(snap.get("messages") or [])
     total = len(raw)
     limit = tail if tail and tail > 0 else total
-    sliced = raw[-limit:] if total > limit else raw
-    offset = total - len(sliced)
+    end = total if before is None else min(total, max(0, before))
+    offset = max(0, end - limit)
+    sliced = raw[offset:end]
     return {
         "session_id": str(snap.get("session_id") or ""),
         "name": str(snap.get("name") or ""),
@@ -138,19 +139,23 @@ def _snapshot_from_history(window_id: str) -> Dict[str, Any]:
     }
 
 
-def history(project: str = "", limit: int = 30) -> List[Dict[str, Any]]:
-    """持久化历史会话列表（只取元数据）。"""
+def projects() -> List[str]:
+    hist = _cap("session.history")
+    return list(hist["projects"]()) if hist and hist.get("projects") else []
+
+
+def history_page(project: str, search: str, offset: int) -> Dict[str, Any]:
+    """按项目和标题筛选元数据，再分页；保留宿主的最近使用顺序。"""
     hist = _cap("session.history")
     if not hist:
-        return []
-    try:
-        rows = hist["list"](project or None) or []
-    except Exception:  # noqa: BLE001
-        return []
+        raise RuntimeError("桌面历史服务尚未就绪")
+    rows = hist["list"](project or None) or []
+    search = search.strip().casefold()
+    rows = [r for r in rows if isinstance(r, dict) and r.get("session_id")
+            and search in str(r.get("title") or r.get("name") or "").casefold()]
+    page = rows[offset:offset + 30]
     out: List[Dict[str, Any]] = []
-    for row in rows[:limit] if limit else rows:
-        if not isinstance(row, dict):
-            continue
+    for row in page:
         out.append(
             {
                 "session_id": str(row.get("session_id") or ""),
@@ -159,7 +164,7 @@ def history(project: str = "", limit: int = 30) -> List[Dict[str, Any]]:
                 "project": str(row.get("project") or ""),
             }
         )
-    return out
+    return {"sessions": out, "more": offset + len(page) < len(rows)}
 
 
 # ──────────────────── 对话动作 ────────────────────
@@ -203,6 +208,20 @@ def new_session(window_id: str, session_id: str, title: str = "") -> bool:
         return bool(fn(title, window_id=window_id, expected_session_id=session_id))
     except Exception:  # noqa: BLE001
         return False
+
+
+def new_project_session(window_id: str, session_id: str, project: str) -> bool:
+    """切换项目由宿主创建新会话，先确认操作目标仍为手机看到的窗口。"""
+    if project not in projects() or _window_session_id(window_id) != session_id:
+        return False
+    if window_id != active_window_id():
+        focus = _cap("session.focus")
+        if not focus or not focus(window_id, session_id):
+            return False
+    if window_id != active_window_id():
+        return False
+    manage = _cap("project.write")
+    return bool(manage and manage["switch"](project))
 
 
 def select_session(window_id: str, session_id: str) -> bool:

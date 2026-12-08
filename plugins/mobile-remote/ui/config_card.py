@@ -18,10 +18,11 @@ from typing import Any
 from loguru import logger
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QPixmap
-from PyQt5.QtWidgets import QLabel, QComboBox, QApplication, QHBoxLayout, QMessageBox, QWidget
+from PyQt5.QtWidgets import QLabel, QSizePolicy, QApplication, QHBoxLayout, QMessageBox, QWidget
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
+    ComboBox,
     ExpandSettingCard,
     FluentIcon,
     HyperlinkButton,
@@ -68,27 +69,12 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._switch.checkedChanged.connect(self._on_toggle)
         self.card.addWidget(self._switch)
 
-        self._port = _SpinBox(self.view)
-        self._port.setRange(1024, 65535)
-        self._port.setValue(8766)
-        self.viewLayout.addWidget(self._row("监听端口", self._port))
-
         self._lan = SwitchButton(self.view)
         self._lan.setOnText("允许局域网访问")
         self._lan.setOffText("允许局域网访问")
         self._lan.checkedChanged.connect(self._on_lan_toggle)
         self.viewLayout.addWidget(self._row("网络范围", self._lan))
 
-        self._poll = _SpinBox(self.view)
-        self._poll.setRange(100, 3000)
-        self._poll.setSingleStep(50)
-        self._poll.setValue(400)
-        self._poll.setSuffix(" ms")
-        self.viewLayout.addWidget(self._row("流式刷新间隔", self._poll))
-
-        self._public_url = LineEdit(self.view)
-        self._public_url.setPlaceholderText("https://chat.example.com（可选）")
-        self.viewLayout.addWidget(self._row("固定公网地址", self._public_url))
         self._tunnel_status = CaptionLabel("使用 Cloudflare 临时地址", self.view)
         self._tunnel_btn = PushButton("开启临时公网", self.view)
         self._tunnel_btn.setFixedWidth(140)
@@ -99,7 +85,8 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._status = CaptionLabel("未启用", self.view)
         self.viewLayout.addWidget(self._row("状态", self._status))
 
-        self._addresses = QComboBox(self.view)
+        self._addresses = ComboBox(self.view)
+        self._addresses.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self._addresses.currentIndexChanged.connect(self._show_qr)
         self._copy_btn = PushButton("复制", self.view)
         self._copy_btn.setFixedWidth(96)
@@ -107,7 +94,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self.viewLayout.addWidget(self._row("访问地址", self._addresses, self._copy_btn))
 
         self._qr = QLabel(self.view)
-        self._qr.setMinimumHeight(190)
+        self._qr.setTextFormat(Qt.PlainText)
         self._qr.setWordWrap(True)
         self._qr_key = None
         self._code = ""
@@ -119,11 +106,28 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._new_code_btn.clicked.connect(self._on_new_code)
         self.viewLayout.addWidget(self._row("配对码", self._code_label, self._new_code_btn))
 
+        self._port = _SpinBox(self.view)
+        self._port.setRange(1024, 65535)
+        self._port.setValue(8766)
+        self.viewLayout.addWidget(self._row("监听端口", self._port))
+
+        self._poll = _SpinBox(self.view)
+        self._poll.setRange(100, 3000)
+        self._poll.setSingleStep(50)
+        self._poll.setValue(400)
+        self._poll.setSuffix(" ms")
+        self.viewLayout.addWidget(self._row("流式刷新间隔", self._poll))
+
+        self._public_url = LineEdit(self.view)
+        self._public_url.setPlaceholderText("https://chat.example.com（可选）")
+        self.viewLayout.addWidget(self._row("固定公网地址", self._public_url))
         self._devices_box = QWidget(self.view)
         self._devices_layout = QHBoxLayout(self._devices_box)
         self._devices_layout.setContentsMargins(0, 0, 0, 0)
         self._devices_layout.setSpacing(8)
         self._devices_label = CaptionLabel("暂无已配对设备", self._devices_box)
+        self._devices_label.setWordWrap(True)
+        self._devices_label.setTextFormat(Qt.PlainText)
         self._devices_layout.addWidget(self._devices_label, 1)
         self._revoke_btn = PushButton("全部吊销", self._devices_box)
         self._revoke_btn.setFixedWidth(120)
@@ -184,6 +188,9 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         label = BodyLabel(label_text, row)
         label.setMinimumWidth(LABEL_WIDTH)
         layout.addWidget(label, 0, Qt.AlignLeft | Qt.AlignVCenter)
+        if isinstance(control, QLabel):
+            control.setWordWrap(True)
+            control.setTextFormat(Qt.PlainText)
         layout.addWidget(control, 1)
         if tail is not None:
             layout.addWidget(tail, 0)
@@ -195,9 +202,9 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             self.spaceWidget.setFixedHeight(0)
         except Exception:  # noqa: BLE001
             pass
-        width = self.width() - 96
+        width = self.viewport().width()
         if width > 200 and self.viewLayout.hasHeightForWidth():
-            height = max(height, self.viewLayout.heightForWidth(width))
+            height = self.viewLayout.heightForWidth(width)
         self.setFixedHeight(self.card.height() + (height if self.isExpand else 0))
 
     def setExpand(self, isExpand: bool) -> None:
@@ -220,9 +227,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             widget.blockSignals(True)
             widget.setChecked(bool(value))
             widget.blockSignals(False)
-        self._public_url.blockSignals(True)
         self._public_url.setText(cfg["public_url"])
-        self._public_url.blockSignals(False)
         self._fixed_url = cfg["public_url"]
         self._public_url.setCursorPosition(0)
         self._port.setValue(int(cfg["port"]))
@@ -258,6 +263,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
                 self._addresses.setCurrentText(selected)
             self._addresses.blockSignals(False)
         self._addresses.parentWidget().setEnabled(running)
+        self._addresses.setToolTip(self._addresses.currentText())
         self._show_qr()
         devices = svc.auth.devices()
         if devices:
@@ -268,6 +274,8 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         else:
             self._devices_label.setText("暂无已配对设备")
             self._revoke_btn.setEnabled(False)
+        if self.isExpand:
+            self._adjustViewSize()
 
     def _show_qr(self):
         base = self._addresses.currentText()
@@ -277,7 +285,13 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._qr_key = key
         self._qr.clear()
         if not base or base.startswith("http://127.") or not self._code:
-            self._qr.setText("开启局域网或公网访问，并生成有效配对码后即可扫码。")
+            if not base:
+                hint = "启用服务后可配对手机。"
+            elif base.startswith("http://127."):
+                hint = "当前仅本机可访问。打开上方局域网开关，或连接公网隧道。"
+            else:
+                hint = "手机地址已就绪。点下方「重新生成」显示新的二维码。"
+            self._qr.setText(hint)
             return
         try:
             import segno

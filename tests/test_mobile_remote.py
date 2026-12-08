@@ -150,3 +150,47 @@ def test_revoking_device_closes_existing_event_stream(monkeypatch, tmp_path):
         assert svc.hub.subscriber_count() == 0
     finally:
         svc.stop()
+
+
+def test_library_search_pages_within_project(remote, monkeypatch):
+    caps = {"projects": lambda: ["已有项目", "空项目"],
+            "list": lambda project: [{"session_id": str(i), "project": project, "title": f"Draft {i}"}
+                                     for i in range(33)] if project == "已有项目" else []}
+    monkeypatch.setattr(bridge, "_cap", lambda cap: caps)
+    from urllib.parse import urlencode
+
+    request = remote[1]
+    assert request("/api/projects")["projects"] == ["已有项目", "空项目"]
+    path = "/api/history?" + urlencode({"project": "已有项目", "q": "draft"})
+    first = request(path)
+    assert first["more"] and len(first["sessions"]) == 30
+    second = request(path + "&offset=30")
+    assert not second["more"] and second["sessions"][0]["session_id"] == "30"
+    assert not request(path + "&offset=-1")["ok"]
+
+
+def test_new_session_in_existing_project_checks_target(remote, monkeypatch):
+    changes = []
+    caps = {"session.history": {"projects": lambda: ["甲", "乙"]},
+            "window.current": lambda: {"window_id": "w"},
+            "conversation.activity": {"sessions": lambda: [{"window_id": "w", "session_id": "s"}]},
+            "project.write": {"switch": lambda name: changes.append(name) or True}}
+    monkeypatch.setattr(bridge, "_cap", caps.get)
+    def create(**data):
+        return remote[1]("/api/session/new", dict(window_id="w", **data))["ok"]
+
+    assert create(session_id="s", project="乙")
+    assert not create(session_id="old", project="甲")
+    assert not create(session_id="s", project="不存在")
+    assert changes == ["乙"]
+
+
+def test_older_messages_keep_indices_and_reject_changed_session(remote, monkeypatch):
+    def read(wid):
+        return {"session_id": "s", "messages": [{"content": str(i)} for i in range(135)]}
+
+    monkeypatch.setattr(bridge, "_cap", lambda cap: read)
+    request = remote[1]
+    page = request("/api/messages?window_id=w&session_id=s&before=75")
+    assert [m["index"] for m in page["messages"]] == list(range(15, 75))
+    assert not request("/api/messages?window_id=w&session_id=old&before=75")["ok"]

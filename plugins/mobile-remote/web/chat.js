@@ -3,8 +3,12 @@ const $ = id => document.getElementById(id);
 const TOKEN_KEY = 'mobile_remote_token';
 let token = localStorage.getItem(TOKEN_KEY) || '';
 let chosen = '', windowId = '', sessionId = '', windows = [], messages = [];
+let leftEdge = null;
 let pendingKey = '', busy = false, sending = false, generation = 0, revision = 0;
-let timer, stream, connected = false;
+let timer, stream, connected = false, switching = false, online = false;
+const DRAFTS_KEY = 'mobile_remote_drafts';
+let drafts = new Map();
+try { drafts = new Map(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) || '[]')); } catch { /* 当前标签内保留草稿。 */ }
 
 function node(tag, text, className) {
   const el = document.createElement(tag);
@@ -45,28 +49,117 @@ async function api(path, body) {
   return data;
 }
 
+function appendReply(container, text) {
+  // 只构建文本节点，代码块和内联标记均不解析 HTML。
+  const fence = String.fromCharCode(96).repeat(3);
+  let code = null;
+  for (const line of String(text || '').split('\n')) {
+    if (line.trimStart().startsWith(fence)) {
+      if (code) { code = null; continue; }
+      const pre = node('pre');
+      code = node('code');
+      pre.append(code);
+      container.append(pre);
+    } else if (code) {
+      code.append(document.createTextNode(line + '\n'));
+    } else {
+      const heading = line.match(/^#{1,6}\s+(.+)$/);
+      const item = line.match(/^[-*]\s+(.+)$/);
+      const paragraph = node(heading ? 'h3' : 'div', null, item ? 'bullet' : '');
+      const value = heading?.[1] || item?.[1] || line;
+      for (const part of value.split(/(\*\*[^*]+\*\*|\x60[^\x60]+\x60)/g)) {
+        if (part.startsWith('**') && part.endsWith('**')) paragraph.append(node('strong', part.slice(2,-2)));
+        else if (/^\x60.+\x60$/.test(part)) paragraph.append(node('code', part.slice(1,-1)));
+        else paragraph.append(document.createTextNode(part));
+      }
+      if (!line) paragraph.classList.add('paragraph-break');
+      container.append(paragraph);
+    }
+  }
+}
+
+function messageRow(m) {
+  const role = {user:'我', assistant:'DriFox', system:'系统', tool:'工具'}[m.role] || '消息';
+  const row = node('article', null, 'msg ' + m.role);
+  if (m.role === 'tool' || m.role === 'system') {
+    const detail = node('details');
+    detail.append(node('summary', m.name || role + '记录'), node('pre', m.content));
+    row.append(detail);
+  } else {
+    row.append(node('div', role, 'role'));
+    const body = node('div', null, 'message-body');
+    if (m.role === 'assistant') appendReply(body, m.content);
+    else body.textContent = m.content || '';
+    row.append(body);
+  }
+  if (m.tool_calls?.length) {
+    const detail = node('details', null, 'calls');
+    detail.append(node('summary', '调用 ' + m.tool_calls.map(c => c.name).join('、')));
+    for (const c of m.tool_calls) detail.append(node('pre', c.arguments));
+    row.append(detail);
+  }
+  return row;
+}
+
 function renderMessages(next, reset) {
-  if (!reset && JSON.stringify(messages) === JSON.stringify(next)) return;
-  messages = next;
   const box = $('messages');
   const stick = reset || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  const rows = messages.map(m => {
-    const role = {user:'我', assistant:'DriFox', system:'系统', tool:'工具'}[m.role] || '消息';
-    const row = node('article', null, 'msg ' + m.role);
-    row.append(node('div', role, 'role'), node('div', m.content));
-    if (m.tool_calls?.length) row.append(node('div', '调用 ' + m.tool_calls.map(c => c.name).join('、'), 'calls'));
-    return row;
-  });
-  if (!rows.length) rows.push(node('p', windowId ? '发一条消息，开始这段对话。' : '在电脑上打开一个 DriFox 对话窗口。', 'empty'));
-  box.replaceChildren(...rows);
+  const list = $('messageRows');
+  if (reset) { list.replaceChildren(); messages = []; }
+  const rows = new Map(Array.from(list.children, row => [row.dataset.index, row]));
+  for (const [position,m] of next.entries()) {
+    const key = String(m.index);
+    const old = rows.get(key);
+    const signature = JSON.stringify(m);
+    if (old?.messageSignature !== signature) {
+      const row = messageRow(m);
+      row.dataset.index = key;
+      row.messageSignature = signature;
+      if (old) {
+        if (old.querySelector('details[open]') && row.querySelector('details')) row.querySelector('details').open = true;
+        old.replaceWith(row);
+      } else {
+        const following = list.children[position];
+        list.insertBefore(row, following || null);
+      }
+    }
+    rows.delete(key);
+  }
+  if (!next.length && rows.has('empty')) rows.delete('empty');
+  for (const row of rows.values()) row.remove();
+  if (!next.length && !list.childElementCount) {
+    const empty = node('p', windowId ? '发一条消息，开始这段对话。' : '在电脑上打开一个 DriFox 对话窗口。', 'empty');
+    empty.dataset.index = 'empty';
+    list.append(empty);
+  }
+  messages = next;
+  $('earlierBtn').hidden = !(next[0]?.index > 0);
   if (stick) box.scrollTop = box.scrollHeight;
+  syncJump();
 }
+function syncJump() {
+  const box = $('messages');
+  $('jumpBtn').hidden = box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+}
+function fitInput() {
+  const el = $('input');
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+function saveDraft(id, text) {
+  if (!id) return;
+  if (text) drafts.set(id, text);
+  else drafts.delete(id);
+  try { sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(Array.from(drafts))); } catch { /* 内存草稿仍可用。 */ }
+}
+
 function controls() {
   $('sendBtn').hidden = busy;
   $('stopBtn').hidden = !busy;
-  $('input').disabled = !sessionId;
-  $('sendBtn').disabled = sending || !sessionId || !$('input').value.trim();
-  $('newSessionBtn').disabled = !windowId || !sessionId;
+  $('input').disabled = switching || !sessionId;
+  $('sendBtn').disabled = !online || switching || sending || !sessionId || !$('input').value.trim();
+  $('stopBtn').disabled = switching || !online;
+  $('newSessionBtn').disabled = switching || !online || !windowId || !sessionId;
 }
 function renderPending(pending, win) {
   const key = JSON.stringify([windowId, sessionId, win?.permission_id, win?.question_id, pending]);
@@ -137,9 +230,14 @@ async function refresh() {
     if (request !== revision || !token) return;
     const snap = data.snapshot || {};
     const changed = windowId !== data.window_id || sessionId !== (snap.session_id || '');
-    windows = data.windows || [];
+    const nextWindows = data.windows || [];
+    const previousOptions = windows.map(w => [w.window_id,w.title]);
+    windows = nextWindows;
     windowId = data.window_id || '';
     sessionId = snap.session_id || '';
+    online = true;
+    switching = false;
+    if (changed) { $('input').value = drafts.get(sessionId) || ''; fitInput(); }
     if (chosen && chosen !== windowId) chosen = '';
     const sel = $('winSel');
     const opts = [node('option', '跟随电脑' + (!chosen && snap.name ? ' · ' + snap.name : ''))];
@@ -149,17 +247,31 @@ async function refresh() {
       option.value = w.window_id;
       opts.push(option);
     }
-    sel.replaceChildren(...opts);
+    if (!sel.length || sel.options[0].text !== opts[0].textContent ||
+        JSON.stringify(previousOptions) !== JSON.stringify(windows.map(w => [w.window_id,w.title]))) {
+      sel.replaceChildren(...opts);
+    }
     sel.value = chosen;
     sel.disabled = !windows.length;
     const win = windows.find(w => w.window_id === windowId);
     busy = ['thinking','streaming','tool_running'].includes(win?.state);
-    renderMessages(snap.messages || [], changed || !$('messages').childElementCount);
+    if (changed) leftEdge = null;
+    const older = leftEdge === null ? [] : messages.filter(m => m.index >= leftEdge && m.index < snap.offset);
+    const tail = snap.messages || [];
+    if (older.length && tail.length && older.at(-1).index + 1 !== tail[0].index) {
+      leftEdge = null;
+      renderMessages(tail, true);
+    } else renderMessages([...older,...tail], changed);
     renderPending(data.pending || {}, win);
     controls();
-    status(!win ? '等待电脑窗口' : busy ? '正在生成' : connected ? '实时连接' : '同步中', busy ? 'busy' : 'on');
+    status(!win ? '等待电脑窗口' : win.permission_id ? '等待授权' : win.question_id ? '等待回答' : busy ? '正在生成' : connected ? '实时连接' : '已连接', busy ? 'busy' : 'on');
   } catch (err) {
-    if (request === revision && token) status(err.message, '');
+    if (request === revision && token) {
+      online = false;
+      status('连接中断 · 正在重试', '');
+      $('activity').title = err.message;
+      controls();
+    }
   }
 }
 
@@ -168,7 +280,10 @@ async function submitAction(button, path, body) {
   try {
     const data = await api(path, body);
     if (path === '/api/session/select') chosen = data.window_id || '';
-    if (path.startsWith('/api/session/')) $('sheet').close();
+    if (path.startsWith('/api/session/')) {
+      if (path === '/api/session/new' && body.project) chosen = '';
+      $('sheet').close();
+    }
     await refresh();
     return true;
   } catch (err) {
@@ -184,8 +299,10 @@ function handleEvent(event) {
     const m = event.message;
     if (!m || !Number.isInteger(m.index)) return;
     const last = messages.at(-1)?.index ?? -1;
+    if (m.index < last && !messages.some(row => row.index === m.index)) return;
     if (m.index > last + 1) { refresh(); return; }
-    renderMessages([...messages.filter(old => old.index !== m.index), m].sort((a,b) => a.index-b.index).slice(-60), false);
+    const next = [...messages.filter(old => old.index !== m.index), m].sort((a,b) => a.index-b.index);
+    renderMessages(leftEdge === null ? next.slice(-60) : next, false);
   } else if (event.type === 'windows' || event.type === 'activity' && event.event?.window_id === windowId) {
     refresh();
   }
@@ -230,8 +347,16 @@ function logout(message = '') {
   connected = false;
   localStorage.removeItem(TOKEN_KEY);
   token = chosen = windowId = sessionId = pendingKey = '';
+  drafts.clear();
+  sessionStorage.removeItem(DRAFTS_KEY);
   $('input').value = '';
   $('sheet').close();
+  $('historyList').replaceChildren();
+  $('historySearch').value = '';
+  $('projectSel').replaceChildren(new Option('全部项目', ''));
+  $('pending').replaceChildren();
+  $('messageRows').replaceChildren();
+  leftEdge = null;
   $('app').hidden = true;
   $('pair').hidden = false;
   $('pairMsg').textContent = message;
@@ -267,29 +392,89 @@ async function pair() {
   finally { $('pairBtn').disabled = false; }
 }
 
-async function historyList() {
-  const list = $('historyList');
-  list.textContent = '正在读取会话…';
+let libraryRequest = 0, projectRequest = 0, historyCount = 0, searchTimer;
+async function loadProjects() {
+  const request = ++projectRequest;
+  const selected = $('projectSel').value;
   try {
-    const data = await api('/api/history');
-    const items = data.sessions.filter(s => s.session_id).map(s => {
-      const btn = node('button', s.title || '未命名会话', 'item');
-      btn.append(node('small', [s.project, s.updated_at].filter(Boolean).join(' · ')));
+    const data = await api('/api/projects');
+    if (request !== projectRequest || !$('sheet').open) return;
+    $('projectSel').replaceChildren(new Option('全部项目', ''), ...data.projects.map(p => new Option(p,p)));
+    if (data.projects.includes(selected)) $('projectSel').value = selected;
+    updateNewLabel();
+  } catch (err) { if ($('sheet').open) notify(err.message); }
+}
+function updateNewLabel() {
+  const project = $('projectSel').value;
+  $('newSessionBtn').textContent = project ? '在此项目新建' : '在当前窗口新建';
+}
+async function historyList(append = false) {
+  clearTimeout(searchTimer);
+  const request = ++libraryRequest;
+  const list = $('historyList');
+  if (!append) { list.textContent = '正在读取会话…'; historyCount = 0; }
+  $('moreBtn').hidden = true;
+  const params = new URLSearchParams({project:$('projectSel').value, q:$('historySearch').value, offset:historyCount});
+  try {
+    const data = await api('/api/history?' + params);
+    if (request !== libraryRequest || !$('sheet').open) return;
+    if (!append) list.replaceChildren();
+    for (const s of data.sessions) {
+      const btn = node('button', null, 'item');
+      btn.append(node('span', s.title || '未命名会话'), node('small', [s.project, s.updated_at].filter(Boolean).join(' · ')));
+      if (s.session_id === sessionId) btn.setAttribute('aria-current', 'page');
       btn.disabled = !windowId;
       btn.onclick = () => submitAction(btn, '/api/session/select', {window_id:windowId, session_id:s.session_id});
-      return btn;
-    });
-    list.replaceChildren(...items);
-    if (!items.length) list.textContent = '暂无历史会话';
-  } catch (err) { list.textContent = err.message; }
+      list.append(btn);
+    }
+    historyCount += data.sessions.length;
+    $('moreBtn').hidden = !data.more;
+    if (!historyCount) list.textContent = $('historySearch').value ? '没有匹配的会话，试试其他标题。' :
+      $('projectSel').value ? '这个项目还没有历史会话。' : '暂无历史会话。';
+  } catch (err) {
+    if (request !== libraryRequest) return;
+    if (append) { $('moreBtn').hidden = false; notify(err.message); }
+    else list.textContent = err.message;
+  }
 }
 
 $('pairForm').onsubmit = e => { e.preventDefault(); pair(); };
-$('winSel').onchange = e => { chosen = e.target.value; sessionId = ''; controls(); refresh(); };
-$('menuBtn').onclick = () => { $('sheet').showModal(); historyList(); };
+$('winSel').onchange = e => { chosen = e.target.value; switching = true; controls(); refresh(); };
+$('menuBtn').onclick = () => { $('sheet').showModal(); loadProjects(); historyList(); };
 $('closeBtn').onclick = () => $('sheet').close();
-$('refreshBtn').onclick = () => { refresh(); historyList(); };
-$('newSessionBtn').onclick = () => submitAction($('newSessionBtn'), '/api/session/new', {window_id:windowId, session_id:sessionId});
+$('refreshBtn').onclick = () => { refresh(); loadProjects(); historyList(); };
+$('projectSel').onchange = () => { projectRequest++; updateNewLabel(); historyList(); };
+$('historySearch').oninput = () => {
+  libraryRequest++;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(historyList, 180);
+};
+$('moreBtn').onclick = () => historyList(true);
+$('earlierBtn').onclick = async () => {
+  const button = $('earlierBtn');
+  const target = sessionId;
+  const before = messages[0]?.index;
+  const box = $('messages');
+  button.disabled = true;
+  try {
+    const params = new URLSearchParams({window_id:windowId, session_id:target, before});
+    const page = await api('/api/messages?' + params);
+    if (target !== sessionId || messages[0]?.index !== before || !page.messages.length) return;
+    const anchor = $('messageRows').firstElementChild;
+    const top = anchor.getBoundingClientRect().top;
+    leftEdge = page.messages[0].index;
+    renderMessages([...page.messages,...messages], false);
+    box.scrollTop += anchor.getBoundingClientRect().top - top;
+    syncJump();
+  } catch (err) { notify(err.message); }
+  finally { button.disabled = false; }
+};
+$('messages').onscroll = syncJump;
+$('jumpBtn').onclick = () => { $('messages').scrollTop = $('messages').scrollHeight; };
+$('sheet').addEventListener('close', () => { libraryRequest++; projectRequest++; clearTimeout(searchTimer); });
+window.addEventListener('online', refresh);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+$('newSessionBtn').onclick = () => submitAction($('newSessionBtn'), '/api/session/new', {window_id:windowId, session_id:sessionId, project:$('projectSel').value});
 $('logoutBtn').onclick = async () => {
   const btn = $('logoutBtn');
   btn.disabled = true;
@@ -301,20 +486,22 @@ $('stopBtn').onclick = () => submitAction($('stopBtn'), '/api/interrupt', {windo
 $('sendBtn').onclick = async () => {
   const input = $('input');
   const draft = input.value;
+  const target = sessionId;
   if (sending || !sessionId || !draft.trim()) return;
   sending = true;
   controls();
   try {
     await api('/api/send', {window_id:windowId, session_id:sessionId, text:draft.trim()});
     $('toast').hidden = true;
-    if (input.value === draft) { input.value = ''; input.style.height = ''; }
+    if (drafts.get(target) === draft) saveDraft(target, '');
+    if (target === sessionId && input.value === draft) { input.value = ''; fitInput(); }
     await refresh();
   } catch (err) { notify(err.message); await refresh(); }
   finally { sending = false; controls(); }
 };
 $('input').oninput = e => {
-  e.target.style.height = 'auto';
-  e.target.style.height = Math.min(e.target.scrollHeight,120) + 'px';
+  saveDraft(sessionId, e.target.value);
+  fitInput();
   controls();
 };
 $('input').onkeydown = e => {

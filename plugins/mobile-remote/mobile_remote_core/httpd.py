@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Dict
 from urllib.parse import parse_qs, urlparse
 
-from .bridge import history as _history
+from .bridge import history_page, new_project_session, projects
 from .bridge import interrupt as _interrupt
 from .bridge import windows as _windows
 from .bridge import new_session as _new_session
@@ -29,6 +29,7 @@ from .bridge import permission_answer as _permission_answer
 from .bridge import question_answer as _question_answer
 from .bridge import select_session as _select_session
 from .bridge import send as _send_message
+from .bridge import DEFAULT_TAIL, snapshot
 
 PLUGIN_NAME = "mobile-remote"
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -83,7 +84,7 @@ class EventHub:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server_version = "DriFoxMobileRemote/0.2"
+    server_version = "DriFoxMobileRemote/0.3"
     protocol_version = "HTTP/1.1"
 
     # ── 基础工具 ──
@@ -165,10 +166,35 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             self._json(self.service.host_call(self.service.state, self._query_one("window_id")))
             return
+        if route == "/api/messages":
+            if not self._authed():
+                return
+            before = self._query_one("before")
+            window_id = self._query_one("window_id")
+            session_id = self._query_one("session_id")
+            if not window_id or not session_id or not before.isascii() or not before.isdigit() or len(before) > 9:
+                self._json({"ok": False, "error": "会话或消息位置无效"}, 400)
+                return
+            page = self.service.host_call(snapshot, window_id, DEFAULT_TAIL, int(before))
+            if page["session_id"] != session_id:
+                self._json({"ok": False, "error": "窗口已切换会话，请刷新"}, 409)
+                return
+            self._json({"ok": True, "messages": page["messages"]})
+            return
         if route == "/api/history":
             if not self._authed():
                 return
-            self._json({"ok": True, "sessions": self.service.host_call(_history, self._query_one("project"))})
+            raw = self._query_one("offset") or "0"
+            if not raw.isascii() or not raw.isdigit() or len(raw) > 9:
+                self._json({"ok": False, "error": "分页位置无效"}, 400)
+                return
+            page = self.service.host_call(history_page, self._query_one("project"), self._query_one("q"), int(raw))
+            self._json({"ok": True, **page})
+            return
+        if route == "/api/projects":
+            if not self._authed():
+                return
+            self._json({"ok": True, "projects": self.service.host_call(projects)})
             return
         if route == "/api/events":
             if not self._authed():
@@ -213,7 +239,11 @@ class _Handler(BaseHTTPRequestHandler):
             ok = call(_interrupt, window_id, session_id)
             error = "当前会话已停止生成，或窗口已经切换"
         elif route == "/api/session/new":
-            ok = call(_new_session, window_id, session_id, str(body.get("title") or ""))
+            project = str(body.get("project") or "")
+            if project:
+                ok = call(new_project_session, window_id, session_id, project)
+            else:
+                ok = call(_new_session, window_id, session_id, str(body.get("title") or ""))
             error = "无法新建会话，请刷新后重试"
         elif route == "/api/session/select":
             ok = call(_select_session, window_id, session_id)

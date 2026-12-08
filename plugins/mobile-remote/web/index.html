@@ -28,12 +28,15 @@
   <main id="app" hidden>
     <header>
       <div class="brand"><img src="/icon.svg" alt="">DriFox</div>
-      <button id="menuBtn" aria-haspopup="dialog">历史会话</button>
+      <button id="menuBtn" aria-haspopup="dialog">项目与会话</button>
       <label class="sr" for="winSel">对话窗口</label>
       <select id="winSel"></select>
       <div class="status"><i id="dot"></i><span id="activity" role="status">连接中…</span></div>
     </header>
-    <section id="messages" aria-label="对话内容"></section>
+    <div class="timeline">
+    <section id="messages" aria-label="对话内容"><button id="earlierBtn" hidden>查看更早消息</button><div id="messageRows"></div></section>
+    <button id="jumpBtn" hidden>↓ 回到最新</button>
+    </div>
     <section id="pending" aria-label="待处理请求" hidden></section>
     <footer>
       <label class="sr" for="input">消息</label>
@@ -42,10 +45,14 @@
       <button id="stopBtn" hidden>停止</button>
     </footer>
   </main>
-  <dialog id="sheet">
-    <div class="sheet-head"><h2>历史会话</h2><button id="closeBtn" aria-label="关闭历史会话">关闭</button></div>
-    <div class="actions"><button class="primary" id="newSessionBtn">＋ 新建会话</button><button id="refreshBtn">刷新</button></div>
+  <dialog id="sheet" aria-labelledby="sheetTitle">
+    <div class="sheet-head"><h2 id="sheetTitle">项目与会话</h2><button id="closeBtn" aria-label="关闭历史会话">关闭</button></div>
+    <label for="projectSel">项目</label>
+    <select id="projectSel"><option value="">全部项目</option></select>
+    <input type="search" id="historySearch" aria-label="搜索会话标题" placeholder="搜索会话标题" autocomplete="off">
+    <div class="actions"><button class="primary" id="newSessionBtn">在当前窗口新建</button><button id="refreshBtn">刷新</button></div>
     <div id="historyList"></div>
+    <button id="moreBtn" hidden>加载更多会话</button>
     <button id="logoutBtn">断开此设备</button>
   </dialog>
   <div id="toast" role="status" hidden></div>
