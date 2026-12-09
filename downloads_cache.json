@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1796746024.358684,
+  "fetched_at": 1796781586.5271134,
   "downloads": {
     "ai-image-gen": 1,
     "ai-video-gen": 1,
@@ -58,6 +58,7 @@
     "cron-tasks": 67,
     "cyberpunk-2077-somi": 22,
     "dancing-frogs": 1,
+    "darktide-skills": 0,
     "darth-vader": 2,
     "deepseek-honeypot": 3,
     "desktop-automation": 43,
@@ -99,7 +100,7 @@
     "fe-fw": 9,
     "feature-dev": 5,
     "figma": 2,
-    "file-designer": 23,
+    "file-designer": 26,
     "fosunwealth": 1,
     "frog-picnic": 3,
     "frontend-design": 1,
