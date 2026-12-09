@@ -1018,7 +1018,7 @@
             "display_name": {
                 "zh": "内置浏览器"
             },
-            "downloads": 113,
+            "downloads": 114,
             "keywords": [
                 "browser",
                 "web",
@@ -4341,7 +4341,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 26,
+            "downloads": 28,
             "keywords": [
                 "document",
                 "docx",
@@ -7215,7 +7215,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 19,
+            "downloads": 22,
             "keywords": [
                 "magpie",
                 "网关",
@@ -7454,7 +7454,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 33,
+            "downloads": 37,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -7784,6 +7784,7 @@
                 "zh": "手机远程对话",
                 "en": "Mobile Remote Chat"
             },
+            "downloads": 1,
             "keywords": [
                 "mobile",
                 "remote",
@@ -8133,7 +8134,7 @@
                 "zh": "音乐工作室",
                 "en": "Music Studio"
             },
-            "downloads": 6,
+            "downloads": 10,
             "keywords": [
                 "music",
                 "player",
@@ -10309,7 +10310,7 @@
                 "zh": "滑翔鸟",
                 "en": "Sky Glide"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "game",
                 "flappy",
@@ -12120,7 +12121,7 @@
             "display_name": {
                 "zh": "语音朗读"
             },
-            "downloads": 32,
+            "downloads": 34,
             "keywords": [
                 "voice",
                 "tts",
@@ -12596,7 +12597,7 @@
             "display_name": {
                 "zh": "WorkBuddy 专家模式"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "workbuddy",
                 "问答模式",
