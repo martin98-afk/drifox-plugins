@@ -446,7 +446,8 @@ class MeetingNotesCard(QWidget):
 
         # 新建会议 + 导入音频：两个入口并排，都不与「录音」混在一起
         btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
+        # 6px 间距：宿主侧栏约 247px 时刚好放得下完整「导入音频」，8px 就差 1px 裁字
+        btn_row.setSpacing(6)
         self._btn_row = btn_row
         self._new_btn = PushButton(FluentIcon.ADD, "新建", panel)
         self._new_btn.setCursor(Qt.PointingHandCursor)
