@@ -15,13 +15,14 @@
   走 QThread worker，避免阻塞 UI
 """
 
+from functools import partial
+
 import sqlite3
 import threading
-import traceback
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, List, Tuple
 
-from PyQt5.QtCore import QObject, pyqtSignal
+from PyQt5.QtCore import QObject, QRunnable, QThreadPool, Qt, pyqtSignal
 from loguru import logger
 
 from .paths import data_dir
@@ -344,101 +345,61 @@ def clear_history() -> int:
         return 0
 
 
-# ══════════════════════════════════════════════════════════
-# 异步 Worker（QThread 模式，参考 context-usage-stats）
-# ══════════════════════════════════════════════════════════
+class _QueryResult(QObject):
+    finished = pyqtSignal(int, object, str)
 
 
-class _DataWorker(QObject):
-    """后台线程执行数据库读取（补全/管理面板数据）"""
-
-    finished = pyqtSignal(object)
-    error = pyqtSignal(str)
-
-    def __init__(self, query_name: str, *args, **kwargs):
+class _ReadQuery(QRunnable):
+    def __init__(self, request_id, query, result):
         super().__init__()
-        self._query_name = query_name
-        self._args = args
-        self._kwargs = kwargs
+        self.request_id = request_id
+        self.query = query
+        self.result = result
 
     def run(self):
         try:
-            fn = {
-                "history": query_history,
-                "bookmarks": query_bookmarks,
-                "downloads": query_downloads,
-                "suggestions": query_suggestions,
-                "search_history": search_history,
-            }.get(self._query_name)
-            if fn is None:
-                raise ValueError(f"未知查询: {self._query_name}")
-            data = fn(*self._args, **self._kwargs)
-            self.finished.emit(data)
-        except Exception as e:
-            self.error.emit(f"{e}\n{traceback.format_exc()}")
+            value = self.query()
+        except Exception as exc:
+            self.result.finished.emit(self.request_id, None, str(exc))
+        else:
+            self.result.finished.emit(self.request_id, value, "")
 
 
 class AsyncDataLoader(QObject):
-    """异步数据加载器 — 管理 worker 线程生命周期
-
-    用法：
-        loader = AsyncDataLoader(self)
-        loader.load("suggestions", self._on_suggestions, limit=50)
-    """
+    """查询在线程池执行。Qt 在卡片销毁时自动断开结果投递。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._threads = []
+        self._pending = {}
+        self._next_id = 0
+        self._result = _QueryResult()
+        self._result.finished.connect(self._deliver, Qt.QueuedConnection)
 
-    def load(self, query_name: str, on_done: Callable, on_error: Optional[Callable] = None, *args, **kwargs):
-        """启动一次异步查询，结果通过 on_done(data) 回调"""
-        from PyQt5.QtCore import QThread
+    def load(self, query_name: str, on_done: Callable, *args, on_error: Callable | None = None, **kwargs):
+        query = {
+            "history": query_history,
+            "bookmarks": query_bookmarks,
+            "downloads": query_downloads,
+            "suggestions": query_suggestions,
+            "search_history": search_history,
+        }[query_name]
+        self._next_id += 1
+        self._pending[self._next_id] = (on_done, on_error)
+        job = _ReadQuery(self._next_id, partial(query, *args, **kwargs), self._result)
+        QThreadPool.globalInstance().start(job)
 
-        worker = _DataWorker(query_name, *args, **kwargs)
-        thread = QThread(self)
-        worker.moveToThread(thread)
-        thread.started.connect(worker.run)
-        worker.finished.connect(self._make_done_cb(on_done, worker, thread))
-        if on_error is not None:
-            worker.error.connect(self._make_error_cb(on_error, worker, thread))
+    def _deliver(self, request_id, value, error):
+        callbacks = self._pending.pop(request_id, None)
+        if callbacks is None:
+            return
+        on_done, on_error = callbacks
+        if error:
+            if on_error is not None:
+                on_error(error)
+            else:
+                logger.error(f"[browser] 数据查询失败: {error}")
         else:
-            worker.error.connect(self._make_error_cb(lambda e: logger.error(f"[browser] {e}"), worker, thread))
-        self._threads.append(thread)
-        thread.start()
-
-    def _make_done_cb(self, on_done, worker, thread):
-        def _cb(data):
-            try:
-                on_done(data)
-            except Exception:
-                pass
-            self._finish(worker, thread)
-        return _cb
-
-    def _make_error_cb(self, on_error, worker, thread):
-        def _cb(err):
-            try:
-                on_error(err)
-            except Exception:
-                pass
-            self._finish(worker, thread)
-        return _cb
-
-    def _finish(self, worker, thread):
-        thread.quit()
-        thread.wait(500)
-        if thread in self._threads:
-            self._threads.remove(thread)
-        worker.deleteLater()
-        thread.deleteLater()
+            on_done(value)
 
     def cleanup(self):
-        """释放所有线程（卡片关闭时调用）"""
-        for thread in list(self._threads):
-            try:
-                thread.quit()
-                thread.wait(300)
-                thread.deleteLater()
-            except RuntimeError:
-                pass
-        self._threads.clear()
+        self._pending.clear()

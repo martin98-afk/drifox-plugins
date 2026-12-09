@@ -38,9 +38,6 @@ from PyQt5.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 _PLUGIN = "magpie"
 _DEFAULT_WEB_PORT = 3430
 
-_PROFILE_NAME = "magpie-web"
-
-
 def _caps(cap_id: str):
     """取某能力（full 卡无独立 ctx，统一走 sdk 的 caps_for，host 由宿主解析）。
 
@@ -130,33 +127,6 @@ def _read_config() -> dict:
     except Exception as e:  # noqa: BLE001 — 配置不可用走默认值
         logger.warning(f"[magpie] 读取 web 配置失败，按默认: {e}")
         return {"port": _DEFAULT_WEB_PORT, "key": ""}
-
-
-_web_profile = None
-
-
-def _get_web_profile():
-    """独立命名的持久 Profile（延迟创建）。
-
-    不复用主程序共享 profile：那是消息卡片在用，Cookie/缓存混用会互相污染；
-    也不用默认 profile（改它的策略会影响整个应用）。
-    """
-    global _web_profile
-    if _web_profile is not None:
-        try:
-            _web_profile.storageName()
-            return _web_profile
-        except RuntimeError:
-            _web_profile = None
-
-    from PyQt5.QtWebEngineWidgets import QWebEngineProfile
-
-    profile = QWebEngineProfile(_PROFILE_NAME)
-    profile.setPersistentCookiesPolicy(QWebEngineProfile.ForcePersistentCookies)
-    profile.setHttpCacheType(QWebEngineProfile.DiskHttpCache)
-    profile.setHttpCacheMaximumSize(64 * 1024 * 1024)
-    _web_profile = profile
-    return profile
 
 
 def _probe(port: int, timeout: float = 2.0) -> bool:
@@ -286,36 +256,28 @@ class MagpieWebPage(QWidget):
         guide_lay.addStretch(1)
         root.addWidget(self._guide, 1)
 
-        # ★ webview 懒构造：不在构造期创建 QWebEngineView。
-        # 全卡场景下 webview 嵌在主窗 overlay 里，若构造期（服务未跑、页不可见）
-        # 就存在 Chromium 原生窗口，process.start 首启确认框的模态遮罩盖住它
-        # 重绘时 Qt 合成器会崩（dev 线崩 Qt5Gui / pyside6 线崩
-        # Qt6WebEngineCore，2026-10-25 实测）；独立弹窗时代无此叠加不崩。
+        # ★ 网页视图懒构造：不在构造期创建，避免服务未跑时白付进程开销。
         # 改为探测到服务可用后才在 _ensure_webview 里创建。
         self._view = None
-        self._page = None
 
     def _ensure_webview(self) -> None:
-        """懒构造 QWebEngineView（探测到服务可用时调用）。
+        """懒构造网页视图（探测到服务可用时调用）。
 
-        构造失败（缺 QtWebEngine）降级为指引面板：禁「在浏览器打开」不可用，
-        状态条提示无法内嵌。
+        DriFox 0.8 起插件网页视图走 Servo，没有 QWebEngineProfile/QWebEnginePage。
+        magpie 是本地网关页面（127.0.0.1），登录态由 URL 里的 key 参数维持，
+        不依赖持久 cookie，因此直接用默认视图即可。
+        构造失败降级为指引面板：禁「在浏览器打开」不可用，状态条提示无法内嵌。
         """
         if self._view is not None or self.layout() is None:
             return
         try:
-            from PyQt5.QtWebEngineWidgets import QWebEnginePage, QWebEngineView
-
+            from PyQt5.QtWebEngineWidgets import QWebEngineView
             self._view = QWebEngineView(self)
-            # PyQt5 的 QWebEngineView 没有 setProfile：profile 只能经 QWebEnginePage
-            # 注入。page 必须由 Python 侧持有引用，否则被回收后 webview 变空白。
-            self._page = QWebEnginePage(_get_web_profile(), self._view)
-            self._view.setPage(self._page)
             self._view.loadFinished.connect(self._on_load_finished)
             self._view.setVisible(False)
             self.layout().addWidget(self._view, 1)
-        except Exception as e:  # noqa: BLE001 — 缺 QtWebEngine 时降级
-            logger.warning(f"[magpie] QWebEngineView 不可用，降级为指引面板: {e}")
+        except Exception as e:  # noqa: BLE001 — 缺网页视图时降级
+            logger.warning(f"[magpie] 网页视图不可用，降级为指引面板: {e}")
             self._view = None
             self._browser_btn.setEnabled(False)
 

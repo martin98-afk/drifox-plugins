@@ -4,7 +4,6 @@
 - 关闭按钮（hover 显示 ×）
 - 标题同步：页面 titleChanged → 标签文本；loading 时前缀 ●
 - 右键菜单：新建标签 / 关闭标签 / 关闭其他
-- 超过 MAX_ALIVE_TABS 时后台标签冻结（setLifecycleState Frozen，M3 性能）
 """
 
 import os
@@ -22,7 +21,6 @@ def _close_icon(is_dark: bool) -> QIcon:
     return QIcon(os.path.join(_ICON_DIR, "close_dark.svg" if is_dark else "close.svg"))
 
 # 后台标签冻结阈值：超过此数量的标签，非活跃标签冻结释放内存
-MAX_ALIVE_TABS = 6
 
 
 class ChromeTabBar(QTabBar):

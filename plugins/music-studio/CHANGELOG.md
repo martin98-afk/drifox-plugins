@@ -3,6 +3,15 @@
 本文件记录 music-studio 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [1.4.0] - 2026-12-09
+### 变更
+- 适配 DriFox 0.8 的 Servo 网页引擎。播放器页改用宿主 `WebView`，去掉 `QWebEngineProfile`、`QWebEngineSettings` 与请求拦截器；页面经 `setHtml` 加本地目录基址加载，宿主 Qt WebChannel 因此可用。
+- 网易云网页登录改为轮询宿主新增的 `page().getCookies()`：Servo 没有 `cookieStore.cookieAdded` 信号，轮询按当前页面地址取 cookie，`MUSIC_U` 这类 HttpOnly cookie 也能读到。登录页被重定向到 passport 域时同样能取到。
+- 去掉登录窗的持久 Chromium profile 目录准备与旧缓存清理：Servo 每次创建临时存储，`clear_profile()` 只清理旧版本残留。
+
+### 已知限制
+- 播放器页以 `file://` origin 渲染，Servo 下该 origin 的 `localStorage` 抛 `SecurityError`，最近搜索不再跨会话保留（页面内已静默降级，其余功能不受影响）。
+
 ## [1.3.3] - 2026-12-08
 
 ### 修复

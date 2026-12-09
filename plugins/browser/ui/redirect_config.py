@@ -41,9 +41,6 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "intercept_web": True,
     # 拦截打开本地 html 文件（file:// / os.startfile / 磁盘 .html 路径）
     "intercept_html": True,
-    # 拦截打开本地 pdf 文件（file:// / os.startfile / 磁盘 .pdf 路径）
-    # → 内置浏览器（WebEngine PdfViewerEnabled 内嵌渲染）
-    "intercept_pdf": True,
 }
 
 # 旧版（≤v1.3.2）配置键 → 迁移来源；加载时自动折算进 intercept_web
@@ -295,8 +292,6 @@ def should_intercept(url: Any, entry: str = "") -> bool:
         return False
     if _is_local_doc(u, _HTML_SUFFIX_RE):
         return bool(cfg.get("intercept_html", True))
-    if _is_local_pdf(u):
-        return bool(cfg.get("intercept_pdf", True))
     if _is_http(u):
         return bool(cfg.get("intercept_web", True))
     return False
@@ -312,6 +307,6 @@ def config_summary() -> str:
     if not cfg.get("enabled", True):
         return "拦截:关"
     parts = []
-    for k, label in (("intercept_web", "网页"), ("intercept_html", "HTML"), ("intercept_pdf", "PDF")):
+    for k, label in (("intercept_web", "网页"), ("intercept_html", "HTML")):
         parts.append(f"{label}·{'开' if cfg.get(k, True) else '关'}")
     return "拦截:开 [" + " ".join(parts) + "]"

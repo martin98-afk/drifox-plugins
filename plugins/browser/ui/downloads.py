@@ -1,20 +1,14 @@
 # -*- coding: utf-8 -*-
-"""下载管理 — downloadRequested 托管 + 进度面板
-
-- attach_download_handler: 挂到每个 WebEngineView 的 page().profile()
-  （QWebEngineProfile.downloadRequested 是 profile 级信号，只需挂一次）
-- M1 修复：热重载兼容 — reset_handled_profiles() 显式 disconnect + 清空 set，
-  避免 Qt 端信号连接残留（lambda 改用 functools.partial 以便精确 disconnect）
-- 下载面板：显示进度条、状态、打开文件夹
-"""
+"""工作台浏览器的 HTTP(S) 链接另存和下载记录。"""
 
 import os
 import webbrowser
-from functools import partial
 from pathlib import Path
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QIODevice, QSaveFile, QStandardPaths, Qt, QUrl
+from PyQt5.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PyQt5.QtWidgets import (
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -42,86 +36,60 @@ _STATE_COLORS = {
     "interrupted": Colors.ERROR,
 }
 
-# M1 修复：用 dict 存 profile → partial 引用，便于热重载时精确 disconnect
-_HANDLED_PROFILES: dict = {}
+def save_link(owner, address):
+    url = QUrl(address)
+    if not url.isValid() or url.scheme() not in {"http", "https"}:
+        owner._set_status("只能另存 HTTP 或 HTTPS 链接")
+        return
+    directory = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
+    filename = Path(url.fileName()).name or "download"
+    target, _ = QFileDialog.getSaveFileName(owner, "链接另存为", str(Path(directory) / filename))
+    if not target:
+        return
+    output = QSaveFile(target)
+    if not output.open(QIODevice.WriteOnly):
+        owner._set_status(output.errorString())
+        return
+    manager = getattr(owner, "_network_manager", None)
+    if manager is None:
+        manager = owner._network_manager = QNetworkAccessManager(owner)
+    request = QNetworkRequest(url)
+    request.setAttribute(QNetworkRequest.RedirectPolicyAttribute, QNetworkRequest.NoLessSafeRedirectPolicy)
+    reply = manager.get(request)
+    reply.setReadBufferSize(256 * 1024)
+    download_id = upsert_download(address, target, "downloading", 0, -1)
+    written = 0
+    active = True
 
-
-def attach_download_handler(view, owner) -> None:
-    """为 view 的 profile 挂载 downloadRequested 托管（幂等）
-
-    M1 修复：使用 partial 而非 lambda，便于 reset_handled_profiles() 精确 disconnect。
-    """
-    try:
-        profile = view.page().profile()
-        if id(profile) in _HANDLED_PROFILES:
+    def receive():
+        nonlocal written
+        data = reply.readAll()
+        if output.write(data) != data.size():
+            reply.abort()
             return
-        slot = partial(_on_download_requested, owner)
-        profile.downloadRequested.connect(slot)
-        _HANDLED_PROFILES[id(profile)] = (profile, slot)
-    except Exception:
-        pass
+        written += data.size()
 
+    def interrupted():
+        if active:
+            output.cancelWriting()
+            update_download_state(download_id, "interrupted", written, -1)
 
-def reset_handled_profiles() -> None:
-    """M1 修复：热重载时清理所有挂载的 downloadRequested 信号
+    def finished():
+        nonlocal active
+        if reply.error() == QNetworkReply.NoError and output.commit():
+            state = "finished"
+        else:
+            state = "interrupted"
+            output.cancelWriting()
+        active = False
+        update_download_state(download_id, state, written, written if state == "finished" else -1)
+        owner._set_status("下载完成" if state == "finished" else "下载失败")
+        owner._refresh_download_panel()
+        reply.deleteLater()
 
-    遍历已挂载的 profile，对每个槽函数调用 disconnect，
-    确保 Python 重新加载后不会因 Qt 端残留连接而重复触发或崩溃。
-    """
-    for pid, (profile, slot) in list(_HANDLED_PROFILES.items()):
-        try:
-            profile.downloadRequested.disconnect(slot)
-        except (TypeError, RuntimeError):
-            # 信号未连接或 Qt 对象已销毁，忽略
-            pass
-    _HANDLED_PROFILES.clear()
-
-
-def _on_download_requested(owner, item) -> None:
-    """接管下载：记录到 SQLite + 连接进度信号"""
-    try:
-        url = item.url().toString()
-        # 默认路径：profile 下载目录 + 文件名
-        path = item.downloadDirectory() or str(Path.home() / "Downloads")
-        filename = item.downloadFileName() or url.split("/")[-1] or "download"
-        target = os.path.join(path, filename)
-        item.setDownloadDirectory(os.path.dirname(target))
-        item.setDownloadFileName(os.path.basename(target))
-
-        download_id = upsert_download(url, target, "downloading", 0, item.totalBytes())
-        item.accept()
-
-        # 进度信号
-        def _on_download_progress(received, total):
-            update_download_state(download_id, "downloading", received, total)
-            owner._set_status(f"下载中: {filename} ({received // 1024}KB)")
-
-        def _on_download_finished():
-            update_download_state(
-                download_id, "finished", item.receivedBytes(), item.totalBytes()
-            )
-            owner._set_status(f"下载完成: {filename}")
-            owner._refresh_download_panel()
-
-        def _on_download_state_changed(state):
-            from PyQt5.QtWebEngineCore import QWebEngineDownloadItem
-
-            if state == QWebEngineDownloadItem.DownloadCancelled:
-                update_download_state(
-                    download_id, "cancelled", item.receivedBytes(), item.totalBytes()
-                )
-                owner._set_status(f"下载取消: {filename}")
-            elif state == QWebEngineDownloadItem.DownloadInterrupted:
-                update_download_state(
-                    download_id, "interrupted", item.receivedBytes(), item.totalBytes()
-                )
-                owner._set_status(f"下载中断: {filename}")
-
-        item.downloadProgress.connect(_on_download_progress)
-        item.finished.connect(_on_download_finished)
-        item.stateChanged.connect(_on_download_state_changed)
-    except Exception:
-        pass
+    reply.readyRead.connect(receive)
+    reply.finished.connect(finished)
+    reply.destroyed.connect(interrupted)
 
 
 class DownloadsPanel(QFrame, _PanelMixin):
@@ -191,9 +159,7 @@ class DownloadsPanel(QFrame, _PanelMixin):
 
     def _open_download_dir(self):
         """打开默认下载目录（不存在则提示）"""
-        from .profile_manager import get_default_download_dir
-
-        path = get_default_download_dir()
+        path = QStandardPaths.writableLocation(QStandardPaths.DownloadLocation)
         if path and Path(path).exists():
             if open_folder(path):
                 self._owner._set_status(f"已打开下载目录: {path}")

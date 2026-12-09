@@ -3,19 +3,19 @@
     "display_name": {
         "zh": "内置浏览器"
     },
-    "description": "内置浏览器 — Chrome 体验多标签浏览 + 外部链接接管 + AI 智能体浏览控制（MCP）。",
+    "description": "内置浏览器 — Servo 多标签浏览 + 外部链接接管 + AI 智能体浏览控制（MCP）。",
     "icon": {
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.9.1",
+    "version": "1.10.0",
     "author": {
         "name": "DriFox Contributors"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.7.9",
+    "min_host_version": "0.8.0",
     "capabilities": [
         "tool.read",
         "ui.notify",

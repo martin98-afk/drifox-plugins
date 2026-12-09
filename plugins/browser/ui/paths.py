@@ -35,11 +35,9 @@ _cached_dir: Optional[Path] = None
 def _app_data_root() -> Path:
     """app_data 根：能力池 storage.data_dir → 回退 ~/.drifox"""
     try:
-        from app.plugins.capabilities.resolve import caps_for
+        from app.plugins.sdk import get_app_data_dir
 
-        root = caps_for("storage.data_dir")
-        if root:
-            return Path(str(root)).resolve()
+        return Path(get_app_data_dir()).resolve()
     except Exception:
         pass
     return Path.home() / ".drifox"

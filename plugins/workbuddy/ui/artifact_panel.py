@@ -52,6 +52,7 @@ except Exception:
     _MARKDOWN_OK = False
 
 try:
+    # DriFox 0.8 起宿主把该导入映射到 Servo 视图（app.plugins.sdk.WebView）。
     from PyQt5.QtWebEngineWidgets import QWebEngineView
     _WEB_ENGINE_OK = True
 except Exception:

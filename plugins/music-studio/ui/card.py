@@ -31,77 +31,6 @@ CARD_ID = "music-studio"
 _WEB_DIR = Path(__file__).resolve().parents[1] / "web"
 _INDEX_HTML = _WEB_DIR / "index.html"
 
-#: 模块级单例。QWebEngineProfile 同名并发创建会互相打断存储，
-#: 且卡片重建时若旧 profile 未释放，Qt 会警告并退回 off-the-record。
-_PROFILE = None
-
-#: HTTP 缓存上限。封面是大头（实测 61MB），超了让 Chromium 自己淘汰。
-_HTTP_CACHE_LIMIT = 96 * 1024 * 1024
-#: 本进程是否已清理过旧缓存
-_CACHE_PURGED = False
-
-
-
-
-def _profile_root() -> Path:
-    """WebEngine 缓存与本地存储目录，落在插件数据目录下。
-
-    必须 resolve 成绝对路径：宿主/预览进程的 cwd 不同，相对路径会让
-    「同一个 profile 名」落到不同目录，缓存与 localStorage 又会丢。
-    """
-    try:
-        from music_studio_core.store import _data_root
-
-        root = _data_root() / "webengine"
-    except Exception:  # noqa: BLE001
-        root = Path.home() / ".drifox" / "plugin_data" / PLUGIN_NAME / "webengine"
-    try:
-        root = root.expanduser().resolve()
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        root.mkdir(parents=True, exist_ok=True)
-    except Exception:  # noqa: BLE001
-        pass
-    return root
-
-
-def _shared_profile(parent) -> Any:
-    """取（或建）插件唯一的持久 profile。
-
-    三条必须同时成立，否则缓存/历史都会丢：
-    1. profile 名字固定，不能用实例 id；
-    2. 落在插件数据目录，不写宿主 Application Support 根；
-    3. HTTP 缓存走磁盘，封面才不会每次重下。
-    """
-    global _PROFILE
-    from PyQt5.QtWebEngineWidgets import QWebEngineProfile
-
-    existing = _PROFILE
-    if existing is not None:
-        try:
-            from PyQt5 import sip
-
-            if not sip.isdeleted(existing):
-                return existing
-        except Exception:  # noqa: BLE001
-            return existing
-
-    from PyQt5.QtWidgets import QApplication
-
-    root = _profile_root()
-    owner = QApplication.instance() or parent
-    profile = QWebEngineProfile(PLUGIN_NAME, owner)
-    profile.setPersistentStoragePath(str(root / "storage"))
-    profile.setCachePath(str(root / "cache"))
-    profile.setHttpCacheType(QWebEngineProfile.DiskHttpCache)
-    profile.setHttpCacheMaximumSize(_HTTP_CACHE_LIMIT)
-    # cookie 仍不落盘：播放不需要登录态，减少敏感信息驻留。
-    profile.setPersistentCookiesPolicy(QWebEngineProfile.NoPersistentCookies)
-    _PROFILE = profile
-    logger.info(f"[{PLUGIN_NAME}] WebEngine profile 存储于 {root}")
-    return profile
-
 
 def _as_bool(value, default: bool = True) -> bool:
     """配置里的布尔可能以字符串形式落盘（"false" / "0"），直接 bool() 会判成真。"""
@@ -117,41 +46,6 @@ def _as_bool(value, default: bool = True) -> bool:
     if text in ("1", "true", "yes", "on"):
         return True
     return default
-
-
-def purge_stale_cache(max_age_days: int = 14) -> int:
-    """清理登录 profile 里长期不用的缓存文件，返回删除的字节数。
-
-    播放器主 profile 的 HTTP 缓存交给 Chromium 自己按上限淘汰
-    （见 _HTTP_CACHE_LIMIT）；登录 profile 是一次性登录页留下的，
-    没人管，每次登录还会新增 GPUCache，需要主动清。
-
-    只删缓存类目录，不碰 Cookies / Local Storage —— 删了会丢登录态。
-    """
-    root = _profile_root().parent / "login_profile"
-    if not root.exists():
-        return 0
-    cache_dirs = ("GPUCache", "Cache", "Code Cache", "blob_storage", "Service Worker")
-    cutoff = time.time() - max_age_days * 86400
-    removed = 0
-    for name in cache_dirs:
-        target = root / name
-        if not target.is_dir():
-            continue
-        for path in target.rglob("*"):
-            try:
-                if not path.is_file():
-                    continue
-                stat = path.stat()
-                if stat.st_mtime > cutoff:
-                    continue
-                removed += stat.st_size
-                path.unlink()
-            except Exception:  # noqa: BLE001
-                continue
-    if removed:
-        logger.info(f"[{PLUGIN_NAME}] 已清理登录缓存 {removed / 1024 / 1024:.1f}MB")
-    return removed
 
 
 class MusicCard(QWidget):
@@ -221,30 +115,22 @@ class MusicCard(QWidget):
         # 构造期建 WebEngine 会白付 100~500ms 主线程开销。
         if not self._booted:
             self._ensure_view()
-            # 每进程清一次旧缓存：登录 profile 的一次性资源没人回收
-            global _CACHE_PURGED
-            if not _CACHE_PURGED:
-                _CACHE_PURGED = True
-                try:
-                    purge_stale_cache()
-                except Exception as e:  # noqa: BLE001
-                    logger.warning(f"[{PLUGIN_NAME}] 清理缓存失败: {e}")
         # 回到页签时重读配置：设置卡改了「后台播放」要立即生效，
         # 不能等下次重建 WebEngine（它可能再也不会重建）。
         self._refresh_config(0)
         self._resume_if_paused_by_hide()
         self._push_theme()
 
-    # ── WebEngine 装配 ────────────────────────────────────
+    # ── 网页视图装配 ──────────────────────────────────────
     def _ensure_view(self) -> None:
         if self._view is not None:
             return
         try:
             from PyQt5.QtWebChannel import QWebChannel
-            from PyQt5.QtWebEngineWidgets import QWebEnginePage, QWebEngineProfile, QWebEngineSettings, QWebEngineView
+            from PyQt5.QtWebEngineWidgets import QWebEngineView
         except ImportError as e:
-            self._placeholder.setText(f"当前环境缺少 QtWebEngine，无法加载播放器。\n{e}")
-            logger.warning(f"[{PLUGIN_NAME}] QtWebEngine 不可用: {e}")
+            self._placeholder.setText(f"当前环境缺少网页视图，无法加载播放器。\n{e}")
+            logger.warning(f"[{PLUGIN_NAME}] 网页视图不可用: {e}")
             return
 
         if not _INDEX_HTML.exists():
@@ -254,65 +140,33 @@ class MusicCard(QWidget):
 
         from .bridge import MusicBridge
 
-        # 固定名字的持久 profile：封面 HTTP 缓存与 localStorage（搜索历史）
-        # 必须跨会话复用。早期用 f"{PLUGIN_NAME}-{id(self)}" 做名字，每次构造
-        # 都是全新存储目录——实测同名 profile 跨进程能读到 localStorage，
-        # 换名字读到 null，表现为「搜索历史每次都清空、封面每次重新下载」。
-        profile = _shared_profile(self)
-        settings = profile.settings()
-        settings.setAttribute(QWebEngineSettings.PlaybackRequiresUserGesture, False)
-        settings.setAttribute(QWebEngineSettings.JavascriptCanOpenWindows, False)
-        settings.setAttribute(QWebEngineSettings.LocalContentCanAccessRemoteUrls, True)
-        settings.setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
-
-        # 音源请求必须带 Referer，否则网易云 CDN 返回 403
-        interceptor = _make_interceptor(profile, self)
-        if interceptor is not None:
-            profile.setUrlRequestInterceptor(interceptor)
-            self._interceptor = interceptor
+        # 用 setHtml + 本地目录基址：Servo 只对宿主生成的文档提供
+        # qt.webChannelTransport，直接 setUrl(file://) 的页面拿不到桥。
+        # 代价是文档 origin 为 file://，localStorage 抛 SecurityError，
+        # 搜索历史因此不跨会话（web/search.js 已 try/catch 静默降级）。
+        html = _INDEX_HTML.read_text(encoding="utf-8")
 
         view = QWebEngineView(self)
         view.setAcceptDrops(False)
 
-        document_url = QUrl.fromLocalFile(str(_INDEX_HTML))
-
-        class _LocalPage(QWebEnginePage):
-            """只允许导航到本地播放器页面，挡住外部跳转。"""
-
-            def acceptNavigationRequest(self, url, nav_type, is_main_frame):  # noqa: N802
-                if not is_main_frame:
-                    return True
-                if url == document_url:
-                    return True
-                # 外链一律交给系统浏览器，不在内嵌页里打开
-                if url.scheme() in ("http", "https"):
-                    from PyQt5.QtGui import QDesktopServices
-
-                    QDesktopServices.openUrl(url)
-                return False
-
-        page = _LocalPage(profile, view)
-        view.setPage(page)
-
         config = self._load_plugin_config()
         self._config = dict(config)
-        bridge = MusicBridge(config, page)
-        channel = QWebChannel(page)
+        bridge = MusicBridge(config, view.page())
+        channel = QWebChannel(view.page())
         channel.registerObject("music", bridge)
-        page.setWebChannel(channel)
+        view.page().setWebChannel(channel)
 
         self._bridge = bridge
         self._channel = channel
-        self._page = page
+        self._page = view.page()
         self._view = view
-        self._profile = profile
 
         # 桥的异步结果由 QWebChannel 直接把 resultReady 信号投递给 JS
         # （web/bridge.js 里 bridge.resultReady.connect(window.__musicResolve)），
         # 这里不再二次转投：两条路径会重复执行同一请求的 resolve。
 
         view.loadFinished.connect(self._on_load_finished)
-        view.setUrl(document_url)
+        view.setHtml(html, QUrl.fromLocalFile(str(_WEB_DIR) + "/"))
 
         # 挂进布局。占位 label 可能在上一轮 release 后已被删除，
         # 所以先判存活再决定 replace 还是直接 add。
@@ -335,7 +189,7 @@ class MusicCard(QWidget):
                 layout.addWidget(view)
             self._placeholder = None
         self._booted = True
-        logger.info(f"[{PLUGIN_NAME}] WebEngine 已加载 {document_url.toString()}")
+        logger.info(f"[{PLUGIN_NAME}] 播放器页已加载 {_INDEX_HTML}")
 
     def _load_plugin_config(self) -> Dict[str, Any]:
         """读插件配置（config_schema 三级链）。能力不可用时用默认值。"""
@@ -445,17 +299,11 @@ class MusicCard(QWidget):
                 pass
             self._bridge = None
 
-        if self._page is not None:
-            try:
-                self._page.deleteLater()
-            except Exception:  # noqa: BLE001
-                pass
-            self._page = None
+        # page 是 view 的子对象，随 view.deleteLater() 一并回收。
+        self._page = None
 
         if view is not None:
             try:
-                view.stop()
-                view.setUrl(QUrl("about:blank"))
                 layout = self.layout()
                 if layout is not None:
                     layout.removeWidget(view)
@@ -585,34 +433,3 @@ class MusicCard(QWidget):
         return QSize(420, 640)
 
 
-def _make_interceptor(profile, parent) -> Any:
-    """构造请求拦截器：给音源/封面请求补 Referer 与 UA。
-
-    网易云 CDN 校验 Referer，缺失返回 403；QQ 图片同样。
-    """
-    try:
-        from PyQt5.QtWebEngineCore import QWebEngineUrlRequestInterceptor
-    except ImportError:
-        return None
-
-    class _Interceptor(QWebEngineUrlRequestInterceptor):
-        def interceptRequest(self, info):  # noqa: N802
-            try:
-                url = info.requestUrl().toString()
-            except Exception:  # noqa: BLE001
-                return
-            # http 目标不要加 https Referer：Chromium 视为「安全→不安全」降级，
-            # 直接取消请求（日志里刷 invalid referrer），封面反而加载不出来。
-            if url.startswith("http://"):
-                return
-            try:
-                if "music.126.net" in url or "music.163.com" in url:
-                    info.setHttpHeader(b"Referer", b"https://music.163.com/")
-                elif "y.qq.com" in url or "qq.com" in url or "gtimg.cn" in url:
-                    info.setHttpHeader(b"Referer", b"https://y.qq.com/")
-                elif "archive.org" in url:
-                    info.setHttpHeader(b"Referer", b"https://archive.org/")
-            except Exception:  # noqa: BLE001
-                pass
-
-    return _Interceptor(parent)

@@ -71,6 +71,8 @@ _installed = False
 _orig_webbrowser_open: Any = None
 _orig_qdesktop_openurl: Any = None
 _orig_os_startfile: Any = None
+_orig_desktop_class = None
+_terminal_class = None
 
 
 class _MainThreadDispatcher(QObject):
@@ -137,8 +139,7 @@ def _open_in_browser(url: Any) -> bool:
     url = _normalize_to_str(url) if url else url
     try:
         from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-        from app.widgets.cards.card_manager import CardManager
-        from .browser_window import _get_current_card
+        from .browser_window import reveal_browser
         from .url_bar import normalize_url
 
         registry = UIPluginRegistry.get_instance()
@@ -153,13 +154,7 @@ def _open_in_browser(url: Any) -> bool:
             target = normalize_url(url) or url
 
         # 确保浏览器卡片可见（已可见则不重复触发 toggle 关闭）
-        cm = CardManager.get_instance()
-        visible = any(cm.is_card_visible("browser", wid) for wid in cm.get_all_windows())
-        logger.debug(f"[browser-redirect] 打开 {target}，浏览器当前可见={visible}")
-        if not visible:
-            registry.toggle_floating_card("browser")
-
-        card = _get_current_card()
+        card = reveal_browser()
         if card is None:
             logger.warning(f"[browser-redirect] 浏览器卡片实例不可用，回退系统浏览器: {url}")
             return False
@@ -257,7 +252,10 @@ def _redirect_webbrowser_open(url, new=0, autoraise=True):
     return _orig_webbrowser_open(url, new, autoraise)
 
 
-class _RedirectDesktopServices:
+from PyQt5.QtGui import QDesktopServices
+
+
+class _RedirectDesktopServices(QDesktopServices):
     """QDesktopServices 代理类：openUrl 按配置拦截到内置浏览器"""
 
     _drifox_redirect = True  # 幂等标记：热重载检测已 patch
@@ -275,17 +273,17 @@ class _RedirectDesktopServices:
         return orig(url)
 
 
-def _redirect_os_startfile(filepath):
+def _redirect_os_startfile(filepath, *args, **kwargs):
     """os.startfile 代理：拦截本地 html 文件 / 网页 URL → 内置浏览器
 
     Windows 上 ``os.startfile("C:/test.html")`` 走 ShellExecute 直接打开关联程序，
     不经过 webbrowser.open / QDesktopServices，因此必须额外 patch。
     非 Windows 平台 os.startfile 不存在（直接调用原函数）。
     """
-    if _try_intercept(filepath):
+    if not args and not kwargs and _try_intercept(filepath):
         return None  # 已拦截：吞掉 os.startfile 调用
     if _orig_os_startfile is not None:
-        return _orig_os_startfile(filepath)
+        return _orig_os_startfile(filepath, *args, **kwargs)
     # 原始入口丢失（热重载接管链断裂）：系统级兜底，别让调用方炸
     _shell_open(str(filepath))
     return None
@@ -317,7 +315,7 @@ def install_redirect() -> bool:
       运行中的拦截决策永远用旧配置 → 「关了还是拦截」。接管后代理按
       sys.modules 动态解析当前 redirect_config，开关保存即生效。
     """
-    global _installed, _orig_webbrowser_open, _orig_qdesktop_openurl, _orig_os_startfile
+    global _installed, _orig_webbrowser_open, _orig_qdesktop_openurl, _orig_os_startfile, _orig_desktop_class
 
     # 本模块已注入 → 幂等返回（派发器兜底确保存在）
     if _installed:
@@ -348,6 +346,7 @@ def install_redirect() -> bool:
     # 2) patch PyQt5.QtGui.QDesktopServices（模块属性 → 代理类；同上支持接管）
     if _qtgui is not None:
         prev_qds = _qtgui.QDesktopServices
+        _orig_desktop_class = prev_qds
         if prev_qds is not _RedirectDesktopServices:
             if _is_redirect_proxy(prev_qds):
                 # prev_qds.openUrl：staticmethod 类属性访问 → 底层函数（__globals__ 即旧模块命名空间）
@@ -507,7 +506,7 @@ def install_bash_redirect() -> bool:
     execute_bash 并重绑到本模块代理（否则旧代理冻结旧配置，开关改了不生效）。
     取不回原始函数的极端情况保留旧代理（宁少拦不破坏命令执行）。
     """
-    global _bash_installed
+    global _bash_installed, _terminal_class
     if _bash_installed:
         return True
     TerminalTools = _resolve_terminal_tools_class()
@@ -566,6 +565,7 @@ def install_bash_redirect() -> bool:
 
     _redirect_execute_bash._drifox_redirect = True  # type: ignore[attr-defined]
     _redirect_execute_bash._drifox_orig_bash = orig  # type: ignore[attr-defined]
+    _terminal_class = TerminalTools
     TerminalTools.execute_bash = _redirect_execute_bash
     TerminalTools._drifox_bash_owner = me  # 热重载接管判定：代理归属当前模块
     _bash_installed = True
@@ -636,3 +636,22 @@ def open_url_external(url: str) -> bool:
     ok = _shell_open(url)
     logger.info(f"[browser-external] system-open ok={ok} url={url[:80]}")
     return ok
+
+def uninstall_redirect():
+    """只释放本实例安装且仍持有的入口。"""
+    global _installed, _bash_installed, _terminal_class
+    from PyQt5 import QtGui
+
+    if webbrowser.open is _redirect_webbrowser_open:
+        webbrowser.open = _orig_webbrowser_open
+    if QtGui.QDesktopServices is _RedirectDesktopServices:
+        QtGui.QDesktopServices = _orig_desktop_class
+    if getattr(os, "startfile", None) is _redirect_os_startfile:
+        os.startfile = _orig_os_startfile
+    if _terminal_class and getattr(_terminal_class, "_drifox_bash_owner", None) is sys.modules.get(__name__):
+        original = getattr(_terminal_class.execute_bash, "_drifox_orig_bash", None)
+        if original is not None:
+            _terminal_class.execute_bash = original
+        del _terminal_class._drifox_bash_owner
+    _terminal_class = None
+    _installed = _bash_installed = False

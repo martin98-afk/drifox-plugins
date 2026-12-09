@@ -5,7 +5,7 @@
         "en": "Music Studio"
     },
     "description": "工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听",
-    "version": "1.3.3",
+    "version": "1.4.0",
     "type": "user",
     "author": {
         "name": "DriFox"
@@ -115,5 +115,6 @@
     },
     "module_prefixes": [
         "music_studio_core"
-    ]
+    ],
+    "min_host_version": "0.8.0"
 }

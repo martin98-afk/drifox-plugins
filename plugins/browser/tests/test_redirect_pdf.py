@@ -47,7 +47,7 @@ def test_non_pdf_rejected():
 
 def test_should_intercept_pdf(tmp_path):
     pdf = str(tmp_path / "a.pdf")
-    assert _rc.should_intercept(pdf, "startfile")
+    assert not _rc.should_intercept(pdf, "startfile")
     _rc.reset_config_for_test(tmp_path / "c.json")
     _rc.get_config().set("intercept_pdf", False)
     assert not _rc.should_intercept(pdf, "startfile")

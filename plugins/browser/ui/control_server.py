@@ -1,44 +1,12 @@
 # -*- coding: utf-8 -*-
-"""浏览器控制端点 — 主进程内本地 HTTP 服务，供 /api/* 兼容通道使用
+"""在 UI 主线程执行宿主 MCP 网关转交的浏览器操作。"""
 
-架构：
-    AI 模型 → 宿主 LocalMcpGateway → ui/mcp_handler.py → 本模块 _OP_HANDLERS
-    （MCP 工具已在主进程内直调，不再需要外部 python 子进程；保留本 HTTP
-     端点供 /api/* 兼容调用）
-
-要点：
-- ThreadingHTTPServer 绑定 127.0.0.1:0（动态端口），随机 token 鉴权
-- 端口/token 写入 ../mcp/bridge.json（不再写 python_executable）
-- 所有 Qt 操作经 _MainThreadDispatcher 派发到主线程执行（线程安全）
-- 幂等启动：热重载时复用已启动的服务器
-
-端点（POST /api/*，均需带 token）：
-- status           服务器与浏览器状态
-- navigate         导航到 URL（浏览器未开时自动打开）
-- read             读取当前页文本/HTML
-- execute_js       执行任意 JS（点击/输入/滚动/读取状态）
-- screenshot       截图当前页 → 保存本地 PNG 并返回路径
-- back/forward/reload  导航控制
-- tabs / switch_tab / new_tab / close_tab  标签管理
-"""
-
-import json
-import secrets
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Optional
-from urllib.parse import urlparse
+from typing import Any
 
-from loguru import logger
 
 # 复用 external_open 的主线程派发器（install_redirect 时已在主线程创建）
 from .external_open import _get_dispatcher
-
-_BRIDGE_FILE = None  # 插件根/mcp/bridge.json（兼容通道用，由插件根路径确定）
-_server_ref = {"server": None, "token": "", "port": 0}
-
-
-# ── Qt 操作同步化（在主线程内用 QEventLoop 等异步回调）──
 
 def _run_js_sync(view, js: str, timeout: float = 8.0) -> Any:
     """在主线程内同步执行 JS 并返回结果（QEventLoop 等待回调）"""
@@ -57,7 +25,8 @@ def _run_js_sync(view, js: str, timeout: float = 8.0) -> Any:
 
     view.page().runJavaScript(js, _cb)
     timer.start(int(timeout * 1000))
-    loop.exec_()
+    if not result["done"]:
+        loop.exec_()
     timer.stop()
     return result.get("value")
 
@@ -79,12 +48,13 @@ def _to_html_sync(view, timeout: float = 8.0) -> str:
 
     view.page().toHtml(_cb)
     timer.start(int(timeout * 1000))
-    loop.exec_()
+    if not result["done"]:
+        loop.exec_()
     timer.stop()
     return result.get("value") or ""
 
 
-def _wait_load(view, timeout: float = 15.0) -> bool:
+def _wait_load(view, navigate, timeout: float = 15.0) -> bool:
     """等待页面加载完成（loadFinished 同步化）"""
     from PyQt5.QtCore import QEventLoop, QTimer
 
@@ -93,56 +63,30 @@ def _wait_load(view, timeout: float = 15.0) -> bool:
     timer = QTimer()
     timer.setSingleShot(True)
     timer.timeout.connect(loop.quit)
-    view.loadFinished.connect(lambda ok: (result.update(ok=bool(ok)), loop.quit()))
-    timer.start(int(timeout * 1000))
-    loop.exec_()
-    timer.stop()
+    def finished(ok):
+        result["ok"] = bool(ok)
+        result["done"] = True
+        loop.quit()
+
+    view.loadFinished.connect(finished)
+    try:
+        timer.start(int(timeout * 1000))
+        navigate()
+        if not result.get("done"):
+            loop.exec_()
+    finally:
+        timer.stop()
+        view.loadFinished.disconnect(finished)
     return result["ok"]
 
 
 # ── 浏览器操作（均在主线程执行）──
 
 def _ensure_browser():
-    """确保浏览器卡片存在且可见，返回 (card, view)；不可用返回 (None, None)
+    from .browser_window import reveal_browser
 
-    关键：卡片被关闭（_close_card 只 hide 不销毁）后 _CURRENT_CARD 仍指向
-    隐藏实例。隐藏的 QWebEngineView 不参与合成，grab() 必然空白 →
-    必须检查 isVisible()，不可见时重新显示浮动卡片。
-    """
-    from .browser_window import _get_current_card
-
-    def _get_visible():
-        card = _get_current_card()
-        if card is None:
-            return None, None
-        try:
-            if card.isVisible():
-                return card, card._current_view()
-        except RuntimeError:
-            return None, None  # 对象已销毁
-        return None, None
-
-    card, view = _get_visible()
-    if card is not None:
-        return card, view
-    # 浏览器未打开或已隐藏 → 尝试重新显示浮动卡片
-    try:
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-        from app.widgets.cards.card_manager import CardManager
-
-        registry = UIPluginRegistry.get_instance()
-        if "browser" in getattr(registry, "_floating_cards", {}):
-            cm = CardManager.get_instance()
-            visible = any(cm.is_card_visible("browser", wid) for wid in cm.get_all_windows())
-            if not visible:
-                registry.toggle_floating_card("browser")
-            # 显示后重新获取（toggle_floating_card 同步执行 show_card）
-            card, view = _get_visible()
-            if card is not None:
-                return card, view
-    except Exception:
-        pass
-    return None, None
+    card = reveal_browser()
+    return (card, card._current_view()) if card is not None else (None, None)
 
 
 def _current_view():
@@ -157,9 +101,11 @@ def _op_navigate(url: str, wait: bool = True) -> dict:
     from .url_bar import normalize_url
 
     target = normalize_url(url) or url
-    view.setUrl(_to_qurl(target))
     if wait:
-        _wait_load(view)
+        if not _wait_load(view, lambda: view.setUrl(_to_qurl(target))):
+            return {"ok": False, "error": "网页加载失败或超时"}
+    else:
+        view.setUrl(_to_qurl(target))
     return {"ok": True, "url": view.url().toString(), "title": view.title()}
 
 
@@ -215,8 +161,7 @@ def _op_back() -> dict:
     if view is None:
         return {"ok": False, "error": "浏览器未打开"}
     if view.history().canGoBack():
-        view.back()
-        _wait_load(view)
+        _wait_load(view, view.back)
     return {"ok": True, "url": view.url().toString()}
 
 
@@ -225,8 +170,7 @@ def _op_forward() -> dict:
     if view is None:
         return {"ok": False, "error": "浏览器未打开"}
     if view.history().canGoForward():
-        view.forward()
-        _wait_load(view)
+        _wait_load(view, view.forward)
     return {"ok": True, "url": view.url().toString()}
 
 
@@ -234,8 +178,8 @@ def _op_reload() -> dict:
     view = _current_view()
     if view is None:
         return {"ok": False, "error": "浏览器未打开"}
-    view.reload()
-    _wait_load(view)
+    if not _wait_load(view, view.reload):
+        return {"ok": False, "error": "刷新失败或超时"}
     return {"ok": True}
 
 
@@ -299,7 +243,7 @@ def _to_qurl(url: str):
 # ── HTTP 请求处理 ──
 
 _OP_HANDLERS = {
-    "navigate": lambda args: _dispatch_qt(lambda: _op_navigate(args.get("url", ""))),
+    "navigate": lambda args: _dispatch_qt(lambda: _op_navigate(args.get("url", ""), args.get("wait", True))),
     "read": lambda args: _dispatch_qt(lambda: _op_read(args.get("mode", "text"))),
     "execute_js": lambda args: _dispatch_qt(lambda: _op_execute_js(args.get("js", ""))),
     "screenshot": lambda args: _dispatch_qt(_op_screenshot),
@@ -345,83 +289,3 @@ def _dispatch_qt(fn, timeout: float = 20.0):
     if not result["done"]:
         return {"ok": False, "error": "主线程响应超时"}
     return result["value"]
-
-
-class _Handler(BaseHTTPRequestHandler):
-    def log_message(self, fmt, *args):  # 静默访问日志
-        pass
-
-    def do_POST(self):
-        try:
-            length = int(self.headers.get("Content-Length", 0))
-            body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
-            path = urlparse(self.path).path
-            if path == "/api/status":
-                data = {"ok": True, "browser": _op_tabs()["ok"]}
-                self._send_json(data)
-                return
-            if body.get("token") != _server_ref["token"]:
-                self._send_json({"ok": False, "error": "token 无效"}, 401)
-                return
-            op = path.rsplit("/", 1)[-1]
-            handler = _OP_HANDLERS.get(op)
-            if handler is None:
-                self._send_json({"ok": False, "error": f"未知操作: {op}"}, 404)
-                return
-            self._send_json(handler(body))
-        except Exception as e:
-            logger.exception("[browser-control] 请求处理异常")
-            self._send_json({"ok": False, "error": str(e)}, 500)
-
-    def do_GET(self):
-        path = urlparse(self.path).path
-        if path == "/healthz":
-            self._send_json({"ok": True})
-            return
-        self._send_json({"ok": False, "error": "not found"}, 404)
-
-    def _send_json(self, data: dict, code: int = 200):
-        payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
-
-
-def _write_bridge(plugin_root, port: int, token: str):
-    """写兼容通道的端口/token（MCP 工具已走宿主进程内 gateway，不再需要解释器路径）"""
-    global _BRIDGE_FILE
-    mcp_dir = plugin_root / "mcp"
-    mcp_dir.mkdir(parents=True, exist_ok=True)
-    _BRIDGE_FILE = mcp_dir / "bridge.json"
-
-    data = {
-        "port": port,
-        "token": token,
-        "plugin_root": str(plugin_root),
-    }
-    try:
-        _BRIDGE_FILE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    except Exception as e:
-        logger.warning(f"[browser-control] 写入 bridge.json 失败: {e}")
-
-
-def start_control_server(plugin_root) -> Optional[ThreadingHTTPServer]:
-    """启动浏览器控制 HTTP 服务器（幂等）。plugin_root: 插件根目录 Path"""
-    existing = _server_ref.get("server")
-    if existing is not None:
-        return existing
-    try:
-        token = secrets.token_hex(16)
-        server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
-        port = server.server_address[1]
-        _server_ref.update(server=server, token=token, port=port)
-        _write_bridge(plugin_root, port, token)
-        t = threading.Thread(target=server.serve_forever, daemon=True, name="browser-control-http")
-        t.start()
-        logger.info(f"[browser-control] 控制端点已启动: 127.0.0.1:{port} (token={'*' * 4}{token[-4:]})")
-        return server
-    except Exception:
-        logger.exception("[browser-control] 控制端点启动失败")
-        return None

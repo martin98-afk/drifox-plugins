@@ -1,33 +1,12 @@
 # -*- coding: utf-8 -*-
-"""浏览器主窗口（浮动卡片）— M1 基础浏览器
-
-结构（Chrome 风格）：
-┌──────────────────────────────────────────┐
-│ [<][>][reload] [ 地址栏 ] [☆][↗][≡]       │  ← 工具栏
-│ ┌────┐┌────┐┌────┐ [+]                    │  ← 标签栏（+ 紧跟最后一个标签）
-│ │Tab1││Tab2││Tab3│                        │
-│ └────┘└────┘└────┘                        │
-│ ┌──────────────────────────────────────┐ │
-│ │          QStackedWidget              │ │  ← 页面区
-│ │      (每个标签一个 QWebEngineView)    │ │
-│ └──────────────────────────────────────┘ │
-└──────────────────────────────────────────┘
-
-低频操作（收藏夹/历史/下载/拾取元素/拦截设置/关闭）全部收进 ≡ 菜单，
-工具栏只留导航 + 地址栏 + 收藏 + 外部打开 + 菜单。
-
-性能设计（M3 强化）：
-- MAX_ALIVE_TABS=6：超过时后台标签 setLifecycleState(Frozen) 释放内存
-- 懒创建：标签页只在激活时创建 QWebEngineView（延迟到首次显示）
-- 地址栏进度合并：url_bar 内置 QTimer 合并 80ms 内连续进度更新（无需主卡片介入）
-"""
+"""DriFox 工作台的多标签 Servo 浏览器。"""
 
 import os
 from typing import List, Optional, Tuple
 from urllib.parse import urlparse
 
-from PyQt5.QtCore import QPoint, QSize, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QIcon
+from PyQt5.QtCore import QEvent, QPoint, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QFont, QIcon
 from PyQt5.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -39,17 +18,15 @@ from PyQt5.QtWidgets import (
 )
 from qfluentwidgets import FluentIcon
 
-from ._page_factory import create_page
-from .bookmarks import BookmarkBar, icon_to_base64
+from .browser_view import BrowserView
+from .bookmarks import BookmarkBar
 from .data import (
     AsyncDataLoader,
     add_bookmark,
     record_history,
     remove_bookmark,
-    update_bookmark_icon,
 )
-from .profile_manager import get_browser_profile, reset_profiles
-from .tab_widget import ChromeTabBar, MAX_ALIVE_TABS
+from .tab_widget import ChromeTabBar
 from .theme import font_css, theme_colors
 from .url_bar import UrlBar, is_blank_page, normalize_url
 
@@ -85,6 +62,15 @@ _CURRENT_CARD: Optional["BrowserWindowCard"] = None
 def _get_current_card() -> Optional["BrowserWindowCard"]:
     """获取当前浏览器卡片实例（用于 function 命令 handler）"""
     return _CURRENT_CARD
+
+
+def reveal_browser():
+    from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+
+    card = _get_current_card()
+    if card is None or not card.isVisible():
+        UIPluginRegistry.get_instance().reveal_floating_card("browser")
+    return _get_current_card()
 
 
 class BrowserWindowCard(QWidget):
@@ -130,16 +116,7 @@ class BrowserWindowCard(QWidget):
         self.setVisible(True)
 
     def refresh_theme(self):
-        """主题实时刷新入口：_apply_theme + 已加载 WebEngine 页面背景重设。"""
         self._apply_theme()
-        c = theme_colors(self)
-        for entry in self._views:
-            view = entry.get("view")
-            if view is not None:
-                try:
-                    view.page().setBackgroundColor(QColor(c["surface"]))
-                except Exception:
-                    pass
 
     # ── UI 搭建 ──
 
@@ -283,6 +260,8 @@ class BrowserWindowCard(QWidget):
         status.setVisible(False)
         root.addWidget(status)
 
+        for panel in self._popup_panels():
+            panel.installEventFilter(self)
         self._install_popup_autohide()
 
     def _make_tool_btn(self, icon, tip: str) -> QToolButton:
@@ -303,12 +282,13 @@ class BrowserWindowCard(QWidget):
     # ── 标签管理 ──
 
     def _new_tab(self, url: str = ""):
-        """新建标签（懒创建：先占位，激活时才创建 WebEngineView）"""
+        """新建标签（懒创建：先占位，激活时才创建 Servo 视图）"""
         # 懒渲染：占位 widget 直到真正显示
         placeholder = QWidget(self._stack)
         placeholder.setStyleSheet(f"background: {self._c['surface']};")
 
-        idx = self._stack.addWidget(placeholder)
+        idx = len(self._views)
+        self._stack.addWidget(placeholder)
         self._views.append(
             {
                 "view": None,
@@ -320,38 +300,20 @@ class BrowserWindowCard(QWidget):
 
         self._tab_bar.addTab("新标签页")
         self._tab_bar.setCurrentIndex(idx)
-        self._stack.setCurrentWidget(placeholder)
-
-        if url:
-            self._ensure_view(idx)
-        else:
-            # 空白页显示起始页
-            self._ensure_view(idx)
+        self._stack.setCurrentWidget(self._ensure_view(idx))
         self._update_tab_buttons()
-        self._apply_tab_limits()
         return idx
 
     def _ensure_view(self, idx: int):
-        """确保指定标签的 WebEngineView 已创建（懒加载）"""
+        """确保指定标签的 Servo 视图 已创建（懒加载）"""
         entry = self._views[idx]
         if entry["view"] is not None:
             return entry["view"]
 
-        from PyQt5.QtWebEngineWidgets import QWebEngineView
-
-        view = QWebEngineView()
-        view.setPage(
-            create_page(
-                view, get_browser_profile(), self._new_popup_page, self._is_dark
-            )
-        )
+        view = BrowserView(self._stack)
+        view.openLinkRequested.connect(self._new_tab)
+        view.saveLinkRequested.connect(self._save_link)
         entry["view"] = view
-
-        # WebEngine 防白闪：页面背景色跟随主题（主题切换时 refresh_theme 重设）
-        try:
-            view.page().setBackgroundColor(QColor(self._c["surface"]))
-        except Exception:
-            pass
 
         # 替换占位
         self._stack.removeWidget(entry["placeholder"])
@@ -361,17 +323,10 @@ class BrowserWindowCard(QWidget):
         self._stack.setCurrentWidget(view)
 
         # 信号连接
-        view.urlChanged.connect(lambda u, v=view: self._on_url_changed(v, u))
+        view.urlChanged.connect(lambda u, v=view: self._on_url_changed(v, v.display_url(u)))
         view.titleChanged.connect(lambda t, v=view: self._on_title_changed(v, t))
         view.loadStarted.connect(lambda v=view: self._on_load_started(v))
-        view.loadProgress.connect(lambda p, v=view: self._on_load_progress(v, p))
         view.loadFinished.connect(lambda ok, v=view: self._on_load_finished(v, ok))
-        view.iconChanged.connect(lambda ic, v=view: self._on_icon_changed(v, ic))
-
-        # 下载托管（M2）
-        from .downloads import attach_download_handler
-
-        attach_download_handler(view, self)
 
         # 历史记录（M2）：加载完成后记录，避免重复
         view.loadFinished.connect(lambda ok, v=view: self._on_page_loaded(v, ok))
@@ -381,15 +336,13 @@ class BrowserWindowCard(QWidget):
             entry["url"] = ""
             view.setUrl(_to_qurl(target))
         else:
-            view.setHtml(_start_page_html(theme_colors(self)), _to_qurl("about:blank"))
+            view.show_start_page(_start_page_html(theme_colors(self)))
         return view
 
-    def _new_popup_page(self, url=None):
-        """由右键菜单显式在新标签打开链接。"""
-        target = url.toString() if hasattr(url, "toString") else (url or "")
-        idx = self._new_tab(target)
-        view = self._views[idx].get("view")
-        return view.page() if view is not None else None
+    def _save_link(self, url):
+        from .downloads import save_link
+
+        save_link(self, url)
 
     def _close_tab(self, idx: int):
         if idx < 0 or idx >= len(self._views):
@@ -408,7 +361,6 @@ class BrowserWindowCard(QWidget):
         if view is not None:
             self._stack.removeWidget(view)
             view.deleteLater()
-        self._apply_tab_limits()
         if not self._views:
             # 全部关闭 → 新建一个空白标签（Chrome 行为）
             self._new_tab()
@@ -426,8 +378,8 @@ class BrowserWindowCard(QWidget):
         self._views.insert(to_idx, entry)
         widget = entry.get("view") or entry.get("placeholder")
         if widget is not None:
-            self._stack.setCurrentWidget(widget)
-        self._sync_url_bar(to_idx)
+            self._on_tab_changed(self._tab_bar.currentIndex())
+        self._sync_url_bar(self._tab_bar.currentIndex())
         self._update_bookmark_state()
         self._update_tab_buttons()
 
@@ -439,11 +391,10 @@ class BrowserWindowCard(QWidget):
                 self._ensure_view(idx)
             else:
                 self._stack.setCurrentWidget(entry["view"])
-                # 激活标签恢复 Active，后台标签重新评估冻结
-                self._apply_tab_limits()
                 self._sync_url_bar(idx)
             self._update_bookmark_state()
             self._update_tab_buttons()
+            self._clip_video_popups()
 
     def _index_for_view(self, view) -> int:
         for idx, entry in enumerate(self._views):
@@ -460,6 +411,7 @@ class BrowserWindowCard(QWidget):
             self._sync_url_bar(idx)
             self._update_bookmark_state()
             self._update_tab_buttons()
+            self._clip_video_popups()
 
     def _on_title_changed(self, view, title: str):
         idx = self._index_for_view(view)
@@ -474,36 +426,6 @@ class BrowserWindowCard(QWidget):
         display = f"● {title}" if loading else title
         self._tab_bar.setTabText(idx, display)
         self._tab_bar.setTabToolTip(idx, self._views[idx].get("url", ""))
-
-    def _on_icon_changed(self, view, icon):
-        idx = self._index_for_view(view)
-        if idx < 0 or idx >= len(self._views):
-            return
-        try:
-            if icon and not icon.isNull():
-                self._tab_bar.setTabIcon(idx, icon)
-        except Exception:
-            pass
-        self._backfill_bookmark_icon(view, icon)
-
-    def _backfill_bookmark_icon(self, view, icon):
-        """页面 favicon 到达后回填旧收藏（仅缺图标时写盘并刷新收藏栏）"""
-        if icon is None or icon.isNull():
-            return
-        try:
-            url = view.url().toString()
-        except Exception:
-            return
-        if not url:
-            return
-        bm = next((b for b in self._bookmarks_cache if b.get("url") == url), None)
-        if bm is None or bm.get("icon"):
-            return
-        b64 = icon_to_base64(icon)
-        if not b64:
-            return
-        update_bookmark_icon(url, b64)
-        self._refresh_bookmarks()
 
     def _sync_url_bar(self, idx: int):
         if 0 <= idx < len(self._views):
@@ -524,11 +446,6 @@ class BrowserWindowCard(QWidget):
             self._btn_stop.setVisible(True)
             self._url_bar.set_loading(True, 5)
             self._update_tab_buttons()
-
-    def _on_load_progress(self, view, progress: int):
-        idx = self._index_for_view(view)
-        if idx == self._tab_bar.currentIndex():
-            self._url_bar.set_loading(True, progress)
 
     def _on_load_finished(self, view, ok: bool):
         idx = self._index_for_view(view)
@@ -609,7 +526,7 @@ class BrowserWindowCard(QWidget):
     def _stop(self):
         view = self._current_view()
         if view:
-            view.stop()
+            view.page().runJavaScript("window.stop()")
 
     def _current_view(self):
         idx = self._tab_bar.currentIndex()
@@ -666,40 +583,6 @@ class BrowserWindowCard(QWidget):
         self._btn_forward.setEnabled(can_forward)
 
     # ── 性能：后台标签冻结 ──
-
-    def _apply_tab_limits(self):
-        """超过 MAX_ALIVE_TABS 时冻结非活跃标签（释放渲染内存）"""
-        from PyQt5.QtWebEngineWidgets import QWebEnginePage
-
-        current = self._tab_bar.currentIndex()
-        alive = 0
-        for i, entry in enumerate(self._views):
-            view = entry.get("view")
-            if view is None:
-                continue
-            page = view.page()
-            if i == current:
-                try:
-                    page.setLifecycleState(QWebEnginePage.LifecycleState.Active)
-                except Exception:
-                    pass
-                alive += 1
-            elif alive < MAX_ALIVE_TABS:
-                alive += 1
-                # 后台标签保持 Active（在配额内）
-                try:
-                    if page.lifecycleState() != QWebEnginePage.LifecycleState.Active:
-                        page.setLifecycleState(QWebEnginePage.LifecycleState.Active)
-                except Exception:
-                    pass
-            else:
-                # 超出配额 → 冻结
-                try:
-                    page.setLifecycleState(QWebEnginePage.LifecycleState.Frozen)
-                except Exception:
-                    pass
-
-    # ── 主题 ──
 
     def _apply_theme(self):
         """拉取最新主题派生色并应用到全部控件（无 ctx 时跟随 FluentWidgets 主题）。"""
@@ -771,13 +654,6 @@ class BrowserWindowCard(QWidget):
             placeholder = entry.get("placeholder")
             if placeholder is not None:
                 placeholder.setStyleSheet(f"background: {c['surface']};")
-            view = entry.get("view")
-            if view is not None:
-                # 已加载页面背景色跟随主题（防白闪）
-                try:
-                    view.page().setBackgroundColor(QColor(c["surface"]))
-                except Exception:
-                    pass
 
     # ── 菜单面板（收藏/历史/下载 管理）──
 
@@ -791,6 +667,8 @@ class BrowserWindowCard(QWidget):
         for icon, text, slot in (
             (FluentIcon.BOOK_SHELF, "收藏夹", self._toggle_bookmarks),
             (FluentIcon.HISTORY, "历史记录", self._toggle_history),
+            (FluentIcon.SAVE, "另存当前网址", lambda: self._save_link(self._current_bookmark_url())),
+            (FluentIcon.CODE, "查看页面源代码", self.open_devtools),
             (FluentIcon.DOWNLOAD, "下载管理", self._toggle_downloads),
         ):
             btn = QToolButton(panel)
@@ -840,7 +718,19 @@ class BrowserWindowCard(QWidget):
         ply.addWidget(btn)
         return panel
 
+    def _clip_video_popups(self):
+        current = self._current_view()
+        clip = getattr(getattr(current, "_view", None), "clip_popups", None)
+        if clip:
+            clip(self._popup_panels())
+
+    def eventFilter(self, obj, event):
+        if event.type() in (QEvent.Show, QEvent.Hide, QEvent.Move, QEvent.Resize):
+            self._clip_video_popups()
+        return super().eventFilter(obj, event)
+
     def _position_popup(self, panel):
+        panel.installEventFilter(self)
         anchor = self._btn_menu.mapTo(
             self, QPoint(self._btn_menu.width(), self._btn_menu.height())
         )
@@ -853,6 +743,7 @@ class BrowserWindowCard(QWidget):
         x = max(8, min(anchor.x(), self.width() - 8) - panel.width())
         panel.move(x, y)
         panel.raise_()
+        self._clip_video_popups()
 
     def _position_menu(self):
         self._position_popup(self._menu_panel)
@@ -1009,9 +900,7 @@ class BrowserWindowCard(QWidget):
             )
             if not title or title == "新标签页":
                 title = urlparse(url).hostname or url
-            view = self._current_view()
-            icon = icon_to_base64(view.icon()) if view is not None else ""
-            if not add_bookmark(url, title, icon=icon):
+            if not add_bookmark(url, title):
                 self._set_status("收藏失败")
                 return
         self._refresh_bookmarks()
@@ -1113,13 +1002,6 @@ class BrowserWindowCard(QWidget):
             theme_manager.unregister_refresh_target(self)
         except Exception:
             pass
-        # N12：清模块级 Profile 引用。所有权在 QApplication（见
-        # profile_manager.get_browser_profile 的 setParent），此处清引用
-        # 不会析构 C++ Profile，view 销毁顺序不再受 Profile 析构威胁
-        try:
-            reset_profiles()
-        except Exception:
-            pass
         # 关闭所有隐身窗口，释放它们持有的 OTR profile
         try:
             from .incognito import close_all_incognito_windows
@@ -1151,11 +1033,7 @@ class BrowserWindowCard(QWidget):
     @staticmethod
     def handle_browser_command(args: str):
         """/browser [url] — 打开/聚焦浏览器，可选导航到 URL"""
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-        registry = UIPluginRegistry.get_instance()
-        registry.toggle_floating_card("browser")
-        card = _get_current_card()
+        card = reveal_browser()
         if card is None:
             return
         args = (args or "").strip()
@@ -1169,30 +1047,21 @@ class BrowserWindowCard(QWidget):
     @staticmethod
     def handle_browser_new(args: str):
         """/browser-new — 新建标签页"""
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-        UIPluginRegistry.get_instance().toggle_floating_card("browser")
-        card = _get_current_card()
+        card = reveal_browser()
         if card is not None:
             card._new_tab()
 
     @staticmethod
     def handle_browser_devtools(args: str):
         """/browser-devtools — 打开 DevTools"""
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-        UIPluginRegistry.get_instance().toggle_floating_card("browser")
-        card = _get_current_card()
+        card = reveal_browser()
         if card is not None:
             card.open_devtools()
 
     @staticmethod
     def handle_browser_incognito(args: str):
         """/browser-incognito — 打开隐身窗口"""
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-        UIPluginRegistry.get_instance().toggle_floating_card("browser")
-        card = _get_current_card()
+        card = reveal_browser()
         if card is not None:
             card.open_incognito()
 
@@ -1250,7 +1119,7 @@ def _start_page_html(c: dict) -> str:
     border = c["border"]
     raised = c["raised"]
     return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><style>
+<html><head><meta charset="utf-8"><title>新标签页</title><style>
 html {{ background:{surface}; }}
 body {{ background:{surface}; color:{text};
        font-family:'{ff}','Microsoft YaHei','Segoe UI',sans-serif;

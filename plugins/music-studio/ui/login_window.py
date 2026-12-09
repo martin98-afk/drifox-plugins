@@ -7,19 +7,16 @@
     网页版登录走完整浏览器环境，人机验证交给用户自己过，登录后 Cookie
     直接可见，不再受这套风控影响。
 
-关键设计：
-    - 独立 QWebEngineProfile（名字固定、cookie 持久化），与播放器页面
-      那个 profile 隔离：播放器 profile 用 NoPersistentCookies，登录态
-      留不住。
-    - 登录成功不靠猜 URL：监听 cookieStore.cookieAdded，出现 MUSIC_U
-      即视为登录完成，收集当时全部 cookie 拼成请求头交给调用方。
-    - 对话框异步回调，取消或关闭时回传空串。
+为什么不用 cookieStore.cookieAdded：
+    DriFox 0.8 起插件网页视图走 Servo，没有 QWebEngineProfile/QWebEngineCookieStore。
+    改为定时调 page().getCookies(url) 轮询：Servo 侧走 site_data_manager 的
+    CookieSource::HTTP，能读到 MUSIC_U 这类 HttpOnly cookie（实测通过）。
+    登录页是 SPA，登录成功后 URL 不变，只能靠 cookie 出现判定完成。
 
-关闭时的坑（宿主有过 WebEngine 崩溃记录）：
-    含 QWebEngineView 的窗口在**可见状态**直接销毁会走 Chromium 绑定层
-    销毁链。统一先 hide + setParent(None)，再让父级回收。
+关闭时的坑（旧宿主有过 WebEngine 崩溃记录）：
+    含网页视图的窗口在**可见状态**直接销毁会走 Chromium 绑定层销毁链。
+    统一先 hide + setParent(None)，再让父级回收。
 """
-
 from __future__ import annotations
 
 import shutil
@@ -30,8 +27,12 @@ from loguru import logger
 LOGIN_URL = "https://music.163.com/#/login"
 #: 登录态的关键 cookie
 AUTH_COOKIE = "MUSIC_U"
-#: profile 存储目录名（落在插件数据目录下）
+#: profile 存储目录名（旧版 Chromium 登录窗的遗留目录，仅用于清理）
 PROFILE_DIR = "login_profile"
+#: 轮询间隔（毫秒）。扫码需要用户操作，1.5s 一次足够且开销可忽略。
+_POLL_INTERVAL_MS = 1500
+#: 接受 cookie 的域名（去掉前导点后比较）
+_COOKIE_DOMAINS = {"music.163.com", "163.com"}
 
 
 def _cookie_text(cookies: Dict[str, str]) -> str:
@@ -39,15 +40,10 @@ def _cookie_text(cookies: Dict[str, str]) -> str:
 
 
 def clear_profile() -> List[str]:
-    """删除登录窗的持久化 profile 目录，返回删掉的条目名。
+    """删除登录窗遗留的 Chromium profile 目录，返回删掉的条目名。
 
-    退出登录必须连这里一起清：登录窗用的是 ForcePersistentCookies，
-    MUSIC_U 会落在这个 Chromium profile 的 Cookies 库里。只清 auth.json
-    的话库里还留着登录态，用户下次点「登录网易云」，页面一打开就是已登录
-    状态，表现为「退出后一点又直接登上了」。
-
-    无法删除的条目（被浏览器进程占用等）跳过并在日志里留名，不抛异常——
-    清不掉登录态是次要缺陷，不该让退出按钮直接失败。
+    Servo 视图使用临时 profile，不再在此落 cookie；此函数只清理旧版本
+    残留，避免用户磁盘上留有无用的登录态数据。
     """
     from music_studio_core.store import _data_root
 
@@ -79,20 +75,15 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
         这里改成 show() + 完成回调，主循环不被占用。
     """
     try:
-        from PyQt5.QtCore import QUrl
+        from PyQt5.QtCore import QTimer, QUrl
         from PyQt5.QtWidgets import (
-            QApplication,
             QDialog,
             QHBoxLayout,
             QLabel,
             QPushButton,
             QVBoxLayout,
         )
-        from PyQt5.QtWebEngineWidgets import (
-            QWebEnginePage,
-            QWebEngineProfile,
-            QWebEngineView,
-        )
+        from PyQt5.QtWebEngineWidgets import QWebEngineView
     except ImportError as e:  # noqa: BLE001
         logger.warning(f"[music-studio] 无法创建登录窗: {e}")
         raise RuntimeError("当前宿主无法加载内嵌浏览器") from e
@@ -118,65 +109,72 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
     bar.addWidget(cancel_btn, 0)
     layout.addLayout(bar)
 
-    # 独立 profile：cookie 落盘，登录态留得住
-    owner = QApplication.instance() or dialog
-    profile = QWebEngineProfile("music-studio-login", owner)
-    profile.setHttpCacheType(QWebEngineProfile.MemoryHttpCache)
-    profile.setPersistentCookiesPolicy(QWebEngineProfile.ForcePersistentCookies)
-    try:
-        from music_studio_core.store import _data_root
-
-        root = (_data_root() / PROFILE_DIR)
-        root.mkdir(parents=True, exist_ok=True)
-        profile.setPersistentStoragePath(str(root.resolve()))
-        profile.setCachePath(str((root / "cache").resolve()))
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"[music-studio] 登录 profile 目录设置失败: {e}")
-
     view = QWebEngineView(dialog)
-    page = QWebEnginePage(profile, view)
-    view.setPage(page)
     layout.addWidget(view, 1)
 
     cookies: Dict[str, str] = {}
     result: Dict[str, str] = {"cookie": ""}
+    #: 已结束标记，挡住 finished 之后的迟到 cookie 回调
+    finished = {"done": False}
 
-    def on_cookie_added(cookie) -> None:  # noqa: ANN001
-        try:
-            name = bytes(cookie.name()).decode("utf-8", "ignore")
-            value = bytes(cookie.value()).decode("utf-8", "ignore")
-        except Exception:  # noqa: BLE001
+    def collect(items) -> None:  # noqa: ANN001
+        if finished["done"] or not items:
             return
-        domain = cookie.domain().lower().lstrip(".")
-        if domain not in {"music.163.com", "163.com"}:
-            return
-        if not name or not value:
-            return
-        cookies[name] = value
-        if name == AUTH_COOKIE:
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            domain = str(item.get("domain") or "").lower().lstrip(".")
+            if domain not in _COOKIE_DOMAINS:
+                continue
+            name = str(item.get("name") or "")
+            value = str(item.get("value") or "")
+            if not name or not value:
+                continue
+            cookies[name] = value
+        if AUTH_COOKIE in cookies:
             result["cookie"] = _cookie_text(cookies)
             logger.info(f"[music-studio] 网页登录成功，Cookie 键: {list(cookies.keys())}")
             dialog.accept()
 
-    profile.cookieStore().cookieAdded.connect(on_cookie_added)
+    poll = QTimer(dialog)
+    poll.setInterval(_POLL_INTERVAL_MS)
+
+    def check_cookies() -> None:
+        if finished["done"]:
+            return
+        # 用当前页面地址查 cookie：登录页可能被重定向到 passport 域，
+        # 写死 music.163.com 会漏掉重定向后写入的登录态。
+        target = view.url()
+        if not target.isValid() or target.scheme() not in ("http", "https"):
+            target = QUrl(LOGIN_URL)
+        try:
+            view.page().getCookies(target, collect)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[music-studio] 读取登录 cookie 失败: {e}")
+
+    poll.timeout.connect(check_cookies)
 
     cancel_btn.clicked.connect(dialog.reject)
 
     def on_finished(_code: int) -> None:
-        # 先隐藏页面，再按页面、profile 的顺序释放 Chromium 资源。
-        profile.cookieStore().cookieAdded.disconnect(on_cookie_added)
+        finished["done"] = True
+        poll.stop()
+        # 先隐藏页面，再交给父级回收：可见状态直接销毁曾是崩溃点。
         view.hide()
         view.setParent(None)
-        view.destroyed.connect(profile.deleteLater)
         view.deleteLater()
         dialog.deleteLater()
         if callable(on_done):
             on_done(result["cookie"])
 
     dialog.finished.connect(on_finished)
-    view.loadFinished.connect(lambda ok: tip.setText(
-        instruction if ok else "网易云登录页加载失败，请检查网络后关闭窗口并重试。"
-    ))
+
+    def on_loaded(ok: bool) -> None:
+        tip.setText(instruction if ok else "网易云登录页加载失败，请检查网络后关闭窗口并重试。")
+        if ok:
+            poll.start()
+
+    view.loadFinished.connect(on_loaded)
     view.setUrl(QUrl(LOGIN_URL))
     dialog.show()
     dialog.raise_()

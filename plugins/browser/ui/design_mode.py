@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Design Mode 控制器：事件拦截 + 查询 + 截图 + 回填。
 
-事件挂在 view.focusProxy() 上（Qt WebEngine 实际渲染控件），
+事件挂在 view.focusProxy() 上（Servo 渲染控件），
 页面内只做无状态的 runJavaScript 查询，高亮框是 Python 侧的透明 QWidget。
 纯函数与 JS 片段在 design_mode_core.py。
 """
@@ -91,17 +91,6 @@ class DesignMode(QObject):
         if view is None:
             self._card._set_status("Design Mode：当前标签不可用")
             return
-        try:
-            from PyQt5.QtWebEngineWidgets import QWebEngineSettings
-
-            js_on = view.page().settings().testAttribute(
-                QWebEngineSettings.JavascriptEnabled
-            )
-            if not js_on:
-                self._card._set_status("Design Mode：当前页面禁用了 JS，无法拾取")
-                return
-        except Exception:
-            pass
         proxy = view.focusProxy() or view
         self._view = view
         self._proxy = proxy

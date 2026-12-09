@@ -1,22 +1,5 @@
 # -*- coding: utf-8 -*-
-"""隐身模式 — 独立窗口 + 全新 OTR Profile（关闭即焚，无残留）
-
-H1 修复：
-- 每次 open_incognito_window() 调用 get_incognito_profile() 拿到全新匿名 profile
-- 不再复用旧的 module-level 单例
-- closeEvent 显式调用 purge_incognito_profile() 清空 Cookie/HttpCache/ServiceWorker 残留
-- 释放 self._profile 引用让 Qt 端销毁 OTR profile
-
-样式改造（子任务 #18，遵循 frontend-architect 架构守则）：
-- 主题 token 化：颜色/字号全部由 theme.theme_colors() 派生（真 token，QSS 收口 theme.py）
-- owner ctx：继承浏览器主卡片（BrowserWindowCard）的 _context_provider，ctx 真正生效
-- 去 emoji：banner/窗口标题改纯文字；「＋」换 FluentIcon.ADD SVG 图标
-- 统一刷新入口 _apply_theme()：所有控件（横幅/按钮/窗口/复用组件）一次收敛
-
-- 独立 QMainWindow（带工具栏/地址栏/标签栏，复用浏览器组件）
-- QWebEngineProfile() 匿名实例 → OTR：无 Cookie/历史/缓存持久化
-- 关闭窗口即销毁 Profile，无痕迹
-"""
+"""独立的 Servo 隐身窗口，不写浏览历史。"""
 
 from typing import Optional
 
@@ -24,8 +7,7 @@ from PyQt5.QtCore import QSize, Qt
 from PyQt5.QtWidgets import QMainWindow, QWidget
 from qfluentwidgets import FluentIcon
 
-from ._page_factory import create_page
-from .profile_manager import get_incognito_profile, purge_incognito_profile
+from .browser_view import BrowserView
 from .tab_widget import ChromeTabBar
 from .theme import _adjust_color, font_css, theme_colors
 from .url_bar import UrlBar
@@ -46,8 +28,7 @@ class IncognitoWindow(QMainWindow):
         self.setWindowTitle("隐身窗口 — DriFox 浏览器")
         self.resize(1100, 720)
         self.setWindowFlag(Qt.Window)
-        # 每次全新匿名 OTR profile（H1：不缓存、不复用）
-        self._profile = get_incognito_profile()
+        self.setAttribute(Qt.WA_DeleteOnClose)
         self._views = []  # [{view, url, title}]
         self._setup_ui()
         self._apply_theme()
@@ -122,6 +103,7 @@ class IncognitoWindow(QMainWindow):
 
         # 标签栏
         self._tab_bar = ChromeTabBar(central)
+        self._tab_bar.setMovable(False)
         self._tab_bar.currentChanged.connect(self._on_tab_changed)
         self._tab_bar.tabCloseRequested.connect(self._close_tab)
         self._tab_bar.new_tab_requested.connect(self._new_tab)
@@ -134,20 +116,17 @@ class IncognitoWindow(QMainWindow):
     # ── 标签管理 ──
 
     def _new_tab(self, url: str = ""):
-        from PyQt5.QtWebEngineWidgets import QWebEngineView
-
-        view = QWebEngineView()
-        # N2 修复：统一通过 _page_factory.create_page() 创建（共享 browser_window）
-        view.setPage(create_page(view, self._profile, self._new_popup_page, self._is_dark))
+        view = BrowserView(self._stack)
+        view.openLinkRequested.connect(self._new_tab)
 
         idx = len(self._views)
         self._views.append({"view": view, "url": url, "title": "新标签页"})
         self._stack.addWidget(view)
 
-        view.titleChanged.connect(lambda t, i=idx: self._on_title(i, t))
-        view.urlChanged.connect(lambda u, i=idx: self._on_url(i, u))
-        view.loadStarted.connect(lambda i=idx: self._tab_bar.setTabText(i, "● 加载中…"))
-        view.loadFinished.connect(lambda ok, i=idx: self._on_loaded(i, ok))
+        view.titleChanged.connect(lambda t: self._on_title(self._stack.indexOf(view), t))
+        view.urlChanged.connect(lambda u: self._on_url(self._stack.indexOf(view), u))
+        view.loadStarted.connect(lambda: self._tab_bar.setTabText(self._stack.indexOf(view), "● 加载中…"))
+        view.loadFinished.connect(lambda ok: self._on_loaded(self._stack.indexOf(view), ok))
 
         self._tab_bar.addTab("新标签页")
         self._tab_bar.setCurrentIndex(idx)
@@ -156,12 +135,6 @@ class IncognitoWindow(QMainWindow):
         if url:
             view.setUrl(_to_qurl(url))
         return idx
-
-    def _new_popup_page(self, url=None):
-        """由右键菜单显式在隐身窗口的新标签打开链接。"""
-        target = url.toString() if hasattr(url, "toString") else (url or "")
-        idx = self._new_tab(target)
-        return self._views[idx]["view"].page()
 
     def _close_tab(self, idx: int):
         if idx < 0 or idx >= len(self._views):
@@ -177,7 +150,7 @@ class IncognitoWindow(QMainWindow):
 
     def _on_tab_changed(self, idx: int):
         if 0 <= idx < len(self._views):
-            self._stack.setCurrentIndex(idx)
+            self._stack.setCurrentWidget(self._views[idx]["view"])
             self._url_bar.set_url(self._views[idx].get("url", ""))
 
     def _on_title(self, idx: int, title: str):
@@ -214,13 +187,6 @@ class IncognitoWindow(QMainWindow):
                 except RuntimeError:
                     pass
         self._views.clear()
-
-        # 2) 显式清理 OTR profile 的 Cookie/HttpCache/ServiceWorker 残留
-        #    （即使匿名 profile 销毁时也会自动释放，这里兜底确保无残留）
-        purge_incognito_profile(self._profile)
-
-        # 3) 释放 profile 引用 → Qt 端可销毁匿名 profile
-        self._profile = None
 
         # 4) 从全局窗口列表移除
         if self in _open_windows:
