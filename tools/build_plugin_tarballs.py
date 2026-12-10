@@ -60,7 +60,9 @@ RELEASE_TAG_PREFIX = "plugin-"  # release tag 约定：plugin-<name>-v<version>
 
 PLATFORMS = ("win32", "darwin", "linux")
 # 包内不需要的东西（开发产物/缓存）
-EXCLUDE_NAMES = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".git"}
+# .drifox 是插件运行时数据（登录态、WebEngine 缓存），本地构建会带入几十 MB
+# 缓存；CI 无此目录，排除后本地与 CI 产物一致。
+EXCLUDE_NAMES = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".git", ".drifox"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo"}
 
 # ── pip 跨平台拉取（CI 无本地 deps 时的依赖来源）──

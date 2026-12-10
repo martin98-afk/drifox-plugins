@@ -8154,9 +8154,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.0/music-studio-1.4.0-all.tar.gz",
-                    "sha256": "96d82d7fb24f45f5891b540c18bc958856ddd80400bbaa0cf188b53e74109ff1",
-                    "size": 133256
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.1/music-studio-1.4.1-all.tar.gz",
+                    "sha256": "28787a507f2ef1be9d7c5cb064fa2782f5ed38ca3a8e12d3291414cb89c4582c",
+                    "size": 137459
                 }
             }
         },
