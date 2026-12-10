@@ -4500,7 +4500,7 @@
             "display_name": {
                 "zh": "前端设计"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "design",
                 "ui",
@@ -7216,7 +7216,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 22,
+            "downloads": 23,
             "keywords": [
                 "magpie",
                 "网关",
@@ -7455,7 +7455,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 37,
+            "downloads": 38,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -8135,7 +8135,7 @@
                 "zh": "音乐工作室",
                 "en": "Music Studio"
             },
-            "downloads": 10,
+            "downloads": 22,
             "keywords": [
                 "music",
                 "player",
@@ -12213,7 +12213,7 @@
             "display_name": {
                 "zh": "交互式 HTML 构建"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "react",
                 "tailwind",
@@ -12255,7 +12255,7 @@
             "display_name": {
                 "zh": "网页设计技能"
             },
-            "downloads": 3,
+            "downloads": 5,
             "keywords": [
                 "frontend",
                 "html",
