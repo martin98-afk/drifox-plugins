@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1796825973.767214,
+  "fetched_at": 1796879375.3582933,
   "downloads": {
     "ai-image-gen": 1,
     "ai-video-gen": 1,
@@ -58,7 +58,7 @@
     "cron-tasks": 67,
     "cyberpunk-2077-somi": 22,
     "dancing-frogs": 1,
-    "darktide-skills": 0,
+    "darktide-skills": 1,
     "darth-vader": 2,
     "deepseek-honeypot": 3,
     "desktop-automation": 43,
