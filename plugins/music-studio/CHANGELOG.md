@@ -3,6 +3,18 @@
 本文件记录 music-studio 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [1.4.1] - 2026-12-11
+
+### 修复
+- 旧宿主（QtWebEngine 5.15.2，内核 Chromium 83）下全站间距塌陷：flex `gap` 从 Chromium 84 才支持，插件里 65 处 flex `gap` 全部失效，区块标题与副标题粘连、封面与曲名贴在一起、顶栏与播放器按钮挤成一团。改为子元素 `margin`（`.x > * + *`），grid 容器的 `gap` 保留。
+- `inset` 简写（Chromium 87）在 83 下无效，封面图、歌词背景、快捷键遮罩的定位全部失效，展开为 `top/right/bottom/left`。
+- `:focus-visible`（Chromium 86+）整条规则被丢弃，键盘焦点环消失。改用 `:focus` 兜底，并用 `:focus:not(:focus-visible)` 关掉鼠标点击时的焦点环。
+- 窄屏播放器第二行两侧的按钮消失。传输键组固定为「模式 / 上一首 / 播放 / 下一首 / 队列」，宽窄屏相对位置一致。
+
+### 变更
+- 队列按钮移到「下一首」右侧，与播放控制成组；辅助区只保留歌词与音量。
+- 区块副标题改为胶囊 chip，不再与标题同基线连读；专辑详情页 eyebrow 标签由 ALBUM 改为「专辑」。
+
 ## [1.4.0] - 2026-12-09
 ### 变更
 - 适配 DriFox 0.8 的 Servo 网页引擎。播放器页改用宿主 `WebView`，去掉 `QWebEngineProfile`、`QWebEngineSettings` 与请求拦截器；页面经 `setHtml` 加本地目录基址加载，宿主 Qt WebChannel 因此可用。

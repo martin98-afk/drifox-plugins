@@ -385,25 +385,19 @@ const UI = (() => {
   }
 
   /**
-   * 窄屏「模式」按钮的归属。
+   * 播放器按钮归属。
    *
-   * 第二行只放 上一首/播放/下一首，播放键才会落在正中（六个按钮挤一行
-   * 均分时播放键排第 3 位，重心明显偏左）。
-   * 但模式按钮也不能塞进第一行的辅助区：那里已经有 队列 + 音量，
-   * 再加一个会把曲目信息压成省略号（实测曲名只剩「Eternal Return ~」）。
-   * 所以窄屏干脆隐藏模式按钮——切播放模式不是高频操作，用快捷键或
-   * 宽屏再调；信息可读性优先。
+   * 传输键组固定为「模式 / 上一首 / 播放 / 下一首 / 队列」：
+   * 宽屏一行居中，窄屏第二行居中，两种宽度下相对位置一致，
+   * 用户不需要重新找按钮（早期窄屏把模式/队列搬到第一行，
+   * 第二行只剩三个键，两侧看起来「按钮消失了」）。
    */
   function syncPlayerLayout() {
     const mode = document.getElementById('btnMode');
     const controls = document.querySelector('.controls');
-    const extra = document.querySelector('.player-extra');
-    if (!mode || !controls || !extra) return;
-    const narrow = window.innerWidth <= 479;
-    if (!narrow && mode.parentElement === extra) {
+    if (!mode || !controls) return;
+    if (controls.firstElementChild !== mode) {
       controls.insertBefore(mode, controls.firstChild);
-    } else if (narrow && mode.parentElement === controls) {
-      extra.insertBefore(mode, extra.firstChild);
     }
   }
 
