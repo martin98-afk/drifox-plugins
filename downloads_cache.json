@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1796936902.5225258,
+  "fetched_at": 1796986744.8041098,
   "downloads": {
     "ai-image-gen": 1,
     "ai-video-gen": 1,
@@ -184,7 +184,7 @@
     "moomoo-mcp": 0,
     "moonshot": 1,
     "multimodal-providers": 3,
-    "music-studio": 22,
+    "music-studio": 23,
     "mystical-landscape": 3,
     "neon": 0,
     "netlify": 0,
