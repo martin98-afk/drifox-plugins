@@ -981,7 +981,7 @@
             "display_name": {
                 "zh": "打砖块游戏"
             },
-            "downloads": 7,
+            "downloads": 8,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -1994,7 +1994,7 @@
             "display_name": {
                 "zh": "Codex OAuth 登录"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "OpenAI",
                 "Codex",
@@ -5192,7 +5192,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 156,
+            "downloads": 157,
             "keywords": [
                 "git",
                 "source-control",
@@ -5495,6 +5495,7 @@
             "display_name": {
                 "zh": "目标模式"
             },
+            "downloads": 1,
             "keywords": [
                 "goal",
                 "目标",
@@ -7072,7 +7073,7 @@
             "display_name": {
                 "zh": "实时数据查询"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "live-data",
                 "finance",
@@ -8792,7 +8793,7 @@
             "display_name": {
                 "zh": "一镜到底动效片"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "video",
                 "motion",
@@ -10789,7 +10790,7 @@
             "display_name": {
                 "zh": "SSH 远程工具包"
             },
-            "downloads": 40,
+            "downloads": 41,
             "platforms": [
                 "windows",
                 "linux",
@@ -12062,7 +12063,7 @@
             "display_name": {
                 "zh": "视觉代理"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "vision",
                 "multimodal",
