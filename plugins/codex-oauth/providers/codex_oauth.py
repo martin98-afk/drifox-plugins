@@ -225,9 +225,8 @@ def register(registry):
             auth_type="bearer",
             default_model="gpt-6.1-sol",
             default_params={
-                # Codex 通道为 Responses API 形态（POST {base}/responses），
-                # chat/completions 形态不被 backend 接受，必须显式开启
-                "使用ResponsesAPI": True,
+                # 不设置旧 Responses 布尔开关；协议入口负责选择专用 transport。
+                "协议入口": "transport:codex_responses",
                 "最大Token": 32768,
             },
             register_url="https://chatgpt.com/#pricing",
