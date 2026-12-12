@@ -1,0 +1,36 @@
+{
+    "icon": {
+        "light": "icon.svg",
+        "dark": "icon_dark.svg"
+    },
+    "name": "goal",
+    "display_name": {
+        "zh": "目标模式"
+    },
+    "description": "goal 模式：设定一个带可验证终点的长期目标，每轮回答结束后自动续跑，直到目标达成、判定阻塞或预算耗尽。提供 create_goal / get_goal / update_goal 三个工具与 /goal 命令。",
+    "version": "0.1.0",
+    "author": {
+        "name": "DriFox Contributors"
+    },
+    "homepage": "https://github.com/martin98-afk/DriFox",
+    "license": "MIT",
+    "type": "user",
+    "api_version": 2,
+    "capabilities": [
+        "session.send",
+        "storage.data_dir"
+    ],
+    "keywords": [
+        "goal",
+        "目标",
+        "长任务",
+        "自动续跑",
+        "ralph",
+        "loop"
+    ],
+    "components": {
+        "tools": true,
+        "hooks": true,
+        "commands": true
+    }
+}

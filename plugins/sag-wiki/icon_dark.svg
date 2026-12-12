@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SAG Wiki knowledge base">
+  <path d="M14 10h24l12 12v30a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z" fill="none" stroke="#E6EAF2" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M38 10v12h12" fill="none" stroke="#E6EAF2" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M19 30h14M19 38h10" stroke="#E6EAF2" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="42" cy="40" r="9" fill="none" stroke="#6FA0FF" stroke-width="4"/>
+  <path d="M48.5 46.5L55 53" stroke="#6FA0FF" stroke-width="4" stroke-linecap="round"/>
+</svg>

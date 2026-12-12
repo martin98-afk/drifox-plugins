@@ -9721,6 +9721,64 @@
             }
         },
         {
+            "name": "sag-wiki",
+            "description": "随包内置 SAG2 检索运行时，把本地文档变成可检索知识库 — 免 Embedding、免向量库、免额外安装，直接在你的文件里定位原文并给出可核对引用。",
+            "version": "2.0.0",
+            "author": "DriFox Contributor",
+            "license": "MIT",
+            "categories": [
+                "tool"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/sag-wiki",
+                "ref": "main"
+            },
+            "components": {
+                "tools": true,
+                "skills": true
+            },
+            "display_name": {
+                "zh": "SAG 本地知识库",
+                "en": "SAG Wiki Knowledge"
+            },
+            "keywords": [
+                "sag",
+                "sag2",
+                "sag-wiki",
+                "知识库",
+                "本地知识库",
+                "检索",
+                "RAG",
+                "BM25"
+            ],
+            "platforms": [
+                "windows",
+                "linux",
+                "darwin"
+            ],
+            "deps": {
+                "prepare": {
+                    "win32": {
+                        "script": "opsprep/build_sag.py"
+                    },
+                    "linux": {
+                        "script": "opsprep/build_sag.py"
+                    },
+                    "darwin": {
+                        "script": "opsprep/build_sag.py"
+                    }
+                }
+            },
+            "min_host_version": "0.5.0",
+            "homepage": "https://www.sag.wiki/",
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            }
+        },
+        {
             "name": "security-guidance",
             "description": "AI 生成代码安全审查 — PostToolUse 静态模式检查，识别注入攻击、XSS、SQL 注入、硬编码密钥、不安全反序列化等 25+ 类漏洞风险。",
             "version": "2.0.6",

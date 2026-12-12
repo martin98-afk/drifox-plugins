@@ -1,0 +1,52 @@
+{
+    "name": "sag-wiki",
+    "display_name": {
+        "zh": "SAG 本地知识库",
+        "en": "SAG Wiki Knowledge"
+    },
+    "description": "随包内置 SAG2 检索运行时，把本地文档变成可检索知识库 — 免 Embedding、免向量库、免额外安装，直接在你的文件里定位原文并给出可核对引用。",
+    "icon": {
+        "light": "icon.svg",
+        "dark": "icon_dark.svg"
+    },
+    "version": "2.0.0",
+    "author": {
+        "name": "DriFox Contributor"
+    },
+    "license": "MIT",
+    "type": "user",
+    "platforms": [
+        "windows",
+        "linux",
+        "darwin"
+    ],
+    "min_host_version": "0.5.0",
+    "keywords": [
+        "sag",
+        "sag2",
+        "sag-wiki",
+        "知识库",
+        "本地知识库",
+        "检索",
+        "RAG",
+        "BM25"
+    ],
+    "deps": {
+        "prepare": {
+            "win32": {
+                "script": "opsprep/build_sag.py"
+            },
+            "linux": {
+                "script": "opsprep/build_sag.py"
+            },
+            "darwin": {
+                "script": "opsprep/build_sag.py"
+            }
+        }
+    },
+    "components": {
+        "tools": true,
+        "skills": true
+    },
+    "homepage": "https://www.sag.wiki/"
+}
