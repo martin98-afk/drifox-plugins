@@ -5173,7 +5173,7 @@
         {
             "name": "git-panel",
             "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
-            "version": "2.9.5",
+            "version": "2.10.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5209,9 +5209,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.9.5/git-panel-2.9.5-all.tar.gz",
-                    "sha256": "7a297594449e2b4f4325bd781780d88a6339e1a6389693171c7653aca871774b",
-                    "size": 150580
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.10.0/git-panel-2.10.0-all.tar.gz",
+                    "sha256": "d30ffb362aabdb69d7c93b24be8e1a81df875aa9dcd290c167276e737c507f3e",
+                    "size": 147657
                 }
             }
         },
@@ -5475,8 +5475,8 @@
         },
         {
             "name": "goal",
-            "description": "goal 模式：设定一个带可验证终点的长期目标，每轮回答结束后自动续跑，直到目标达成、判定阻塞或预算耗尽。提供 create_goal / get_goal / update_goal 三个工具与 /goal 命令。",
-            "version": "0.1.0",
+            "description": "目标模式：主会话空闲时自动续跑，按服务商用量计入主任务和子代理消耗。需要会话事件扩展。",
+            "version": "0.2.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5490,7 +5490,6 @@
             },
             "components": {
                 "tools": true,
-                "hooks": true,
                 "commands": true
             },
             "display_name": {
@@ -5512,9 +5511,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-goal-v0.1.0/goal-0.1.0-all.tar.gz",
-                    "sha256": "52b0496f693402241d4bb34b0ea8dbae993c1dd9c15656d39ec3db2b5eca3840",
-                    "size": 10074
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-goal-v0.2.0/goal-0.2.0-all.tar.gz",
+                    "sha256": "32fae8213549745be439d60d94d9ad3037f17636cc7b755a797e850b4a6a4e5a",
+                    "size": 13802
                 }
             }
         },
