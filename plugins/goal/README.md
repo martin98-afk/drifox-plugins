@@ -1,50 +1,16 @@
-# goal — 目标模式
+# 目标模式 0.2.0
 
-给当前会话设一个带可验证终点的目标，之后每轮回答结束自动续跑，直到目标达成、判定阻塞或预算耗尽。对应 Codex CLI 的 `/goal`。
+依赖支持 session_event 的 DriFox 桌面宿主，升级后重启。运行时、持久化、命令处理、用量口径、提示和工具权限都在本插件。旧版 Stop 和 PostToolUse 钩子已移除。
 
-## 用法
+- `/goal 完成迁移并通过 auth 测试`：建立目标。`/goal --budget=50000 目标原文` 可指定总额度。
+- `/goal`：查看当前会话目标、状态、续跑轮次及用量，不向模型发请求。
+- `/goal pause`：停止自动续跑，不强杀已发出的请求。`/goal resume`：恢复暂停、阻塞或服务商限额解除后的目标。
+- `/goal budget 80000`：调整总预算。耗尽后用 `/goal resume 80000` 增加总额度并恢复，或 `/goal resume none` 取消限制。
+- `/goal edit 新目标原文`：修改未完成目标，保留计量和预算，原轮次不得按旧目标提交完成。
+- `/goal clear`：移除目标，保留会话消息。已完成目标可直接建立新目标。
 
-```
-/goal 完成登录模块迁移，所有 auth 测试通过，lint 无报错
-/goal                # 查看当前目标状态
-/goal pause          # 暂停，不再自动续跑
-/goal resume         # 恢复推进
-/goal clear          # 放弃目标
-```
+模型可调用 create_goal、get_goal、update_goal。更新只接受 complete、blocked、paused。会话空闲并且用户消息与窗口动作已处理后才启动内部请求；目标原文通过独立的不可信上下文传入。无固定 30 秒冷却或 60 轮上限。完成和阻塞审计依赖模型执行。Esc 打断当前轮，需要持续停用请暂停目标。
 
-也可以直接让模型调用三个工具：
+主请求和内置子代理按服务商返回的非缓存输入加输出计量。缺失用量不猜测，预算可能在请求结束时超出。预算耗尽且仍有工具调用时，拦下调用并在同一轮注入收尾提示，不再自动续跑。budget_limited 表示目标预算用完，usage_limited 表示服务商用量限制，其他终止错误进入 blocked。
 
-| 工具 | 作用 |
-|---|---|
-| `create_goal(objective, token_budget?, max_turns?)` | 建立目标并开始推进；已有未完成目标时失败 |
-| `get_goal()` | 读取状态、轮次、累计 token（估算）、剩余预算 |
-| `update_goal(status)` | `active` / `paused` / `complete` / `blocked` / `cleared` |
-
-## 运行机制
-
-1. `create_goal` 把目标写进 `<app_data>/plugin_data/goal/<session_key>.json`，状态 `active`。
-2. 每轮回答结束（`Stop`，且原因 `completed`）时，hook 判断目标仍 `active` 且未超预算，就用 `session.send(ephemeral=True)` 排下一轮。`ephemeral` 保证续跑提示不写会话、不渲染气泡。
-3. 续跑提示携带目标原文 + 四段判定纪律：进度判定、保真、完成审计、阻塞审计。这部分是从 Codex CLI 的 `goals/continuation.md` 改写来的，用来压住「目标越做越小」「测试绿就算完成」两类退化。
-4. 轮次或 token 预算耗尽时置 `budget_limited`，并用 Stop hook 的一次性注入让模型自己收尾汇报，不再开新轮。
-
-## 预算口径
-
-- `max_turns`：默认 60，硬闸，防无限空转。
-- `token_budget`：按「上下文 token 增量」累加估算，不是服务商账单值。压缩导致上下文回落时不倒扣。
-
-## 边界与已知限制
-
-- 目标按会话隔离；切会话不会带着目标走。
-- 子智能体的轮次不参与续跑（目标是会话级动作）。
-- 用户取消（Esc）当轮不续跑，目标保持 `active`，下一轮结束时继续。
-- 续跑提示以 `ephemeral` 发送，会话历史里看不到，切走再切回不会重建这些气泡。
-- 同一会话两次续跑最小间隔 30 秒；入队失败会撤回轮次计数，下一轮重试。
-
-## 依赖
-
-- 宿主需提供 `session.send`（支持 `ephemeral`）与 `storage.data_dir` 能力。
-- 需要 `Stop`、`PostToolUse` hook 事件。
-
-## 许可证
-
-MIT
+数据存于 `<app_data>/plugin_data/goal/goals.sqlite3`。兼容旧 JSON，不改写旧文件。旧 active 目标先暂停，历史估算单列，恢复后按新口径计量。

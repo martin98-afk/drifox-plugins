@@ -7,8 +7,8 @@
     "display_name": {
         "zh": "目标模式"
     },
-    "description": "goal 模式：设定一个带可验证终点的长期目标，每轮回答结束后自动续跑，直到目标达成、判定阻塞或预算耗尽。提供 create_goal / get_goal / update_goal 三个工具与 /goal 命令。",
-    "version": "0.1.0",
+    "description": "目标模式：主会话空闲时自动续跑，按服务商用量计入主任务和子代理消耗。需要会话事件扩展。",
+    "version": "0.2.0",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -17,7 +17,9 @@
     "type": "user",
     "api_version": 2,
     "capabilities": [
+        "session.read",
         "session.send",
+        "session.interrupt",
         "storage.data_dir"
     ],
     "keywords": [
@@ -30,7 +32,6 @@
     ],
     "components": {
         "tools": true,
-        "hooks": true,
         "commands": true
     }
 }
