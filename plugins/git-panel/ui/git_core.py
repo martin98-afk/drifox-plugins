@@ -96,13 +96,50 @@ def _get_ahead_behind(cwd: str) -> Tuple[int, int]:
 
 def _get_diff(cwd: str, path: str, staged: bool = False, original: str = "") -> str:
     """获取单个文件的 diff"""
-    args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv"]
+    args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"]
     if staged:
         args.append("--cached")
     paths = [original, path] if original else [path]
     stdout, _, _ = _run_git(cwd, "--literal-pathspecs", *args, "--", *paths, strip=False)
     return stdout
 
+
+def parse_show_output(text: str) -> dict:
+    """解析 git show --format=fuller --stat 输出
+
+    返回 {"hash", "author", "date", "message", "diff"}
+    """
+    result = {
+        "hash": "",
+        "author": "",
+        "date": "",
+        "message": "",
+        "diff": "",
+    }
+    lines = text.splitlines()
+    msg_lines: List[str] = []
+    diff_start = None
+
+    for i, line in enumerate(lines):
+        if line.startswith("commit ") and not result["hash"]:
+            result["hash"] = line.split()[1].strip()
+        elif line.startswith("Author:"):
+            result["author"] = line.split(":", 1)[1].strip()
+        elif line.startswith(("CommitDate:", "AuthorDate:", "Date:")) and not result["date"]:
+            result["date"] = line.split(":", 1)[1].strip()
+        elif line.startswith("diff --git"):
+            diff_start = i
+            break
+        elif line.startswith("    ") and not diff_start:
+            # 缩进的 message 正文
+            stripped = line[4:]
+            if stripped:
+                msg_lines.append(stripped)
+
+    result["message"] = "\n".join(msg_lines)
+    if diff_start is not None:
+        result["diff"] = "\n".join(lines[diff_start:])
+    return result
 
 def file_hunks(diff: str) -> list[tuple[str, str]]:
     """保留原始行尾，从普通文本文件补丁中提取可独立应用的改动块。"""
@@ -456,7 +493,7 @@ class GitRepo:
 
     def stash_show(self, idx: int = 0) -> GitResult:
         """查看 stash 的完整 diff（git stash show -p）"""
-        return self._run("stash", "show", "-p", f"stash@{{{idx}}}")
+        return self._run("stash", "show", "--no-color", "--no-ext-diff", "--no-textconv", "-p", f"stash@{{{idx}}}", strip=False)
 
     # ── 分支 ──
 
@@ -528,7 +565,12 @@ class GitRepo:
 
     # ── 日志 ──
 
-    def log(self, n: int = 30, graph: bool = False, skip: int = 0) -> List[dict]:
+    def outgoing(self, limit: int) -> set[str]:
+        """只标本分支相对跟踪上游的提交。"""
+        result = self._run("log", "--format=%h", "--topo-order", f"-n{limit}", "@{u}..HEAD", "--")
+        return set(result.stdout.splitlines()) if result.ok else set()
+
+    def log(self, n: int = 30, graph: bool = False, skip: int = 0, *, stats=True) -> List[dict]:
         """提交历史，含每 commit 文件统计（--numstat）；skip 用于「加载更多」翻页
 
         --topo-order 必须：提交图的 lanes 算法假定「父提交在子提交之后出现」。
@@ -536,7 +578,9 @@ class GitRepo:
         会出现子提交早于父提交，lanes 记账直接错乱。
         """
         fmt = "--format=%h%x1f%an%x1f%ai%x1f%s%x1f%D%x1f%p"
-        args = ["log", f"-n{n}", fmt, "--numstat", "--topo-order", "--all"]
+        args = ["log", f"-n{n}", fmt, "--topo-order", "--all"]
+        if stats:
+            args.insert(3, "--numstat")
         if graph:
             args.insert(1, "--graph")
         if skip > 0:
@@ -609,6 +653,18 @@ class GitRepo:
 
     def diff(self, path: str, staged: bool = False, original: str = "") -> str:
         return _get_diff(self.cwd, path, staged, original)
+
+    def review_patch(self, path, staged, status, original="") -> GitResult:
+        """由 Git 生成标准补丁，未跟踪文件同样保留空文件、二进制和符号链接语义。"""
+        flags = ("--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/")
+        if status == "??":
+            result = self._run("diff", *flags, "--no-index", "--", "/dev/null", path, strip=False)
+            if result.code == 1 and result.stdout:
+                result.ok = True
+            return result
+        paths = [original, path] if original else [path]
+        return self._run("--literal-pathspecs", "diff", *flags, *(["--cached"] if staged else []),
+                         "--", *paths, strip=False)
 
     def update_hunk(self, path: str, staged: bool, patch: str) -> GitResult:
         """刷新校验选中的补丁，只更新索引。过期的改动块交由用户重新选择。"""
@@ -704,11 +760,12 @@ class GitRepo:
 
     def show_commit(self, hash_: str) -> GitResult:
         """查看单个 commit 的完整信息与 diff（git show --format=fuller）"""
-        return self._run("show", "--format=fuller", hash_)
+        return self._run("show", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-merges=first-parent", "--format=fuller", hash_, "--", strip=False)
 
     def show_commit_file(self, hash_: str, path: str) -> GitResult:
         """查看单个 commit 中单个文件的 diff（fuller 格式：含作者/日期/描述元信息）"""
-        return self._run("show", "--format=fuller", hash_, "--", path)
+        return self._run("--literal-pathspecs", "show", "--no-color", "--no-ext-diff", "--no-textconv",
+                         "--diff-merges=first-parent", "--format=fuller", hash_, "--", path, strip=False)
 
     # ── 冲突解决 ──
 

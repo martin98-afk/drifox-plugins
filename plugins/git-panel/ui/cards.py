@@ -9,7 +9,7 @@
 - 搁置列表 / 应用 / 弹出 / 删除
 - 分支切换 / 创建 / 删除
 - 提交历史（Graph 图）
-- Diff 预览对话框
+- 工作台差异审阅
 
 设计约束（闭包）：
 - 不导入 app.core 或 app.widgets 内部的任何模块
@@ -41,7 +41,6 @@ from PyQt5.QtGui import (
 )
 from PyQt5.QtWidgets import (
     QComboBox,
-    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -51,11 +50,8 @@ from PyQt5.QtWidgets import (
     QSplitter,
     QToolButton,
     QGridLayout,
-    QListWidget,
-    QListWidgetItem,
     QPushButton,
     QSizePolicy,
-    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -69,7 +65,6 @@ from qfluentwidgets import (
     MaskDialogBase,
     RoundMenu,
     ScrollArea,
-    SmoothScrollDelegate,
     StrongBodyLabel,
     TransparentToolButton,
     isDarkTheme,
@@ -77,9 +72,8 @@ from qfluentwidgets import (
 )
 from loguru import logger
 
-from .diff_renderer import diff_body, hunk_caption, render_diff_html, render_split_diff
 from .elided_label import _ElidedLabel
-from .git_core import GitRepo, GitResult, file_hunks
+from .git_core import GitRepo, GitResult, file_hunks, parse_show_output
 from .changes_view import ChangesView, change_paths
 from .task_runner import TaskRunner
 
@@ -260,11 +254,6 @@ def _css_color_to_qcolor(val: str) -> QColor:
         return c
     c = QColor(val)
     return c if c.isValid() else QColor(128, 128, 128, 12)
-
-
-def _diff_area_bg() -> str:
-    """diff 区域背景：深色主题深底，浅色主题浅底"""
-    return "rgba(0,0,0,0.2)" if isDarkTheme() else "rgba(0,0,0,0.04)"
 
 
 def _system_ui_font_family() -> str:
@@ -763,17 +752,8 @@ class _FileRowWidget(QWidget):
 
 
 # ========================================================================
-# 5. Diff 预览对话框
+# 5. 弹窗的父窗口
 # ========================================================================
-
-
-def _card_bg_rgba() -> str:
-    """弹窗卡片不透明背景色（取自 fallback 主题色）"""
-    bg = _fallback_colors().get("card_bg", "rgba(33,33,38,240)")
-    if isinstance(bg, str):
-        return bg
-    return f"rgba({bg.red()}, {bg.green()}, {bg.blue()}, {bg.alpha()})"
-
 
 # MaskDialogBase 要求 parent 非 None（其 __init__ 里取 parent.width()）；
 # 无有效父窗口时兜底到常驻隐藏 QWidget，保证离屏测试/无窗口场景可用。
@@ -812,251 +792,6 @@ def _dialog_parent(parent) -> QWidget:
     if app is not None and app.activeWindow() is not None:
         return app.activeWindow()
     return _get_dialog_parent_backup()
-
-
-class _PreviewDialog(MaskDialogBase):
-    def done(self, result):
-        # 直接结束模态循环，快速关闭时淡入动画不会覆盖关闭动画的完成信号。
-        QDialog.done(self, result)
-
-
-class _DiffDialog(_PreviewDialog):
-    """Diff 预览对话框（宿主 MaskDialogBase 风格）"""
-
-    hunk_requested = pyqtSignal(str)
-
-    def __init__(self, repo_path: str, file_path: str, staged: bool,
-                 status: str = "", parent=None, ff: str = "", fs: int = 0, original: str = ""):
-        super().__init__(_dialog_parent(parent))
-        self._repo_path = repo_path
-        self._file_path = file_path
-        self._staged = staged
-        self._original_path = original
-        self._diff_text = ""
-        self._status = status  # git 状态码（"??" 未跟踪等），决定 diff 获取方式
-        self._ff = ff
-        self._fs = fs
-        self.setShadowEffect(60, (0, 10), QColor(0, 0, 0, 100))
-        self.setClosableOnMaskClicked(True)
-        self.setDraggable(True)
-        self.setMaskColor(QColor(0, 0, 0, 180))
-        self._setup_ui()
-        qconfig.themeChangedFinished.connect(self._on_theme_changed)
-        self._load_diff()
-
-    def _on_theme_changed(self):
-        if not self.isVisible():
-            return
-        self._apply_theme()
-        self._render_diff()
-
-    def _apply_theme(self):
-        dark = isDarkTheme()
-        bg = "#252526" if dark else "#f3f3f3"
-        editor_bg = "#1e1e1e" if dark else "#ffffff"
-        fg = "#d4d4d4" if dark else "#333333"
-        border = "#414141" if dark else "#d4d4d4"
-        self.widget.setStyleSheet(
-            f"#diffWidget {{ background: {bg}; border: 1px solid {border}; border-radius: 8px; }}"
-        )
-        self._split_diff.setStyleSheet(
-            f"QToolButton {{ color: {fg}; background: transparent; border: 1px solid {border}; "
-            "border-radius: 3px; padding: 3px 8px; }"
-            f"QToolButton:checked {{ background: {'#343f4b' if dark else '#e2edf8'}; }}"
-        )
-        if hasattr(self, "_title"):
-            self._title.setStyleSheet(
-                f"background: transparent; color: {fg}; font-family: '{self._ff or 'Segoe UI'}'; "
-                f"font-size: {max(self._fs - 1, 13)}px; font-weight: 600;"
-            )
-        if hasattr(self, "_hunks"):
-            self._hunks.setStyleSheet(
-                f"QComboBox {{ color: {fg}; background: {editor_bg}; border: 1px solid {border}; "
-                "border-radius: 3px; padding: 3px 8px; }"
-                f"QComboBox QAbstractItemView {{ color: {fg}; background: {editor_bg}; }}"
-            )
-            self._hunk_button.setStyleSheet(
-                f"QPushButton {{ color: {fg}; background: {'#343f4b' if dark else '#e2edf8'}; "
-                f"border: 1px solid {border}; border-radius: 3px; padding: 3px 10px; }}"
-            )
-        self._diff_area.setStyleSheet(
-            f"QTextEdit {{ background: {editor_bg}; border: 1px solid {border}; border-radius: 3px; "
-            f"padding: 2px; font-family: Consolas, monospace; color: {fg}; font-size: {max(self._fs - 1, 13)}px; }}"
-        )
-        bar = self._diff_scroll.vScrollBar
-        bar.setStyleSheet(
-            f"QScrollBar:vertical {{ width: 8px; background: transparent; }}"
-            f"QScrollBar::handle:vertical {{ background: {'rgba(255,255,255,0.25)' if dark else 'rgba(0,0,0,0.22)'}; border-radius: 4px; min-height: 28px; }}"
-            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }"
-        )
-
-    def _setup_ui(self):
-        self.widget.setObjectName("diffWidget")
-        dark = isDarkTheme()
-        fg = "#d4d4d4" if dark else "#333333"
-        border = "#414141" if dark else "#d4d4d4"
-        ly = QVBoxLayout(self.widget)
-        ly.setContentsMargins(12, 8, 12, 12)
-        ly.setSpacing(6)
-
-        # 头部
-        hdr = QWidget(self.widget)
-        hdr.setStyleSheet("background: transparent;")
-        hl = QHBoxLayout(hdr)
-        hl.setContentsMargins(0, 0, 0, 0)
-
-        icon = IconWidget(FluentIcon.DOCUMENT, hdr)
-        icon.setFixedSize(16, 16)
-        hl.addWidget(icon)
-        title = _ElidedLabel(self._file_path, hdr, Qt.ElideLeft)
-        self._title = title
-        title.setStyleSheet(
-            f"background: transparent; color: {fg}; font-family: '{self._ff or 'Segoe UI'}'; "
-            f"font-size: {max(self._fs - 1, 13)}px; font-weight: 600;"
-        )
-        hl.addWidget(title, 1)
-        self._split_diff = QToolButton(hdr)
-        self._split_diff.setText("并排对比")
-        self._split_diff.setCheckable(True)
-        self._split_diff.setChecked(True)
-        self._split_diff.setStyleSheet(
-            f"QToolButton {{ color: {fg}; background: transparent; border: 1px solid {border}; "
-            "border-radius: 3px; padding: 3px 8px; }"
-            f"QToolButton:checked {{ background: {'#343f4b' if dark else '#e2edf8'}; }}"
-        )
-        self._split_diff.setToolTip("切换并排与行内差异")
-        self._split_diff.toggled.connect(self._render_diff)
-        hl.addWidget(self._split_diff)
-
-        # 右上角关闭按钮（叉号）
-        close_btn = TransparentToolButton(FluentIcon.CLOSE, hdr)
-        close_btn.setFixedSize(22, 22)
-        close_btn.setToolTip("关闭")
-        close_btn.clicked.connect(self.accept)
-        hl.addWidget(close_btn)
-
-        # Diff 内容
-        self._diff_area = QTextEdit(self.widget)
-        self._diff_area.setReadOnly(True)
-        self._diff_scroll = SmoothScrollDelegate(self._diff_area)
-        self._apply_theme()
-        ly.addWidget(hdr)
-        self._hunk_tools = QWidget(self.widget)
-        hunk_row = QHBoxLayout(self._hunk_tools)
-        hunk_row.setContentsMargins(0, 0, 0, 0)
-        self._hunks = QComboBox(self._hunk_tools)
-        self._hunks.currentIndexChanged.connect(self._locate_hunk)
-        self._hunks.setAccessibleName("选择改动块")
-        self._hunks.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        self._hunks.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
-        hunk_row.addWidget(self._hunks)
-        hunk_row.addStretch()
-        hunk_button = QPushButton("取消暂存此块" if self._staged else "暂存此块", self._hunk_tools)
-        self._hunk_button = hunk_button
-        hunk_button.clicked.connect(self._apply_selected_hunk)
-        hunk_row.addWidget(hunk_button)
-        self._hunk_tools.hide()
-        ly.addWidget(self._hunk_tools)
-        ly.addWidget(self._diff_area, 1)
-        self._apply_theme()
-
-        self.widget.setFixedSize(960, 600)
-        self._center_widget()
-
-    def _center_widget(self):
-        """让 widget 在 dialog 中保持居中"""
-        self.widget.setFixedSize(max(1, min(960, self.width() - 16)),
-                                 max(1, min(600, self.height() - 16)))
-        x = max(0, (self.width() - self.widget.width()) // 2)
-        y = max(0, (self.height() - self.widget.height()) // 2)
-        self.widget.move(x, y)
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        self._center_widget()
-
-    def _load_diff(self):
-        """异步加载 diff，避免大文件 diff 阻塞主线程"""
-        self._diff_area.setPlainText("加载中…")
-        repo, path, staged, status = GitRepo(self._repo_path), self._file_path, self._staged, self._status
-        runner = TaskRunner()
-        self.destroyed.connect(runner.dispose)
-        self._diff_runner = runner
-        original = self._original_path
-        runner.submit(lambda: _DiffDialog._fetch_diff(repo, path, staged, status, original),
-                      self._on_diff_loaded, self._on_diff_error)
-
-    @staticmethod
-    def _fetch_diff(g, path, staged, status, original) -> str:
-        # 未跟踪文件（??）：git diff 不显示未跟踪内容，直接读文件构造全新增 diff
-        if status == "??":
-            content = g.file_content(path)
-            if not content:
-                return ""
-            body = content.rstrip("\n").splitlines()
-            lines = ["--- /dev/null", f"+++ b/{path}"]
-            lines.append(f"@@ -0,0 +1,{len(body)} @@")
-            lines.extend(f"+{ln}" for ln in body)
-            return "\n".join(lines)
-        return g.diff(path, staged, original)
-
-    def _on_diff_loaded(self, stdout: str):
-        self._diff_text = stdout
-        if self._status == "M":
-            for number, (label, patch) in enumerate(file_hunks(stdout), start=1):
-                self._hunks.addItem(f"第 {number} 块  {hunk_caption(label)}", userData=patch)
-            self._hunk_tools.setVisible(self._hunks.count() > 0)
-        self._split_diff.setEnabled(bool(stdout))
-        if stdout.count("\n") > 1500:
-            self._split_diff.setChecked(False)
-        self._render_diff()
-
-    def _locate_hunk(self):
-        label = self._hunks.currentText().partition("  ")[2]
-        if label:
-            if not self._split_diff.isChecked():
-                label = file_hunks(self._hunks.currentData())[0][0]
-            cursor = self._diff_area.document().find(label)
-            if not cursor.isNull():
-                cursor.setPosition(cursor.selectionStart())
-                self._diff_area.setTextCursor(cursor)
-                self._diff_area.ensureCursorVisible()
-
-    def _apply_selected_hunk(self):
-        patch = self._hunks.currentData()
-        if patch:
-            self.hunk_requested.emit(patch)
-            self.accept()
-
-    def _render_diff(self):
-        stdout = self._diff_text
-        if not stdout:
-            self._diff_area.setPlainText("(空文件)" if self._status == "??" else "(无差异)")
-            return
-        if self._split_diff.isChecked():
-            left, right = ("HEAD", "暂存区") if self._staged else ("暂存区", "工作区")
-            char_width = self._diff_area.fontMetrics().horizontalAdvance("0")
-            visible_diff = stdout if self._status == "??" else diff_body(stdout)
-            self._diff_area.setHtml(render_split_diff(visible_diff, left, right, isDarkTheme(), char_width))
-            if self._hunks.currentIndex() > 0:
-                self._locate_hunk()
-            return
-        try:
-            # 词级高亮渲染（difflib.SequenceMatcher）
-            colored = render_diff_html(
-                diff_body(stdout),
-                base_color=_text_color(),
-                secondary_color=_text_color(secondary=True),
-                dark=isDarkTheme(),
-            )
-            self._diff_area.setHtml(colored)
-            if self._hunks.currentIndex() > 0:
-                self._locate_hunk()
-        except Exception as e:
-            self._diff_area.setPlainText(f"加载 diff 失败: {e}")
-
-    def _on_diff_error(self, err: str):
-        self._diff_area.setPlainText(f"加载 diff 失败: {err}")
 
 
 # ========================================================================
@@ -1617,7 +1352,13 @@ def _make_ref_badge(text: str, kind: str, parent) -> QLabel:
     return lb
 
 
-def _compute_lanes(commits: list, branch_name: str = "") -> int:
+def _history_key(log):
+    # 不比较临时轨道字段和逐文件统计，避免同一快照重绘。
+    return tuple((c["hash"], c.get("refs"), c.get("subject"), c.get("author"),
+                  tuple(c.get("parents") or ())) for c in log)
+
+
+def _compute_lanes(commits: list, outgoing=()) -> int:
     """GitGraph 式并行分支列计算，就地附加 _lane/_color/_lane_in/_lane_out/_head/_unpushed。
 
     槽位模型（关键）：lanes 是**持久槽位**数组，槽位 j 代表一条分支轨道，
@@ -1631,28 +1372,9 @@ def _compute_lanes(commits: list, branch_name: str = "") -> int:
     3. mainline（parents[0]）继承本槽位；merge 的其余 parent 各占一个空槽或新槽
     4. 快照 _lane_out（出线）
 
-    未推送判定：从所有 remote 指针出发沿 parents 传播「已推送」标记，
-    而非按 index 截断（旧逻辑在无 origin/<branch> 指针时把全部提交标为未推送）。
-
-    返回最大并行列数。
+    待推送范围由 Git 按当前上游计算，不依赖本页是否能看见远端指针。
     """
     max_lanes = 1
-
-    # ── 未推送判定：remote 指针 → 沿 parents 传播 ──
-    pushed: set = set()
-    hash_to_parents = {c["hash"]: (c.get("parents") or []) for c in commits}
-    queue = []
-    for c in commits:
-        for text, kind in _parse_refs(c.get("refs", "")):
-            if kind == "remote":
-                queue.append(c["hash"])
-    while queue:
-        h = queue.pop()
-        if h in pushed:
-            continue
-        pushed.add(h)
-        queue.extend(hash_to_parents.get(h, []))
-
     lanes: list = []  # [{"hash": str|None, "color": str}]
 
     def _alloc_slot(hash_: str, color: str) -> int:
@@ -1665,7 +1387,7 @@ def _compute_lanes(commits: list, branch_name: str = "") -> int:
         return len(lanes) - 1
 
     for c in commits:
-        c["_unpushed"] = c["hash"] not in pushed
+        c["_unpushed"] = c["hash"] in outgoing
         hash_ = c["hash"]
 
         # 1. 认领槽位
@@ -1711,9 +1433,10 @@ class _GraphColumnWidget(QWidget):
     分叉从圆点斜出、汇合经中线斜入圆点，HEAD 空心高亮。
     """
 
-    def __init__(self, info: dict, lanes: int, parent=None):
+    def __init__(self, info: dict, lanes: int, parent=None, *, pending=""):
         super().__init__(parent)
         self._info = info
+        self._dot = _css_color_to_qcolor(pending if info.get("_unpushed") and pending else info["_color"])
         self.setFixedWidth(lanes * _LANE_W)
 
     def paintEvent(self, event):
@@ -1740,23 +1463,23 @@ class _GraphColumnWidget(QWidget):
             p.setPen(_pen(j, cl))
             p.drawLine(x, mid, x, h)
         for j, (x, cl) in in_xs.items():
-            if x not in [v[0] for v in out_xs.values()] and x != dot_x:  # 汇合
+            if j not in out_xs and x != dot_x:  # 汇合
                 p.setPen(_pen(j, cl))
                 p.drawLine(x, mid, dot_x, mid)
         for j, (x, cl) in out_xs.items():
-            if x not in [v[0] for v in in_xs.values()] and x != dot_x:  # 分叉
+            if j not in in_xs and x != dot_x:  # 分叉
                 p.setPen(_pen(j, cl))
                 p.drawLine(dot_x, mid, x, mid)
 
         p.setPen(Qt.NoPen)
         if info.get("_head"):
             # 空心圆标记当前检出的提交。
-            c = QColor(info["_color"])
+            c = self._dot
             p.setPen(QPen(c, 2))
             p.setBrush(Qt.NoBrush)
             p.drawEllipse(QPointF(dot_x, mid), 5.4, 5.4)
         else:
-            p.setBrush(QColor(info["_color"]))
+            p.setBrush(self._dot)
             p.drawEllipse(QPointF(dot_x, mid), 4.5, 4.5)
 
 
@@ -1925,11 +1648,14 @@ class _CommitRowWidget(QWidget):
         ly.setSpacing(6)
 
         # graph 列（圆点 + 分支线）
-        ly.addWidget(_GraphColumnWidget(commit_info, max(1, graph_lanes), self._main))
+        pending = t.get("pending") or ("#f5bd65" if isDarkTheme() else "#965400")
+        ly.addWidget(_GraphColumnWidget(commit_info, max(1, graph_lanes), self._main, pending=pending))
+        if commit_info.get("_unpushed"):
+            tc = pending
 
         # 提交信息（尾部省略：窄空间下中间省略的头尾拼接观感差；tooltip 由主程序自绘气泡体系接管）
         subject_lb = _ElidedLabel(
-            commit_info["subject"], self._main, elide_mode=Qt.ElideRight
+            ("↑ " if commit_info.get("_unpushed") else "") + commit_info["subject"], self._main, elide_mode=Qt.ElideRight
         )
         subject_lb.setProperty("keepColor", True)  # 字号已随系统字体显式指定，避免 retheme 重涂
         subject_lb.setStyleSheet(
@@ -1965,7 +1691,7 @@ class _CommitRowWidget(QWidget):
         when_rel = _relative_time(info.get("date_iso", "")) or info["date"]
         stat = info.get("stat_files") or []
         lines = [
-            info["subject"],
+            ("待推送 · " if info.get("_unpushed") else "") + info["subject"],
             f"{info['hash']}  {info.get('refs', '')}".strip(),
             f"{info.get('author', '')} · {when_rel}（{info.get('date_iso') or info['date']}）",
         ]
@@ -2033,319 +1759,6 @@ class _CommitRowWidget(QWidget):
     def _on_main_double(self, event):
         self.detail_requested.emit(self._info["hash"])
         QWidget.mouseDoubleClickEvent(self._main, event)
-
-
-# ========================================================================
-# 9.5 Commit 详情对话框
-# ========================================================================
-
-_COMMIT_DIFF_LIMIT = 5000
-
-
-class _CommitDetailDialog(_PreviewDialog):
-    """Commit 详情对话框：元信息条 + 完整 diff（词级高亮）"""
-
-    def __init__(self, repo_path: str, hash_: str, parent=None,
-                 file_path: str = "", ff: str = "", fs: int = 0):
-        super().__init__(_dialog_parent(parent))
-        self._repo_path = repo_path
-        self._hash = hash_
-        self._file_path = file_path
-        self._ff = ff
-        self._fs = fs
-        self.setShadowEffect(60, (0, 10), QColor(0, 0, 0, 100))
-        self.setClosableOnMaskClicked(True)
-        self.setDraggable(True)
-        self.setMaskColor(QColor(0, 0, 0, 180))
-        self._setup_ui()
-        self._load()
-
-    def _setup_ui(self):
-        self.widget.setObjectName("commitWidget")
-        self.widget.setStyleSheet(
-            f"#commitWidget {{ background: {_card_bg_rgba()}; "
-            "border: 1px solid rgba(128,128,128,0.15); border-radius: 12px; }"
-        )
-        ly = QVBoxLayout(self.widget)
-        ly.setContentsMargins(16, 16, 16, 16)
-        ly.setSpacing(8)
-
-        # 头部：hash + 右上角关闭
-        hdr = QWidget(self.widget)
-        hdr.setStyleSheet("background: transparent;")
-        hl = QHBoxLayout(hdr)
-        hl.setContentsMargins(0, 0, 0, 0)
-        hl.setSpacing(6)
-
-        self._hash_lb = QLabel(self._hash, hdr)
-        self._hash_lb.setStyleSheet(
-            "background: transparent; color: #62a0ea; "
-            f"font-size: {max(self._fs - 1, 11)}px; "
-            "font-family: 'Consolas', monospace;"
-        )
-        self._hash_lb.setCursor(Qt.PointingHandCursor)
-        self._hash_lb.setToolTip("点击复制完整 hash")
-        self._hash_lb.mousePressEvent = self._on_hash_click
-        hl.addWidget(self._hash_lb)
-        if self._file_path:
-            path_lb = QLabel(self._file_path, hdr)
-            path_lb.setStyleSheet(
-                "background: rgba(128,128,128,0.10); border-radius: 4px; padding: 2px 8px; "
-                f"color: {_text_color(secondary=True)}; font-family: '{self._ff}'; "
-                f"font-size: {max(self._fs - 2, 10)}px;"
-            )
-            path_lb.setToolTip(self._file_path)
-            hl.addWidget(path_lb)
-        hl.addStretch(1)
-
-        close_btn = TransparentToolButton(FluentIcon.CLOSE, hdr)
-        close_btn.setFixedSize(22, 22)
-        close_btn.setToolTip("关闭")
-        close_btn.clicked.connect(self.accept)
-        hl.addWidget(close_btn)
-
-        ly.addWidget(hdr)
-
-        self._meta_lb = QLabel("加载中…", self.widget)
-        self._meta_lb.setStyleSheet(
-            f"background: transparent; color: {_text_color(secondary=True)}; "
-            f"font-family: '{self._ff}'; font-size: {max(self._fs - 2, 10)}px;"
-        )
-        ly.addWidget(self._meta_lb)
-
-        self._msg_lb = QLabel("", self.widget)
-        self._msg_lb.setWordWrap(True)
-        self._msg_lb.setStyleSheet(
-            f"background: transparent; color: {_text_color()}; "
-            f"font-family: '{self._ff}'; font-size: {max(self._fs - 1, 11)}px;"
-        )
-        ly.addWidget(self._msg_lb)
-
-        # Diff 区
-        self._diff_area = QTextEdit(self.widget)
-        self._diff_area.setReadOnly(True)
-        self._diff_area.setStyleSheet(
-            "QTextEdit { background: " + _diff_area_bg() + "; border: 1px solid rgba(128,128,128,0.15); "
-            "border-radius: 6px; padding: 8px; font-family: 'Consolas', 'Courier New', monospace; "
-            f"color: {_text_color()}; font-size: {max(self._fs - 1, 11)}px; }}"
-        )
-        ly.addWidget(self._diff_area, 1)
-
-        self.widget.setFixedSize(820, 700)
-        self._center_widget()
-
-    def _center_widget(self):
-        """让 widget 在 dialog 中保持居中"""
-        x = max(0, (self.width() - self.widget.width()) // 2)
-        y = max(0, (self.height() - self.widget.height()) // 2)
-        self.widget.move(x, y)
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        self._center_widget()
-
-    def _on_hash_click(self, event):
-        from PyQt5.QtWidgets import QApplication
-
-        QApplication.clipboard().setText(self._hash)
-        self._hash_lb.setText(f"{self._hash}  ·  已复制")
-
-    def _load(self):
-        """异步加载 git show 输出"""
-        self._diff_area.setPlainText("加载中…")
-        repo, commit, path = GitRepo(self._repo_path), self._hash, self._file_path
-        def read():
-            return repo.show_commit_file(commit, path) if path else repo.show_commit(commit)
-        runner = TaskRunner()
-        self.destroyed.connect(runner.dispose)
-        self._detail_runner = runner
-        runner.submit(read, self._on_loaded, self._on_error)
-
-    @staticmethod
-    def _parse_show_output(text: str) -> dict:
-        """解析 git show --format=fuller --stat 输出
-
-        返回 {"hash", "author", "date", "message", "diff"}
-        """
-        result = {
-            "hash": "",
-            "author": "",
-            "date": "",
-            "message": "",
-            "diff": "",
-        }
-        lines = text.splitlines()
-        msg_lines: List[str] = []
-        diff_start = None
-
-        for i, line in enumerate(lines):
-            if line.startswith("commit ") and not result["hash"]:
-                result["hash"] = line.split()[1].strip()
-            elif line.startswith("Author:"):
-                result["author"] = line.split(":", 1)[1].strip()
-            elif line.startswith(("CommitDate:", "AuthorDate:", "Date:")) and not result["date"]:
-                result["date"] = line.split(":", 1)[1].strip()
-            elif line.startswith("diff --git"):
-                diff_start = i
-                break
-            elif line.startswith("    ") and not diff_start:
-                # 缩进的 message 正文
-                stripped = line[4:]
-                if stripped:
-                    msg_lines.append(stripped)
-
-        result["message"] = "\n".join(msg_lines)
-        if diff_start is not None:
-            result["diff"] = "\n".join(lines[diff_start:])
-        return result
-
-    def _on_loaded(self, res: GitResult):
-        if not res.ok:
-            self._diff_area.setPlainText(f"加载 commit 失败: {res.error_message}")
-            return
-        info = self._parse_show_output(res.stdout)
-        if info["hash"]:
-            self._hash_lb.setText(info["hash"])
-            self._hash = info["hash"]
-        meta = " · ".join(x for x in (info["author"], info["date"]) if x)
-        # 单文件 diff 无元信息时清掉「加载中…」残留
-        self._meta_lb.setText(meta)
-        if info["message"]:
-            self._msg_lb.setText(info["message"])
-
-        diff = info["diff"] or res.stdout
-        total = len(diff.splitlines())
-        if total > _COMMIT_DIFF_LIMIT:
-            lines = diff.splitlines()[:_COMMIT_DIFF_LIMIT]
-            diff = "\n".join(lines) + "\n"
-            self._diff_area.setPlainText("")
-            self._diff_area.append(
-                f"diff 过大，仅显示前 {_COMMIT_DIFF_LIMIT} 行（共 {total} 行）\n"
-            )
-        if not diff.strip():
-            self._diff_area.setPlainText("(无文件变更)")
-            return
-        try:
-            colored = render_diff_html(
-                diff,
-                base_color=_text_color(),
-                secondary_color=_text_color(secondary=True),
-                dark=isDarkTheme(),
-            )
-            self._diff_area.setHtml(colored)
-        except Exception as e:
-            self._diff_area.setPlainText(f"渲染失败: {e}")
-
-    def _on_error(self, err: str):
-        self._diff_area.setPlainText(f"加载 commit 失败: {err}")
-
-
-# ========================================================================
-# 9.7 Stash 详情对话框
-# ========================================================================
-
-
-class _StashDetailDialog(_PreviewDialog):
-    """Stash 详情对话框：完整 diff（git stash show -p）"""
-
-    def __init__(self, repo_path: str, ref: str, parent=None, ff: str = "", fs: int = 0):
-        super().__init__(_dialog_parent(parent))
-        self._repo_path = repo_path
-        self._ref = ref
-        self._ff = ff
-        self._fs = fs
-        self.setShadowEffect(60, (0, 10), QColor(0, 0, 0, 100))
-        self.setClosableOnMaskClicked(True)
-        self.setDraggable(True)
-        self.setMaskColor(QColor(0, 0, 0, 180))
-        self._setup_ui()
-        self._load()
-
-    def _setup_ui(self):
-        self.widget.setObjectName("stashDetailWidget")
-        self.widget.setStyleSheet(
-            f"#stashDetailWidget {{ background: {_card_bg_rgba()}; "
-            "border: 1px solid rgba(128,128,128,0.15); border-radius: 12px; }"
-        )
-        ly = QVBoxLayout(self.widget)
-        ly.setContentsMargins(16, 16, 16, 16)
-        ly.setSpacing(8)
-
-        # 标题 + 右上角关闭
-        hdr = QWidget(self.widget)
-        hdr.setStyleSheet("background: transparent;")
-        hl = QHBoxLayout(hdr)
-        hl.setContentsMargins(0, 0, 0, 0)
-        hl.setSpacing(6)
-        title = StrongBodyLabel(f"{self._ref} 内容", hdr)
-        hl.addWidget(title)
-        hl.addStretch(1)
-        status_lb = QLabel("[搁置内容]", hdr)
-        status_lb.setStyleSheet(f"color: {_text_color(secondary=True)}; background: transparent;")
-        hl.addWidget(status_lb)
-
-        close_btn = TransparentToolButton(FluentIcon.CLOSE, hdr)
-        close_btn.setFixedSize(22, 22)
-        close_btn.setToolTip("关闭")
-        close_btn.clicked.connect(self.accept)
-        hl.addWidget(close_btn)
-        ly.addWidget(hdr)
-
-        # Diff 区
-        self._diff_area = QTextEdit(self.widget)
-        self._diff_area.setReadOnly(True)
-        self._diff_area.setStyleSheet(
-            "QTextEdit { background: " + _diff_area_bg() + "; border: 1px solid rgba(128,128,128,0.15); "
-            "border-radius: 6px; padding: 8px; font-family: 'Consolas', 'Courier New', monospace; "
-            f"color: {_text_color()}; font-size: {max(self._fs - 1, 11)}px; }}"
-        )
-        ly.addWidget(self._diff_area, 1)
-
-        self.widget.setFixedSize(760, 520)
-        self._center_widget()
-
-    def _center_widget(self):
-        """让 widget 在 dialog 中保持居中"""
-        x = max(0, (self.width() - self.widget.width()) // 2)
-        y = max(0, (self.height() - self.widget.height()) // 2)
-        self.widget.move(x, y)
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        self._center_widget()
-
-    def _load(self):
-        """异步加载 stash diff"""
-        self._diff_area.setPlainText("加载中…")
-        m = re.search(r"stash@\{(\d+)\}", self._ref)
-        idx = int(m.group(1)) if m else 0
-        repo = GitRepo(self._repo_path)
-        runner = TaskRunner()
-        self.destroyed.connect(runner.dispose)
-        self._stash_runner = runner
-        runner.submit(lambda: repo.stash_show(idx), self._on_loaded, self._on_error)
-
-    def _on_loaded(self, res: GitResult):
-        if not res.ok:
-            self._diff_area.setPlainText(f"加载失败: {res.error_message}")
-            return
-        stdout = res.stdout
-        if not stdout.strip():
-            self._diff_area.setPlainText("(无文件变更)")
-            return
-        try:
-            colored = render_diff_html(
-                stdout,
-                base_color=_text_color(),
-                secondary_color=_text_color(secondary=True),
-                dark=isDarkTheme(),
-            )
-            self._diff_area.setHtml(colored)
-        except Exception as e:
-            self._diff_area.setPlainText(f"渲染失败: {e}")
-
-    def _on_error(self, err: str):
-        self._diff_area.setPlainText(f"加载失败: {err}")
 
 
 # ========================================================================
@@ -2563,6 +1976,7 @@ class GitPanelCard(QWidget):
         self._cached_border = "rgba(128,128,128,0.15)"
         self._cached_ff = "Microsoft YaHei"
         self._cached_fs = 14
+        self._cached_pending = "#f5bd65" if isDarkTheme() else "#965400"
         self._cached_accent = _fallback_semantic("accent")
         self._cached_add = _fallback_semantic("add")
         self._cached_del = _fallback_semantic("del")
@@ -2571,6 +1985,9 @@ class GitPanelCard(QWidget):
         self._cached_solid = _fallback_semantic("solid")
 
         self._runner = TaskRunner()
+        self._preview = TaskRunner()
+        self._preview_id = 0
+        self.destroyed.connect(self._preview.dispose)
         self._settings = QSettings("DriFox", "git-panel")
         saved_mode = str(self._settings.value("commit_mode", "commit"))
         self._commit_mode = saved_mode if saved_mode in _COMMIT_MODE_LABELS else "commit"
@@ -2600,10 +2017,7 @@ class GitPanelCard(QWidget):
         self._apply_latest_theme()
         if self._snapshot.get("log") is not None:
             self._history_fingerprint = None
-            self._clear_history()
-            self._render_history(self._snapshot)
-        if hasattr(self, "_diff_area"):
-            self._render_diff()
+            self._render_content(self._snapshot)
 
     # ── 上下文注入 ──
 
@@ -2637,6 +2051,7 @@ class GitPanelCard(QWidget):
         self._cached_tc = tc
         self._cached_tcs = tcs
         self._cached_border = border_c
+        self._cached_pending = theme_colors.get("syntax_warning") or ("#f5bd65" if isDarkTheme() else "#965400")
         self._cached_accent = _sem("accent", "accent")
         self._cached_add = _sem("add", "syntax_success")
         self._cached_del = _sem("del", "syntax_error")
@@ -2665,6 +2080,8 @@ class GitPanelCard(QWidget):
             self._project_path = repo_path
             self._repo_path = repo_path
             self._generation += 1
+            self._reset_preview()
+            self._log_limit = 30
             self._snapshot = {}
             self._history_fingerprint = None
             self._changes_view.set_items([])
@@ -2712,6 +2129,7 @@ class GitPanelCard(QWidget):
             "tc": self._cached_tc,
             "tcs": self._cached_tcs,
             "accent": self._cached_accent,
+            "pending": self._cached_pending,
             "add": self._cached_add,
             "del": self._cached_del,
             "hover": self._cached_hover,
@@ -3288,6 +2706,19 @@ class GitPanelCard(QWidget):
         self._changes_stage = stage
         self._stage_layout.addWidget(self._changes_view, 0, 0)
         root.addWidget(stage, 1)
+        self._hunk_tools = QWidget(self)
+        tools = QHBoxLayout(self._hunk_tools)
+        tools.setContentsMargins(4, 2, 4, 2)
+        self._hunks = QComboBox(self._hunk_tools)
+        self._hunks.setAccessibleName("选择文件改动块")
+        self._hunks.setMinimumWidth(40)
+        self._hunks.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        tools.addWidget(self._hunks, 1)
+        self._hunk_button = QPushButton(self._hunk_tools)
+        self._hunk_button.clicked.connect(self._apply_selected_hunk)
+        tools.addWidget(self._hunk_button)
+        self._hunk_tools.hide()
+        root.addWidget(self._hunk_tools)
         self._build_pane_header(graph_layout, "图", "graph")
         graph_layout.addWidget(self._scroll, 1)
 
@@ -3531,6 +2962,7 @@ class GitPanelCard(QWidget):
         self._path_filter.setVisible(changes and self._filter_btn.isChecked())
         self._changes_stage.setVisible(changes or not available)
         self._changes_view.setVisible(changes)
+        self._hunk_tools.setVisible(changes and self._hunks.count() > 0)
         self._scroll.setVisible(graph)
         self._pane_filler.setVisible(available and not (changes or graph))
         state = (available, changes, graph)
@@ -3657,13 +3089,14 @@ class GitPanelCard(QWidget):
             if generation == self._generation:
                 self._on_refresh_error(message, silent)
 
+        previous = _history_key(self._snapshot.get("log", ())) if history and silent else ()
         self._runner.submit(
-            lambda: GitPanelCard._fetch_all_data(repo, history, limit),
+            lambda: GitPanelCard._fetch_all_data(repo, history, limit, previous),
             done, error, key="refresh",
         )
 
     @staticmethod
-    def _fetch_all_data(repo: str, history: bool = False, log_limit: int = 30) -> dict:
+    def _fetch_all_data(repo: str, history: bool = False, log_limit: int = 30, previous=()) -> dict:
         """纯后台读取，变更页不查询日志、搁置和分支列表。"""
         if not repo:
             return {"error": "未获取到项目路径"}
@@ -3682,7 +3115,11 @@ class GitPanelCard(QWidget):
             "upstream": sv2.get("upstream", ""),
         }
         if history:
-            data["log"] = g.log(log_limit)
+            if previous and _history_key(g.log(log_limit, stats=False)) == previous:
+                data["reuse_log"] = True
+            else:
+                data["log"] = g.log(log_limit)
+            data["outgoing"] = g.outgoing(log_limit) if data["upstream"] and data["ahead"] else set()
         return data
 
 
@@ -3758,6 +3195,8 @@ class GitPanelCard(QWidget):
 
     def _render_content(self, data: dict):
         """按快照增量更新；相同状态不重建模型与历史控件。"""
+        if data.pop("reuse_log", False):
+            data["log"] = self._snapshot.get("log", [])
         self._snapshot.update(data)
         branch = data.get("branch", "")
         ahead, behind = data.get("ahead", 0), data.get("behind", 0)
@@ -3766,6 +3205,10 @@ class GitPanelCard(QWidget):
         self._pull_btn.setToolTip(f"拉取（落后 {behind} 个提交）")
         items = data.get("status", [])
         self._changes_view.set_items(items)
+        if self._hunks.count() and not any(
+            (item["path"], item["staged"]) == self._hunk_target for item in items
+        ):
+            self._reset_preview()
         repo_name = os.path.basename(os.path.normpath(self._repo_path))
         self._repo_name.setText(repo_name or "源代码管理")
         self._repo_name.setToolTip(self._repo_path)
@@ -3781,7 +3224,8 @@ class GitPanelCard(QWidget):
         self._update_changes_summary()
         if "log" not in data:
             return
-        fingerprint = repr((data["log"], branch, ahead, data.get("upstream")))
+        fingerprint = (_history_key(data["log"]), branch, ahead, data.get("upstream"),
+                       frozenset(data.get("outgoing", ())), self._cached_pending)
         if self._history_fingerprint == fingerprint:
             return
         self._history_fingerprint = fingerprint
@@ -3841,11 +3285,12 @@ class GitPanelCard(QWidget):
                 outgoing.setTextFormat(Qt.PlainText)
                 outgoing.setFixedHeight(_ROW_H)
                 outgoing.setProperty("keepColor", True)
-                outgoing.setStyleSheet(f"color: {self._cached_tcs}; font-size: {max(11, self._cached_fs - 1)}px;")
+                outgoing.setStyleSheet(f"color: {self._cached_pending}; font-size: {max(11, self._cached_fs - 1)}px;")
                 ll.addWidget(outgoing)
-            max_lanes = _compute_lanes(log, branch_name=data.get("branch", ""))
+            max_lanes = _compute_lanes(log, data.get("outgoing", ()))
+            theme = self._theme_snapshot()
             for item in log:
-                row = _CommitRowWidget(item, graph_lanes=max_lanes, theme=self._theme_snapshot())
+                row = _CommitRowWidget(item, graph_lanes=max_lanes, theme=theme)
                 row.expand_toggled.connect(self._on_commit_row_expand)
                 row.detail_requested.connect(self._on_commit_detail)
                 row.commit_action.connect(self._on_commit_row_action)
@@ -4180,10 +3625,10 @@ class GitPanelCard(QWidget):
         if action == "view":
             if not self._repo_path:
                 return
-            dialog = _StashDetailDialog(self._repo_path, ref, self,
-                                        ff=self._cached_ff, fs=self._cached_fs)
-            dialog.exec_()
-            dialog.deleteLater()
+            match = re.fullmatch(r"stash@\{(\d+)\}", ref)
+            if match:
+                index = int(match[1])
+                self._review(ref, lambda repo: repo.stash_show(index))
             return
         if action == "drop":
             if not _confirm_ask("确认删除搁置", f"确定要删除 {ref} 吗？", self):
@@ -4276,31 +3721,89 @@ class GitPanelCard(QWidget):
             lambda r: self._on_op_done("已放弃所有未暂存修改", r),
         )
 
-    def _on_diff_request(self, path: str, staged: bool, status: str):
-        """打开 Diff 预览对话框"""
-        original = next((item.get("original_path", "") for item in self._snapshot.get("status", [])
-                         if item["path"] == path and item["staged"] == staged), "")
-        dialog = _DiffDialog(self._repo_path, path, staged, status, self,
-                             ff=self._cached_ff, fs=self._cached_fs, original=original)
-        repo, generation = GitRepo(self._repo_path), self._generation
-        def apply_hunk(patch):
-            if generation != self._generation:
-                return
-            message = "已取消暂存改动块" if staged else "已暂存改动块"
-            self._run_git_async(lambda: repo.update_hunk(path, staged, patch),
-                                lambda result: self._on_op_done(message, result))
-        dialog.hunk_requested.connect(apply_hunk)
-        dialog.exec_()
-        dialog.deleteLater()
+    def _reset_preview(self):
+        self._preview_id += 1
+        self._hunk_tools.hide()
+        self._hunks.clear()
 
-    def _on_commit_detail(self, hash_: str):
-        """双击提交行：打开 Commit 详情对话框（完整 diff）"""
+    def _review(self, title, load, *, target=None, commit=False):
+        """一次只保留最后一次请求。后台生成报告，UI 线程只负责挂载。"""
+        self._reset_preview()
         if not self._repo_path:
             return
-        dialog = _CommitDetailDialog(self._repo_path, hash_, self,
-                                     ff=self._cached_ff, fs=self._cached_fs)
-        dialog.exec_()
-        dialog.deleteLater()
+        request, root = self._preview_id, self._repo_path
+
+        def current():
+            return request == self._preview_id and root == self._repo_path
+
+        def failed(message):
+            if current():
+                self._show_info_bar("error", "无法查看差异", str(message)[:240])
+
+        try:
+            ctx = self._context_provider() if self._context_provider else {}
+            pool = ctx.get("capabilities") or {}
+            if "ui.diff.review" not in pool:
+                failed("当前主程序缺少 ui.diff.review，请升级主程序并重启。")
+                return
+            prepare = pool["ui.diff.review"]()
+        except Exception as exc:
+            failed(exc)
+            return
+
+        def fetch():
+            result = load(GitRepo(root))
+            if not result.ok:
+                raise RuntimeError(result.error_message)
+            patch, details = result.stdout, ""
+            if commit:
+                info = parse_show_output(patch)
+                patch = info["diff"]
+                details = "\n".join(info[key] for key in ("message", "author", "date", "hash"))
+            hunks = file_hunks(patch) if target else []
+            return prepare(patch, title=title, project_root=root, details=details), hunks
+
+        def ready(payload):
+            if not current():
+                return
+            present, hunks = payload
+            try:
+                if not present() or not hunks:
+                    return
+            except Exception as exc:
+                failed(exc)
+                return
+            self._hunk_target = target
+            path, staged = target
+            for index, (header, patch) in enumerate(hunks, 1):
+                self._hunks.addItem(f"{os.path.basename(path)} · 第 {index} 块 {header}", patch)
+                self._hunks.setItemData(index - 1, path + "\n" + header, Qt.ToolTipRole)
+            self._hunk_button.setText("取消暂存此块" if staged else "暂存此块")
+            self._hunk_tools.setVisible(self._changes_heading.isChecked())
+
+        self._preview.submit(fetch, ready, failed, key="review")
+
+    def _apply_selected_hunk(self):
+        patch = self._hunks.currentData()
+        if not patch:
+            return
+        path, staged = self._hunk_target
+        repo = GitRepo(self._repo_path)
+        self._reset_preview()
+        message = "已取消暂存改动块" if staged else "已暂存改动块"
+        self._run_git_async(lambda: repo.update_hunk(path, staged, patch),
+                            lambda result: self._on_op_done(message, result))
+
+    def _on_diff_request(self, path: str, staged: bool, status: str):
+        original = next((item.get("original_path", "") for item in self._snapshot.get("status", [])
+                         if item["path"] == path and item["staged"] == staged), "")
+        label = "已暂存" if staged else "工作区"
+        self._review(f"{os.path.basename(path)} · {label}",
+                     lambda repo: repo.review_patch(path, staged, status, original),
+                     target=(path, staged) if status == "M" else None)
+
+    def _on_commit_detail(self, hash_: str):
+        self._review(f"提交 · {hash_}", lambda repo: repo.show_commit(hash_), commit=True)
 
     def _on_commit_row_expand(self, row):
         """展开/收起提交的文件列表（同刻最多展开一行）"""
@@ -4318,13 +3821,8 @@ class GitPanelCard(QWidget):
             self._expanded_row = row
 
     def _on_commit_file_diff(self, hash_: str, path: str):
-        """点击展开列表中的文件：打开单文件 diff"""
-        if not self._repo_path:
-            return
-        dialog = _CommitDetailDialog(self._repo_path, hash_, self, file_path=path,
-                                     ff=self._cached_ff, fs=self._cached_fs)
-        dialog.exec_()
-        dialog.deleteLater()
+        self._review(f"{os.path.basename(path)} · {hash_}",
+                     lambda repo: repo.show_commit_file(hash_, path), commit=True)
 
     def _on_load_more_commits(self):
         """提交图「加载更多」：请求上限 +30 后全量刷新"""
@@ -4539,6 +4037,7 @@ class GitPanelCard(QWidget):
         debounce = getattr(self, "_refresh_debounce", None)
         if debounce is not None:
             debounce.stop()
+        self._preview.dispose()
         self._runner.dispose()
 
     def deleteLater(self):
