@@ -20,6 +20,8 @@
     "capabilities": [
         "file.open",
         "ui.diff.review",
+        "plugin.config.read",
+        "plugin.config.write",
         "engine.session",
         "model.config",
         "model.config_for",

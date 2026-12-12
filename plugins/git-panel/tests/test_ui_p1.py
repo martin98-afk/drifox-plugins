@@ -2,7 +2,7 @@
 """git-panel P1 UI 层验证（offscreen 平台，stdlib unittest）
 
 覆盖 5 大 P1 功能：
-1. 词级 diff 高亮（_DiffDialog 渲染含词级背景标记）
+1. 工作台差异审阅能力与按块暂存
 2. commit 详情对话框（元信息 + 完整 diff + 5000 行截断提示）
 3. 冲突解决（_FileRowWidget 冲突按钮 + 菜单构造）
 4. 文件右键菜单（contextMenuEvent 构造）
@@ -33,16 +33,14 @@ def _load_plugin_modules():
     sys.modules["ui_plugin_git_panel"] = module
     spec.loader.exec_module(module)
     import ui_plugin_git_panel.git_core as gc
-    import ui_plugin_git_panel.diff_renderer as diff_renderer_mod
     import ui_plugin_git_panel.cards as cards_mod
-    return gc.GitRepo, diff_renderer_mod, cards_mod
+    return gc.GitRepo, cards_mod
 
 
-GitRepo, diff_renderer, cards = _load_plugin_modules()
+GitRepo, cards = _load_plugin_modules()
 
 from PyQt5.QtCore import QEventLoop, QTimer  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
-from qfluentwidgets import isDarkTheme  # noqa: E402
 
 _APP = QApplication.instance() or QApplication([])
 
@@ -111,127 +109,125 @@ class P1UITestBase(unittest.TestCase):
         return p
 
 
-class TestWordLevelDiff(P1UITestBase):
-    def test_diff_dialog_word_highlight(self):
-        # 制造词级差异：删除 world，新增 brave world
-        self._write("base.txt", "hello world\nline2\n")
-        dlg = cards._DiffDialog(self.repo, "base.txt", False)
-        dlg.show()
-        ok = wait_until(lambda: "加载中" not in dlg._diff_area.toPlainText())
-        self.assertTrue(ok, "diff 异步加载超时")
-        html = dlg._diff_area.toHtml()
-        # 词级新增高亮：断言随实际主题选中的调色板颜色，而非写死深色值
-        # （offscreen 环境为浅色主题，写死深色色值会误报失败）
-        pal = diff_renderer._palette(isDarkTheme())
-        self.assertIn(pal["add"], html)
-        self.assertIn(pal["del"], html)
-        dlg.close()
-        dlg.deleteLater()
-        _APP.processEvents()
+class TestWorkbenchDiff(P1UITestBase):
+    def setUp(self):
+        self.opened, self.errors = [], []
+        self.card = cards.GitPanelCard()
+        self.card._repo_path = self.repo
+        self.card._project_path = self.repo
+        self.card._show_info_bar = lambda *args: self.errors.append(args) if args[0] == "error" else None
+        self.card.set_context_provider(lambda: {"project_root": self.repo, "colors": {},
+                                               "capabilities": {"ui.diff.review": self.begin}})
+        self.addCleanup(self.card.deleteLater)
 
-    def test_apply_hunk_via_card_dialog(self):
-        from PyQt5.QtWidgets import QPushButton
+    def begin(self):
+        def prepare(patch, **options):
+            def present():
+                self.opened.append((patch, options))
+                return True
+            return present
+        return prepare
+
+    def review(self, path, staged=False, status="M"):
+        self.card._on_diff_request(path, staged, status)
+        self.assertTrue(wait_until(lambda: not self.card._preview.busy))
+        self.assertFalse(self.errors)
+        patch, options = self.opened[-1]
+        self.assertTrue(os.path.samefile(options["project_root"], self.repo))
+        return patch
+
+    def test_file_patch(self):
+        self._write("base.txt", "hello world\nline2\n")
+        patch = self.review("base.txt")
+        self.assertIn("+hello world", patch)
+        self.assertIn("--- a/base.txt", patch)
+
+    def test_apply_hunk_via_card(self):
         self._write("base.txt", "left\n" + "context\n" * 24 + "right\n")
         self.g.stage_paths(["base.txt"])
         self.g.commit("prepare independent changes")
         self._write("base.txt", "first\n" + "context\n" * 24 + "second\n")
-        card = cards.GitPanelCard()
-        card.set_context_provider(lambda: {"project_root": self.repo, "colors": {}})
-        card.show_card()
-        self.assertTrue(wait_until(lambda: bool(card._snapshot.get("status"))))
-        clicked = []
-        def click():
-            dialog = next((w for w in QApplication.allWidgets()
-                           if isinstance(w, cards._DiffDialog) and w.isVisible()), None)
-            if dialog and dialog._hunks.count() == 2:
-                dialog._hunks.setCurrentIndex(1)
-                button = dialog._hunk_tools.findChild(QPushButton)
-                clicked.append(button.text())
-                button.click()
-            elif timer.isActive():
-                QTimer.singleShot(20, click)
-        timer = QTimer(card)
-        timer.setSingleShot(True)
-        def close_on_timeout():
-            for dialog in QApplication.allWidgets():
-                if isinstance(dialog, cards._DiffDialog) and dialog.isVisible():
-                    dialog.reject()
-        timer.timeout.connect(close_on_timeout)
-        timer.start(5000)
-        QTimer.singleShot(0, click)
-        card._on_diff_request("base.txt", False, "M")
-        timer.stop()
-        self.assertEqual(clicked, ["暂存此块"])
-        self.assertTrue(wait_until(lambda: not card._runner.busy))
-        staged = self.g.diff("base.txt", staged=True)
+        self.review("base.txt")
+        self.assertEqual(self.card._hunks.count(), 2)
+        self.card._hunks.setCurrentIndex(1)
+        self.card._hunk_button.click()
+        self.assertTrue(wait_until(lambda: not self.card._runner.busy))
+        staged = self.review("base.txt", True)
         self.assertIn("+second", staged)
         self.assertNotIn("+first", staged)
-        card.deleteLater()
+        self.assertEqual(self.card._hunk_button.text(), "取消暂存此块")
+        self.card._hunk_button.click()
+        self.assertTrue(wait_until(lambda: not self.card._runner.busy))
+        self.assertFalse(self.g.diff("base.txt", staged=True))
 
     def test_untracked_file_preview(self):
-        """未跟踪文件（??）双击预览：显示全新增 diff，而非"(无差异)" """
         self._write("brand_new.txt", "alpha\nbeta\n")
-        dlg = cards._DiffDialog(self.repo, "brand_new.txt", False, "??")
-        dlg.show()
-        ok = wait_until(lambda: "加载中" not in dlg._diff_area.toPlainText())
-        self.assertTrue(ok, "未跟踪文件 diff 异步加载超时")
-        html = dlg._diff_area.toHtml()
-        self.assertIn("brand_new.txt", html)
-        self.assertIn("alpha", html)
-        self.assertIn("beta", html)
-        self.assertNotIn("(无差异)", dlg._diff_area.toPlainText())
-        # 标题状态显示"未跟踪"
-        dlg.close()
-        dlg.deleteLater()
-        _APP.processEvents()
+        patch = self.review("brand_new.txt", status="??")
+        self.assertIn("+++ b/brand_new.txt", patch)
+        self.assertIn("+alpha", patch)
+        self.assertIn("+beta", patch)
 
-    def test_untracked_empty_file_preview(self):
-        """未跟踪空文件预览：显示"(空文件)"而非"(无差异)" """
+    def test_untracked_empty_file(self):
         self._write("empty_new.txt", "")
-        dlg = cards._DiffDialog(self.repo, "empty_new.txt", False, "??")
-        dlg.show()
-        ok = wait_until(lambda: "加载中" not in dlg._diff_area.toPlainText())
-        self.assertTrue(ok, "空文件 diff 异步加载超时")
-        self.assertIn("空文件", dlg._diff_area.toPlainText())
-        dlg.close()
-        dlg.deleteLater()
-        _APP.processEvents()
+        self.assertIn("new file mode", self.review("empty_new.txt", status="??"))
 
-
-class TestCommitDetailDialog(P1UITestBase):
     def test_commit_detail(self):
         self._write("base.txt", "v2 content\nline2\n")
-        self.g.add(["."])
+        self.g.add(["base.txt"])
         self.g.commit("feat: update base")
         h = self.g.log()[0]["hash"]
-
-        dlg = cards._CommitDetailDialog(self.repo, h)
-        dlg.show()
-        ok = wait_until(lambda: "加载中" not in dlg._diff_area.toPlainText())
-        self.assertTrue(ok, "commit 详情加载超时")
-        self.assertIn("feat: update base", dlg._msg_lb.text())
-        self.assertIn("T <t@t.t>", dlg._meta_lb.text())
-        html = dlg._diff_area.toHtml()
-        # diff 词级渲染：按实际主题调色板断言（浅色/深色环境均成立）
-        pal = diff_renderer._palette(isDarkTheme())
-        self.assertIn(pal["add"], html)
-        dlg.close()
-        dlg.deleteLater()
-        _APP.processEvents()
+        self.card._on_commit_detail(h)
+        self.assertTrue(wait_until(lambda: not self.card._preview.busy))
+        patch, options = self.opened[-1]
+        self.assertIn("feat: update base", options["details"])
+        self.assertIn("T <t@t.t>", options["details"])
+        self.assertIn("+v2 content", patch)
+        self.card._on_commit_file_diff(h, "base.txt")
+        self.assertTrue(wait_until(lambda: not self.card._preview.busy))
+        self.assertIn("+v2 content", self.opened[-1][0])
 
     def test_commit_detail_hash_copy(self):
-        h = self.g.log()[0]["hash"]
-        dlg = cards._CommitDetailDialog(self.repo, h)
-        dlg.show()
-        ok = wait_until(lambda: not hasattr(dlg, "_detail_thread") or True)
-        # 触发 hash 点击复制
-        from PyQt5.QtWidgets import QApplication
+        from unittest.mock import patch
+        info = self.g.log()[0]
+        cards._compute_lanes([info])
+        row = cards._CommitRowWidget(info)
+        self.addCleanup(row.deleteLater)
+        with patch.object(cards.RoundMenu, "exec", lambda menu, *args, **kw: menu.actions()[0].trigger()):
+            row._show_context_menu(cards.QPoint())
+        self.assertEqual(QApplication.clipboard().text(), info["hash"])
 
-        dlg._on_hash_click(None)
-        self.assertEqual(QApplication.clipboard().text(), h)
-        dlg.close()
-        dlg.deleteLater()
-        _APP.processEvents()
+    def test_last_request_only_and_missing_capability(self):
+        for name in ("first.txt", "last.txt"):
+            self._write(name, name)
+            self.card._on_diff_request(name, False, "??")
+        self.assertTrue(wait_until(lambda: not self.card._preview.busy))
+        self.assertEqual(len(self.opened), 1)
+        self.assertIn("last.txt", self.opened[0][0])
+        self.card.set_context_provider(lambda: {})
+        self.card._on_diff_request("last.txt", False, "??")
+        self.assertIn("ui.diff.review", self.errors[-1][2])
+
+    def test_graph_pixels_and_refresh(self):
+        _git(self.repo, "branch", "upstream/test")
+        _git(self.repo, "branch", "--set-upstream-to=upstream/test")
+        _git(self.repo, "commit", "--allow-empty", "-m", "local")
+        data = self.card._fetch_all_data(self.repo, True)
+        self.assertEqual(data["outgoing"], {data["log"][0]["hash"]})
+        self.card._cached_pending = "#cc6600"
+        self.card._render_content(data)
+        row = self.card.findChildren(cards._CommitRowWidget)[0]
+        self.assertIn("待推送", row._build_tooltip())
+        dot = row.findChild(cards._GraphColumnWidget)
+        dot.resize(14, 22)
+        image = dot.grab().toImage()
+        self.assertIn("#cc6600", {image.pixelColor(x, 11).name() for x in range(14)})
+        self.assertFalse(data["log"][1]["_unpushed"])
+        poll = self.card._fetch_all_data(self.repo, True, previous=cards._history_key(data["log"]))
+        self.assertTrue(poll["reuse_log"])
+        self.card._render_content(poll)
+        self.assertIs(self.card.findChildren(cards._CommitRowWidget)[0], row)
+        _git(self.repo, "branch", "-f", "upstream/test", "HEAD")
+        self.assertFalse(self.card._fetch_all_data(self.repo, True)["outgoing"])
 
 
 class TestConflictRow(P1UITestBase):

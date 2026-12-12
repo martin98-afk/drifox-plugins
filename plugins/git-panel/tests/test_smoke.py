@@ -4,7 +4,7 @@
 覆盖：
 - GitRepo 在临时仓库的端到端操作（status/add/restore_staged/commit/分支/冲突检测）
 - diff_renderer 词级高亮输出断言
-- _CommitDetailDialog._parse_show_output 解析断言
+- parse_show_output 解析断言
 
 运行：python -m unittest plugins.git_panel.tests.test_smoke -v
 （或 cd plugins/git-panel && python -m unittest tests.test_smoke -v）
@@ -273,7 +273,7 @@ class TestCommitDetailParse(unittest.TestCase):
             "@@ -0,0 +1 @@\n"
             "+x\n"
         )
-        info = cards._CommitDetailDialog._parse_show_output(text)
+        info = cards.parse_show_output(text)
         self.assertEqual(info["hash"], "abc123def456")
         self.assertEqual(info["author"], "Tester <t@t.t>")
         self.assertEqual(info["date"], "Mon Jan 1 00:00:00 2024 +0800")

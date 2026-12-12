@@ -769,19 +769,7 @@ def _get_dialog_parent_backup() -> QWidget:
 
 
 def _dialog_parent(parent) -> QWidget:
-    """返回对话框挂载父窗口：优先 Tab 管理器单例，其次调用方顶层窗口。
-
-    宿主环境挂到 TabManagerWindow 可让遮罩铺满主窗口而非仅卡片区域；
-    插件无宿主（测试/独立运行）时依次回退：调用方顶层窗口 > 活动窗口 > 兜底。
-    """
-    try:
-        from app.plugins.sdk import TabManagerWindow
-
-        win = TabManagerWindow.get_instance()
-        if win is not None:
-            return win
-    except Exception:
-        pass
+    """跟随调用方所在顶层窗口，独立测试环境回退到活动窗口。"""
     if parent is not None:
         top = parent.window()
         if top is not None:
@@ -3333,9 +3321,10 @@ class GitPanelCard(QWidget):
             self._on_ai_cancel()  # 生成中再点同一按钮 = 停止
             return
         ctx = self._context_provider() if self._context_provider else {}
-        main_widget = ctx.get("main_widget")
-        if main_widget is None:
-            self._show_info_bar("info", "AI 生成", "需要宿主环境（无法获取模型配置）")
+        capabilities = ctx.get("capabilities") or {}
+        create = capabilities["engine.session"] if "engine.session" in capabilities else None
+        if not callable(create):
+            self._show_info_bar("info", "AI 生成", "主程序没有提供 engine.session 能力")
             return
         repo = GitRepo(self._repo_path)
         override = resolve_model(
@@ -3350,8 +3339,7 @@ class GitPanelCard(QWidget):
             self._show_info_bar("info", "AI 生成", "未找到模型配置，请先在系统设置配置模型")
             return
         system = load_plugin_text_config("commit_prompt", DEFAULT_COMMIT_PROMPT)
-        pool = getattr(main_widget, "_gen_thread_pool", None) or QThreadPool.globalInstance()
-        services = ctx.get("services")
+        pool = QThreadPool.globalInstance()
         token = object()
         self._ai_request = token
         self._ai_draft = self._commit_input.toPlainText()
@@ -3377,7 +3365,7 @@ class GitPanelCard(QWidget):
             signals.done.connect(self._on_ai_done)
             signals.error.connect(self._on_ai_error)
             signals.status.connect(self._on_ai_status)
-            task = _AIGenerateTask(system, prompt, {**llm, **_COMMIT_AI_PARAMS}, signals, services=services)
+            task = _AIGenerateTask(system, prompt, {**llm, **_COMMIT_AI_PARAMS}, signals, services={"create_engine_session": create})
             self._ai_task = task
             pool.start(task)
 
@@ -3960,7 +3948,7 @@ class GitPanelCard(QWidget):
 
         InfoBar 不加入布局（避免占位），由 InfoBarManager 按 BOTTOM 位置
         悬浮定位在父窗口底部，带动画，自动/手动关闭后清理。
-        parent 经 _dialog_parent 挂到主程序窗口（TabManagerWindow），
+        parent 经 _dialog_parent 挂到调用方窗口，
         无宿主环境（测试/独立运行）回退调用方顶层窗口。
 
         位置必须是 BOTTOM：TOP 中心位落在对话区第一条消息卡片上，

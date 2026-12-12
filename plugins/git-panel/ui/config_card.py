@@ -2,7 +2,7 @@
 """git-panel 设置卡 — 「Git 提交描述生成」：多行提示词编辑 + 服务商/模型两级下拉 + 恢复默认
 
 实现模式与 vision-proxy._VisionConfigCard 一致（同 card_id 覆盖 E1 自动卡）：
-- 保存语义与 PluginConfigStore 一致：空内容 = 清除 → 回默认
+- 保存语义与宿主一致：空内容 = 清除 → 回默认
 - 服务商、模型分开选（对齐 vision-proxy）：服务商下拉换选后重填模型下拉；
   数据源首选 provider.list / model.enumerate（内存态），能力不可用回退磁盘扫描
 - 「当前模型」= 两键均空（沿用调用方当前 provider/model）
@@ -34,7 +34,7 @@ from PyQt5.QtWidgets import (
 
 from .llm_config import (
     DEFAULT_COMMIT_PROMPT,
-    PLUGIN_NAME,
+    _caps,
     load_models_by_tree,
     load_provider_tree,
 )
@@ -272,13 +272,15 @@ class _CommitConfigCard(_CONFIG_CARD_BASE):
         )
         self._echo()
 
-    # ── 配置读写（PluginConfigStore 不可用时静默降级为会话内编辑） ──
+    # ── 配置读写（通过宿主能力池只写当前插件已声明的字段） ──
 
     @staticmethod
     def _save(values: dict) -> None:
         try:
-            from app.plugins.managers.plugin_config_store import PluginConfigStore
-
-            PluginConfigStore().set_values(PLUGIN_NAME, values)
+            save = _caps("plugin.config.write")
+            for key, value in values.items():
+                if not callable(save) or not save(key, value):
+                    logger.warning(f"[git-panel] 配置未保存: {key}")
+                    break
         except Exception as e:  # noqa: BLE001
             logger.warning(f"[git-panel] 保存配置失败: {e}")

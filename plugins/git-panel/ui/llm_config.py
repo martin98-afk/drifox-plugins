@@ -8,7 +8,7 @@
 - 明文 API_KEY 经能力池 model.config_for / model.config 获取（内存态已解锁
   明文）；绝不 json.load(app.config)——密钥模式下磁盘 API_KEY 是密文/空串，
   不可用于请求。
-- PluginConfigStore 读取 commit_prompt / commit_provider / commit_model 配置
+- plugin.config.read 读取 commit_prompt / commit_provider / commit_model 配置
   （服务商、模型分开存，对齐 vision-proxy）；commit_model 存旧格式
   「服务商:模型名」合并值时按兼容路径拆分。
 - get_llm_config：override 优先，回退调用方当前会话模型
@@ -188,9 +188,8 @@ def strip_thinking(text: str) -> str:
 def load_plugin_text_config(key: str, default: str) -> str:
     """读插件文本配置，空值回默认"""
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
-
-        val = PluginConfigStore().get(PLUGIN_NAME, key)
+        read = _caps("plugin.config.read")
+        val = read(key, default) if callable(read) else default
     except Exception as e:
         logger.debug(f"[git-panel] 读配置 {key} 失败: {e}")
         val = None
