@@ -1974,8 +1974,8 @@
         },
         {
             "name": "codex-oauth",
-            "description": "OpenAI Codex 服务商（OAuth 登录制）— 用 ChatGPT 账号浏览器授权登录，以订阅额度直连 Codex Responses API（gpt-6.1-sol / gpt-6-luna 等），无需 API Key",
-            "version": "0.2.1",
+            "description": "OpenAI Codex OAuth 服务商与专用 Responses transport：使用 ChatGPT 订阅授权调用 Codex backend，无需 API Key",
+            "version": "0.3.0",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1988,7 +1988,8 @@
                 "ref": "main"
             },
             "components": {
-                "providers": true
+                "providers": true,
+                "transports": true
             },
             "display_name": {
                 "zh": "Codex OAuth 登录"
@@ -2009,9 +2010,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-oauth-v0.2.1/codex-oauth-0.2.1-all.tar.gz",
-                    "sha256": "ac1d0dc99fdb63d499925c370cabe86e86edc1e407a5f471fa144337c696342c",
-                    "size": 9487
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-oauth-v0.3.0/codex-oauth-0.3.0-all.tar.gz",
+                    "sha256": "b1c1609dce60ce8307f0d1217eec3c92c2f7e85e83aa2ad7e707e25a6ec2871f",
+                    "size": 12400
                 }
             }
         },
@@ -5469,6 +5470,51 @@
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gitlab-v1.0.0/gitlab-1.0.0-all.tar.gz",
                     "sha256": "85101163cf4bfd696fd6e7d552504e01615a3cf76214c19c2a5c380c84f119c2",
                     "size": 15300
+                }
+            }
+        },
+        {
+            "name": "goal",
+            "description": "goal 模式：设定一个带可验证终点的长期目标，每轮回答结束后自动续跑，直到目标达成、判定阻塞或预算耗尽。提供 create_goal / get_goal / update_goal 三个工具与 /goal 命令。",
+            "version": "0.1.0",
+            "author": "DriFox Contributors",
+            "license": "MIT",
+            "categories": [
+                "tool"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/goal",
+                "ref": "main"
+            },
+            "components": {
+                "tools": true,
+                "hooks": true,
+                "commands": true
+            },
+            "display_name": {
+                "zh": "目标模式"
+            },
+            "keywords": [
+                "goal",
+                "目标",
+                "长任务",
+                "自动续跑",
+                "ralph",
+                "loop"
+            ],
+            "api_version": 2,
+            "homepage": "https://github.com/martin98-afk/DriFox",
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-goal-v0.1.0/goal-0.1.0-all.tar.gz",
+                    "sha256": "52b0496f693402241d4bb34b0ea8dbae993c1dd9c15656d39ec3db2b5eca3840",
+                    "size": 10074
                 }
             }
         },
@@ -9758,24 +9804,28 @@
                 "linux",
                 "darwin"
             ],
-            "deps": {
-                "prepare": {
-                    "win32": {
-                        "script": "opsprep/build_sag.py"
-                    },
-                    "linux": {
-                        "script": "opsprep/build_sag.py"
-                    },
-                    "darwin": {
-                        "script": "opsprep/build_sag.py"
-                    }
-                }
-            },
             "min_host_version": "0.5.0",
             "homepage": "https://www.sag.wiki/",
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sag-wiki-v2.0.0/sag-wiki-2.0.0-linux.tar.gz",
+                    "sha256": "1697264dd46b83aa6dcc8bd0cf1bab0cf6c01c4e82edef043ca50a7f54eb5da4",
+                    "size": 26031211
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sag-wiki-v2.0.0/sag-wiki-2.0.0-win32.tar.gz",
+                    "sha256": "75aa7029ef0e96a4773337283ec59a5bfba9c29f9f6d0d87f3c3c70509c32b26",
+                    "size": 26419182
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sag-wiki-v2.0.0/sag-wiki-2.0.0-darwin.tar.gz",
+                    "sha256": "a073445f9d4e9f9585e83d57430b381adba0a08067f4cad90ed64ba107bda015",
+                    "size": 24073474
+                }
             }
         },
         {
