@@ -7329,7 +7329,7 @@
         {
             "name": "marketplace-recommend",
             "description": "欢迎卡片插件推荐页签 — 随机推荐市场未安装热门插件，点击直接安装",
-            "version": "0.2.5",
+            "version": "0.2.6",
             "author": "self-evolver",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7375,9 +7375,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-marketplace-recommend-v0.2.5/marketplace-recommend-0.2.5-all.tar.gz",
-                    "sha256": "11f8bca1f5eba98fea344a979190e872b17a315f6af38c2097dab46c7dd7fdbe",
-                    "size": 107042
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-marketplace-recommend-v0.2.6/marketplace-recommend-0.2.6-all.tar.gz",
+                    "sha256": "b6cb1be20a20e7b84ee87043ec9f2f7b825ab620ef389501539255e2763bf908",
+                    "size": 107443
                 }
             }
         },
@@ -9344,7 +9344,7 @@
         {
             "name": "project-dashboard",
             "description": "项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示",
-            "version": "0.2.5",
+            "version": "0.2.6",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9381,9 +9381,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-project-dashboard-v0.2.5/project-dashboard-0.2.5-all.tar.gz",
-                    "sha256": "c1254b65379844e61db6817614825e113cb587c3842a94b2c9c458ad86416f86",
-                    "size": 100588
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-project-dashboard-v0.2.6/project-dashboard-0.2.6-all.tar.gz",
+                    "sha256": "68f4d7ebf3a97fd6417531dda2e56843da008e80bbd55278c59503fd782447d0",
+                    "size": 100220
                 }
             }
         },
@@ -11651,7 +11651,7 @@
         {
             "name": "token-usage",
             "description": "欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage",
-            "version": "0.1.7",
+            "version": "0.1.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11693,9 +11693,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-token-usage-v0.1.7/token-usage-0.1.7-all.tar.gz",
-                    "sha256": "253ff4e42a032055c12c20331b8ab70f913633b71b9c39056f2c155d6605d51c",
-                    "size": 106517
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-token-usage-v0.1.8/token-usage-0.1.8-all.tar.gz",
+                    "sha256": "cb65727b91f662035a7bb5c140caab4d181509472f590d6e9e5446584982a1e2",
+                    "size": 104740
                 }
             }
         },
