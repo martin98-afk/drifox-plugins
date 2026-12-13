@@ -13,6 +13,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from loguru import logger
+from PyQt5.QtCore import QCoreApplication, QObject, Qt, pyqtSignal, pyqtSlot
 
 from . import mkt_bridge
 
@@ -47,6 +48,47 @@ _state: Dict[str, Any] = {
 }
 
 
+class _FetchBridge(QObject):
+    """在 GUI 线程接收后台拉取完成通知。"""
+
+    finished = pyqtSignal()
+
+    @pyqtSlot()
+    def refresh_welcome_tabs(self):
+        app = QCoreApplication.instance()
+        if app is None or app.thread() is not self.thread():
+            return
+        try:
+            from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+
+            for mw in list(UIPluginRegistry.get_instance()._window_main_widgets.values()):
+                try:
+                    wid = getattr(mw, "_window_id", None)
+                    card = getattr(mw, "_welcome_card_cache", {}).get(wid)
+                    if card is not None and getattr(card, "_welcome_mode", None) == "mkt-recommend":
+                        card.set_welcome_mode("mkt-recommend")
+                except RuntimeError:
+                    continue
+        except Exception as e:
+            logger.debug(f"[{_PLUGIN_NAME}] 欢迎卡片刷新失败: {e}")
+
+
+_fetch_bridge: Optional[_FetchBridge] = None
+
+
+def _get_fetch_bridge() -> Optional[_FetchBridge]:
+    global _fetch_bridge
+    app = QCoreApplication.instance()
+    if app is None:
+        return None
+    if _fetch_bridge is None:
+        _fetch_bridge = _FetchBridge(app)
+        _fetch_bridge.finished.connect(_fetch_bridge.refresh_welcome_tabs, Qt.QueuedConnection)
+    if _fetch_bridge.thread() is not app.thread():
+        _fetch_bridge.moveToThread(app.thread())
+    return _fetch_bridge
+
+
 def _get_marketplace_data() -> List[Dict[str, Any]]:
     """取市场全量插件列表：内存缓存 → 市场缓存文件兜底 → 后台拉取
 
@@ -67,6 +109,7 @@ def _get_marketplace_data() -> List[Dict[str, Any]]:
         if _state["fetching"]:
             return []
         _state["fetching"] = True
+        bridge = _get_fetch_bridge()
 
     def _fetch():
         try:
@@ -80,6 +123,8 @@ def _get_marketplace_data() -> List[Dict[str, Any]]:
         finally:
             with _state_lock:
                 _state["fetching"] = False
+            if bridge is not None:
+                bridge.finished.emit()
 
     threading.Thread(target=_fetch, daemon=True, name=f"{_PLUGIN_NAME}-fetch").start()
     return []

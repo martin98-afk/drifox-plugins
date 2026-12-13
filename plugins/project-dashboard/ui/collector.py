@@ -3,8 +3,8 @@
 
 render_func 主线程同步调用，git/文件采集耗时（数百 ms）必须后台执行：
 - 模块级单例 worker，避免重复启动
-- 采集完成 → 缓存写入 + 触发欢迎卡片重渲染（UIEventBus / set_welcome_mode）
-- 缓存 key = (git_root, HEAD, 当天日期)：HEAD 变化自动失效重采
+- 采集完成 → 缓存写入 + 将欢迎卡重渲染排队到 GUI 线程
+- UIEventBus.publish 是同步直调，只能在 GUI 线程发布
 
 ⚠️ 线程生命周期约束（踩过的坑，勿回退）：
 1. QThread 的退出必须由 worker.run() 内的 ``QThread.currentThread().quit()``
@@ -17,7 +17,7 @@ import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from PyQt5.QtCore import QCoreApplication, QObject, QThread, pyqtSignal
+from PyQt5.QtCore import QCoreApplication, QObject, Qt, QThread, pyqtSignal, pyqtSlot
 from loguru import logger
 
 if TYPE_CHECKING:  # 仅类型标注用，避免运行时前向引用
@@ -71,9 +71,6 @@ class _CollectWorker(QObject):
         # 不能依赖 worker.finished -> thread.quit 的 queued 连接（见 _finalize_collect）。
         thread.quit()
         self.finished.emit(data)
-        # 通知欢迎卡片重渲染：优先 UIEventBus（任意线程发布安全），无 Qt 主线程
-        # 场景跳过（缓存已写好，下次打开页签 get_cached() 直接命中）。
-        notify_refresh()
 
     def _release(self):
         """释放管理器引用：此后 is_running() 立即为 False，新采集不被旧线程阻拦"""
@@ -85,6 +82,10 @@ class _Collector:
     """异步采集管理器（模块级单例）"""
 
     def __init__(self):
+        super().__init__()
+        app = QCoreApplication.instance()
+        if app is not None and self.thread() is not app.thread():
+            self.moveToThread(app.thread())
         self._thread: Optional[QThread] = None
         self._worker: Optional[_CollectWorker] = None
         self._cache: Optional[dict] = None
@@ -115,34 +116,27 @@ class _Collector:
         w.moveToThread(t)
         t.started.connect(w.run)
         # 兜底：receiver 线程存活时 _on_done 还会再执行一次（幂等，见其文档）
-        w.finished.connect(self._on_done)
+        w.finished.connect(self._on_done, Qt.QueuedConnection)
         w.finished.connect(w.deleteLater)
+        w.error.connect(self._on_error, Qt.QueuedConnection)
         w.error.connect(w.deleteLater)
         t.finished.connect(t.deleteLater)
         self._thread, self._worker = t, w
         t.start()
 
+    @pyqtSlot(object)
     def _on_done(self, data: dict):
-        """finished 信号回调（幂等兜底）
-
-        缓存写入 / 状态清理已在 worker 线程的 ``_finalize_collect`` 就地完成，
-        这里重复写无害（同 key 同数据），仅补一次 UI 刷新通知。
-        receiver 线程已死时本回调不会执行，也不影响数据就绪。
-        """
-        self._thread = None
-        self._worker = None
-        self._cache = data
-        self._cache_ts = time.monotonic()
-        notify_refresh()
+        """完成信号在 GUI 线程排队执行；缓存及运行态已由 worker 收尾。"""
         if data.get("error"):
             logger.error(f"[project-dashboard] collect error: {data['error']}")
         else:
             logger.info("[project-dashboard] collect done")
+        notify_refresh()
 
+    @pyqtSlot(str)
     def _on_error(self, err: str):
-        self._thread = None
-        self._worker = None
         logger.error(f"[project-dashboard] collect error: {err}")
+        notify_refresh()
 
     def _cleanup(self):
         """清理残留引用（线程已退出 + deleteLater 排队处理）"""
@@ -171,34 +165,10 @@ def _finalize_collect(data: dict, collector: "_Collector") -> None:
 
 
 def notify_refresh() -> None:
-    """通知各窗口欢迎卡片重渲染本页签
-
-    优先走 UIEventBus（主程序 ≥ 0.5.0 通用机制，任意线程发布安全）；
-    不可用则回退直接摸 UIPluginRegistry —— 后者只能在主线程执行，
-    worker 线程触发时跳过（缓存已写好，下次打开页签 get_cached() 命中即有数据）。
-    """
-    try:
-        from app.plugins.sdk import EV_WELCOME_TAB_REFRESHED, UIEventBus
-
-        UIEventBus.get_instance().publish(
-            EV_WELCOME_TAB_REFRESHED, mode_key=_MODE_KEY, plugin_name=_PLUGIN_NAME
-        )
+    """仅在 GUI 线程经欢迎卡自身渲染队列刷新当前看板页。"""
+    app = QCoreApplication.instance()
+    if app is None or QThread.currentThread() is not app.thread():
         return
-    except Exception as e:
-        logger.debug(f"[project-dashboard] UIEventBus 不可用，回退直接刷新: {e}")
-
-    try:
-        app = QCoreApplication.instance()
-        if app is None or QThread.currentThread() is not app.thread():
-            return
-    except Exception:
-        pass
-
-    _refresh_welcome_cards()
-
-
-def _refresh_welcome_cards():
-    """触发所有窗口欢迎卡片重渲染（当前显示 project-dashboard tab 的立即刷新）"""
     try:
         from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
 
@@ -206,20 +176,13 @@ def _refresh_welcome_cards():
         for mw in list(reg._window_main_widgets.values()):
             try:
                 wid = getattr(mw, "_window_id", None)
-                if wid is None:
-                    continue
-                cache = getattr(mw, "_welcome_card_cache", {})
-                card = cache.get(wid)
-                if card is None:
-                    continue
-                mode = getattr(card, "_welcome_mode", "")
-                if mode == _MODE_KEY:
+                card = getattr(mw, "_welcome_card_cache", {}).get(wid)
+                if card is not None and getattr(card, "_welcome_mode", None) == _MODE_KEY:
                     card.set_welcome_mode(_MODE_KEY)
-            except Exception:
-                pass
-    except Exception:
-        pass
-
+            except RuntimeError:
+                continue
+    except Exception as e:
+        logger.debug(f"[project-dashboard] 欢迎卡片刷新失败: {e}")
 
 def get_collector() -> _Collector:
     """获取异步采集单例"""
