@@ -1,0 +1,32 @@
+{
+  "name": "blender",
+  "display_name": {
+    "zh": "Blender 建模"
+  },
+  "description": "把本机 Blender 接进对话：模型能看视口、跑 bpy 代码、读场景并迭代建模。随包带上游 addon，一条工具装好。",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  },
+  "version": "1.0.0",
+  "author": {
+    "name": "DriFox Contributor"
+  },
+  "license": "MIT",
+  "type": "user",
+  "keywords": [
+    "blender",
+    "bpy",
+    "3d",
+    "建模",
+    "mcp"
+  ],
+  "min_host_version": "0.6.10",
+  "api_version": 2,
+  "capabilities": [],
+  "components": {
+    "mcp": true,
+    "tools": true,
+    "skills": true
+  }
+}
