@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1797148966.5340395,
+  "fetched_at": 1797206254.3072915,
   "downloads": {
     "ai-image-gen": 1,
     "ai-video-gen": 1,
@@ -23,6 +23,7 @@
     "biaoqingbao": 9,
     "bili-scroll": 53,
     "bili-summary": 1,
+    "blender": 1,
     "breakout": 8,
     "browser": 114,
     "calendar": 33,
