@@ -7363,7 +7363,7 @@
             "display_name": {
                 "zh": "插件推荐"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "marketplace",
                 "evolved"
@@ -9364,7 +9364,7 @@
             "display_name": {
                 "zh": "项目信息看板"
             },
-            "downloads": 38,
+            "downloads": 40,
             "keywords": [
                 "dashboard",
                 "stats",
@@ -11670,7 +11670,7 @@
             "display_name": {
                 "zh": "Token 用量统计"
             },
-            "downloads": 31,
+            "downloads": 33,
             "keywords": [
                 "welcome",
                 "token",
