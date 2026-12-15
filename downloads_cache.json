@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1797250101.563923,
+  "fetched_at": 1797329608.754155,
   "downloads": {
     "ai-image-gen": 1,
     "ai-video-gen": 1,
@@ -62,7 +62,7 @@
     "darktide-skills": 1,
     "darth-vader": 2,
     "deepseek-honeypot": 3,
-    "desktop-automation": 43,
+    "desktop-automation": 44,
     "diagnostics-pack": 1,
     "dingtalk-ai-table": 2,
     "dingtalk-calendar": 1,
@@ -100,6 +100,7 @@
     "farming-frogs": 3,
     "fe-fw": 9,
     "feature-dev": 5,
+    "ffmpeg-runtime": 0,
     "figma": 2,
     "file-designer": 28,
     "fosunwealth": 1,
