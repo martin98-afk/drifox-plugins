@@ -4318,6 +4318,47 @@
             }
         },
         {
+            "name": "ffmpeg-runtime",
+            "description": "为没有安装 FFmpeg 的机器提供随包的 ffmpeg 与 ffprobe 静态二进制。插件加载时把它们注入进程 PATH，视频转码、抽帧、提取音频、剪辑拼接、字幕烧录等依赖 FFmpeg 的功能立即可用。系统已有 FFmpeg 时不覆盖。",
+            "version": "1.0.0",
+            "author": "DriFox Contributors",
+            "license": "MIT",
+            "categories": [
+                "tool"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/ffmpeg-runtime",
+                "ref": "main"
+            },
+            "components": {
+                "tools": true
+            },
+            "display_name": {
+                "zh": "FFmpeg 音视频运行时"
+            },
+            "keywords": [
+                "ffmpeg",
+                "ffprobe",
+                "video",
+                "audio",
+                "runtime",
+                "bundled"
+            ],
+            "platforms": [
+                "windows",
+                "linux",
+                "darwin"
+            ],
+            "min_host_version": "0.7.9",
+            "api_version": 2,
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            }
+        },
+        {
             "name": "figma",
             "description": "Figma — 读取 Figma 设计稿的结构、样式与变量。",
             "version": "1.0.0",
