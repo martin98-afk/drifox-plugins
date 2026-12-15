@@ -996,6 +996,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-blender-v1.0.0/blender-1.0.0-all.tar.gz",
+                    "sha256": "159f5dccf875ca781bf95b9aeb2c9c9bdd5d83548d22078012bf580508a91a29",
+                    "size": 104276
+                }
             }
         },
         {
@@ -2163,6 +2170,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.1.0/computer-use-0.1.0-linux.tar.gz",
+                    "sha256": "79a4d459cc112e9e1ac3caec6998f36247f0f1b453aa61b2e4150be35208182b",
+                    "size": 29660093
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.1.0/computer-use-0.1.0-win32.tar.gz",
+                    "sha256": "73586961c69988731427c01a41ab57d5396e03f0650a6f1ad9c2a75944a9201e",
+                    "size": 32169244
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.1.0/computer-use-0.1.0-darwin.tar.gz",
+                    "sha256": "69992cd12692db93a631de40aa85e8ca6543c6d404c70472a143e7f8c6551012",
+                    "size": 42853603
+                }
             }
         },
         {
