@@ -1,0 +1,50 @@
+{
+  "name": "computer-use",
+  "display_name": {
+    "zh": "电脑控制"
+  },
+  "description": "使用 CUA Driver 查看窗口、操作电脑并校验结果。支持窗口与整桌面截图范围、批量操作上限、操作小窗、最近截图预览和 AI 光标。",
+  "version": "0.1.0",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "homepage": "https://github.com/martin98-afk/DriFox",
+  "license": "MIT",
+  "type": "user",
+  "api_version": 2,
+  "min_host_version": "0.7.8",
+  "platforms": [
+    "windows",
+    "linux",
+    "darwin"
+  ],
+  "keywords": [
+    "computer-use",
+    "desktop-automation",
+    "screenshot",
+    "mouse",
+    "keyboard",
+    "ui-automation",
+    "电脑控制",
+    "桌面自动化"
+  ],
+  "capabilities": [
+    "plugin.config.read",
+    "session.read"
+  ],
+  "dependencies": {
+    "pip": {
+      "default": [
+        "cua-driver>=0.73.7,<0.74"
+      ]
+    }
+  },
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  },
+  "components": {
+    "tools": true,
+    "ui": true
+  }
+}
