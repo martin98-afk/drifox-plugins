@@ -1,0 +1,11 @@
+<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <title>FFmpeg</title>
+  <!-- 自绘胶片 + 播放符号（非 FFmpeg 官方商标）。 -->
+  <rect x="2.2" y="4.5" width="19.6" height="15" rx="3" fill="none" stroke="#6CCB7A" stroke-width="1.8"/>
+  <g fill="#6CCB7A">
+    <rect x="4.8" y="7.2" width="2" height="2" rx="0.5"/>
+    <rect x="4.8" y="11" width="2" height="2" rx="0.5"/>
+    <rect x="4.8" y="14.8" width="2" height="2" rx="0.5"/>
+  </g>
+  <path fill="#6CCB7A" d="M10.2 8.5v7l5.6-3.5z"/>
+</svg>

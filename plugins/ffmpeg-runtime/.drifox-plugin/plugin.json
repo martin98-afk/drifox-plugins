@@ -1,0 +1,49 @@
+{
+  "name": "ffmpeg-runtime",
+  "display_name": {
+    "zh": "FFmpeg 音视频运行时"
+  },
+  "description": "为没有安装 FFmpeg 的机器提供随包的 ffmpeg 与 ffprobe 静态二进制。插件加载时把它们注入进程 PATH，视频转码、抽帧、提取音频、剪辑拼接、字幕烧录等依赖 FFmpeg 的功能立即可用。系统已有 FFmpeg 时不覆盖。",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  },
+  "version": "1.0.0",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "MIT",
+  "type": "user",
+  "platforms": [
+    "windows",
+    "linux",
+    "darwin"
+  ],
+  "keywords": [
+    "ffmpeg",
+    "ffprobe",
+    "video",
+    "audio",
+    "runtime",
+    "bundled"
+  ],
+  "min_host_version": "0.7.9",
+  "api_version": 2,
+  "capabilities": [],
+  "deps": {
+    "prepare": {
+      "win32": {
+        "script": "opsprep/fetch_ffmpeg.py"
+      },
+      "linux": {
+        "script": "opsprep/fetch_ffmpeg.py"
+      },
+      "darwin": {
+        "script": "opsprep/fetch_ffmpeg.py"
+      }
+    }
+  },
+  "components": {
+    "tools": true
+  }
+}
