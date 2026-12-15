@@ -4356,6 +4356,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ffmpeg-runtime-v1.0.0/ffmpeg-runtime-1.0.0-linux.tar.gz",
+                    "sha256": "62739490a7217f18e5d43ae7658b2e1e69730929c94ee21a74426fd06d3229c4",
+                    "size": 27490008
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ffmpeg-runtime-v1.0.0/ffmpeg-runtime-1.0.0-win32.tar.gz",
+                    "sha256": "5d702d6d6e34f53877c1a747c27ebfa0fe4d73f42d378120aac2865b55d040d9",
+                    "size": 32053462
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ffmpeg-runtime-v1.0.0/ffmpeg-runtime-1.0.0-darwin.tar.gz",
+                    "sha256": "2f7e75f67762380c827ebb6a9d3ad31d30ea68b4132db746551b000218e6bc70",
+                    "size": 53608533
+                }
             }
         },
         {
