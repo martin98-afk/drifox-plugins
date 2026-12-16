@@ -2142,6 +2142,7 @@
             "display_name": {
                 "zh": "电脑控制"
             },
+            "downloads": 2,
             "keywords": [
                 "computer-use",
                 "desktop-automation",
@@ -2784,7 +2785,7 @@
             "display_name": {
                 "zh": "桌面自动化"
             },
-            "downloads": 44,
+            "downloads": 45,
             "keywords": [
                 "desktop",
                 "automation",
@@ -5366,7 +5367,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 157,
+            "downloads": 158,
             "keywords": [
                 "git",
                 "source-control",
@@ -5669,7 +5670,7 @@
             "display_name": {
                 "zh": "目标模式"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "goal",
                 "目标",
@@ -11844,7 +11845,7 @@
             "display_name": {
                 "zh": "Token 用量统计"
             },
-            "downloads": 34,
+            "downloads": 35,
             "keywords": [
                 "welcome",
                 "token",
