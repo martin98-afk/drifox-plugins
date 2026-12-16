@@ -2690,7 +2690,7 @@
             "display_name": {
                 "zh": "达斯·维达"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -7352,7 +7352,7 @@
             "display_name": {
                 "zh": "露西 · 夜之城"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -7439,7 +7439,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 25,
+            "downloads": 26,
             "keywords": [
                 "magpie",
                 "网关",
@@ -7765,7 +7765,7 @@
             "display_name": {
                 "zh": "黎明流星"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -7848,7 +7848,7 @@
             "display_name": {
                 "zh": "午夜极光主题"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "theme",
                 "dark",
@@ -7892,7 +7892,7 @@
             "display_name": {
                 "zh": "扫雷游戏"
             },
-            "downloads": 10,
+            "downloads": 11,
             "min_host_version": "0.8.0",
             "icon": {
                 "light": "icon.png",
@@ -8316,7 +8316,7 @@
             "display_name": {
                 "zh": "多模态服务商"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "provider",
                 "multimodal",
@@ -8406,7 +8406,7 @@
             "display_name": {
                 "zh": "秘境"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -8627,7 +8627,7 @@
             "display_name": {
                 "zh": "Notion 页面管理"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "mcp",
                 "connector",
@@ -8712,7 +8712,7 @@
             "display_name": {
                 "zh": "女娲 Skill 造人术"
             },
-            "downloads": 15,
+            "downloads": 16,
             "keywords": [
                 "skill",
                 "agents",
@@ -8754,7 +8754,7 @@
             "display_name": {
                 "zh": "OAIPro 中转站服务商"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "OAIPro",
                 "oaipro",
@@ -8925,7 +8925,7 @@
             "display_name": {
                 "zh": "OMML 公式生成"
             },
-            "downloads": 14,
+            "downloads": 15,
             "keywords": [
                 "omml",
                 "docx",
