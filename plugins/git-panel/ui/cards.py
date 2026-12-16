@@ -80,11 +80,14 @@ from .task_runner import TaskRunner
 PLUGIN_NAME = "git-panel"
 
 # AI 生成提交描述的采样/上限（与原一次性调用逐点一致：temperature=0.3 / max_tokens=500）。
+# 输出上限必须写「最大输出」（发送侧只读该键）：「最大Token」在宿主是上下文窗口键，
+# 写小值会把本次上下文预算压到该值，再被当前窗口模型漏进来的「最大输出」相减归零
+# → 请求投影直接报「系统指令与工具定义已占满输入预算」。
 # 思考模式显式关闭：EngineSession 的 model_config_override 是顶层浅合并，
 # override 里没有的键会从「当前窗口模型配置」漏进来（思考模式/思考等级等），
 # 增强模型不支持思考时会在 extra_body 里塞无效参数 → 特殊服务商 400。
 # 交给主程序注入：o1/o3 等拒收 temperature 的模型由 transport 的 skip_params 自动剔除。
-_COMMIT_AI_PARAMS = {"温度": 0.3, "最大Token": 500, "思考模式": False}
+_COMMIT_AI_PARAMS = {"温度": 0.3, "最大输出": 500, "思考模式": False}
 # 单文件 diff 字符上限：按文件边界截断（超限加显式标记），而非整体切字符。
 # 参考 VSCode Copilot 单文件 100KB 限额，此处取更保守值控总 token 成本。
 _AI_PER_FILE_LIMIT = 12000

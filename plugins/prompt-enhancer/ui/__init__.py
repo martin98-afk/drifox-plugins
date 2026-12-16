@@ -49,11 +49,14 @@ except Exception:  # noqa: BLE001
 PLUGIN_NAME = "prompt-enhancer"
 
 # 增强任务的采样/上限（与原一次性调用逐点一致：temperature=0.3 / max_tokens=2000）。
+# 输出上限必须写「最大输出」（发送侧只读该键）：「最大Token」在宿主是上下文窗口键，
+# 写 2000 会把本次上下文预算压到 2000，再被当前窗口模型漏进来的「最大输出」相减
+# 归零 → 请求投影直接报「系统指令与工具定义已占满输入预算」。
 # 思考模式显式关闭：EngineSession 的 model_config_override 是顶层浅合并，
 # override 里没有的键会从「当前窗口模型配置」漏进来（思考模式/思考等级等），
 # 增强模型不支持思考时会在 extra_body 里塞无效参数 → 特殊服务商 400。
 # 交给主程序注入：o1/o3 等拒收 temperature 的模型由 transport 的 skip_params 自动剔除。
-_ENHANCE_PARAMS = {"温度": 0.3, "最大Token": 2000, "思考模式": False}
+_ENHANCE_PARAMS = {"温度": 0.3, "最大输出": 2000, "思考模式": False}
 # turn() 内部超时（秒）与硬看门狗缓冲：daemon 线程下内部超时收尾可能整链未发生
 # （cron-tasks 实测），超时后放弃等待直接报错，避免按钮永久卡在「优化中」
 _TURN_TIMEOUT = 120.0
