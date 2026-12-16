@@ -8,7 +8,8 @@
         "zh": "LinksAPI 中转"
     },
     "description": "LinksAPI 服务商 — 国内直连的 OpenAI 兼容中转网关，聚合 GPT 全系模型，微信/支付宝充值，按量计费",
-    "version": "0.1.0",
+    "version": "0.1.1",
+    "min_host_version": "0.8.0",
     "author": {
         "name": "DriFox Contributors"
     },

@@ -8,13 +8,13 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.0.9",
+    "version": "1.0.10",
     "author": {
         "name": "马丁"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
-    "min_host_version": "0.6.10",
+    "min_host_version": "0.8.0",
     "keywords": [
         "powershell",
         "windows",

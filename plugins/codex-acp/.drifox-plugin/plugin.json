@@ -3,7 +3,7 @@
   "display_name": {
     "zh": "Codex ACP 外部子代理"
   },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设",
   "api_version": 2,
   "components": {
@@ -37,7 +37,7 @@
   },
   "license": "MIT",
   "type": "user",
-  "min_host_version": "0.7.8",
+  "min_host_version": "0.8.0",
   "platforms": [
     "windows",
     "linux",

@@ -8,7 +8,8 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "1.0.0",
+    "version": "1.0.1",
+    "min_host_version": "0.8.0",
     "type": "user",
     "components": {
         "hooks": true

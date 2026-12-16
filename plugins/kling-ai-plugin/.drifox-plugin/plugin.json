@@ -8,14 +8,14 @@
     "light": "icon.png",
     "dark": "icon.png"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": {
     "name": "可灵 AI",
     "url": "https://www.klingai.com"
   },
   "license": "GPL-3.0-or-later",
   "type": "user",
-  "min_host_version": "0.6.7",
+  "min_host_version": "0.8.0",
   "keywords": [
     "mcp",
     "connector",

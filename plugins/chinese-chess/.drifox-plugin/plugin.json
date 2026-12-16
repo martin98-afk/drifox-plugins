@@ -4,14 +4,14 @@
         "zh": "中国象棋"
     },
     "description": "中国象棋 — 与大模型对弈的浮动卡片游戏",
-    "version": "0.4.4",
+    "version": "0.4.5",
     "author": {
         "name": "马丁"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.6.10",
+    "min_host_version": "0.8.0",
     "capabilities": [
         "ui.notify",
         "model.config",

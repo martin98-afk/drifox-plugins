@@ -8,14 +8,14 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.5.10",
+    "version": "0.5.11",
     "author": {
         "name": "DriFox Contributors"
     },
     "repository": "https://github.com/c1overzz/dsh-bili-scroll",
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.6.15",
+    "min_host_version": "0.8.0",
     "api_version": 2,
     "capabilities": [
         "engine.session",

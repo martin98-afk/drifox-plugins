@@ -5,7 +5,8 @@
     "en": "Downloader"
   },
   "description": "任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "min_host_version": "0.8.0",
   "author": {
     "name": "DriFox Contributors"
   },

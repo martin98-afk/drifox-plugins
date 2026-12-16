@@ -8,7 +8,7 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -29,5 +29,5 @@
     "components": {
         "themes": true
     },
-    "min_host_version": "0.6.15"
+    "min_host_version": "0.8.0"
 }

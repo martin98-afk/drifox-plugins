@@ -8,13 +8,13 @@
         "zh": "Codex OAuth 登录"
     },
     "description": "OpenAI Codex OAuth 服务商与专用 Responses transport：使用 ChatGPT 订阅授权调用 Codex backend，无需 API Key",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "author": {
         "name": "DriFox Contributors"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
-    "min_host_version": "0.6.10",
+    "min_host_version": "0.8.0",
     "keywords": [
         "OpenAI",
         "Codex",

@@ -8,14 +8,14 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": {
         "name": "Anthropic",
         "url": "https://github.com/anthropics/skills/tree/main/skills/mcp-builder"
     },
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.5.0",
+    "min_host_version": "0.8.0",
     "keywords": [
         "mcp",
         "tool",

@@ -9,7 +9,8 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.2.2",
+    "version": "0.2.3",
+    "min_host_version": "0.8.0",
     "author": {
         "name": "DriFox Contributors"
     },

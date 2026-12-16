@@ -8,13 +8,13 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.1.1",
+    "version": "1.1.2",
     "author": {
         "name": "dsh-ppt"
     },
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.6.10",
+    "min_host_version": "0.8.0",
     "keywords": [
         "ppt",
         "pptx",

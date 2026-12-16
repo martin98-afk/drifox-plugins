@@ -8,14 +8,14 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.0.1",
+    "version": "1.0.2",
     "author": {
         "name": "Jose AI",
         "url": "https://github.com/linhut/gongwen-skill"
     },
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.6.10",
+    "min_host_version": "0.8.0",
     "keywords": [
         "gongwen",
         "docx",

@@ -4,7 +4,7 @@
         "zh": "Ponytail 最简开发"
     },
     "description": "Lazy senior dev 模式 — YAGNI/stdlib/原生优先的最简实现哲学，6 个命令 + 6 个技能（适配 DriFox 提示词层）。",
-    "version": "4.8.5",
+    "version": "4.8.6",
     "author": {
         "name": "Dietrich Gebert",
         "url": "https://github.com/DietrichGebert"
@@ -25,5 +25,5 @@
         "skills": true,
         "hooks": true
     },
-    "min_host_version": "0.5.0"
+    "min_host_version": "0.8.0"
 }

@@ -8,12 +8,12 @@
     "light": "icon.png",
     "dark": "icon_dark.png"
   },
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": {
     "name": "马丁"
   },
   "type": "user",
-  "min_host_version": "0.5.0",
+  "min_host_version": "0.8.0",
   "keywords": [
     "animation",
     "动画",
