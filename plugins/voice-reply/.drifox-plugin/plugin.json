@@ -8,13 +8,13 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "1.8.5",
+    "version": "1.8.4",
     "type": "user",
     "platforms": [
         "windows",
         "darwin"
     ],
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.7.9",
     "capabilities": [
         "ui.notify",
         "provider.list",

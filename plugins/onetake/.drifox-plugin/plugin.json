@@ -4,7 +4,7 @@
         "zh": "一镜到底动效片"
     },
     "description": "一镜到底的连贯动效短片：单个 HTML 合成 + 逐帧渲染带真实运动模糊，44 个镜头动作库、7 套 look、参考片数字拆解、节奏与承接验收 oracle。做产品发布片/预告/功能演示/UI reel，或诊断动效为什么像 PPT 时使用。",
-    "version": "1.0.1",
+    "version": "1.0.0",
     "type": "user",
     "license": "PolyForm-Noncommercial-1.0.0",
     "author": {
@@ -33,5 +33,5 @@
     "components": {
         "skills": true
     },
-    "min_host_version": "0.8.0"
+    "min_host_version": "0.5.0"
 }

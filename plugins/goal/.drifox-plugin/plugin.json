@@ -9,7 +9,6 @@
     },
     "description": "目标模式：主会话空闲时自动续跑，按服务商用量计入主任务和子代理消耗。需要会话事件扩展。",
     "version": "0.2.1",
-    "min_host_version": "0.8.0",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -17,6 +16,7 @@
     "license": "MIT",
     "type": "user",
     "api_version": 2,
+    "min_host_version": "0.8.0",
     "capabilities": [
         "session.read",
         "session.send",

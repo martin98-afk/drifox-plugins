@@ -8,7 +8,7 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "1.0.1",
+    "version": "1.0.0",
     "type": "user",
     "license": "MIT",
     "author": {
@@ -26,5 +26,5 @@
         "commands": true,
         "skills": true
     },
-    "min_host_version": "0.8.0"
+    "min_host_version": "0.5.0"
 }

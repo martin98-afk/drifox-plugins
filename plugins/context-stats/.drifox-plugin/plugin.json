@@ -8,14 +8,14 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "0.1.2",
+    "version": "0.1.1",
     "author": {
         "name": "DriFox Contributors"
     },
     "homepage": "https://github.com/martin98-afk/DriFox",
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.4.15",
     "keywords": [
         "welcome",
         "stats",
