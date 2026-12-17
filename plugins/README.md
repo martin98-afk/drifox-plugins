@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 288 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 293 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -11,7 +11,7 @@
 | [anthropic](anthropic/) | Anthropic (Claude) 服务商插件 — 提供 Claude 系列模型接入，数据全部由本插件声明。 | providers |
 | [anthropic-oauth](anthropic-oauth/) | Anthropic Claude 服务商（OAuth 登录制）— 用 claude.ai 账号浏览器授权登录，以 Pro/Max 订阅额度直连 Claude 系列模型，无需 API Key | providers |
 | [codebuddy-intl](codebuddy-intl/) | 腾讯 CodeBuddy 国际版服务商（OAuth 登录制）— 浏览器授权登录，以订阅额度直连 www.codebuddy.ai 网关（craft 路由槽位 + 全表真实模型 ID 同选，槽位由网关按账号档位分配实际模型），无需 API Key | providers |
-| [codex-oauth](codex-oauth/) | OpenAI Codex 服务商（OAuth 登录制）— 用 ChatGPT 账号浏览器授权登录，以订阅额度直连 Codex Responses API（gpt-6.1-sol / gpt-6-luna 等），无需 API Key | providers |
+| [codex-oauth](codex-oauth/) | OpenAI Codex OAuth 服务商与专用 Responses transport：使用 ChatGPT 订阅授权调用 Codex backend，无需 API Key | providers, transports |
 | [command-code](command-code/) | Command Code 服务商接入插件：聚合 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流模型，走 OpenAI 兼容协议（/provider/v1），Bearer 鉴权，按量付费无加价；内置官方用量查询（5小时/每周/每月三层 + 余额） | providers |
 | [grok-oauth](grok-oauth/) | xAI Grok 服务商（OAuth 登录制）— 用 SuperGrok / X Premium+ 订阅账号浏览器授权登录，直连 Grok 系列模型，无需 API Key | providers |
 | [groq](groq/) | Groq 服务商插件 — 提供 Groq 高速推理模型接入。 | providers |
@@ -33,11 +33,11 @@
 | [autoloop](autoloop/) | AutoLoop 自动循环模式 — 规划→执行→归档三阶段长任务自动执行（对话引擎插件化首例，经 UI 服务门面驱动自建 ConversationCore） | ui, agents |
 | [bili-scroll](bili-scroll/) | 每天替你刷一轮 B站：按关键词或推荐流搜视频、逐条读字幕判断、挑出值得的写成日报，特别值得的经你授权后自动评论 @你。扫码登录、峰谷时段自动跑、判重防打扰。 | tools, commands, skills, ui, mcp |
 | [breakout](breakout/) | 经典打砖块游戏——在 DriFox 中直接玩的浮动卡片 | ui |
-| [browser](browser/) | 内置浏览器 — Chrome 体验多标签浏览 + 外部链接接管 + AI 智能体浏览控制（MCP）。 | ui, mcp |
 | [calendar](calendar/) | 日历插件：在欢迎卡片注入日历 tab，支持上/下月切换、今天高亮与圆形时钟 | ui |
 | [chat-companion](chat-companion/) | 桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。 | ui, skills |
 | [chinese-chess](chinese-chess/) | 中国象棋 — 与大模型对弈的浮动卡片游戏 | ui |
 | [codex-acp](codex-acp/) | 通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设 | ui, agents |
+| [computer-use](computer-use/) | 使用 CUA Driver 查看窗口、操作电脑并校验结果。支持窗口与整桌面截图范围、批量操作上限、操作小窗、最近截图预览和 AI 光标。 | tools, ui |
 | [context-insight](context-insight/) | 上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令 | ui, hooks |
 | [context-stats](context-stats/) | 欢迎卡片用量统计 — 在欢迎卡片新增「📊 用量」tab，用 echarts 展示模型上下文（token）用量与消息量趋势 | ui |
 | [context-usage-stats](context-usage-stats/) | 对话上下文用量统计 — 展示最近对话的 token 用量、消息数量趋势、会话活跃度图表 | ui |
@@ -138,6 +138,7 @@
 | [baidu-map](baidu-map/) | 百度地图 — 地点检索、路线规划、实时路况与天气查询。 | mcp |
 | [bailian-amap](bailian-amap/) | 高德地图（百炼） — 地点搜索、路线规划、天气与周边查询，经阿里云百炼接入。安装后填入百炼 API Key。 | mcp |
 | [bailian-websearch](bailian-websearch/) | 阿里云百炼 联网搜索 — 通过阿里云百炼进行实时联网搜索。安装后填入百炼 API Key。 | mcp |
+| [blender](blender/) | 把本机 Blender 接进对话：模型能看视口、跑 bpy 代码、读场景并迭代建模。随包带上游 addon，一条工具装好。 | mcp, tools, skills |
 | [canva](canva/) | 无缝调用Canva可画的设计能力。一句话生成海报、演示文稿、小红书封面等设计，通过文字描述调整尺寸、填充品牌模板及检索已有内容 | mcp, skills |
 | [clickup](clickup/) | ClickUp — 查看和管理 ClickUp 的任务、文档与空间。 | mcp |
 | [cloudflare-bindings](cloudflare-bindings/) | Cloudflare Workers — 管理 Cloudflare Workers 与 KV、R2、D1 等存储资源。 | mcp |
@@ -214,7 +215,9 @@
 | [biaoqingbao](biaoqingbao/) | 养成系表情包插件 — 助手按自己的情绪挑图发表情，带频率门控、偏好学习与图库养成。移植自 DSH 社区插件（MIT）。 | tools |
 | [codegraph-tools](codegraph-tools/) | CodeGraph 语义级代码智能工具（codegraph_explore）：搜索/调用链/影响分析/索引管理，依赖 codegraph-py 库 | tools |
 | [dsh-super-injector](dsh-super-injector/) | 会话审计与插件状态管理（源自 dsh-super-injector 的 DriFox 重写版）— SessionStart/PostToolUse/PostAssistantMessage/Stop 审计落盘 memory/ + 插件状态查询/自检工具。 | hooks, tools |
+| [ffmpeg-runtime](ffmpeg-runtime/) | 为没有安装 FFmpeg 的机器提供随包的 ffmpeg 与 ffprobe 静态二进制。插件加载时把它们注入进程 PATH，视频转码、抽帧、提取音频、剪辑拼接、字幕烧录等依赖 FFmpeg 的功能立即可用。系统已有 FFmpeg 时不覆盖。 | tools |
 | [git-runtime](git-runtime/) | 为没有安装 Git 的机器提供随包的 Git 运行时。插件加载时把自带 git 注入进程 PATH，工作树管理、回合改动、项目自动初始化等依赖 git 的功能立即可用，无需重启宿主。系统已有 git 时不覆盖。 | tools |
+| [goal](goal/) | 目标模式：主会话空闲时自动续跑，按服务商用量计入主任务和子代理消耗。需要会话事件扩展。 | tools, commands |
 | [gongwen](gongwen/) | 中文公文全流程处理 — 按 GB/T 9704 国家标准做格式检查与自动修复、Word 原生修订式内容优化、模板生成与样式学习、Markdown 转公文，覆盖 25 类公文。 | skills, tools |
 | [hashline-edit](hashline-edit/) | pi 式 hashline 锚点编辑工具（覆盖 read/edit/multi_edit，纯锚点模式）—— 行号+上下文哈希定位，编辑行 N 只影响相邻锚点，支持链式编辑 | tools |
 | [jimeng](jimeng/) | 即梦（Dreamina）生图/生视频 — 封装官方 dreamina CLI，8 个生成命令 + 会话/额度/登录管理，成品落盘并回传成果栏 | skills, tools |
@@ -223,6 +226,7 @@
 | [openhanako-adapter](openhanako-adapter/) | openhanako（HanaAgent）能力适配插件：内置技能、智能体人格、beautify HTML 美学、日记（/diary）、会话检索（/recall + sessions 工具）、会话转技能（/xing）、即梦 CLI 生图 | tools, commands, agents, skills |
 | [ppt-deck](ppt-deck/) | 演示文稿生成 — 一句话或一篇文档变成独立 HTML 网页放映加可编辑 PPTX，5 套视觉主题 + 16 套版式参考库（192 页预览），中英双语，支持数据溯源与逐页 PNG/PDF 渲染。 | skills, tools |
 | [python-runtime](python-runtime/) | 为没有安装 Python 的机器提供随包的 Python 解释器、uv 与 uvx。插件加载时把它们注入进程 PATH，MCP 服务的 uvx/python 启动、插件脚本调用等依赖 Python 的功能立即可用。系统已有 Python 时不覆盖。 | tools |
+| [sag-wiki](sag-wiki/) | 随包内置 SAG2 检索运行时，把本地文档变成可检索知识库 — 免 Embedding、免向量库、免额外安装，直接在你的文件里定位原文并给出可核对引用。 | tools, skills |
 | [see-now](see-now/) | 看屏幕 — 按画面变化量给模型看屏幕：只把真正变了的几帧拼成一张宫格图，静止画面几乎不出图。动手自检、看用户在做什么都靠它。移植自 DSH dsh-see-now | tools |
 | [self-evolver](self-evolver/) | DriFox 自进化工具集 — AI 可调用的 7 个工具：生成插件骨架、校验插件结构、扫描分析插件、管理 MCP 服务器配置（含 credential 凭据声明）、记录进化审计日志、查询系统日志诊断、发布到市场，配合技能引导实现自我开发/优化/修复插件。 | tools, skills |
 | [showcase](showcase/) | 成果展示 — 让模型把要交付的文件或图片推到消息卡片成果栏，图片带缩略图预览，其他条目可双击打开、拖拽导出 | tools |
@@ -271,6 +275,7 @@
 | [cn-academic-paper](cn-academic-paper/) | 中文论文从写到成稿：写作方法（摘要/引言/相关工作/方法/实验/结论七段式、润色规则、审稿回复）+ Word 排版（Markdown 转 docx、LaTeX 公式转 Word 原生公式、三线表、标题图表自动编号、GB/T 7714 参考文献）。适配课程论文、毕业设计、数模论文。 | skills |
 | [code-animation-styles](code-animation-styles/) | 代码动画风格提示词库：341 种风格（代码样片、动态风格、卡通画风、中国风、版式、奥斯卡 98 部等十大类，193 种带静帧），附离线挑选页与 AI 检索工具，Opus / DeepSeek 通用，用于把内容做成代码动画。 | skills |
 | [code-video-showcase](code-video-showcase/) | 纯代码卡点视频制作技能：HTML/Canvas/SVG/Three.js 逐帧渲染画面 + numpy/scipy 合成 120BPM 配乐 + FFmpeg 合成 30-90 秒多风格展示短片，含 8 套主题配色、11 种风格配方、大字卡系统与质检模板，零视频/图像/音乐生成模型。做卡点/风格展示/程序化视频时使用。 | skills |
+| [darktide-skills](darktide-skills/) | 战锤 40K：暗潮（Darktide）模组开发技能集——11 个技能覆盖模组脚手架、DML/DMF 框架、原生 UI、联机与后端、资源提取、日志诊断、本地化检索、Lua 源码检索与 dt-cli 实时调试。 | skills |
 | [doc-coauthoring](doc-coauthoring/) | 文档协作写作助手 — 起草、迭代、定稿三阶段流程，结构化访谈、风格统一、决策追踪。 | skills |
 | [dsh-plugin-migrator](dsh-plugin-migrator/) | 把 DeepSeek Harness（dsh）插件迁移成 DriFox 插件 — 解析 package.json 的 dsh 声明与 cordis patch，产出能力清单，按七条通道落盘（skills/agents/commands/tools/hooks/mcp/ui），不可映射的部分标 MIGRATION_TODO 并列入报告。 | skills |
 | [evolver](evolver/) | Evolver 自进化引擎集成插件 — 基于 GEP 协议的 AI Agent 进化能力。捕获会话经验，通过 Hook 自动触发进化循环，让 DriFox 越用越强。 | commands, hooks, skills |

@@ -1041,50 +1041,6 @@
             }
         },
         {
-            "name": "browser",
-            "description": "内置浏览器 — Servo 多标签浏览 + 外部链接接管 + AI 智能体浏览控制（MCP）。",
-            "version": "1.10.0",
-            "author": "DriFox Contributors",
-            "license": "GPL-3.0-or-later",
-            "categories": [
-                "mcp",
-                "ui"
-            ],
-            "source": {
-                "type": "git-subdir",
-                "url": "https://github.com/martin98-afk/drifox-plugins",
-                "path": "plugins/browser",
-                "ref": "main"
-            },
-            "components": {
-                "commands": false,
-                "ui": true,
-                "mcp": true
-            },
-            "display_name": {
-                "zh": "内置浏览器"
-            },
-            "downloads": 115,
-            "keywords": [
-                "browser",
-                "web",
-                "automation"
-            ],
-            "min_host_version": "0.8.0",
-            "api_version": 2,
-            "icon": {
-                "light": "icon.svg",
-                "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-browser-v1.10.0/browser-1.10.0-all.tar.gz",
-                    "sha256": "012a72005e168f2d8915499df9370e625a20704997d0cd784bb6ffb695fbf287",
-                    "size": 76531
-                }
-            }
-        },
-        {
             "name": "calendar",
             "description": "日历插件：在欢迎卡片注入日历 tab，支持上/下月切换、今天高亮与圆形时钟",
             "version": "1.1.3",
