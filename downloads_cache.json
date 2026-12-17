@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1797476197.3080347,
+  "fetched_at": 1797498354.9193306,
   "downloads": {
     "ai-image-gen": 2,
     "ai-video-gen": 1,
@@ -62,7 +62,7 @@
     "darktide-skills": 1,
     "darth-vader": 3,
     "deepseek-honeypot": 4,
-    "desktop-automation": 46,
+    "desktop-automation": 47,
     "diagnostics-pack": 1,
     "dingtalk-ai-table": 3,
     "dingtalk-calendar": 2,
@@ -118,7 +118,7 @@
     "gateway-wechat": 43,
     "gateway-wecom": 9,
     "git-dashboard": 22,
-    "git-panel": 162,
+    "git-panel": 163,
     "git-runtime": 2,
     "git-status": 3,
     "git-workflow": 4,
