@@ -5382,6 +5382,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.10.2/git-panel-2.10.2-all.tar.gz",
+                    "sha256": "f82f28c5b12d9419ef1f029b08dc6b8ecddfa7a2291248340e9287eae77cd7ba",
+                    "size": 147989
+                }
             }
         },
         {
