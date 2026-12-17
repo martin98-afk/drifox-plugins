@@ -311,7 +311,7 @@
             "display_name": {
                 "zh": "Apify 爬虫"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "mcp",
                 "connector",
@@ -408,7 +408,7 @@
             "display_name": {
                 "zh": "AutoLoop 自动循环"
             },
-            "downloads": 13,
+            "downloads": 14,
             "keywords": [
                 "autoloop",
                 "loop",
@@ -1883,7 +1883,7 @@
             "display_name": {
                 "zh": "CodeGraph 代码智能"
             },
-            "downloads": 12,
+            "downloads": 13,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -2475,7 +2475,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 70,
+            "downloads": 71,
             "keywords": [
                 "cron",
                 "schedule",
@@ -2741,7 +2741,7 @@
             "display_name": {
                 "zh": "桌面自动化"
             },
-            "downloads": 45,
+            "downloads": 46,
             "keywords": [
                 "desktop",
                 "automation",
@@ -3399,7 +3399,7 @@
             "display_name": {
                 "zh": "ECC 工程工作流"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "agents",
                 "skills",
@@ -4330,7 +4330,7 @@
             "display_name": {
                 "zh": "功能开发工作流"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "development",
                 "architecture",
@@ -4676,7 +4676,7 @@
             "display_name": {
                 "zh": "前端开发增强"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "frontend",
                 "a11y",
@@ -5324,7 +5324,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 161,
+            "downloads": 162,
             "keywords": [
                 "git",
                 "source-control",
@@ -8666,7 +8666,7 @@
             "display_name": {
                 "zh": "女娲 Skill 造人术"
             },
-            "downloads": 16,
+            "downloads": 17,
             "keywords": [
                 "skill",
                 "agents",
@@ -8798,7 +8798,7 @@
             "display_name": {
                 "zh": "Office 文档处理"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "docx",
                 "pdf",
@@ -8879,7 +8879,7 @@
             "display_name": {
                 "zh": "OMML 公式生成"
             },
-            "downloads": 15,
+            "downloads": 16,
             "keywords": [
                 "omml",
                 "docx",
@@ -9288,7 +9288,7 @@
             "display_name": {
                 "zh": "Ponytail 最简开发"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "yagni",
                 "refactor",
@@ -9585,7 +9585,7 @@
             "display_name": {
                 "zh": "Python 开发增强"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "python",
                 "typing",
@@ -10088,7 +10088,7 @@
             "display_name": {
                 "zh": "自进化工具集"
             },
-            "downloads": 35,
+            "downloads": 36,
             "keywords": [
                 "self-evolve",
                 "plugin",
@@ -12454,7 +12454,7 @@
             "display_name": {
                 "zh": "交互式 HTML 构建"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "react",
                 "tailwind",
@@ -12711,7 +12711,7 @@
             "display_name": {
                 "zh": "PowerShell 工具"
             },
-            "downloads": 50,
+            "downloads": 51,
             "keywords": [
                 "powershell",
                 "windows",
@@ -12839,7 +12839,7 @@
             "display_name": {
                 "zh": "WorkBuddy 专家模式"
             },
-            "downloads": 13,
+            "downloads": 14,
             "keywords": [
                 "workbuddy",
                 "问答模式",
