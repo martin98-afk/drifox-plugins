@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1797729337.5860815,
+  "fetched_at": 1797749166.6793456,
   "downloads": {
     "ai-image-gen": 2,
     "ai-video-gen": 1,
@@ -62,7 +62,6 @@
     "darktide-skills": 1,
     "darth-vader": 3,
     "deepseek-honeypot": 4,
-    "desktop-automation": 47,
     "diagnostics-pack": 1,
     "dingtalk-ai-table": 3,
     "dingtalk-calendar": 2,
