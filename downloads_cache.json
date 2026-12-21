@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1797811346.8971186,
+  "fetched_at": 1797832801.562661,
   "downloads": {
     "ai-image-gen": 2,
     "ai-video-gen": 1,
@@ -30,7 +30,7 @@
     "canvas-design": 3,
     "catppuccin-themes": 6,
     "caveman": 10,
-    "chat-companion": 34,
+    "chat-companion": 35,
     "chinese-chess": 17,
     "chrome-classics": 6,
     "claude-api": 2,
