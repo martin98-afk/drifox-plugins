@@ -1251,7 +1251,7 @@
         {
             "name": "chat-companion",
             "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
-            "version": "0.5.12",
+            "version": "0.5.14",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later (code); pet artwork: see README.md",
             "categories": [
@@ -1287,9 +1287,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.12/chat-companion-0.5.12-all.tar.gz",
-                    "sha256": "0d94e6ec984c27095d4dd2d427df532d6c7f546edced33080dbccfc715c422f8",
-                    "size": 14156637
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.14/chat-companion-0.5.14-all.tar.gz",
+                    "sha256": "42fd152cb39a2c82da126b138603ccf4d393998a0db7ac35a2238b0e78cf9def",
+                    "size": 14158414
                 }
             }
         },
@@ -7882,7 +7882,7 @@
         {
             "name": "mobile-remote",
             "description": "手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问",
-            "version": "0.5.1",
+            "version": "0.5.3",
             "author": "dingma",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7923,20 +7923,20 @@
                 "dark": "icon_dark.svg"
             },
             "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.3/mobile-remote-0.5.3-darwin.tar.gz",
+                    "sha256": "0aab065c1990339a3beb4fef99d91c257aa127b2dbd7190dad41ff45c5710825",
+                    "size": 114413
+                },
                 "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.1/mobile-remote-0.5.1-linux.tar.gz",
-                    "sha256": "8367d57ba6f029091297857bf0a9e1fc16ff188f49777f9b15700d2a2d0de36a",
-                    "size": 113577
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.3/mobile-remote-0.5.3-linux.tar.gz",
+                    "sha256": "0aab065c1990339a3beb4fef99d91c257aa127b2dbd7190dad41ff45c5710825",
+                    "size": 114413
                 },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.1/mobile-remote-0.5.1-win32.tar.gz",
-                    "sha256": "dae15cf9443d9a76afd5189eb838ed73375b71ae432843e08a2de56c70613d83",
-                    "size": 114731
-                },
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.1/mobile-remote-0.5.1-darwin.tar.gz",
-                    "sha256": "8367d57ba6f029091297857bf0a9e1fc16ff188f49777f9b15700d2a2d0de36a",
-                    "size": 113577
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.3/mobile-remote-0.5.3-win32.tar.gz",
+                    "sha256": "ca65b3add4df3472c0e4e4dfc9b09637db10e14dcce0844f9d320d9c106bb0ae",
+                    "size": 115639
                 }
             }
         },
@@ -9127,8 +9127,8 @@
         },
         {
             "name": "pixel-team-studio",
-            "description": "像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切窗口/右键直接给成员发消息",
-            "version": "0.4.3",
+            "description": "像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切会话/右键直接给成员发消息",
+            "version": "0.4.5",
             "author": "马丁",
             "license": "MIT",
             "categories": [
@@ -9148,6 +9148,7 @@
             },
             "downloads": 28,
             "min_host_version": "0.7.9",
+            "api_version": 2,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -9155,9 +9156,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-pixel-team-studio-v0.4.3/pixel-team-studio-0.4.3-all.tar.gz",
-                    "sha256": "bc340c28847e0c88c802b57f479912e9ece653bf8c056bea50b110c082cb27bd",
-                    "size": 32654
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-pixel-team-studio-v0.4.5/pixel-team-studio-0.4.5-all.tar.gz",
+                    "sha256": "6422f55127b87fa7c8f2a0a21dbec41bc18b1573c056216972b9ac6ff1b655e1",
+                    "size": 33908
                 }
             }
         },
