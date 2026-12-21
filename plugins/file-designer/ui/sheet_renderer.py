@@ -9,15 +9,18 @@ from .generic_renderer import _VIEW_JS, e, ink_for, wrap_html
 
 _CSS = (
     "html, body { height: 100%%; } "
-    ".wrap { height: 100%%; box-sizing: border-box; padding: 10px 12px 12px; "
+    ".wrap { height: 100%%; box-sizing: border-box; padding: 12px 14px 14px; "
     "display: flex; flex-direction: column; } "
-    ".tabs { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; } "
-    ".tab { padding: 5px 14px; border: 1px solid rgba(128,128,128,0.45); "
-    "border-radius: 5px 5px 0 0; background: rgba(255,255,255,0.10); color: %(ink)s; "
-    "cursor: pointer; font-size: 13px; } "
-    ".tab.active { background: var(--accent); color: %(tab_active_ink)s; font-weight: bold; } "
-    ".pane { display: none; background: #ffffff; border-radius: 6px; padding: 10px; "
-    "overflow: auto; box-shadow: 0 2px 12px rgba(0,0,0,0.35); font-size: 13px; } "
+    ".tabs { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } "
+    ".tab { padding: 5px 12px; border: 1px solid transparent; border-radius: 999px; "
+    "background: var(--fd-hover, rgba(255,255,255,0.10)); color: var(--fd-text2, %(ink)s); "
+    "cursor: pointer; font-size: 12.5px; } "
+    ".tab:hover { color: var(--fd-text, %(ink)s); } "
+    ".tab.active { background: var(--fd-accent, var(--accent)); "
+    "color: var(--fd-accent-ink, %(tab_active_ink)s); font-weight: 600; } "
+    ".pane { display: none; background: #ffffff; border-radius: 10px; padding: 12px; "
+    "overflow: auto; box-shadow: 0 1px 2px rgba(0,0,0,0.14), 0 12px 30px rgba(0,0,0,0.24); "
+    "font-size: 13px; } "
     ".pane.active { display: block; flex: 1 1 0; min-height: 0; } "
     "table.grid { border-collapse: collapse; table-layout: fixed; width: 100%%; } "
     "table.grid th, table.grid td { border: 1px solid #b7c0cc; padding: 4px 7px; "
@@ -27,7 +30,8 @@ _CSS = (
     "table.grid td.covered { display: none; } "
     ".rowno { background: #f2f5f9; color: #7a889a; text-align: center; width: 46px; } "
     ".warn { flex: 0 0 auto; color: %(warn)s; margin: 4px 0 8px; font-size: 13px; } "
-    ".sheet-caption { flex: 0 0 auto; color: #6b7a90; font-size: 12px; margin: 0 0 6px; } "
+    ".sheet-caption { flex: 0 0 auto; color: var(--fd-muted, #6b7a90); font-size: 12px; "
+    "margin: 0 0 8px; } "
 )
 
 _TABS_JS = (

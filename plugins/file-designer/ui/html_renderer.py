@@ -19,8 +19,9 @@ _CSS = (
     "* { box-sizing: border-box; } "
     "html, body { margin: 0; padding: 0; } "
     "body { background: %(outer)s; font-family: 'Microsoft YaHei', sans-serif; } "
-    ".page { max-width: 860px; margin: 20px auto; background: #ffffff; color: #1a1a1a; "
-    "padding: 56px 72px; box-shadow: 0 2px 12px rgba(0,0,0,0.35); "
+    ".page { max-width: 860px; margin: 26px auto 48px; background: #ffffff; color: #1a1a1a; "
+    "padding: 56px 72px; border-radius: 6px; "
+    "box-shadow: 0 1px 2px rgba(0,0,0,0.16), 0 14px 36px rgba(0,0,0,0.28); "
     "font-size: var(--doc-fs); line-height: 1.75; "
     "font-family: %(page_font)s 'SimSun', 'Microsoft YaHei', serif; } "
     "h1, h2, h3, h4 { line-height: 1.35; color: #000; "
@@ -44,11 +45,12 @@ _CSS = (
     "body.annotate [data-anchor]:hover { outline: 2px dashed #e6a23c; "
     "outline-offset: 1px; background: rgba(230,162,60,0.08); } "
     "[data-anchor].annotated { background: rgba(230,162,60,0.16); } "
-    ".amark { display: inline-block; min-width: 1.3em; margin-right: 0.3em; "
-    "padding: 0 0.25em; border-radius: 3px; background: #e6a23c; color: #fff; "
+    ".amark { display: inline-block; min-width: 1.35em; margin-right: 0.35em; "
+    "padding: 0 0.28em; border-radius: 4px; background: #e6a23c; color: #fff; "
     "font-size: 0.72em; text-align: center; font-weight: bold; vertical-align: 0.25em; } "
     ".sheet { position: relative; background: #ffffff; color: #1a1a1a; "
-    "margin: 14px auto; box-shadow: 0 2px 14px rgba(0,0,0,0.4); "
+    "margin: 18px auto; border-radius: 4px; "
+    "box-shadow: 0 1px 2px rgba(0,0,0,0.16), 0 12px 32px rgba(0,0,0,0.28); "
     "font-size: var(--doc-fs); line-height: 1.65; overflow: hidden; } "
     ".sheet-head { position: absolute; text-align: left; "
     "color: #444; line-height: 1.3; overflow: hidden; } "
@@ -58,14 +60,16 @@ _CSS = (
     ".pageno { position: absolute; text-align: center; "
     "color: #777; font-size: 0.72em; } "
     ".sheet-body { height: 100%%; overflow: hidden; } "
-    "#note-box { position: fixed; z-index: 99; background: #fffbe6; border: 1px solid #e6a23c; "
-    "border-radius: 6px; padding: 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.3); width: 280px; } "
-    "#note-box textarea { width: 100%%; height: 54px; box-sizing: border-box; border: 1px solid #d9d9d9; "
-    "border-radius: 4px; font-size: 12px; padding: 4px; resize: vertical; } "
-    "#note-box .nbtns { margin-top: 6px; text-align: right; } "
-    "#note-box button { border: 1px solid #d9d9d9; background: #fff; border-radius: 4px; "
-    "padding: 2px 10px; margin-left: 6px; cursor: pointer; } "
-    "#note-box button.primary { background: #e6a23c; color: #fff; border-color: #e6a23c; } "
+    "#note-box { position: fixed; z-index: 99; background: #fffdf2; border: 1px solid #e6c27a; "
+    "border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,0.28); width: 292px; } "
+    "#note-box textarea { width: 100%%; height: 60px; box-sizing: border-box; background: #ffffff; "
+    "border: 1px solid #d8d2c0; border-radius: 7px; color: #1f2430; font-family: inherit; "
+    "font-size: 12.5px; padding: 6px 8px; resize: vertical; } "
+    "#note-box .nbtns { margin-top: 8px; text-align: right; } "
+    "#note-box button { border: 1px solid #d8d2c0; background: #ffffff; color: #333333; "
+    "border-radius: 6px; padding: 4px 12px; margin-left: 6px; cursor: pointer; font-size: 12px; } "
+    "#note-box button.primary { background: #e6a23c; color: #fff; border-color: #e6a23c; "
+    "font-weight: 600; } "
     "#note-box button.danger { background: #d9534f; color: #fff; border-color: #d9534f; display: none; } "
     ".mr { font-family: 'Cambria Math', 'Cambria', serif; font-style: italic; } "
     ".mrb { font-weight: bold; } "
@@ -96,7 +100,8 @@ _PICK_JS = (
     " if (window.__marqueeJustEnded){ window.__marqueeJustEnded = false; return; }"
     " if (document.body.classList.contains('annotate')) {"
     "  var el2 = ev.target.closest('[data-anchor]');"
-    "  if (el2) { ev.preventDefault(); ev.stopPropagation(); window.__openNote(el2); }"
+    "  if (el2) { ev.preventDefault(); ev.stopPropagation();"
+    "   window.__openNote(el2, ev.clientX, ev.clientY); }"
     "  return; }"
     " var el = ev.target.closest('[data-anchor]');"
     " if (!el || !document.body.classList.contains('pick')) return;"
@@ -155,7 +160,7 @@ _MARQUEE_JS = (
     "  if (!hits.length) return;"
     "  window.__marqueeJustEnded = true;"
     "  if (document.body.classList.contains('annotate')){"
-    "   window.__openNoteMulti(hits); return; }"
+    "   window.__openNoteMulti(hits, ev.clientX, ev.clientY); return; }"
     "  if (!window.__bridge) return;"
     "  if (hits.length === 1){"
     "   var el = hits[0]; el.scrollIntoView({block: 'center'});"
@@ -328,8 +333,8 @@ _ANNOTATE_JS = (
     "window.__renumber = function(){"
     " window.__annotations.forEach(function(a, i){ a.seq = i + 1;"
     "  window.__markAll(window.__anchorsOf(a), a.seq, a.comment); }); };"
-    "window.__openNote = function(el){ window.__openNoteMulti([el]); };"
-    "window.__openNoteMulti = function(els){"
+    "window.__openNote = function(el, px, py){ window.__openNoteMulti([el], px, py); };"
+    "window.__openNoteMulti = function(els, px, py){"
     " var box = document.getElementById('note-box');"
     " window.__noteTarget = els && els.length === 1 ? els[0] : null;"
     " window.__noteTargets = els || [];"
@@ -348,14 +353,12 @@ _ANNOTATE_JS = (
     " ta0.placeholder = els && els.length > 1 ? ('对这 ' + els.length + ' 个选中元素的注释（整组一条）…') : '输入对选中元素的注释…';"
     " box.querySelector('.nbtns .primary').textContent = existing ? '更新注释' : '保存注释';"
     " box.querySelector('.nbtns .danger').style.display = existing ? 'inline-block' : 'none';"
-    " var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;"
-    " (els || []).forEach(function(el){ var r = el.getBoundingClientRect();"
-    "  x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top);"
-    "  x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom); });"
-    " if (!els || !els.length){ x1 = 40; y1 = 40; x2 = 320; y2 = 100; }"
-    " box.style.left = Math.max(8, Math.min(x1, window.innerWidth - 300)) + 'px';"
-    " box.style.top = Math.max(8, Math.min(y2 + 4, window.innerHeight - 100)) + 'px';"
     " box.style.display = 'block';"
+    " var bw = box.offsetWidth || 292, bh = box.offsetHeight || 160;"
+    " var ax = (typeof px === 'number') ? px : (window.innerWidth / 2 - bw / 2);"
+    " var ay = (typeof py === 'number') ? py : 72;"
+    " box.style.left = Math.max(8, Math.min(ax + 12, window.innerWidth - bw - 8)) + 'px';"
+    " box.style.top = Math.max(8, Math.min(ay + 14, window.innerHeight - bh - 8)) + 'px';"
     " window.__noteOpen = true;"
     " ta0.focus(); };"
     "window.__closeNote = function(commit){"
@@ -414,9 +417,21 @@ _ANNOTATE_JS = (
     "window.addEventListener('load', function(){ window.__restoreAnnotations(); });"
 )
 
+def _tint(accent):
+    """强调色 → 拾取态 hover 底色（hex 转 rgba；非法值回退浅蓝）。"""
+    s = str(accent or "").strip()
+    if s.startswith("#") and len(s) == 7:
+        try:
+            r, g, b = int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16)
+            return "rgba(%d, %d, %d, 0.10)" % (r, g, b)
+        except ValueError:
+            pass
+    return "rgba(102, 198, 255, 0.10)"
+
+
 def render_html(blocks, *, outer="#1d2533", accent="#66c6ff", doc_font=None,
                 page_setup=None, hdr_ftr=None, restored=None):
-    tint = "rgba(102, 198, 255, 0.10)" if accent == "#66c6ff" else "rgba(0, 120, 212, 0.08)"
+    tint = _tint(accent)
     body = "".join(_render_block(b) for b in blocks)
     if doc_font is None:  # 从块级 fmt 推断文档默认字体（docx_parser 已注入 docDefaults）
         for b in blocks:

@@ -42,6 +42,48 @@ class DocxBridge(QObject):
         self._window.set_pick_mode(False)
         self._window.set_annotate_mode(False)
 
+    # ── WebView 内工具栏 / 菜单（HTML 按钮经此回 Python） ──
+
+    @pyqtSlot()
+    def ui_open(self):
+        self._window._on_open_clicked()
+
+    @pyqtSlot()
+    def ui_toggle_pick(self):
+        self._window.toggle_pick()
+
+    @pyqtSlot()
+    def ui_toggle_annotate(self):
+        self._window.toggle_annotate()
+
+    @pyqtSlot()
+    def ui_send_annotations(self):
+        self._window._send_annotations()
+
+    @pyqtSlot()
+    def ui_request_clear_annotations(self):
+        self._window.request_clear_annotations()
+
+    @pyqtSlot()
+    def ui_clear_annotations(self):
+        self._window._clear_annotations()
+
+    @pyqtSlot()
+    def ui_reload(self):
+        self._window._reload_document()
+
+    @pyqtSlot()
+    def ui_open_external(self):
+        self._window._open_external()
+
+    @pyqtSlot()
+    def ui_zoom_in(self):
+        self._window._zoom(1)
+
+    @pyqtSlot()
+    def ui_zoom_out(self):
+        self._window._zoom(-1)
+
 
 def make_picks_dir():
     """截图目录：能力池 storage.data_dir（数据根，自拼 plugin_data/<name>/）。"""
@@ -56,8 +98,12 @@ def make_picks_dir():
     return root
 
 
-def write_input(text, count, append=None):
-    """经能力池写输入框。append=None 时按 count>1 推断（首条覆盖，后续追加）。"""
+def write_ref(title, text, *, focus=False):
+    """以引用附件注入输入框（与浏览器插件批注同一条能力）。
+
+    input.write(context_title=..., context_text=...) 把引用存成应用管理的
+    .md 附件放进附件栏，编辑器正文不被打字；宿主太旧不支持关键字时退回纯文本。
+    """
     try:
         from app.plugins.sdk import caps_for
 
@@ -67,9 +113,14 @@ def write_input(text, count, append=None):
     if write is None:
         return False
     try:
-        flag = count > 1 if append is None else bool(append)
-        write(text, append=flag, focus=False)
+        write("", append=True, focus=focus, context_title=title, context_text=text)
         return True
+    except TypeError:
+        try:
+            write(text, append=True, focus=focus)
+            return True
+        except Exception:
+            return False
     except Exception:
         return False
 

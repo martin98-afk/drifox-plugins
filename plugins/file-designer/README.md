@@ -1,6 +1,6 @@
 # file-designer
 
-多格式文件设计模式 — 独立窗口预览 Word / PowerPoint / Excel / CSV / XMind / Mermaid 流程图，页内拾取元素并标注，锚点 + 文本 + 截图回填输入框，让大模型针对精确元素做修改。回填只进对话，不写回源文件。
+多格式文件设计模式 — 独立窗口预览 Word / PowerPoint / Excel / CSV / XMind / Mermaid 流程图，页内拾取元素并标注，锚点 + 文本 + 截图以引用附件形式注入输入框，让大模型针对精确元素做修改。注入只进对话，不写回源文件。
 
 ## 支持格式与锚点
 
@@ -30,14 +30,15 @@
 - **预览（xmind）**：自绘 SVG，根居中、一级分支左右交替、贝塞尔连线、文本按宽度估算换行（孤字平衡）；视图自适应铺满窗口（fit），滚轮缩放（围绕鼠标点）、按住拖拽平移；不还原原文件配色与自由布局
 - **预览（xlsx / csv）**：统一 HTML 表格，多 sheet 页内 tab 切换、冻结首行、合并单元格；列宽按原生列宽（csv 按字符估算）换算百分比铺满窗口，列少拉伸、列多滚动；零点 datetime 只显示日期；视图满高，按住拖拽平移；数据优先，不还原颜色字体
 - **预览（mermaid）**：内嵌 `assets/mermaid.min.js`（v10.9.1 UMD，3.3MB）客户端渲染 SVG，明暗主题跟随；渲染失败降级为源码 + 错误提示。Edge 156 headless `--dump-dom --virtual-time-budget` 离屏实测渲染成功，SVG 节点挂 `L{行号}` 锚点；Qt5 WebEngine / Chromium 87 兼容性尚未在宿主内实测
-- **拾取**：点「拾取」进入拾取态（hover 高亮 + crosshair），点击元素即回填：
+- **界面**：整窗一个 WebView，顶栏（文件类型徽标 / 文件名 / 打开 / 拾取 / 标注 / 更多菜单）、菜单、确认弹窗、底部状态条、拖放遮罩、空态页全部是页面内 HTML/CSS/JS（`ui/chrome.py`），不再有任何 Qt 按钮或对话框；按钮态经 `window.__ui` 由 Python 状态驱动，点击经 `docxbridge` 槽回调窗口。配色走 `--fd-*` CSS 变量，主题切换 `setTheme` 即时换肤不重载
+- **拾取**：点「拾取」进入拾取态（hover 高亮 + crosshair），点击元素即以**引用附件**形式放进输入框（与 system-browser 批注同一条 `input.write(context_title, context_text)` 能力，附件栏卡片，不往编辑器打字）：
   - 文件绝对路径（模型可直接用工具重新打开）
   - 元素锚点 + 类型/样式描述 + 上下文文本
   - 元素区域截图 PNG（存 `plugin_data/file-designer/picks/`）
-  - 连续拾取连续追加，Esc 退出，全程不抢输入框焦点
+  - 连续拾取连续追加（每次一个引用卡片），Esc 退出，全程不抢输入框焦点
   - 按住左键拖拽框选多元素一次回填：一张选框合并截图 + 逐元素锚点连号追加
   - 首次回填附锚点规则说明
-- **标注**：「标注」态点击元素弹注释框，角标编号；框选多元素则一条注释挂整组（同号角标）；按文件路径 hash 持久化 JSON，重开恢复；「≡ → 发送标注」把全部注释一次性回填，供模型逐条按锚点修改
+- **标注**：「标注」态点击元素弹注释框，注释框跟随**鼠标点击位置**（不按元素位置）；角标编号；框选多元素则一条注释挂整组（同号角标）；按文件路径 hash 持久化 JSON，重开恢复；「≡ → 发送标注」把全部注释以引用附件一次性放进输入框，供模型逐条按锚点修改；清空标注在页面内确认弹窗确认
 - **入口**：`/file-designer` 命令、`open_file(path)` 工具、拖拽受支持格式到窗口、系统「打开」受支持后缀时拦截进预览
 - **迁移**：注册时 `plugin_data/file-designer/` 不存在且 `plugin_data/docx-designer/` 存在 → 整目录复制，旧 picks 截图与标注沿用
 
@@ -47,9 +48,10 @@
 ui/formats.py        格式注册表（后缀 → mode / parse / render）+ 旧数据目录迁移
 ui/docx_parser.py    XML 流遍历 → 中间结构 Block（纯函数，可单测）
 ui/html_renderer.py  Block → HTML（data-anchor + QWebChannel 桥，纯函数，可单测）
-ui/docx_window.py    窗口（打开分派 / 拖拽 / 缩放 / 状态栏 / 拾取标注接线）
+ui/chrome.py         页面外壳：主题 CSS 变量 + 顶栏/菜单/确认弹窗/状态条/空态 + inject_page（纯函数，可单测）
+ui/docx_window.py    窗口（WebView 单控件 / 打开分派 / 拖拽 / 缩放 / 拾取标注接线 / 状态同步）
 ui/preview_assets.py 预览图片落盘（data URI → preview_assets/<文档名>_NN.ext）
-ui/picker.py         Bridge + 拾取态 + 截图裁剪 + input.write 回填
+ui/picker.py         Bridge + 拾取态 + 截图裁剪 + input.write 引用附件注入（write_ref）
 ui/pick_format.py    按 mode 组装回填文本与标注发送文本（纯函数，可单测）
 ui/pptx_parser.py    python-pptx → 固定画布中间结构（纯函数）
 ui/pptx_renderer.py  pptx 中间结构 → HTML（绝对定位，复用拾取/标注 JS）
@@ -65,6 +67,8 @@ assets/mermaid.min.js Mermaid UMD（v10.9.1，已验 Edge headless；Chromium 87
 ```
 
 共享契约（`ui/formats.py`）：通用格式 `parse(str(path)) -> model`，model 含 `mode` 与 `lookup(anchor) -> dict|None`；`render(model, *, outer, accent, restored) -> HTML`。HTML 必须内联 `<script src="qrc:///qtwebchannel/qwebchannel.js"></script>` + `html_renderer._BOOT_JS/_PICK_JS/_ANNOTATE_JS` + note-box DOM，可拾取元素带 `data-anchor`。docx / pptx 保留历史专用分支（`parse=None`）。
+
+渲染器只输出内容页；`docx_window._load_html` 统一调 `chrome.inject_page(html, theme, state)` 在 `</head>` 前插外壳样式、`</body>` 前插顶栏/菜单/弹窗/状态条 DOM 与脚本（幂等，已含 `id="fd-bar"` 则跳过）。页面脚本经 `window.__bridge`（`docxbridge`）调用槽：`pick` / `pick_many` / `annotate_*` / `escape` + 外壳槽 `ui_open` / `ui_toggle_pick` / `ui_toggle_annotate` / `ui_send_annotations` / `ui_request_clear_annotations` / `ui_clear_annotations` / `ui_reload` / `ui_open_external` / `ui_zoom_in` / `ui_zoom_out`；Python 侧经 `window.__ui.setState/setTheme/status/dropOn/confirmClear` 驱动顶栏。
 
 `lookup` 返回的 block 结构按 `pick_format._generic_block_lines` 消费：`xmind_node`（path / siblings / text / note）、`sheet_cell`（sheet / header / text / row_text）、`sheet_table`（rows）、`mermaid_line`（diagram_type / text / context）。
 

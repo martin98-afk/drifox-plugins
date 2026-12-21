@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
-"""文件设计窗口：工具栏（打开/拾取/标注/发送标注/缩放）+ 分页预览 + 状态栏。
+"""文件设计窗口：整窗一个 WebView，顶栏/菜单/确认框/状态条都是页面内 HTML。
 
+工具栏按钮（打开/拾取/标注/更多菜单）经 QWebChannel 桥 docxbridge 回到本类，
+不再用任何 Qt 按钮、菜单或状态栏控件。
 拾取：页面内 JS 点击监听回传锚点与矩形，Python 裁剪截图并回填。
 标注：标注态点击元素弹注释框，角标编号；「发送标注」把全部注释一次性回填。
 分页：sectPr 页面尺寸 + JS 装箱分页，页眉页脚随页重复。
@@ -11,25 +13,23 @@ import json
 from pathlib import Path
 
 from PyQt5.QtCore import QFile, QEvent, QUrl
-from PyQt5.QtGui import QFont
-from PyQt5.QtWidgets import (
-    QFileDialog,
-    QHBoxLayout,
-    QLabel,
-    QMenu,
-    QMessageBox,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PyQt5.QtWidgets import QFileDialog, QVBoxLayout, QWidget
 from PyQt5.QtWebEngineWidgets import QWebEngineView
 from PyQt5.QtWebChannel import QWebChannel
 
+from .chrome import (
+    EMPTY_FORMAT_ORDER,
+    KIND_LABELS,
+    css_vars,
+    empty_page,
+    inject_page,
+    js_json,
+)
 from .docx_parser import docx_header_footer, docx_page_setup, parse_document
 from .external_open import open_in_system
-from .formats import spec_for, suffix_label
+from .formats import SUPPORTED_SUFFIXES, spec_for, suffix_label
 from .html_renderer import render_html
-from .picker import DocxBridge, capture_view_rect, write_input
+from .picker import DocxBridge, capture_view_rect, write_ref
 from .pick_format import (
     format_annotations,
     format_batch_pick,
@@ -70,8 +70,13 @@ class DocxWindowCard(QWidget):
         self._accent_hex = "#66c6ff"
         self._outer_bg = "#1d2533"
         self._ff = "Microsoft YaHei"
+        self._theme = {}
+        self._theme_vars = {}
+        self._last_status = ""
         self._setup_ui()
         self._setup_webchannel()
+        self._apply_theme()
+        self._load_empty()
         self.setAcceptDrops(True)
         try:
             from app.plugins.sdk import theme_manager
@@ -97,50 +102,24 @@ class DocxWindowCard(QWidget):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-
-        top = QHBoxLayout()
-        top.setContentsMargins(10, 8, 10, 8)
-        top.setSpacing(8)
-        self._name_label = QLabel("未打开文档")
-        top.addWidget(self._name_label, 1)
-        self._btn_open = QPushButton("打开")
-        self._btn_open.clicked.connect(self._on_open_clicked)
-        self._btn_pick = QPushButton("拾取")
-        self._btn_pick.setCheckable(True)
-        self._btn_pick.clicked.connect(self.toggle_pick)
-        self._btn_annotate = QPushButton("标注")
-        self._btn_annotate.setCheckable(True)
-        self._btn_annotate.clicked.connect(self.toggle_annotate)
-        self._btn_more = QPushButton("≡")
-        more_menu = QMenu(self._btn_more)
-        self._more_menu = more_menu
-        more_menu.addAction("发送标注", self._send_annotations)
-        more_menu.addAction("清空标注", self._clear_annotations)
-        more_menu.addAction("重新加载文档", self._reload_document)
-        more_menu.addAction("用系统程序打开", self._open_external)
-        more_menu.addSeparator()
-        more_menu.addAction("增大字号", lambda: self._zoom(1))
-        more_menu.addAction("减小字号", lambda: self._zoom(-1))
-        self._btn_more.setMenu(more_menu)
-        for b in (self._btn_open, self._btn_pick, self._btn_annotate, self._btn_more):
-            top.addWidget(b)
-        root.addLayout(top)
-
         self._view = QWebEngineView(self)
         root.addWidget(self._view, 1)
-
-        self._status = QLabel("拖入 .docx 文件，或点「打开」")
-        self._status.setContentsMargins(10, 4, 10, 6)
-        root.addWidget(self._status)
-        self._apply_theme()
 
     def _setup_webchannel(self):
         self._bridge = DocxBridge(self)
         self._channel = QWebChannel(self._view.page())
         self._channel.registerObject("docxbridge", self._bridge)
         self._view.page().setWebChannel(self._channel)
-        self._view.loadFinished.connect(self._ensure_drop_filter)
+        self._view.loadFinished.connect(self._on_page_loaded)
         self._ensure_drop_filter()
+
+    def _on_page_loaded(self, *args):
+        """新页面加载完成：拖拽过滤器 + 主题变量 + 状态（导航会清掉页面内状态）。"""
+        self._ensure_drop_filter()
+        self._push_theme()
+        self._push_ui_state()
+        if self._last_status:
+            self._set_status(self._last_status)
 
     def _ensure_drop_filter(self, *args):
         """把拖拽过滤器幂等装到 WebEngine 内部 delegate（focusProxy）上。
@@ -170,10 +149,15 @@ class DocxWindowCard(QWidget):
             if t in (QEvent.DragEnter, QEvent.DragMove):
                 if ev.mimeData().hasUrls():
                     ev.acceptProposedAction()
+                    self._drop_hint(True)
                     return True
                 ev.ignore()
                 return True
+            if t == QEvent.DragLeave:
+                self._drop_hint(False)
+                return super().eventFilter(obj, ev)
             if t == QEvent.Drop:
+                self._drop_hint(False)
                 if ev.mimeData().hasUrls():
                     self.dropEvent(ev)
                     ev.acceptProposedAction()
@@ -182,29 +166,63 @@ class DocxWindowCard(QWidget):
                 return True
         return super().eventFilter(obj, ev)
 
+    def _drop_hint(self, on):
+        self._run_js("window.__ui && window.__ui.dropOn(%s)" % ("true" if on else "false"))
+
     def _apply_theme(self):
         c = theme_colors(self)
-        accent_hex = "#66c6ff" if c["is_dark"] else "#0078d4"
-        self._accent_hex = accent_hex
-        self._ff = c["ff"]
-        self.setStyleSheet(
-            f"DocxWindowCard {{ background: {c['surface']}; "
-            f"font-family: '{c['ff']}'; font-size: {c['fs']}px; }}"
-            f"QLabel {{ color: {c['text']}; font-family: '{c['ff']}'; font-size: {c['fs']}px; }}"
-            f"QPushButton {{ background: {c['raised']}; border: 1px solid {c['border']};"
-            f" border-radius: 6px; color: {c['text']}; padding: 5px 14px;"
-            f" font-family: '{c['ff']}'; font-size: {c['fs']}px; }}"
-            f"QPushButton:hover {{ background: {c['hover']}; }}"
-            f"QPushButton:checked {{ background: {accent_hex}; border-color: {accent_hex};"
-            f" color: {'#10202e' if c['is_dark'] else '#ffffff'}; }}"
-            f"QPushButton::menu-indicator {{ image: none; width: 0px; }}"
-            f"QMenu {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']};"
-            f" font-family: '{c['ff']}'; font-size: {c['fs']}px; }}"
-            f"QMenu::item {{ padding: 6px 24px; font-family: '{c['ff']}'; font-size: {c['fs']}px; }}"
-            f"QMenu::item:selected {{ background: {c['hover']}; }}"
-        )
+        self._theme = c
+        self._theme_vars = css_vars(c)
+        self._accent_hex = c["accent"]
         self._outer_bg = c["raised"]
-        self._more_menu.setFont(QFont(c["ff"], c["fs"]))
+        self._ff = c["ff"]
+        self._push_theme()
+
+    # ── WebView 外壳状态同步 ──
+
+    def _run_js(self, code):
+        try:
+            self._view.page().runJavaScript(code)
+        except Exception:
+            pass
+
+    def _push_theme(self):
+        if self._theme_vars:
+            self._run_js("window.__ui && window.__ui.setTheme(%s)" % js_json(self._theme_vars))
+
+    def _kind_label(self):
+        if not self._current_path:
+            return ""
+        suffix = Path(self._current_path).suffix.lower()
+        return KIND_LABELS.get(suffix, suffix.lstrip(".").upper()[:6])
+
+    def _ui_state(self):
+        return {
+            "doc": Path(self._current_path).name if self._current_path else "",
+            "kind": self._kind_label(),
+            "ready": bool(self._current_path),
+            "pick": self._pick_on,
+            "annotate": self._annotate_on,
+            "count": len(self._annotations),
+        }
+
+    def _push_ui_state(self):
+        self._run_js("window.__ui && window.__ui.setState(%s)" % js_json(self._ui_state()))
+
+    def _set_status(self, text):
+        self._last_status = text
+        self._run_js("window.__ui && window.__ui.status(%s)" % js_json(text))
+
+    def _load_empty(self):
+        """未打开文档时的欢迎页（同样带顶栏，可直接点打开或拖入文件）。"""
+        formats = []
+        for suffix in EMPTY_FORMAT_ORDER:
+            if suffix not in SUPPORTED_SUFFIXES:
+                continue
+            label = KIND_LABELS.get(suffix, suffix.lstrip(".").upper())
+            if label not in formats:
+                formats.append(label)
+        self._load_html(empty_page(formats=formats))
 
     # ── 打开文档 ──
 
@@ -253,7 +271,6 @@ class DocxWindowCard(QWidget):
             restored=restored,
         )
         self._load_html(html)
-        self._name_label.setText(p.name)
         note = f"，恢复 {len(restored)} 条历史标注" if restored else ""
         self._set_status(f"已打开 {p.name}（{len(blocks)} 个块）{note}；「标注」读文档写注释，「发送标注」统一交给模型")
         return True
@@ -283,7 +300,6 @@ class DocxWindowCard(QWidget):
             self._set_status(f"渲染失败: {e}")
             return False
         self._load_html(html)
-        self._name_label.setText(p.name)
         note = f"，恢复 {len(restored)} 条历史标注" if restored else ""
         warn = "（内容超上限已截断）" if model.get("truncated") else ""
         self._set_status(
@@ -301,8 +317,6 @@ class DocxWindowCard(QWidget):
         self._count = 0
         self._pick_on = False
         self._annotate_on = False
-        self._btn_pick.setChecked(False)
-        self._btn_annotate.setChecked(False)
 
     def _preview_dir(self):
         """预览 HTML 与图片资产的落盘目录（HTML 与 preview_assets/ 同级）。"""
@@ -347,9 +361,12 @@ class DocxWindowCard(QWidget):
             return html
 
     def _load_html(self, html):
-        """>1.5MB 走本地文件加载：setHtml 超 ~2MB 静默不渲染（售前 PPT 39MB HTML
+        """注入统一网页面外壳后加载。
+
+        >1.5MB 走本地文件加载：setHtml 超 ~2MB 静默不渲染（售前 PPT 39MB HTML
         表现为状态栏「已打开」但内容不刷新）。图片落盘后也必须走 file://：
         setHtml 的 http baseUrl 下 file 子资源被 Chromium 拦掉。"""
+        html = inject_page(html, theme=self._theme, state=self._ui_state())
         # Servo 直接从本地文档加载生成的 HTML，图片按本次预览目录解析。
         if getattr(self._view, "supportsLocalHtmlChannel", False):
             if self._preview_assets is not None:
@@ -398,7 +415,6 @@ class DocxWindowCard(QWidget):
             model, outer=self._outer_bg, accent=self._accent_hex, restored=restored
         )
         self._load_html(html)
-        self._name_label.setText(p.name)
         note = f"，恢复 {len(restored)} 条历史标注" if restored else ""
         self._set_status(
             f"已打开 {p.name}（{len(model['slides'])} 页）{note}；「拾取」取元素，「标注」写注释"
@@ -414,11 +430,7 @@ class DocxWindowCard(QWidget):
         self._pick_on = bool(on)
         if on:
             self._annotate_on = False
-            self._btn_annotate.setChecked(False)
-            self._view.page().runJavaScript("document.body.classList.remove('annotate');")
-        flag = "true" if on else "false"
-        self._view.page().runJavaScript(f"document.body.classList.toggle('pick', {flag});")
-        self._btn_pick.setChecked(on)
+        self._push_ui_state()
         if on:
             self._set_status("拾取模式：点击文档元素回填输入框（Esc 退出）")
         else:
@@ -433,11 +445,7 @@ class DocxWindowCard(QWidget):
         self._annotate_on = bool(on)
         if on:
             self._pick_on = False
-            self._btn_pick.setChecked(False)
-            self._view.page().runJavaScript("document.body.classList.remove('pick');")
-        flag = "true" if on else "false"
-        self._view.page().runJavaScript(f"document.body.classList.toggle('annotate', {flag});")
-        self._btn_annotate.setChecked(on)
+        self._push_ui_state()
         if on:
             self._set_status("标注模式：点击元素写注释，通读完点「发送标注」统一交给模型（Esc 退出）")
         else:
@@ -454,6 +462,7 @@ class DocxWindowCard(QWidget):
              "snippet": snippet, "shot": str(shot) if shot else None}
         )
         self._save_annotations()
+        self._push_ui_state()
         self._set_status(f"已保存第 {seq} 条标注（共 {len(self._annotations)} 条，Esc 退出）")
 
     def on_annotation_updated(self, seq, comment):
@@ -461,6 +470,7 @@ class DocxWindowCard(QWidget):
             if str(a.get("seq")) == str(seq):
                 a["comment"] = comment
         self._save_annotations()
+        self._push_ui_state()
         self._set_status(f"标注 #{seq} 已更新")
 
     def on_annotation_deleted(self, seq):
@@ -471,42 +481,24 @@ class DocxWindowCard(QWidget):
         for i, a in enumerate(self._annotations, 1):
             a["seq"] = i
         self._save_annotations()
+        self._push_ui_state()
         self._set_status(f"已删除标注，剩余 {len(self._annotations)} 条")
 
-    def _confirm_clear(self, count):
-        """宿主统一 ConfirmDialog（MaskDialogBase 风格）；不可用时回退 QMessageBox。"""
-        try:
-            from app.plugins.sdk import ConfirmDialog
-
-            dialog = ConfirmDialog(
-                title="清空标注",
-                content=f"确定删除全部 {count} 条标注？删除后不可恢复。",
-                confirm_text="清空",
-                cancel_text="取消",
-                parent=self.window(),
-            )
-            picked = {"ok": False}
-            dialog.confirmed.connect(lambda: picked.update(ok=True))
-            dialog.exec_()
-            return picked["ok"]
-        except Exception:
-            ans = QMessageBox.question(
-                self, "清空标注", f"确定删除全部 {count} 条标注？",
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
-            )
-            return ans == QMessageBox.Yes
+    def request_clear_annotations(self):
+        """菜单「清空标注」：先在页面内弹确认框，确认后经桥回调 _clear_annotations。"""
+        if not self._annotations:
+            self._set_status("当前没有标注")
+            return
+        self._run_js("window.__ui && window.__ui.confirmClear(%d)" % len(self._annotations))
 
     def _clear_annotations(self):
         if not self._annotations:
             self._set_status("当前没有标注")
             return
-        if not self._confirm_clear(len(self._annotations)):
-            return
         self._annotations = []
         self._save_annotations()
-        self._view.page().runJavaScript(
-            "window.__clearAnnotations && window.__clearAnnotations();"
-        )
+        self._run_js("window.__clearAnnotations && window.__clearAnnotations();")
+        self._push_ui_state()
         self._set_status("已清空全部标注")
 
     def _reload_document(self):
@@ -559,6 +551,13 @@ class DocxWindowCard(QWidget):
             pass
         return []
 
+    def _ref_title(self, label):
+        """引用附件标题（输入框附件栏显示；宿主按 48 字符截断文件名）。"""
+        name = Path(self._current_path).name if self._current_path else ""
+        if len(name) > 22:
+            name = name[:20] + "…"
+        return f"{label} · {name}" if name else label
+
     def _send_annotations(self):
         if not self._annotations:
             self._set_status("没有可发送的标注（先进入「标注」模式写注释）")
@@ -566,8 +565,9 @@ class DocxWindowCard(QWidget):
         text = format_annotations(
             self._current_path or "?", self._annotations, mode=self._mode
         )
-        if write_input(text, count=2):
-            self._set_status(f"已发送 {len(self._annotations)} 条标注到输入框")
+        title = self._ref_title(f"标注 {len(self._annotations)} 条")
+        if write_ref(title, text):
+            self._set_status(f"已把 {len(self._annotations)} 条标注以引用形式放进输入框")
         else:
             self._set_status("发送失败（能力 input.write 不可用）")
 
@@ -584,8 +584,9 @@ class DocxWindowCard(QWidget):
             include_guide=(self._count == 1),
             mode=self._mode,
         )
-        if write_input(text, self._count):
-            self._set_status(f"已回填第 {self._count} 个元素（Esc 退出）")
+        title = self._ref_title(f"拾取 #{self._count}")
+        if write_ref(title, text):
+            self._set_status(f"已把元素 #{self._count} 以引用形式放进输入框（Esc 退出）")
         else:
             self._set_status("已拾取，但输入框写入失败（能力 input.write 不可用）")
 
@@ -598,7 +599,6 @@ class DocxWindowCard(QWidget):
         items = [it for it in items if isinstance(it, dict) and it.get("anchor")]
         if not items:
             return
-        append = self._count > 0
         shot = capture_view_rect(self._view, x, y, w, h)
         blocks = {it["anchor"]: self._lookup_block(it["anchor"]) for it in items}
         text = format_batch_pick(
@@ -607,8 +607,9 @@ class DocxWindowCard(QWidget):
             first_guide=(self._count == 0),
         )
         self._count += len(items)
-        if write_input(text, self._count, append=append):
-            self._set_status(f"框选拾取 {len(items)} 个元素（Esc 退出）")
+        title = self._ref_title(f"框选 {len(items)} 个元素")
+        if write_ref(title, text):
+            self._set_status(f"框选拾取 {len(items)} 个元素，已以引用形式放进输入框（Esc 退出）")
         else:
             self._set_status("已拾取，但输入框写入失败（能力 input.write 不可用）")
 
@@ -677,9 +678,6 @@ class DocxWindowCard(QWidget):
         )
         self._set_status(f"正文字号 {self._fs}px（已重新分页）")
 
-    def _set_status(self, text):
-        self._status.setText(text)
-
     # ── 拖拽 ──
 
     def dragEnterEvent(self, event):
@@ -690,8 +688,7 @@ class DocxWindowCard(QWidget):
         event.acceptProposedAction()
 
     def dropEvent(self, event):
-        from .formats import SUPPORTED_SUFFIXES
-
+        self._drop_hint(False)
         opened = False
         for url in event.mimeData().urls():
             p = url.toLocalFile()
