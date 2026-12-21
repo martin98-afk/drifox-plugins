@@ -4391,7 +4391,7 @@
         {
             "name": "file-designer",
             "description": "多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。",
-            "version": "0.7.0",
+            "version": "0.7.1",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4448,19 +4448,19 @@
             },
             "tarball": {
                 "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.0/file-designer-0.7.0-darwin.tar.gz",
-                    "sha256": "2a1cf593336ccb63dc28c5a03876d9640b82a95d294af26f850857786c36c0d0",
-                    "size": 15728552
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.1/file-designer-0.7.1-darwin.tar.gz",
+                    "sha256": "b0c6d2f187e63d9f07bf5b2e6645e4a02e6f952509053bfa887242063b61b90f",
+                    "size": 15726371
                 },
                 "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.0/file-designer-0.7.0-linux.tar.gz",
-                    "sha256": "e4f45925fa6cc5ed09fefeb944be9b839bed1215fa5a6a0f8ae011cc153ed49f",
-                    "size": 14449752
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.1/file-designer-0.7.1-linux.tar.gz",
+                    "sha256": "d5c569d45796ff5fbdb9db836bfe610bd927c4efef1c0510e5c687e88f9082f3",
+                    "size": 14450009
                 },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.0/file-designer-0.7.0-win32.tar.gz",
-                    "sha256": "54055d6b7e876caef9a38edb464e4228e83b3fa821e7eed95af2733792b6b588",
-                    "size": 13476293
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.1/file-designer-0.7.1-win32.tar.gz",
+                    "sha256": "5707bf8fbbed872396f04d00dea4a90d2ebf1cc4226cb91614616d653282f332",
+                    "size": 13480269
                 }
             }
         },
