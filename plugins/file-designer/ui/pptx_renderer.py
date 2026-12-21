@@ -5,7 +5,7 @@ import json
 import math
 from html import escape
 
-from .html_renderer import _ANNOTATE_JS, _BOOT_JS, _PICK_JS
+from .html_renderer import _ANNOTATE_CSS, _ANNOTATE_JS, _BOOT_JS, _NOTE_BOX, _PICK_JS
 
 _CSS = (
     ":root { --accent: %(accent)s; } "
@@ -29,23 +29,6 @@ _CSS = (
     "border: 1px dashed #b8860b; background: #fffbe6; color: #8a6d3b; font-size: 12pt; } "
     "body.pick [data-anchor] { cursor: crosshair; } "
     "body.pick [data-anchor]:hover { outline: 2px solid var(--accent); outline-offset: 1px; } "
-    "body.annotate [data-anchor] { cursor: text; } "
-    "body.annotate [data-anchor]:hover { outline: 2px dashed #e6a23c; outline-offset: 1px; } "
-    "[data-anchor].annotated { outline: 2px solid rgba(230,162,60,0.55); } "
-    ".amark { position: absolute; left: 0; top: 0; z-index: 5; display: inline-block; "
-    "min-width: 1.35em; padding: 0 0.28em; border-radius: 4px; background: #e6a23c; "
-    "color: #fff; font-size: 10pt; text-align: center; font-weight: bold; } "
-    "#note-box { position: fixed; z-index: 99; background: #fffdf2; border: 1px solid #e6c27a; "
-    "border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,0.28); width: 292px; } "
-    "#note-box textarea { width: 100%%; height: 60px; box-sizing: border-box; background: #ffffff; "
-    "border: 1px solid #d8d2c0; border-radius: 7px; color: #1f2430; font-family: inherit; "
-    "font-size: 12.5px; padding: 6px 8px; resize: vertical; } "
-    "#note-box .nbtns { margin-top: 8px; text-align: right; } "
-    "#note-box button { border: 1px solid #d8d2c0; background: #ffffff; color: #333333; "
-    "border-radius: 6px; padding: 4px 12px; margin-left: 6px; cursor: pointer; font-size: 12px; } "
-    "#note-box button.primary { background: #e6a23c; color: #fff; border-color: #e6a23c; "
-    "font-weight: 600; } "
-    "#note-box button.danger { background: #d9534f; color: #fff; border-color: #d9534f; display: none; } "
 )
 
 
@@ -57,18 +40,14 @@ def render_pptx_html(model, *, outer="#1d2533", accent="#66c6ff", restored=None)
     assets_json = json.dumps(model.get("assets") or {})
     return (
         '<!DOCTYPE html><html><head><meta charset="utf-8">'
-        f"<style>{_CSS % css_vars}</style>"
+        f"<style>{_CSS % css_vars}{_ANNOTATE_CSS}</style>"
         '<script src="qrc:///qtwebchannel/qwebchannel.js"></script>'
         f"<script>{_BOOT_JS}</script>"
         f"<script>window.__restored = {restored_json};</script>"
         f"<script>window.__assets = {assets_json};</script>"
         "</head><body>"
         f'<div class="deck" id="deck">{slides}</div>'
-        '<div id="note-box" style="display:none">'
-        '<textarea placeholder="输入对选中元素的注释…"></textarea>'
-        '<div class="nbtns"><button class="danger" onclick="window.__deleteNote()">删除</button>'
-        '<button onclick="window.__closeNote(false)">取消</button>'
-        '<button class="primary" onclick="window.__closeNote(true)">保存注释</button></div></div>'
+        f"{_NOTE_BOX}"
         f"<script>{_ASSETS_JS}</script>"
         f"<script>{_ANNOTATE_JS}</script>"
         f"<script>{_PICK_JS}</script></body></html>"

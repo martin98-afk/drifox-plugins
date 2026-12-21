@@ -133,6 +133,50 @@ def _anchors_desc(mode, anchors):
         return "、".join(descs[:3]) + f" 等 {len(descs)} 处"
     return "、".join(descs)
 
+_STYLE_KEYS = (
+    "font-size", "font-family", "font-weight", "font-style", "color",
+    "background-color", "line-height", "text-align", "text-decoration",
+    "letter-spacing", "opacity",
+)
+_STYLE_NOISE = frozenset({
+    "none", "normal", "0px", "0", "auto", "transparent", "visible", "static",
+    "rgba(0, 0, 0, 0)", "left", "start", "baseline", "400", "1",
+})
+
+def clean_styles(styles, cap=10):
+    """计算样式 dict → 过滤默认值/噪音后的 "k: v; ..." 串。"""
+    if not isinstance(styles, dict):
+        return ""
+    out = []
+    for key in _STYLE_KEYS:
+        val = styles.get(key)
+        if not isinstance(val, str):
+            continue
+        val = val.strip()
+        if not val:
+            continue
+        low = val.lower()
+        if low in _STYLE_NOISE:
+            continue
+        if key == "text-decoration" and low.startswith("none"):
+            continue
+        out.append(f"{key}: {val[:80]}")
+    return "; ".join(out[:cap])
+
+def annotation_style_line(a):
+    """单条标注的样式摘要：取第一个有样式的锚点。"""
+    styles = a.get("styles")
+    if not isinstance(styles, dict) or not styles:
+        return ""
+    anchors = a.get("anchors")
+    if not isinstance(anchors, list) or not anchors:
+        anchors = list(styles.keys())
+    for anchor in anchors:
+        text = clean_styles(styles.get(anchor))
+        if text:
+            return text
+    return ""
+
 def format_annotations(path_display, annotations, mode=None):
     """标注统一发送文本：模型逐条按注释修改。组合条目一条注释挂多个锚点。"""
     mode = mode or _mode_of(path_display, None)
@@ -145,6 +189,9 @@ def format_annotations(path_display, annotations, mode=None):
             f"{_anchors_desc(mode, a.get('anchors') or ['?'])} "
             f"\"{(a.get('snippet') or '').strip()}\"")
         lines.append(f"  ↳ 注释：{a.get('comment') or ''}")
+        style_text = annotation_style_line(a)
+        if style_text:
+            lines.append(f"  样式：{style_text}")
         if a.get("shot"):
             lines.append(f"  截图：{a['shot']}")
     lines.append(f"（锚点规则: {_GUIDE.get(mode, '见元素描述')};请逐条按注释修改对应元素）")

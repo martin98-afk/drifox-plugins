@@ -25,9 +25,10 @@ class DocxBridge(QObject):
     def pick_many(self, items_json, x, y, w, h):
         self._window.on_elements_picked(items_json, x, y, w, h)
 
-    @pyqtSlot(str, str, int, str, float, float, float, float)
-    def annotate_added(self, anchors_json, comment, seq, snippet, x, y, w, h):
-        self._window.on_annotation_added(anchors_json, comment, seq, snippet, x, y, w, h)
+    @pyqtSlot(str, str, int, str, float, float, float, float, str)
+    def annotate_added(self, anchors_json, comment, seq, snippet, x, y, w, h, styles_json=""):
+        self._window.on_annotation_added(
+            anchors_json, comment, seq, snippet, x, y, w, h, styles_json)
 
     @pyqtSlot(str, str)
     def annotate_updated(self, seq, comment):

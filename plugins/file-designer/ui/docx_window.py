@@ -451,16 +451,22 @@ class DocxWindowCard(QWidget):
         else:
             self._set_status("标注模式已退出")
 
-    def on_annotation_added(self, anchors_json, comment, seq, snippet, x, y, w, h):
+    def on_annotation_added(self, anchors_json, comment, seq, snippet, x, y, w, h,
+                            styles_json=""):
         shot = capture_view_rect(self._view, x, y, w, h)
         try:
             anchors = json.loads(anchors_json)
         except (ValueError, TypeError):
             anchors = []
-        self._annotations.append(
-            {"anchors": anchors or ["?"], "comment": comment, "seq": seq,
-             "snippet": snippet, "shot": str(shot) if shot else None}
-        )
+        try:
+            styles = json.loads(styles_json) if styles_json else {}
+        except (ValueError, TypeError):
+            styles = {}
+        item = {"anchors": anchors or ["?"], "comment": comment, "seq": seq,
+                "snippet": snippet, "shot": str(shot) if shot else None}
+        if isinstance(styles, dict) and styles:
+            item["styles"] = styles
+        self._annotations.append(item)
         self._save_annotations()
         self._push_ui_state()
         self._set_status(f"已保存第 {seq} 条标注（共 {len(self._annotations)} 条，Esc 退出）")

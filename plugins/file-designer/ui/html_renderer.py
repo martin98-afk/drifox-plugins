@@ -41,13 +41,6 @@ _CSS = (
     "body.pick [data-anchor] { cursor: crosshair; } "
     "body.pick [data-anchor]:hover { outline: 2px solid var(--accent); "
     "outline-offset: 1px; background: %(tint)s; } "
-    "body.annotate [data-anchor] { cursor: text; } "
-    "body.annotate [data-anchor]:hover { outline: 2px dashed #e6a23c; "
-    "outline-offset: 1px; background: rgba(230,162,60,0.08); } "
-    "[data-anchor].annotated { background: rgba(230,162,60,0.16); } "
-    ".amark { display: inline-block; min-width: 1.35em; margin-right: 0.35em; "
-    "padding: 0 0.28em; border-radius: 4px; background: #e6a23c; color: #fff; "
-    "font-size: 0.72em; text-align: center; font-weight: bold; vertical-align: 0.25em; } "
     ".sheet { position: relative; background: #ffffff; color: #1a1a1a; "
     "margin: 18px auto; border-radius: 4px; "
     "box-shadow: 0 1px 2px rgba(0,0,0,0.16), 0 12px 32px rgba(0,0,0,0.28); "
@@ -60,17 +53,6 @@ _CSS = (
     ".pageno { position: absolute; text-align: center; "
     "color: #777; font-size: 0.72em; } "
     ".sheet-body { height: 100%%; overflow: hidden; } "
-    "#note-box { position: fixed; z-index: 99; background: #fffdf2; border: 1px solid #e6c27a; "
-    "border-radius: 10px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,0.28); width: 292px; } "
-    "#note-box textarea { width: 100%%; height: 60px; box-sizing: border-box; background: #ffffff; "
-    "border: 1px solid #d8d2c0; border-radius: 7px; color: #1f2430; font-family: inherit; "
-    "font-size: 12.5px; padding: 6px 8px; resize: vertical; } "
-    "#note-box .nbtns { margin-top: 8px; text-align: right; } "
-    "#note-box button { border: 1px solid #d8d2c0; background: #ffffff; color: #333333; "
-    "border-radius: 6px; padding: 4px 12px; margin-left: 6px; cursor: pointer; font-size: 12px; } "
-    "#note-box button.primary { background: #e6a23c; color: #fff; border-color: #e6a23c; "
-    "font-weight: 600; } "
-    "#note-box button.danger { background: #d9534f; color: #fff; border-color: #d9534f; display: none; } "
     ".mr { font-family: 'Cambria Math', 'Cambria', serif; font-style: italic; } "
     ".mrb { font-weight: bold; } "
     ".frac { display: inline-block; vertical-align: middle; text-align: center; margin: 0 2px; } "
@@ -83,6 +65,59 @@ _CSS = (
     "vertical-align: middle; line-height: 1.1; margin-left: -2px; } "
     ".mathbox { display: inline-block; border: 1px dashed #b8860b; background: #fffbe6; "
     "padding: 1px 6px; border-radius: 3px; font-family: 'Cambria Math', serif; } "
+)
+
+# 标注覆盖层（与内置浏览器批注统一）：角标/高亮框画在视口固定层上，不改动原文 DOM
+_ANNOTATE_CSS = (
+    "#note-layer { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; "
+    "pointer-events: none; overflow: hidden; z-index: 150; } "
+    ".nbadge { position: absolute; width: 26px; height: 26px; padding: 0; margin: 0; "
+    "border: 2px solid #ffffff; border-radius: 50% 50% 50% 4px; background: #2f80ed; "
+    "color: #ffffff; font: 600 12px/1 -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; "
+    "display: flex; align-items: center; justify-content: center; "
+    "box-shadow: 0 2px 10px rgba(0, 0, 0, .32); cursor: pointer; pointer-events: auto; "
+    "box-sizing: border-box; user-select: none; z-index: 2; } "
+    ".nbox { position: absolute; border: 2px solid #2f80ed; background: rgba(47, 128, 237, .07); "
+    "border-radius: 3px; box-sizing: border-box; pointer-events: none; display: none; z-index: 1; } "
+    "body.annotate [data-anchor] { cursor: crosshair; } "
+    "body.annotate [data-anchor]:hover { outline: 2px solid rgba(47, 128, 237, .8); outline-offset: 1px; } "
+    "#note-box { position: fixed; z-index: 160; display: flex; align-items: center; gap: 4px; "
+    "width: 300px; height: 46px; padding: 0 8px; margin: 0; background: #ffffff; "
+    "border: 1px solid rgba(0, 0, 0, .06); border-radius: 23px; "
+    "box-shadow: 0 12px 34px rgba(0, 0, 0, .18); box-sizing: border-box; "
+    "font: 13.5px/1.3 -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; } "
+    "#note-box input.nb-input { flex: 1; min-width: 0; height: 34px; padding: 0 4px; margin: 0; "
+    "border: 0; background: transparent; color: #1f2329; font: inherit; outline: none; "
+    "box-sizing: border-box; } "
+    "#note-box input.nb-input::placeholder { color: #9ca3af; } "
+    "#note-box button { padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; "
+    "display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; "
+    "box-sizing: border-box; } "
+    "#note-box button.nb-del { width: 28px; height: 28px; border-radius: 50%; color: #9ca3af; display: none; } "
+    "#note-box button.nb-del:hover { color: #ef4444; } "
+    "#note-box button.nb-save { width: 32px; height: 32px; border-radius: 50%; background: #b9bfc7; color: #ffffff; } "
+    "#note-box button.nb-save:hover { background: #2f80ed; } "
+    "#note-box svg { width: 17px; height: 17px; display: block; pointer-events: none; } "
+)
+
+_DEL_SVG = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+    'stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>'
+)
+_CHECK_SVG = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+    'stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M5 12.5l4.3 4.3L19 7"/></svg>'
+)
+_NOTE_BOX = (
+    '<div id="note-box" style="display:none">'
+    '<button type="button" class="nb-del" title="删除标注" onclick="window.__deleteNote()">'
+    + _DEL_SVG + '</button>'
+    '<input type="text" class="nb-input" placeholder="添加评论…">'
+    '<button type="button" class="nb-save" title="保存标注" onclick="window.__closeNote(true)">'
+    + _CHECK_SVG + '</button>'
+    '</div>'
 )
 
 _BOOT_JS = (
@@ -98,6 +133,8 @@ _BOOT_JS = (
 _PICK_JS = (
     "document.addEventListener('click', function(ev){"
     " if (window.__marqueeJustEnded){ window.__marqueeJustEnded = false; return; }"
+    " if (ev.target.closest && ev.target.closest('#note-box, #note-layer')) return;"
+    " if (window.__noteOpen){ window.__closeNote(true); return; }"
     " if (document.body.classList.contains('annotate')) {"
     "  var el2 = ev.target.closest('[data-anchor]');"
     "  if (el2) { ev.preventDefault(); ev.stopPropagation();"
@@ -112,7 +149,10 @@ _PICK_JS = (
     " el.getAttribute('data-anchor'), r.left, r.top, r.width, r.height,"
     " (el.textContent || '').replace(/\\s+/g, ' ').slice(0, 200)); });"
     "document.addEventListener('keydown', function(ev){"
-    " if (ev.key === 'Escape' && !window.__noteOpen && window.__bridge) window.__bridge.escape(); });"
+    " if (ev.key !== 'Escape') return;"
+    " if (window.__noteOpen){ ev.preventDefault(); ev.stopPropagation();"
+    "  window.__closeNote(false); return; }"
+    " if (window.__bridge) window.__bridge.escape(); });"
 )
 
 _MARQUEE_JS = (
@@ -135,7 +175,7 @@ _MARQUEE_JS = (
     "  return hits; }"
     " document.addEventListener('mousedown', function(ev){"
     "  if (ev.button !== 0 || !active()) return;"
-    "  if (ev.target.closest && ev.target.closest('#note-box')) return;"
+    "  if (ev.target.closest && ev.target.closest('#note-box, #note-layer')) return;"
     "  down = true; moved = false; sx = ev.clientX; sy = ev.clientY; });"
     " document.addEventListener('mousemove', function(ev){"
     "  if (!down) return;"
@@ -304,118 +344,250 @@ _PAGINATE_JS = (
     "window.addEventListener('load', paginate);"
 )
 
-_ANNOTATE_JS = (
-    "window.__annotations = window.__restored || [];"
-    "window.__noteOpen = false;"
-    "window.__anchorsOf = function(a){ return a.anchors || (a.anchor ? [a.anchor] : []); };"
-    "window.__findBySeq = function(seq){"
-    " for (var i = 0; i < window.__annotations.length; i++)"
-    "  if (String(window.__annotations[i].seq) === String(seq)) return window.__annotations[i];"
-    " return null; };"
-    "window.__markOf = function(el){"
-    " for (var i = 0; i < el.children.length; i++)"
-    "  if (el.children[i].classList && el.children[i].classList.contains('amark')) return el.children[i];"
-    " return null; };"
-    "window.__removeMark = function(el){ var m = window.__markOf(el); if (m) el.removeChild(m); };"
-    "window.__markAll = function(anchors, seq, comment){"
-    " (anchors || []).forEach(function(anchor){"
-    "  document.querySelectorAll('[data-anchor=\"' + anchor + '\"]').forEach(function(el){"
-    "   el.classList.add('annotated');"
-    "   if (comment) el.title = comment;"
-    "   var m = window.__markOf(el);"
-    "   if (m) { m.textContent = seq; }"
-    "   else { var mk = document.createElement('span'); mk.className = 'amark'; mk.textContent = seq; el.insertBefore(mk, el.firstChild); }"
-    "  }); }); };"
-    "window.__unmarkAll = function(anchors){"
-    " (anchors || []).forEach(function(anchor){"
-    "  document.querySelectorAll('[data-anchor=\"' + anchor + '\"]').forEach(function(el){"
-    "   el.classList.remove('annotated'); el.removeAttribute('title'); window.__removeMark(el); }); }); };"
-    "window.__renumber = function(){"
-    " window.__annotations.forEach(function(a, i){ a.seq = i + 1;"
-    "  window.__markAll(window.__anchorsOf(a), a.seq, a.comment); }); };"
-    "window.__openNote = function(el, px, py){ window.__openNoteMulti([el], px, py); };"
-    "window.__openNoteMulti = function(els, px, py){"
-    " var box = document.getElementById('note-box');"
-    " window.__noteTarget = els && els.length === 1 ? els[0] : null;"
-    " window.__noteTargets = els || [];"
-    " var existing = null;"
-    " if (els && els.length){"
-    "  var anc0 = els[0].getAttribute('data-anchor');"
-    "  for (var i = 0; i < window.__annotations.length && !existing; i++)"
-    "   if (window.__anchorsOf(window.__annotations[i]).indexOf(anc0) >= 0)"
-    "    existing = window.__annotations[i];"
-    "  if (existing)"
-    "   for (var k = 0; k < els.length; k++)"
-    "    if (window.__anchorsOf(existing).indexOf(els[k].getAttribute('data-anchor')) < 0){ existing = null; break; } }"
-    " box.setAttribute('data-editing', existing ? String(existing.seq) : '');"
-    " var ta0 = box.querySelector('textarea');"
-    " ta0.value = existing ? existing.comment : '';"
-    " ta0.placeholder = els && els.length > 1 ? ('对这 ' + els.length + ' 个选中元素的注释（整组一条）…') : '输入对选中元素的注释…';"
-    " box.querySelector('.nbtns .primary').textContent = existing ? '更新注释' : '保存注释';"
-    " box.querySelector('.nbtns .danger').style.display = existing ? 'inline-block' : 'none';"
-    " box.style.display = 'block';"
-    " var bw = box.offsetWidth || 292, bh = box.offsetHeight || 160;"
-    " var ax = (typeof px === 'number') ? px : (window.innerWidth / 2 - bw / 2);"
-    " var ay = (typeof py === 'number') ? py : 72;"
-    " box.style.left = Math.max(8, Math.min(ax + 12, window.innerWidth - bw - 8)) + 'px';"
-    " box.style.top = Math.max(8, Math.min(ay + 14, window.innerHeight - bh - 8)) + 'px';"
-    " window.__noteOpen = true;"
-    " ta0.focus(); };"
-    "window.__closeNote = function(commit){"
-    " var box = document.getElementById('note-box');"
-    " var ta = box.querySelector('textarea');"
-    " var comment = ta.value.trim();"
-    " var els = window.__noteTargets || [];"
-    " var editingSeq = box.getAttribute('data-editing') || '';"
-    " box.style.display = 'none'; window.__noteOpen = false;"
-    " window.__noteTarget = null; window.__noteTargets = null;"
-    " box.removeAttribute('data-editing');"
-    " if (!commit) return;"
-    " if (editingSeq) {"
-    "  if (!comment) return;"
-    "  var a = window.__findBySeq(editingSeq);"
-    "  if (a) { a.comment = comment; window.__markAll(window.__anchorsOf(a), a.seq, comment);"
-    "   if (window.__bridge && window.__bridge.annotate_updated)"
-    "    window.__bridge.annotate_updated(String(a.seq), comment); }"
-    "  return; }"
-    " if (!comment || !els.length) return;"
-    " var anchors = els.map(function(el){ return el.getAttribute('data-anchor'); });"
-    " var snippet = (els[0].textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120);"
-    " var seq = window.__annotations.length + 1;"
-    " var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;"
-    " els.forEach(function(el){ var r = el.getBoundingClientRect();"
-    "  x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top);"
-    "  x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom); });"
-    " window.__annotations.push({anchors: anchors, comment: comment, seq: seq, snippet: snippet});"
-    " window.__markAll(anchors, seq, comment);"
-    " if (window.__bridge && window.__bridge.annotate_added)"
-    "  window.__bridge.annotate_added(JSON.stringify(anchors), comment, seq, snippet, x1, y1, x2 - x1, y2 - y1); };"
-    "window.__deleteNote = function(){"
-    " var box = document.getElementById('note-box');"
-    " var editingSeq = box.getAttribute('data-editing') || '';"
-    " box.style.display = 'none'; box.removeAttribute('data-editing');"
-    " window.__noteOpen = false; window.__noteTarget = null; window.__noteTargets = null;"
-    " if (editingSeq) window.__removeAnnotation(editingSeq); };"
-    "window.__removeAnnotation = function(seq){"
-    " var a = window.__findBySeq(seq);"
-    " if (!a) return;"
-    " var goneSeq = String(a.seq);"
-    " var i = window.__annotations.indexOf(a);"
-    " if (i >= 0) window.__annotations.splice(i, 1);"
-    " window.__unmarkAll(window.__anchorsOf(a));"
-    " window.__renumber();"
-    " if (window.__bridge && window.__bridge.annotate_deleted)"
-    "  window.__bridge.annotate_deleted(goneSeq); };"
-    "window.__clearAnnotations = function(){"
-    " document.querySelectorAll('[data-anchor].annotated').forEach(function(el){"
-    "  el.classList.remove('annotated'); el.removeAttribute('title'); window.__removeMark(el); });"
-    " window.__annotations = []; };"
-    "window.__restoreAnnotations = function(){"
-    " (window.__restored || []).forEach(function(a, i){"
-    "  a.seq = i + 1;"
-    "  window.__markAll(window.__anchorsOf(a), a.seq, a.comment); }); };"
-    "window.addEventListener('load', function(){ window.__restoreAnnotations(); });"
-)
+_ANNOTATE_JS = r"""
+window.__annotations = window.__restored || [];
+window.__noteOpen = false;
+window.__hoverSeq = null;
+window.__activeSeq = null;
+window.__badges = {};
+window.__noteBoxes = [];
+window.__STYLE_KEYS = ['font-size', 'font-family', 'font-weight', 'font-style', 'color',
+ 'background-color', 'line-height', 'text-align', 'text-decoration', 'letter-spacing', 'opacity'];
+window.__anchorsOf = function(a){ return a.anchors || (a.anchor ? [a.anchor] : []); };
+window.__findBySeq = function(seq){
+ for (var i = 0; i < window.__annotations.length; i++)
+  if (String(window.__annotations[i].seq) === String(seq)) return window.__annotations[i];
+ return null; };
+window.__elsOf = function(a){
+ var out = [];
+ window.__anchorsOf(a).forEach(function(anchor){
+  document.querySelectorAll('[data-anchor="' + anchor + '"]').forEach(function(el){
+   if (out.indexOf(el) < 0) out.push(el); }); });
+ return out; };
+window.__noteLayer = function(){
+ var layer = document.getElementById('note-layer');
+ if (!layer){ layer = document.createElement('div'); layer.id = 'note-layer';
+  document.body.appendChild(layer); }
+ return layer; };
+window.__hideBoxes = function(){
+ (window.__noteBoxes || []).forEach(function(b){ if (b.parentNode) b.parentNode.removeChild(b); });
+ window.__noteBoxes = []; };
+window.__showBoxes = function(els){
+ window.__hideBoxes();
+ var layer = window.__noteLayer();
+ (els || []).slice(0, 8).forEach(function(el){
+  var r = el.getBoundingClientRect();
+  if (r.width <= 0 && r.height <= 0) return;
+  var b = document.createElement('div');
+  b.className = 'nbox';
+  b.style.display = 'block';
+  b.style.left = r.left + 'px'; b.style.top = r.top + 'px';
+  b.style.width = r.width + 'px'; b.style.height = r.height + 'px';
+  layer.appendChild(b); window.__noteBoxes.push(b); }); };
+window.__placeBadge = function(badge, x, y){
+ var vw = window.innerWidth || document.documentElement.clientWidth || 1000;
+ var left = Math.max(2, Math.min(vw - 30, x - 2));
+ badge.style.left = left + 'px';
+ if (y < 74){
+  badge.style.top = Math.max(2, y - 2) + 'px';
+  badge.style.borderRadius = '4px 50% 50% 50%';
+ } else {
+  badge.style.top = (y - 26) + 'px';
+  badge.style.borderRadius = '50% 50% 50% 4px'; } };
+window.__refreshMarks = function(){
+ var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+ var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+ (window.__annotations || []).forEach(function(a){
+  var badge = (window.__badges || {})[String(a.seq)];
+  if (!badge) return;
+  var els = window.__elsOf(a);
+  var r = null;
+  for (var i = 0; i < els.length; i++){
+   var rr = els[i].getBoundingClientRect();
+   if (rr.width > 0 || rr.height > 0){ r = rr; break; } }
+  if (!r){ badge.style.display = 'none'; return; }
+  var onScreen = r.left < vw && r.top < vh && r.right > 0 && r.bottom > 0;
+  badge.style.display = onScreen ? 'flex' : 'none';
+  if (onScreen) window.__placeBadge(badge, r.left, r.top); });
+ var active = window.__hoverSeq || window.__activeSeq;
+ if (active){
+  var a2 = window.__findBySeq(active);
+  if (a2) window.__showBoxes(window.__elsOf(a2)); else window.__hideBoxes();
+ } else if (!window.__noteOpen){
+  window.__hideBoxes(); } };
+window.__renderMarks = function(){
+ var layer = window.__noteLayer();
+ layer.querySelectorAll('.nbadge').forEach(function(b){ b.parentNode.removeChild(b); });
+ window.__badges = {};
+ (window.__annotations || []).forEach(function(a, i){
+  a.seq = i + 1;
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'nbadge';
+  b.textContent = String(a.seq);
+  b.title = a.comment || '点击编辑批注';
+  b.addEventListener('click', function(ev){
+   ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+   window.__openNoteFor(a); }, true);
+  b.addEventListener('mouseenter', function(){
+   if (window.__noteOpen) return;
+   window.__hoverSeq = String(a.seq);
+   window.__refreshMarks(); }, false);
+  b.addEventListener('mouseleave', function(){
+   if (window.__hoverSeq === String(a.seq)){
+    window.__hoverSeq = null;
+    if (!window.__noteOpen) window.__refreshMarks(); } }, false);
+  b.addEventListener('mousedown', function(ev){
+   ev.stopPropagation(); ev.stopImmediatePropagation(); }, true);
+  layer.appendChild(b);
+  window.__badges[String(a.seq)] = b; });
+ window.__refreshMarks(); };
+window.__openNoteFor = function(a){
+ var els = window.__elsOf(a);
+ var r = els.length ? els[0].getBoundingClientRect() : null;
+ window.__openNoteMulti(els, r ? r.left : undefined, r ? r.top : undefined); };
+window.__styleEl = function(el){
+ var nodes = el.querySelectorAll ? el.querySelectorAll('*') : [];
+ for (var i = 0; i < nodes.length; i++){
+  var n = nodes[i], direct = '';
+  for (var c = n.firstChild; c; c = c.nextSibling)
+   if (c.nodeType === 3) direct += c.nodeValue;
+  if (direct.trim()) return n; }
+ return el; };
+window.__stylesOf = function(els){
+ var out = {};
+ (els || []).forEach(function(el){
+  var anchor = el.getAttribute && el.getAttribute('data-anchor');
+  if (!anchor || out[anchor]) return;
+  var cs = getComputedStyle(window.__styleEl(el));
+  var d = {};
+  for (var i = 0; i < window.__STYLE_KEYS.length; i++){
+   var key = window.__STYLE_KEYS[i];
+   var v = cs.getPropertyValue(key);
+   if (v) d[key] = String(v).slice(0, 120); }
+  out[anchor] = d; });
+ return out; };
+window.__openNote = function(el, px, py){ window.__openNoteMulti([el], px, py); };
+window.__openNoteMulti = function(els, px, py){
+ var box = document.getElementById('note-box');
+ window.__noteTargets = els || [];
+ var existing = null;
+ if (els && els.length){
+  var anc0 = els[0].getAttribute('data-anchor');
+  for (var i = 0; i < window.__annotations.length && !existing; i++)
+   if (window.__anchorsOf(window.__annotations[i]).indexOf(anc0) >= 0)
+    existing = window.__annotations[i];
+  if (existing)
+   for (var k = 0; k < els.length; k++)
+    if (window.__anchorsOf(existing).indexOf(els[k].getAttribute('data-anchor')) < 0){
+     existing = null; break; } }
+ box.setAttribute('data-editing', existing ? String(existing.seq) : '');
+ var input = box.querySelector('.nb-input');
+ input.value = existing ? (existing.comment || '') : '';
+ input.placeholder = els && els.length > 1
+  ? ('对这 ' + els.length + ' 个元素的评论…')
+  : '添加评论…';
+ box.querySelector('.nb-del').style.display = existing ? 'inline-flex' : 'none';
+ box.style.display = 'flex';
+ var vw = window.innerWidth || 1000, vh = window.innerHeight || 800;
+ var w = box.offsetWidth || 300, h = box.offsetHeight || 46;
+ var x = (typeof px === 'number') ? px - w - 16 : (vw / 2 - w / 2);
+ if (typeof px === 'number' && x < 10) x = px + 32;
+ x = Math.max(10, Math.min(vw - w - 10, x));
+ var y = (typeof py === 'number') ? py - 26 : 72;
+ y = Math.max(10, Math.min(vh - h - 10, y));
+ box.style.left = x + 'px'; box.style.top = y + 'px';
+ window.__noteOpen = true;
+ window.__activeSeq = existing ? String(existing.seq) : null;
+ window.__refreshMarks();
+ input.focus(); };
+window.__closeNote = function(commit){
+ var box = document.getElementById('note-box');
+ var input = box.querySelector('.nb-input');
+ var comment = input.value.trim();
+ var els = window.__noteTargets || [];
+ var editingSeq = box.getAttribute('data-editing') || '';
+ box.style.display = 'none';
+ window.__noteOpen = false;
+ window.__noteTargets = null;
+ box.removeAttribute('data-editing');
+ window.__activeSeq = null;
+ if (!commit){ window.__refreshMarks(); return; }
+ if (editingSeq){
+  if (!comment){ window.__removeAnnotation(editingSeq); return; }
+  var a = window.__findBySeq(editingSeq);
+  if (a){
+   a.comment = comment;
+   if (window.__bridge && window.__bridge.annotate_updated)
+    window.__bridge.annotate_updated(String(a.seq), comment); }
+  window.__renderMarks();
+  return; }
+ if (!comment || !els.length){ window.__refreshMarks(); return; }
+ var anchors = els.map(function(el){ return el.getAttribute('data-anchor'); });
+ var snippet = (els[0].textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+ var seq = window.__annotations.length + 1;
+ var styles = window.__stylesOf(els);
+ var x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+ els.forEach(function(el){
+  var r = el.getBoundingClientRect();
+  x1 = Math.min(x1, r.left); y1 = Math.min(y1, r.top);
+  x2 = Math.max(x2, r.right); y2 = Math.max(y2, r.bottom); });
+ window.__annotations.push({anchors: anchors, comment: comment, seq: seq, snippet: snippet, styles: styles});
+ window.__renderMarks();
+ if (window.__bridge && window.__bridge.annotate_added)
+  window.__bridge.annotate_added(
+   JSON.stringify(anchors), comment, seq, snippet,
+   x1, y1, x2 - x1, y2 - y1, JSON.stringify(styles)); };
+window.__deleteNote = function(){
+ var box = document.getElementById('note-box');
+ var editingSeq = box.getAttribute('data-editing') || '';
+ box.style.display = 'none';
+ box.removeAttribute('data-editing');
+ window.__noteOpen = false;
+ window.__noteTargets = null;
+ window.__activeSeq = null;
+ window.__hideBoxes();
+ if (editingSeq) window.__removeAnnotation(editingSeq); };
+window.__removeAnnotation = function(seq){
+ var a = window.__findBySeq(seq);
+ if (!a) return;
+ var goneSeq = String(a.seq);
+ var i = window.__annotations.indexOf(a);
+ if (i >= 0) window.__annotations.splice(i, 1);
+ window.__renumber();
+ if (window.__bridge && window.__bridge.annotate_deleted)
+  window.__bridge.annotate_deleted(goneSeq); };
+window.__renumber = function(){
+ (window.__annotations || []).forEach(function(a, i){ a.seq = i + 1; });
+ window.__renderMarks(); };
+window.__clearAnnotations = function(){
+ window.__annotations = [];
+ window.__hoverSeq = null;
+ window.__activeSeq = null;
+ window.__noteOpen = false;
+ window.__hideBoxes();
+ window.__renderMarks(); };
+window.__restoreAnnotations = function(){
+ window.__annotations = window.__restored || [];
+ (window.__annotations || []).forEach(function(a, i){ a.seq = i + 1; });
+ window.__renderMarks(); };
+(function(){
+ var box = document.getElementById('note-box');
+ if (box){
+  box.addEventListener('mousedown', function(ev){ ev.stopPropagation(); }, false);
+  box.addEventListener('click', function(ev){ ev.stopPropagation(); }, false); }
+ document.addEventListener('keydown', function(ev){
+  if (!window.__noteOpen) return;
+  if (ev.key === 'Enter' && ev.target && ev.target.classList &&
+      ev.target.classList.contains('nb-input')){
+   ev.preventDefault(); ev.stopPropagation();
+   window.__closeNote(true); } });
+ window.addEventListener('scroll', function(){ window.__refreshMarks(); }, true);
+ window.addEventListener('resize', function(){ window.__refreshMarks(); });
+ setInterval(function(){
+  if (window.__annotations && window.__annotations.length) window.__refreshMarks(); }, 400);
+})();
+window.addEventListener('load', function(){ window.__restoreAnnotations(); });
+"""
 
 def _tint(accent):
     """强调色 → 拾取态 hover 底色（hex 转 rgba；非法值回退浅蓝）。"""
@@ -451,7 +623,7 @@ def render_html(blocks, *, outer="#1d2533", accent="#66c6ff", doc_font=None,
     restored_json = json.dumps(restored or [], ensure_ascii=False)
     return (
         '<!DOCTYPE html><html><head><meta charset="utf-8">'
-        f"<style>{_CSS % css_vars}</style>"
+        f"<style>{_CSS % css_vars}{_ANNOTATE_CSS}</style>"
         '<script src="qrc:///qtwebchannel/qwebchannel.js"></script>'
         f"<script>{_BOOT_JS}</script>"
         '<script>window.__page = ' + setup_json + ';'
@@ -460,11 +632,7 @@ def render_html(blocks, *, outer="#1d2533", accent="#66c6ff", doc_font=None,
         "</head><body>"
         f"<div id=\"flow\" style=\"display:none\">{body}</div>"
         "<div id=\"pages\"></div>"
-        '<div id=\"note-box\" style=\"display:none\">'
-        '<textarea placeholder="输入对选中元素的注释…"></textarea>'
-        '<div class="nbtns"><button class="danger" onclick="window.__deleteNote()">删除</button>'
-        '<button onclick="window.__closeNote(false)">取消</button>'
-        '<button class="primary" onclick="window.__closeNote(true)">保存注释</button></div></div>'
+        f"{_NOTE_BOX}"
         f"<script>{_PAGINATE_JS}</script>"
         f"<script>{_ANNOTATE_JS}</script>"
         f"<script>{_MARQUEE_JS}</script>"

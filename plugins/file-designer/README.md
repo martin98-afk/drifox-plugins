@@ -38,7 +38,7 @@
   - 连续拾取连续追加（每次一个引用卡片），Esc 退出，全程不抢输入框焦点
   - 按住左键拖拽框选多元素一次回填：一张选框合并截图 + 逐元素锚点连号追加
   - 首次回填附锚点规则说明
-- **标注**：「标注」态点击元素弹注释框，注释框跟随**鼠标点击位置**（不按元素位置）；角标编号；框选多元素则一条注释挂整组（同号角标）；按文件路径 hash 持久化 JSON，重开恢复；「≡ → 发送标注」把全部注释以引用附件一次性放进输入框，供模型逐条按锚点修改；清空标注在页面内确认弹窗确认
+- **标注**：与内置浏览器批注同款——「标注」态点击元素弹白色胶囊评论框（宽 300px，位于鼠标点击位置左侧，放不下改右侧并夹在视口内；Enter 保存、Esc 取消、点外部保存）；已保存的标注只在视口固定覆盖层画 26px 蓝色气泡角标（元素左上角，不往原文 DOM 插节点、不改原文样式/背景），悬浮角标或编辑时显示蓝色高亮框，点角标可再编辑/删除；框选多元素则一条注释挂整组（同号角标）；保存时提取承载文本节点的计算样式（字号 / 字体 / 字重 / 颜色 / 行高 / 背景 / 对齐等，过滤默认值）存进标注 JSON 并随引用附件回填（`样式：...`），供模型对照修改；按文件路径 hash 持久化 JSON，重开恢复；「≡ → 发送标注」把全部注释以引用附件一次性放进输入框；清空标注在页面内确认弹窗确认
 - **入口**：`/file-designer` 命令、`open_file(path)` 工具、拖拽受支持格式到窗口、系统「打开」受支持后缀时拦截进预览
 - **迁移**：注册时 `plugin_data/file-designer/` 不存在且 `plugin_data/docx-designer/` 存在 → 整目录复制，旧 picks 截图与标注沿用
 
@@ -52,7 +52,7 @@ ui/chrome.py         页面外壳：主题 CSS 变量 + 顶栏/菜单/确认弹�
 ui/docx_window.py    窗口（WebView 单控件 / 打开分派 / 拖拽 / 缩放 / 拾取标注接线 / 状态同步）
 ui/preview_assets.py 预览图片落盘（data URI → preview_assets/<文档名>_NN.ext）
 ui/picker.py         Bridge + 拾取态 + 截图裁剪 + input.write 引用附件注入（write_ref）
-ui/pick_format.py    按 mode 组装回填文本与标注发送文本（纯函数，可单测）
+ui/pick_format.py    按 mode 组装回填文本与标注发送文本 + 标注样式摘要（纯函数，可单测）
 ui/pptx_parser.py    python-pptx → 固定画布中间结构（纯函数）
 ui/pptx_renderer.py  pptx 中间结构 → HTML（绝对定位，复用拾取/标注 JS）
 ui/xmind_parser.py   content.json / content.xml → 主题树 model + lookup（纯函数）
@@ -68,7 +68,7 @@ assets/mermaid.min.js Mermaid UMD（v10.9.1，已验 Edge headless；Chromium 87
 
 共享契约（`ui/formats.py`）：通用格式 `parse(str(path)) -> model`，model 含 `mode` 与 `lookup(anchor) -> dict|None`；`render(model, *, outer, accent, restored) -> HTML`。HTML 必须内联 `<script src="qrc:///qtwebchannel/qwebchannel.js"></script>` + `html_renderer._BOOT_JS/_PICK_JS/_ANNOTATE_JS` + note-box DOM，可拾取元素带 `data-anchor`。docx / pptx 保留历史专用分支（`parse=None`）。
 
-渲染器只输出内容页；`docx_window._load_html` 统一调 `chrome.inject_page(html, theme, state)` 在 `</head>` 前插外壳样式、`</body>` 前插顶栏/菜单/弹窗/状态条 DOM 与脚本（幂等，已含 `id="fd-bar"` 则跳过）。页面脚本经 `window.__bridge`（`docxbridge`）调用槽：`pick` / `pick_many` / `annotate_*` / `escape` + 外壳槽 `ui_open` / `ui_toggle_pick` / `ui_toggle_annotate` / `ui_send_annotations` / `ui_request_clear_annotations` / `ui_clear_annotations` / `ui_reload` / `ui_open_external` / `ui_zoom_in` / `ui_zoom_out`；Python 侧经 `window.__ui.setState/setTheme/status/dropOn/confirmClear` 驱动顶栏。
+标注覆盖层样式与胶囊评论框 DOM 由 `html_renderer` 的 `_ANNOTATE_CSS` / `_NOTE_BOX` 统一提供（docx / pptx / generic 共用，对齐内置浏览器 `annot.js`）；渲染器只输出内容页；`docx_window._load_html` 统一调 `chrome.inject_page(html, theme, state)` 在 `</head>` 前插外壳样式、`</body>` 前插顶栏/菜单/弹窗/状态条 DOM 与脚本（幂等，已含 `id="fd-bar"` 则跳过）。页面脚本经 `window.__bridge`（`docxbridge`）调用槽：`pick` / `pick_many` / `annotate_*` / `escape` + 外壳槽 `ui_open` / `ui_toggle_pick` / `ui_toggle_annotate` / `ui_send_annotations` / `ui_request_clear_annotations` / `ui_clear_annotations` / `ui_reload` / `ui_open_external` / `ui_zoom_in` / `ui_zoom_out`；Python 侧经 `window.__ui.setState/setTheme/status/dropOn/confirmClear` 驱动顶栏。
 
 `lookup` 返回的 block 结构按 `pick_format._generic_block_lines` 消费：`xmind_node`（path / siblings / text / note）、`sheet_cell`（sheet / header / text / row_text）、`sheet_table`（rows）、`mermaid_line`（diagram_type / text / context）。
 

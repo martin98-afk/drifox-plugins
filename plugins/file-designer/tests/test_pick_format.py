@@ -95,3 +95,29 @@ def test_format_annotations_layout():
     assert "①[元素 #12]" in text and "②[表格 #15 单元格 r1c0]" in text
     assert "↳ 注释：逻辑不通" in text
     assert "锚点规则" in text
+
+
+def test_annotation_style_line_from_computed_styles():
+    anns = [{
+        "seq": 1, "anchors": ["12:r1c0"], "comment": "字号不对", "snippet": "x",
+        "styles": {"12:r1c0": {
+            "font-size": "18.667px", "font-family": "Microsoft YaHei, sans-serif",
+            "font-weight": "400", "color": "rgb(51, 51, 51)",
+            "background-color": "rgba(0, 0, 0, 0)", "text-decoration": "none",
+            "line-height": "normal", "opacity": "1",
+        }},
+    }]
+    text = pf.format_annotations(r"C:\d\a.docx", anns)
+    assert "样式：font-size: 18.667px" in text
+    assert "font-family: Microsoft YaHei, sans-serif" in text
+    assert "color: rgb(51, 51, 51)" in text
+    assert "background-color" not in text and "font-weight" not in text
+    assert "opacity" not in text and "line-height" not in text
+    assert text.count("样式：") == 1
+
+
+def test_annotation_style_line_skips_missing():
+    anns = [{"seq": 1, "anchors": ["1"], "comment": "x", "snippet": "y"}]
+    assert "样式：" not in pf.format_annotations(r"C:\d\a.docx", anns)
+    assert pf.clean_styles(None) == "" and pf.clean_styles({}) == ""
+    assert pf.clean_styles({"font-size": "16px", "color": "transparent"}) == "font-size: 16px"
