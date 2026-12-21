@@ -36,8 +36,13 @@
 ## 数据源
 
 - `.drifox/sessions.db` → `sessions.messages`
-- 该字段是 **zstd 压缩 blob**（4 字节 magic `ZSTD` + 1 字节版本 + frame，
-  见主程序 `app/core/store/serde.py`），旧数据为裸 JSON，本插件两种都兼容
+- 两种消息存储格式都兼容（按 `messages` 列前缀区分）：
+  - **append-only 日志**（主仓库 0.8+）：`messages` 列存指针 `df-log-v1:<head>`，
+    正文在 `session_message_objects`（`ZSTD\x01` + zstd 压缩 JSON 对象），
+    变更在 `session_message_events`（每个事件是 `refs` 区间替换）→ 重放当前消息；
+    指纹用单调递增的 `head` 兜底（`message_count` 释放消息体后只反映内存窗口）
+  - **旧格式**：`messages` 是 **zstd 压缩 blob**（4 字节 magic `ZSTD` + 1 字节版本 + frame，
+    见主程序 `app/core/store/serde.py`），更早为裸 JSON
 - 库路径优先问宿主 `app.utils.utils.get_app_data_dir()`（覆盖
   `DRIFOX_DATA_DIR` / 开发态 / 打包态 / macOS 四条分支），
   再退回 `.drifox/sessions.db`、`~/.drifox/sessions.db`

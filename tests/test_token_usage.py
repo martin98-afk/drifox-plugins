@@ -229,6 +229,128 @@ def test_collect_reports_missing_db(data_mod, monkeypatch):
     assert result["daily"] == {}
 
 
+# ── append-only 消息日志（df-log-v1） ──
+
+
+def _patch_log_db(monkeypatch, data_mod, sessions):
+    """构造 append-only 日志格式会话库：messages 列存 df-log-v1:<head> 指针"""
+    import hashlib
+    import sqlite3
+    import tempfile
+    from pathlib import Path
+
+    tmpdir = Path(tempfile.mkdtemp())
+    db_path = tmpdir / "sessions.db"
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        "CREATE TABLE sessions ("
+        "session_id TEXT, messages BLOB, project TEXT, "
+        "message_count INTEGER, updated_at TEXT)"
+    )
+    conn.execute(
+        "CREATE TABLE session_message_events ("
+        "session_id TEXT, revision INTEGER, position INTEGER, removed INTEGER, refs BLOB)"
+    )
+    conn.execute(
+        "CREATE TABLE session_message_objects ("
+        "session_id TEXT, digest BLOB, body BLOB, extra BLOB)"
+    )
+    for i, msgs in enumerate(sessions):
+        sid = f"log{i}"
+        digests = []
+        for msg in msgs:
+            digest = hashlib.sha256(json.dumps(msg, sort_keys=True).encode("utf-8")).digest()
+            digests.append(digest)
+            conn.execute(
+                "INSERT INTO session_message_objects VALUES (?, ?, ?, ?)",
+                (sid, digest, _zstd_blob(json.dumps(msg).encode("utf-8")), None),
+            )
+        conn.execute(
+            "INSERT INTO session_message_events VALUES (?, ?, ?, ?, ?)",
+            (sid, 1, 0, 0, b"".join(digests)),
+        )
+        conn.execute(
+            "INSERT INTO sessions (session_id, messages, project, message_count, updated_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (sid, b"df-log-v1:1", "demo", 1, "2026-10-10 10:00:00"),
+        )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(data_mod, "_found_db_path", db_path, raising=False)
+    monkeypatch.setattr(data_mod, "_host_db_path", lambda: db_path)
+    monkeypatch.setattr(data_mod, "_stats_path", lambda: tmpdir / "session_stats.json")
+    return db_path
+
+
+def test_collect_append_only_log(data_mod, monkeypatch):
+    """append-only 格式：重放 events/objects 取真实 usage，不依赖 messages 列"""
+    sessions = [
+        [
+            {"role": "user", "timestamp": "2026-10-10 10:00:00"},
+            {
+                "role": "assistant",
+                "timestamp": "2026-10-10 10:01:00",
+                "token_usage": {"input": 1000, "output": 100},
+            },
+        ],
+        [
+            {
+                "role": "assistant",
+                "timestamp": "2026-10-11 09:00:00",
+                "token_usage": {"input": 200, "output": 20},
+            },
+        ],
+    ]
+    _patch_log_db(monkeypatch, data_mod, sessions)
+    result = data_mod.collect()
+    assert result["error"] is None
+    assert result["sessions"] == 2
+    assert result["daily"]["2026-10-10"] == [1000, 100, 1]
+    assert result["daily"]["2026-10-11"] == [200, 20, 1]
+
+
+def test_collect_append_only_head_change_rescans(data_mod, monkeypatch):
+    """append-only 会话 head 变化（同秒追加，updated_at/message_count 不变）→ 指纹变化重扫"""
+    import hashlib
+    import sqlite3
+
+    sessions = [
+        [
+            {
+                "role": "assistant",
+                "timestamp": "2026-10-10 10:01:00",
+                "token_usage": {"input": 100, "output": 10},
+            }
+        ]
+    ]
+    db_path = _patch_log_db(monkeypatch, data_mod, sessions)
+    result = data_mod.collect()
+    assert result["daily"]["2026-10-10"] == [100, 10, 1]
+
+    msg2 = {
+        "role": "assistant",
+        "timestamp": "2026-10-10 10:02:00",
+        "token_usage": {"input": 300, "output": 30},
+    }
+    digest = hashlib.sha256(json.dumps(msg2, sort_keys=True).encode("utf-8")).digest()
+    conn = sqlite3.connect(str(db_path))
+    conn.execute(
+        "INSERT INTO session_message_objects VALUES (?, ?, ?, ?)",
+        ("log0", digest, _zstd_blob(json.dumps(msg2).encode("utf-8")), None),
+    )
+    conn.execute(
+        "INSERT INTO session_message_events VALUES (?, ?, ?, ?, ?)",
+        ("log0", 2, 1, 0, digest),
+    )
+    conn.execute("UPDATE sessions SET messages = ? WHERE session_id = ?", (b"df-log-v1:2", "log0"))
+    conn.commit()
+    conn.close()
+
+    result2 = data_mod.collect()
+    assert result2["daily"]["2026-10-10"] == [400, 40, 2]
+
+
 # ── 窗口补零与汇总 ──
 
 

@@ -20,6 +20,14 @@
 
 - 数据直接读取本地 SQLite（`.drifox/sessions.db`），路径查找顺序为
   开发环境项目目录 → 用户目录 `<home>/.drifox/sessions.db`
+- 兼容两种消息存储（按 `messages` 列前缀区分）：
+  - **append-only 日志**（主仓库 0.8+）：`messages` 列存指针 `df-log-v1:<head>`，
+    正文在 `session_message_objects`（`ZSTD\x01` + zstd 压缩 JSON），变更在
+    `session_message_events`（`refs` 区间替换）→ 消息数按事件日志净增量
+    （refs 条数 - removed）重放（`message_count` 释放消息体后只反映内存窗口）；
+    `context_usage=0` 时重放正文解压估算 token
+  - **旧格式**：`messages` 是完整 JSON/zstd BLOB，`message_count` 直读，
+    `context_usage=0` 时解压 `messages` 估算 token
 - 所有查询在后台线程执行，不阻塞 UI
 - 卡片内绘制图表，颜色取自当前主题上下文，随明暗主题切换
 

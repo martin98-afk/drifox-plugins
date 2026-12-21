@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+### Token 用量统计 0.1.9
+- 适配主仓库 append-only 消息日志（`df-log-v1:<head>`）：从 `session_message_events` + `session_message_objects` 重放当前消息取真实 API usage；增量指纹追加日志版本 `head`（`message_count` 释放消息体后只反映内存窗口，同秒追加不再漏扫）。
+### 上下文用量统计 0.2.1
+- 适配主仓库 append-only 消息日志（`df-log-v1:<head>`）：消息量按 `session_message_events` 区间替换重放；`context_usage=0` 时重放 `session_message_objects` 解压估算 token，旧格式 zstd BLOB 同样解压后估算。
 ### 欢迎卡片用量统计 0.1.2
 - 适配主仓库 append-only 消息日志（`df-log-v1:<head>`）：消息量按 `session_message_events` 区间替换重放当前消息数（`sessions.message_count` 在释放消息体后只反映窗口内消息，不再可信）；token 回退估算重放 `session_message_objects` 并解压 `ZSTD\x01` 正文，旧格式 zstd BLOB 同样解压后估算。
 ### 文件设计器 0.7.1
