@@ -295,3 +295,25 @@ def test_upload_sends_bytes_only_to_target_session(remote, monkeypatch, tmp_path
     assert request("/api/unpair", {})["ok"]
     assert not request("/api/send-files", body)["ok"]
     assert len(captured) == 2
+
+def test_single_window_lists_background_and_idle_sessions(remote, monkeypatch):
+    """单窗口并发会话：sessions() 只列当前会话，后台与空闲会话由活动表与 session.list 补齐。"""
+    rows = [{"window_id": "w", "session_id": "cur", "title": "当前", "state": "idle",
+             "question_id": "", "permission_id": ""}]
+    caps = {
+        "window.current": lambda: {"window_id": "w", "session_id": "cur"},
+        "conversation.activity": {
+            "sessions": lambda: rows,
+            "states": lambda: {"bg": "streaming"},
+        },
+        "session.list": lambda: [{"session_id": "cur", "title": "当前"},
+                                 {"session_id": "bg", "title": "后台任务"},
+                                 {"session_id": "idle", "title": "空闲会话"}],
+        "session.read": lambda wid, sid="": {"session_id": sid, "messages": [{"content": sid}]},
+    }
+    monkeypatch.setattr(bridge, "_cap", caps.get)
+    data = remote[1]("/api/state?session_id=bg")
+    assert data["session_id"] == "bg" and data["window_id"] == "w"
+    assert [w["session_id"] for w in data["windows"]] == ["cur", "bg", "idle"]
+    assert data["windows"][1]["state"] == "streaming"
+    assert data["snapshot"]["messages"][0]["content"] == "bg"

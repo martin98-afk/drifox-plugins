@@ -186,20 +186,36 @@ class RemoteService:
 
     # ──────────────────── 状态 ────────────────────
 
-    def state(self, window_id: str = "") -> Dict[str, Any]:
+    def state(self, window_id: str = "", session_id: str = "") -> Dict[str, Any]:
         rows = list_windows()
         current = current_window()
         active = current.get("window_id", "")
-        live = {r["window_id"] for r in rows}
-        chosen = next((wid for wid in (window_id, active) if wid in live), rows[0]["window_id"] if rows else "")
-        snap = read_snapshot(chosen) if chosen else {}
+        live_sessions = {r["session_id"] for r in rows}
+        live_windows = {r["window_id"] for r in rows}
+        # 单窗口并发会话：优先选指定会话；旧调用按 window_id 选该窗口的当前会话
+        chosen = ""
+        if session_id and session_id in live_sessions:
+            chosen = session_id
+        elif window_id and window_id in live_windows:
+            chosen = next(r["session_id"] for r in rows if r["window_id"] == window_id)
+        elif current.get("session_id") in live_sessions:
+            chosen = current["session_id"]
+        elif rows:
+            chosen = rows[0]["session_id"]
+        row = next((r for r in rows if r["session_id"] == chosen), None)
+        chosen_window = row["window_id"] if row else ""
+        snap: Dict[str, Any] = {}
+        if chosen:
+            try:
+                snap = read_snapshot(chosen_window, session_id=chosen)
+            except TypeError:
+                snap = read_snapshot(chosen_window)
         pending: Dict[str, Any] = {}
-        row = next((r for r in rows if r["window_id"] == chosen), None)
         if row:
             if not snap.get("session_id"):
                 snap.update(session_id=row["session_id"], name=row.get("title", ""))
             sid = snap["session_id"]
-            if active == chosen and sid and current.get("session_id") == sid and current.get("project"):
+            if active == chosen_window and sid and current.get("session_id") == sid and current.get("project"):
                 snap["project"] = current["project"]
             elif sid and not snap.get("project"):
                 now = time.monotonic()
@@ -209,14 +225,15 @@ class RemoteService:
                     self._projects_until = now + 10
                 snap["project"] = self._projects[sid]
             if row["permission_id"]:
-                pending["permission"] = permission_snapshot(chosen, row["session_id"], row["permission_id"])
+                pending["permission"] = permission_snapshot(chosen_window, row["session_id"], row["permission_id"])
             if row["question_id"]:
-                pending["question"] = question_snapshot(chosen, row["session_id"])
+                pending["question"] = question_snapshot(chosen_window, row["session_id"])
         return {
             "ok": True,
             "windows": rows,
             "active_window_id": active,
-            "window_id": chosen,
+            "window_id": chosen_window,
+            "session_id": chosen,
             "snapshot": snap,
             "pending": pending,
         }
@@ -231,13 +248,15 @@ class RemoteService:
             row = payload if isinstance(payload, dict) else {}
             kind = str(row.get("event_type") or "")
             window_id = str(row.get("window_id") or "")
+            session_id = str(row.get("session_id") or "")
+            key = session_id or window_id
             now = time.time()
             if kind in _ACTIVE_KINDS:
-                self._streaming[window_id] = now
+                self._streaming[key] = now
             elif kind in _END_KINDS:
-                self._streaming.pop(window_id, None)
-                if window_id:
-                    self._dirty_final.add(window_id)
+                self._streaming.pop(key, None)
+                if key:
+                    self._dirty_final.add(key)
             self.hub.publish(
                 {
                     "type": "activity",
@@ -265,18 +284,19 @@ class RemoteService:
                     stop.wait(self.poll_ms / 1000.0)
                     continue
                 now = time.time()
-                for window_id in list(self._streaming.keys()):
-                    if now - self._streaming[window_id] > STREAM_IDLE_S:
-                        self._streaming.pop(window_id, None)
+                for key in list(self._streaming.keys()):
+                    if now - self._streaming[key] > STREAM_IDLE_S:
+                        self._streaming.pop(key, None)
                         continue
-                    self._pull_message(window_id)
-                for window_id in list(self._dirty_final):
-                    self._dirty_final.discard(window_id)
-                    self._pull_message(window_id, force=True)
+                    self._pull_message(key)
+                for key in list(self._dirty_final):
+                    self._dirty_final.discard(key)
+                    self._pull_message(key, force=True)
                 if now - last_windows_at >= WINDOW_REFRESH_S:
                     last_windows_at = now
                     rows = self.host_call(list_windows)
                     active = self.host_call(active_window_id)
+                    self._sync_streaming(rows)
                     key = json.dumps([rows, active], ensure_ascii=False, sort_keys=True)
                     if key != last_windows_key:
                         last_windows_key = key
@@ -285,8 +305,23 @@ class RemoteService:
                 pass
             stop.wait(self.poll_ms / 1000.0)
 
-    def _pull_message(self, window_id: str, force: bool = False) -> None:
-        snap = self.host_call(read_snapshot, window_id, 3)
+    def _sync_streaming(self, rows) -> None:
+        """活动表状态补齐后台会话的流式轮询（事件流只覆盖当前会话）。"""
+        now = time.time()
+        streaming = {str(r.get("session_id") or "") for r in rows if r.get("state") == "streaming"}
+        streaming.discard("")
+        for sid in streaming:
+            self._streaming.setdefault(sid, now)
+        for sid, started in list(self._streaming.items()):
+            if sid not in streaming and now - started > 3.0:
+                self._streaming.pop(sid, None)
+                self._dirty_final.add(sid)
+
+    def _pull_message(self, session_id: str, force: bool = False) -> None:
+        try:
+            snap = self.host_call(read_snapshot, "", 3, None, session_id)
+        except TypeError:
+            snap = self.host_call(read_snapshot, "")
         messages = snap.get("messages") or []
         if not messages:
             return
@@ -298,14 +333,14 @@ class RemoteService:
             len(str(last.get("content") or "")),
             len(last.get("tool_calls") or []),
         )
-        if not force and self._last.get(window_id) == signature:
+        if not force and self._last.get(session_id) == signature:
             return
-        self._last[window_id] = signature
+        self._last[session_id] = signature
         self.hub.publish(
             {
                 "type": "message",
-                "window_id": window_id,
-                "session_id": str(snap.get("session_id") or ""),
+                "window_id": self.host_call(active_window_id),
+                "session_id": str(snap.get("session_id") or session_id),
                 "total": total,
                 "offset": int(snap.get("offset") or 0),
                 "message": last,

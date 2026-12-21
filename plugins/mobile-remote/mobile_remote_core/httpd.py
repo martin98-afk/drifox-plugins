@@ -175,7 +175,8 @@ class _Handler(BaseHTTPRequestHandler):
         if route == "/api/state":
             if not self._authed():
                 return
-            self._json(self.service.host_call(self.service.state, self._query_one("window_id")))
+            self._json(self.service.host_call(self.service.state, self._query_one("window_id"),
+                                              self._query_one("session_id")))
             return
         if route == "/api/models":
             if not self._authed():
@@ -193,7 +194,7 @@ class _Handler(BaseHTTPRequestHandler):
             if not window_id or not session_id or not before.isascii() or not before.isdigit() or len(before) > 9:
                 self._json({"ok": False, "error": "会话或消息位置无效"}, 400)
                 return
-            page = self.service.host_call(snapshot, window_id, DEFAULT_TAIL, int(before))
+            page = self.service.host_call(snapshot, window_id, DEFAULT_TAIL, int(before), session_id)
             if page["session_id"] != session_id:
                 self._json({"ok": False, "error": "窗口已切换会话，请刷新"}, 409)
                 return
@@ -288,8 +289,8 @@ class _Handler(BaseHTTPRequestHandler):
             ok = call(_select_session, window_id, session_id)
             if ok:
                 rows = call(_windows)
-                target = next((r["window_id"] for r in rows if r["session_id"] == session_id), "")
-                self._json({"ok": True, "window_id": target})
+                target = next((r["window_id"] for r in rows if r["session_id"] == session_id), window_id)
+                self._json({"ok": True, "window_id": target, "session_id": session_id})
                 return
             error = "无法恢复该会话，请检查历史记录和桌面窗口"
         elif route == "/api/permission":

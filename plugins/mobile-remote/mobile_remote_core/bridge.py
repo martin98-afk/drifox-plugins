@@ -37,8 +37,25 @@ def _cap(cap_id: str) -> Any:
 # ──────────────────── 窗口与会话 ────────────────────
 
 
+def _session_titles() -> Dict[str, str]:
+    lister = _cap("session.list")
+    if not callable(lister):
+        return {}
+    try:
+        rows = lister() or []
+    except Exception:  # noqa: BLE001
+        return {}
+    return {
+        str(r.get("session_id") or ""): str(r.get("title") or "")
+        for r in rows if isinstance(r, dict) and r.get("session_id")
+    }
+
 def windows() -> List[Dict[str, Any]]:
-    """存活对话窗口列表（含状态与待决授权/提问 id）。"""
+    """可切换的会话列表（含状态与待决授权/提问 id）。
+
+    单窗口并发会话下 sessions() 只列当前会话；活动表 states() 与 session.list()
+    补齐切走后仍在后台输出及其余打开的会话，同一窗口内按 session_id 区分。
+    """
     act = _cap("conversation.activity")
     if not act:
         return []
@@ -47,19 +64,54 @@ def windows() -> List[Dict[str, Any]]:
     except Exception:  # noqa: BLE001
         return []
     out: List[Dict[str, Any]] = []
+    seen = set()
     for row in rows:
         if not isinstance(row, dict):
             continue
-        out.append(
-            {
-                "window_id": str(row.get("window_id") or ""),
-                "session_id": str(row.get("session_id") or ""),
-                "title": str(row.get("title") or ""),
-                "state": str(row.get("state") or ""),
-                "question_id": str(row.get("question_id") or ""),
-                "permission_id": str(row.get("permission_id") or ""),
-            }
-        )
+        item = {
+            "window_id": str(row.get("window_id") or ""),
+            "session_id": str(row.get("session_id") or ""),
+            "title": str(row.get("title") or ""),
+            "state": str(row.get("state") or ""),
+            "question_id": str(row.get("question_id") or ""),
+            "permission_id": str(row.get("permission_id") or ""),
+        }
+        out.append(item)
+        seen.add(item["session_id"])
+    states = act.get("states")
+    if callable(states):
+        try:
+            active = states() or {}
+        except Exception:  # noqa: BLE001
+            active = {}
+        titles = _session_titles()
+        window_id = out[0]["window_id"] if out else current_window().get("window_id", "")
+        for sid, state in active.items():
+            sid = str(sid or "")
+            if not sid or sid in seen:
+                continue
+            out.append({
+                "window_id": window_id,
+                "session_id": sid,
+                "title": titles.get(sid) or sid[:8],
+                "state": {"streaming": "streaming", "question": "question", "error": "error"}.get(
+                    str(state or ""), str(state or "")),
+                "question_id": "",
+                "permission_id": "",
+            })
+            seen.add(sid)
+        for sid, title in titles.items():
+            if not sid or sid in seen:
+                continue
+            out.append({
+                "window_id": window_id,
+                "session_id": sid,
+                "title": title or sid[:8],
+                "state": "idle",
+                "question_id": "",
+                "permission_id": "",
+            })
+            seen.add(sid)
     return out
 
 
@@ -114,23 +166,29 @@ def _visible_message(message: Any) -> bool:
     return True
 
 
-def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL, before: int | None = None) -> Dict[str, Any]:
-    """当前会话快照：消息列表按 tail 截断，保留 total/offset 供前端对齐。
+def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL, before: int | None = None,
+             session_id: str = "") -> Dict[str, Any]:
+    """会话快照：消息列表按 tail 截断，保留 total/offset 供前端对齐。
 
-    ``session.read(window_id)`` 只能定向到 Tab 管理器内的窗口；独立窗口（如弹出窗口）
-    解析不到，此时回退读 ``session.history`` 的持久化记录，保证手机端仍能看到内容
-    （发送/停止/授权走 ``_live_session``，那条链路支持所有存活窗口）。
+    单窗口并发会话下按 session_id 定向读目标会话（含后台会话）；session_id 为空时
+    读窗口当前会话。``session.read`` 定向失败时回退 ``session.history`` 持久化记录。
     """
     empty = {"session_id": "", "name": "", "total": 0, "offset": 0, "messages": []}
     read = _cap("session.read")
     snap: Any = None
     if read:
         try:
-            snap = read(window_id) if window_id else read()
+            if session_id:
+                try:
+                    snap = read(window_id, session_id) if window_id else read("", session_id)
+                except TypeError:
+                    snap = read(window_id) if window_id else read()
+            else:
+                snap = read(window_id) if window_id else read()
         except Exception:  # noqa: BLE001
             snap = None
     if not isinstance(snap, dict) or not str(snap.get("session_id") or ""):
-        fallback = _snapshot_from_history(window_id)
+        fallback = _snapshot_from_history(session_id or _window_session_id(window_id))
         if fallback:
             snap = fallback
     if not isinstance(snap, dict):
@@ -159,9 +217,8 @@ def _window_session_id(window_id: str) -> str:
     return ""
 
 
-def _snapshot_from_history(window_id: str) -> Dict[str, Any]:
-    """按窗口当前会话 id 读持久化记录（``session.read`` 定向失败时的回退）。"""
-    session_id = _window_session_id(window_id)
+def _snapshot_from_history(session_id: str) -> Dict[str, Any]:
+    """按会话 id 读持久化记录（``session.read`` 定向失败时的回退）。"""
     if not session_id:
         return {}
     hist = _cap("session.history")

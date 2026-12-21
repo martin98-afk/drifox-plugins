@@ -357,7 +357,7 @@ class PixelTeamStudioCard(QWidget):
         trly.setContentsMargins(0, 0, 0, 0)
         trly.setSpacing(8)
 
-        self._teams_title = QLabel("◆ 智能体团队（⭐ 激活 · 双击小人切窗口 · 拖拽加成员）", tabs_row)
+        self._teams_title = QLabel("◆ 智能体团队（⭐ 激活 · 双击小人切会话 · 拖拽加成员）", tabs_row)
         self._teams_title.setObjectName("ptsTeamsTitle")
         trly.addWidget(self._teams_title)
         trly.addStretch(1)
@@ -578,7 +578,7 @@ class PixelTeamStudioCard(QWidget):
         self._snapshot_origin()
         count = team_data.create_team_from_template(name)
         if count > 0:
-            self._set_status(f"已创建团队「{name}」({count} 个成员窗口)")
+            self._set_status(f"已创建团队「{name}」({count} 个成员会话)")
             self._restore_origin_tab(shield_seconds=5.0)
         else:
             self._set_status("创建团队失败：请确认主窗口已就绪")
@@ -629,7 +629,7 @@ class PixelTeamStudioCard(QWidget):
         dlg = MessageBoxBase(self.window())
         title = SubtitleLabel(f"广播消息到「{team_label or run_id[:8]}」", dlg)
         dlg.viewLayout.addWidget(title)
-        hint = BodyLabel("消息将逐个发送到团队每个成员会话（不切窗口）", dlg)
+        hint = BodyLabel("消息将逐个发送到团队每个成员会话（不切当前会话）", dlg)
         dlg.viewLayout.addWidget(hint)
         editor = PlainTextEdit(dlg)
         editor.setPlaceholderText("输入要广播的消息…")
@@ -649,14 +649,14 @@ class PixelTeamStudioCard(QWidget):
         if not text:
             return
         ok = team_data.broadcast_to_team(run_id, text)
-        self._set_status(f"广播完成：{ok} 个成员已送达" if ok else "广播失败：无可用成员窗口")
+        self._set_status(f"广播完成：{ok} 个成员已送达" if ok else "广播失败：无可用成员会话")
 
     def _on_dissolve_team(self, run_id: str, team_label: str):
-        """团队面板右键解散：确认后逐成员移除（同时关闭其窗口）"""
+        """团队面板右键解散：确认后逐成员移除（离队后会话保留）"""
         label = team_label or run_id[:8]
         box = MessageBox(self.window())
         box.setWindowTitle("解散团队")
-        box.setText(f"确定解散团队「{label}」？\n所有成员将移出团队，并直接关闭其窗口标签页。")
+        box.setText(f"确定解散团队「{label}」？\n所有成员将移出团队，会话保留为普通对话。")
         box.setYesButtonText("解散")
         box.setNoButtonText("取消")
         if not box.exec():
@@ -668,17 +668,17 @@ class PixelTeamStudioCard(QWidget):
     # ── 成员操作 ──
 
     def _on_member_activated(self, window_id: str):
-        """双击成员格：切到该成员窗口 tab"""
+        """双击成员格：切到该成员会话"""
         if team_data.switch_to_window(window_id):
-            self._set_status("已切换到成员窗口")
+            self._set_status("已切换到成员会话")
         else:
-            self._set_status("切换失败：成员窗口可能已关闭")
+            self._set_status("切换失败：成员会话可能已关闭")
 
     def _on_member_message(self, window_id: str, text: str):
-        """右键发消息：直接送到成员会话（不切窗口）"""
+        """右键发消息：直接送到成员会话（不切当前会话）"""
         ok = team_data.send_member_message(window_id, text)
         preview = text if len(text) <= 18 else text[:17] + "…"
-        self._set_status(f"已发送「{preview}」到成员会话" if ok else "发送失败：成员窗口可能已关闭/忙")
+        self._set_status(f"已发送「{preview}」到成员会话" if ok else "发送失败：成员会话可能已关闭/忙")
 
     def _snapshot_origin(self):
         """记录当前激活窗口（添加成员/建团后恢复，避免 full 卡片被切走关闭）"""
@@ -772,7 +772,7 @@ class PixelTeamStudioCard(QWidget):
 
     def _on_remove_member(self, window_id: str):
         ok = team_data.remove_member(window_id)
-        self._set_status("成员已移出团队并关闭其窗口" if ok else "移除成员失败")
+        self._set_status("成员已移出团队" if ok else "移除成员失败")
         self._refresh()
 
     # ── 刷新 ──

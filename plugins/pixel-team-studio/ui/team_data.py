@@ -100,8 +100,27 @@ def get_active_team() -> Dict[str, Any]:
         return {}
 
 
+def _activity_feed():
+    """conversation.activity 能力面（旧宿主没有该能力时返回 None）。"""
+    try:
+        from app.plugins.sdk import caps_for
+
+        return caps_for("conversation.activity", plugin="pixel-team-studio", surface="ui")
+    except Exception:  # noqa: BLE001
+        return None
+
 def switch_to_window(window_id: str) -> bool:
-    """把 TabManagerWindow 激活 tab 切到指定成员窗口"""
+    """切到指定成员会话（单窗口下成员身份即 session_id，旧宿主回退按窗口切标签）。"""
+    try:
+        from app.plugins.sdk import TabManagerWindow
+
+        tmw = TabManagerWindow.get_instance()
+        if tmw is not None:
+            activate = getattr(tmw, "activate_session_window", None)
+            if callable(activate) and activate(window_id):
+                return True
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"[pixel-team-studio] 切换成员会话失败({window_id}): {e}")
     win = _find_window(window_id)
     if win is None:
         return False
@@ -122,18 +141,24 @@ def switch_to_window(window_id: str) -> bool:
 
 
 def send_member_message(window_id: str, text: str) -> bool:
-    """直接给成员窗口发消息（不切 tab，复用团队邮件链路）
+    """直接给成员会话发消息（不切当前会话，复用团队邮件链路）
 
-    与 _process_team_task 同款入口：_on_send_clicked(preserve_input=True)
-    不清空/不记录成员窗口输入区；hook_event="TeamMail" 打团队邮件标记。
+    当前会话走 _on_send_clicked(preserve_input=True)；后台成员会话经统一服务
+    send_to_session 定向派发，与主程序 _process_team_task 同款入口。
     """
     text = (text or "").strip()
     if not text:
         return False
-    win = _find_window(window_id)
+    win = _main_window()
     if win is None:
         return False
     try:
+        current = str(getattr(win, "_current_session_id", "") or "")
+        if current and current != window_id:
+            sender = getattr(getattr(win, "backend", None), "send_to_session", None)
+            if callable(sender):
+                return bool(sender(window_id, text, hook_event="TeamMail"))
+            return False
         win._on_send_clicked(text, hook_event="TeamMail", preserve_input=True)
         return True
     except Exception as e:  # noqa: BLE001
@@ -145,9 +170,23 @@ def send_member_message(window_id: str, text: str) -> bool:
 
 
 def get_member_state(member: Dict[str, Any]) -> str:
-    """成员工作状态：优先窗口实时 AI 状态（streaming/thinking/question/error），
-    否则回退团队 busy/idle"""
-    wid = member.get("window_id", "")
+    """成员工作状态：活动表（含后台会话）优先，其次窗口实时 AI 状态，最后团队 busy/idle"""
+    wid = str(member.get("window_id", "") or "")
+    feed = _activity_feed()
+    if feed:
+        try:
+            states = feed.get("states")
+            state = (states() or {}).get(wid) if callable(states) else None
+            if state in ("streaming", "question", "error"):
+                return state
+            sessions = feed.get("sessions")
+            for row in (sessions() if callable(sessions) else []) or []:
+                if row.get("session_id") == wid and row.get("state") in (
+                    "streaming", "thinking", "question", "error"
+                ):
+                    return row["state"]
+        except Exception:  # noqa: BLE001
+            pass
     win = _find_window(wid)
     if win is not None:
         ai = getattr(win, "_ai_state", "") or ""
@@ -160,19 +199,26 @@ def get_member_state(member: Dict[str, Any]) -> str:
 
 
 def get_member_context(member: Dict[str, Any]) -> Dict[str, float]:
-    """成员上下文负荷快照：{used, budget, percent}
+    """成员上下文负荷快照：{used, budget, percent}（按成员会话取，含后台会话）
 
     与主程序上下文圆环同源（backend.get_context_usage_snapshot），
     快照内部有 30s 工具 schema 缓存，5s 轮询开销可控。
     """
-    wid = member.get("window_id", "")
-    win = _find_window(wid)
+    wid = str(member.get("window_id", "") or "")
+    win = _main_window()
     if win is None:
         return {"used": 0, "budget": 0, "percent": 0}
     try:
-        session = win.session_manager.get_current_session()
-        cfg = win._get_current_model_config()
-        snap = win.backend.get_context_usage_snapshot(session, cfg)
+        backend = getattr(win, "backend", None)
+        lookup = getattr(backend, "_session_by_id", None)
+        session = lookup(wid) if callable(lookup) else None
+        if session is None:
+            session = win.session_manager.get_current_session()
+            if session is None or str(getattr(session, "session_id", "") or "") != wid:
+                return {"used": 0, "budget": 0, "percent": 0}
+        getter = getattr(backend, "_session_model_config_getter", None)
+        cfg = getter(wid)() if callable(getter) else win._get_current_model_config()
+        snap = backend.get_context_usage_snapshot(session, cfg)
         return {
             "used": snap.get("used_tokens", 0) or 0,
             "budget": snap.get("budget_tokens", 0) or 0,
@@ -376,23 +422,22 @@ def add_member(agent_name: str, run_id: str, team_label: str) -> bool:
 
 
 def remove_member(window_id: str) -> bool:
-    """移除成员：离开团队，并直接关闭其窗口标签页（v0.4.1 起，不再保留窗口）"""
-    win = _find_window(window_id)
+    """移除成员：离开团队；单窗口下成员是会话，离队后会话保留为普通对话。"""
+    win = _main_window()
     if win is not None:
-        try:
-            win._handle_team_leave()
-        except Exception as e:  # noqa: BLE001
-            logger.exception(f"[pixel-team-studio] 成员离开团队失败({window_id}): {e}")
-        try:
-            from app.plugins.sdk import TabManagerWindow
-
-            tmw = TabManagerWindow.get_instance()
-            if tmw is not None:
-                tmw.remove_window(win)  # 关闭标签页 + 销毁窗口
+        current = str(getattr(win, "_current_session_id", "") or "")
+        if current and current == window_id:
+            try:
+                win._handle_team_leave()
                 return True
-        except Exception as e:  # noqa: BLE001
-            logger.exception(f"[pixel-team-studio] 关闭成员窗口失败({window_id}): {e}")
-            return True  # 窗口已离开团队，视为成功
+            except Exception as e:  # noqa: BLE001
+                logger.exception(f"[pixel-team-studio] 成员离开团队失败({window_id}): {e}")
+        else:
+            try:
+                _team_manager().leave_team(window_id)
+                return True
+            except Exception as e:  # noqa: BLE001
+                logger.debug(f"[pixel-team-studio] 清理成员失败({window_id}): {e}")
     try:
         _team_manager().leave_team(window_id)
         return True

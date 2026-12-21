@@ -502,6 +502,54 @@ def test_drag_keeps_pet_inside_screen(pet, monkeypatch):
     assert geometry.right() == area.right() and geometry.bottom() == area.bottom()
 
 
+def test_single_window_background_sessions_follow_activity_table(pet, monkeypatch):
+    """单窗口多会话：sessions() 只列当前会话，后台输出会话靠活动表与 session.list 补齐。"""
+    module = importlib.import_module("chat-companion.ui.activity")
+    current = dict(window_id="w1", session_id="cur", title="当前会话", state="idle")
+    states = {"bg": "streaming"}
+    titles = {"cur": "当前会话", "bg": "后台任务"}
+
+    def cap(name):
+        if name == "conversation.activity":
+            return {
+                "subscribe": lambda _: True,
+                "subscribe_states": lambda _: True,
+                "snapshot": lambda _: [],
+                "sessions": lambda: [dict(current)],
+                "states": lambda: dict(states),
+            }
+        if name == "session.list":
+            return lambda: [{"session_id": sid, "title": title} for sid, title in titles.items()]
+        if name == "window.current":
+            return lambda: dict(current)
+        return None
+
+    monkeypatch.setattr(module, "capability", cap)
+    pet.activity.connect_host()
+    assert pet.activity.table
+    bg = ("w1", "bg")
+    assert pet.activity.sessions[bg].title == "后台任务"
+    assert pet.activity.sessions[bg].state == "running"
+    assert bg in pet.activity.cards
+    # 切换当前会话不把后台输出会话标成可恢复
+    deliver(pet, "changed", key=("w1", "other"))
+    assert not pet.activity.sessions[bg].closed
+    pet.activity.sync_sessions()
+    assert not pet.activity.sessions[bg].closed
+    # 活动表状态变化实时落到会话行与通知
+    pet.activity.receive_state({"session_id": "bg", "state": "question"})
+    assert pet.activity.sessions[bg].state == "waiting"
+    pet.activity.receive_state({"session_id": "bg", "state": "streaming"})
+    assert pet.activity.sessions[bg].state == "running"
+    pet.activity.receive_state({"session_id": "bg", "state": ""})
+    assert pet.activity.sessions[bg].state == "idle" and pet.activity.sessions[bg].outcome == "已完成"
+    assert bg in pet.activity.cards
+    # 新出现的后台会话按 session.list 标题建档
+    titles["bg2"] = "第二任务"
+    pet.activity.receive_state({"session_id": "bg2", "state": "streaming"})
+    assert pet.activity.sessions[("w1", "bg2")].title == "第二任务"
+    assert ("w1", "bg2") in pet.activity.cards
+
 def test_native_pin_tracks_on_top_flag(pet, monkeypatch):
     """置顶开启/关闭都要重新钉原生层级，隐藏的浮层不碰。"""
     module = importlib.import_module("chat-companion.ui.native")

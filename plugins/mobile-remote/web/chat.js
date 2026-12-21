@@ -231,36 +231,36 @@ async function refresh() {
   if (!token) return;
   const request = ++revision;
   try {
-    const data = await api('/api/state' + (chosen ? '?window_id=' + encodeURIComponent(chosen) : ''));
+    const data = await api('/api/state' + (chosen ? '?session_id=' + encodeURIComponent(chosen) : ''));
     if (request !== revision || !token) return;
     const snap = data.snapshot || {};
-    const changed = windowId !== data.window_id || sessionId !== (snap.session_id || '');
+    const changed = windowId !== data.window_id || sessionId !== (snap.session_id || data.session_id || '');
     const nextWindows = data.windows || [];
-    const previousOptions = windows.map(w => [w.window_id,w.title]);
+    const previousOptions = windows.map(w => [w.session_id,w.title]);
     windows = nextWindows;
     windowId = data.window_id || '';
-    sessionId = snap.session_id || '';
+    sessionId = snap.session_id || data.session_id || '';
     online = true;
     switching = false;
     if (changed && $('modelSheet').open) $('modelSheet').close();
     $('currentProject').textContent = snap.project || (windowId ? '项目名暂不可用' : '等待电脑窗口');
     if (changed) { $('input').value = drafts.get(sessionId) || ''; fitInput(); renderFiles(); }
-    if (chosen && chosen !== windowId) chosen = '';
+    if (chosen && chosen !== sessionId) chosen = '';
     const sel = $('winSel');
     const opts = [node('option', '跟随电脑' + (!chosen && snap.name ? ' · ' + snap.name : ''))];
     opts[0].value = '';
     for (const w of windows) {
       const option = node('option', w.title || '未命名会话');
-      option.value = w.window_id;
+      option.value = w.session_id;
       opts.push(option);
     }
     if (!sel.length || sel.options[0].text !== opts[0].textContent ||
-        JSON.stringify(previousOptions) !== JSON.stringify(windows.map(w => [w.window_id,w.title]))) {
+        JSON.stringify(previousOptions) !== JSON.stringify(windows.map(w => [w.session_id,w.title]))) {
       sel.replaceChildren(...opts);
     }
     sel.value = chosen;
     sel.disabled = !windows.length;
-    const win = windows.find(w => w.window_id === windowId);
+    const win = windows.find(w => w.session_id === sessionId);
     busy = ['thinking','streaming','tool_running'].includes(win?.state);
     if (changed) leftEdge = null;
     const older = leftEdge === null ? [] : messages.filter(m => m.index >= leftEdge && m.index < snap.offset);
@@ -286,7 +286,7 @@ async function submitAction(button, path, body) {
   button.disabled = true;
   try {
     const data = await api(path, body);
-    if (path === '/api/session/select') chosen = data.window_id || '';
+    if (path === '/api/session/select') chosen = data.session_id || '';
     if (path.startsWith('/api/session/')) {
       if (path === '/api/session/new' && body.project) chosen = '';
       $('sheet').close();
@@ -302,7 +302,7 @@ async function submitAction(button, path, body) {
 }
 
 function handleEvent(event) {
-  if (event.type === 'message' && event.window_id === windowId && event.session_id === sessionId) {
+  if (event.type === 'message' && event.session_id === sessionId) {
     const m = event.message;
     if (!m || !Number.isInteger(m.index)) return;
     const last = messages.at(-1)?.index ?? -1;
@@ -310,7 +310,7 @@ function handleEvent(event) {
     if (m.index > last + 1) { refresh(); return; }
     const next = [...messages.filter(old => old.index !== m.index), m].sort((a,b) => a.index-b.index);
     renderMessages(leftEdge === null ? next.slice(-60) : next, false);
-  } else if (event.type === 'windows' || event.type === 'activity' && event.event?.window_id === windowId) {
+  } else if (event.type === 'windows' || event.type === 'activity' && event.event?.session_id === sessionId) {
     refresh();
   }
 }

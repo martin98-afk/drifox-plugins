@@ -375,8 +375,8 @@ class MemberTile(_DragSource):
             f"角色: {self.agent_name}\n"
             f"状态: {state_cn(self._state)}\n"
             f"未完成任务: {task_count}\n"
-            f"窗口: {self.window_id}\n\n"
-            "双击切到该窗口 · 点✉直接发消息\n拖出面板或拖到垃圾桶可移除（同时关闭其窗口）"
+            f"会话: {self.window_id}\n\n"
+            "双击切到该会话 · 点✉直接发消息\n拖出面板或拖到垃圾桶可移出团队"
         )
 
     def mouseDoubleClickEvent(self, event):

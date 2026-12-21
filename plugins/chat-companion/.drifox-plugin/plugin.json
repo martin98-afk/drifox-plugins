@@ -9,7 +9,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.5.12",
+    "version": "0.5.13",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -25,6 +25,7 @@
     "api_version": 2,
     "capabilities": [
         "conversation.activity",
+        "session.list",
         "window.current",
         "window.focus_main",
         "input.write",
