@@ -5,6 +5,8 @@
 - 不导入 app.core 或 app.widgets 内部的任何模块
 - 所有文件操作直接通过 sqlite3/stdlib 完成
 - 基于 .drifox/sessions.db 文件直接读取数据
+- 兼容两种消息存储：append-only 日志（messages 列存 df-log-v1:<head> 指针，
+  正文在 session_message_objects、事件在 session_message_events）与旧版完整 JSON/zstd BLOB
 - render_func 在主线程同步调用 → 查询必须轻量 + 模块级缓存
 """
 
@@ -63,6 +65,109 @@ def _fast_estimate_tokens(text: str) -> int:
     return max(1, estimated)
 
 
+# ── append-only 消息日志（df-log-v1）读取 ────────────────
+
+_LOG_PREFIX = "df-log-v1:"
+_DIGEST_SIZE = 32
+_ESTIMATE_TEXT_LIMIT = 50000
+
+try:  # Python 3.14+ PEP 784；宿主锁定 3.14，缺失时跳过压缩数据估算
+    from compression import zstd as _zstd
+except Exception:  # pragma: no cover
+    _zstd = None
+
+
+def _parse_head(raw) -> int:
+    """解析 append-only 消息日志指针 df-log-v1:<head>；旧格式（JSON/BLOB）返回 0"""
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        raw = bytes(raw).decode("ascii", "ignore")
+    if not isinstance(raw, str) or not raw.startswith(_LOG_PREFIX):
+        return 0
+    try:
+        head = int(raw[len(_LOG_PREFIX):])
+    except ValueError:
+        return 0
+    return head if head > 0 else 0
+
+
+def _decode_blob(data) -> str:
+    """解压宿主 serde 序列化数据（ZSTD\x01 / JSON\x01 / 原始 JSON）为文本"""
+    if isinstance(data, str):
+        return data
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        return ""
+    raw = bytes(data)
+    if raw.startswith(b"ZSTD\x01"):
+        if _zstd is None:
+            return ""
+        try:
+            raw = _zstd.ZstdDecompressor().decompress(raw[5:])
+        except Exception:
+            return ""
+    elif raw.startswith(b"JSON\x01"):
+        raw = raw[5:]
+    return raw.decode("utf-8", "ignore")
+
+
+def _log_message_counts(conn: sqlite3.Connection, heads: Dict[str, int]) -> Dict[str, int]:
+    """按事件日志计算当前消息数：每个事件是区间替换，净增量 = refs 条数 - removed"""
+    counts: Dict[str, int] = {}
+    sids = list(heads)
+    for start in range(0, len(sids), 400):
+        batch = sids[start:start + 400]
+        placeholders = ",".join("?" * len(batch))
+        rows = conn.execute(
+            f"SELECT session_id, revision, removed, length(refs) AS ref_bytes "
+            f"FROM session_message_events WHERE session_id IN ({placeholders})",
+            batch,
+        ).fetchall()
+        for row in rows:
+            sid = row["session_id"]
+            if row["revision"] <= heads[sid]:
+                counts[sid] = counts.get(sid, 0) + row["ref_bytes"] // _DIGEST_SIZE - row["removed"]
+    return counts
+
+
+def _estimate_log_tokens(conn: sqlite3.Connection, sid: str, head: int) -> int:
+    """重放当前消息（区间替换）并解压正文估算 token"""
+    refs: List[bytes] = []
+    for _rev, pos, removed, data in conn.execute(
+        "SELECT revision, position, removed, refs FROM session_message_events "
+        "WHERE session_id = ? AND revision <= ? ORDER BY revision",
+        (sid, head),
+    ):
+        if len(data) % _DIGEST_SIZE or pos < 0 or removed < 0 or pos + removed > len(refs):
+            return 0
+        refs[pos:pos + removed] = [
+            data[i:i + _DIGEST_SIZE] for i in range(0, len(data), _DIGEST_SIZE)
+        ]
+    if not refs:
+        return 0
+    total = 0
+    budget = _ESTIMATE_TEXT_LIMIT
+    for start in range(0, len(refs), 400):
+        batch = refs[start:start + 400]
+        placeholders = ",".join("?" * len(batch))
+        rows = conn.execute(
+            f"SELECT digest, body, extra FROM session_message_objects "
+            f"WHERE session_id = ? AND digest IN ({placeholders})",
+            (sid, *batch),
+        ).fetchall()
+        objects = {row["digest"]: row for row in rows}
+        for key in batch:
+            row = objects.get(key)
+            if row is None or budget <= 0:
+                continue
+            text = _decode_blob(row["body"])
+            if row["extra"]:
+                text += _decode_blob(row["extra"])
+            if len(text) > budget:
+                text = text[:budget]
+            total += _fast_estimate_tokens(text)
+            budget -= len(text)
+    return total
+
+
 # ── SQLite 数据读取 ──────────────────────────────────────
 
 
@@ -115,47 +220,65 @@ def _fetch_stats() -> dict:
         daily_tokens_map: Dict[str, int] = {dl: 0 for dl in date_labels}
         daily_messages_map: Dict[str, int] = {dl: 0 for dl in date_labels}
 
-        # 2. ═══ 单次聚合：token 用量 + 消息量（一次全表扫描取轻量列） ═══
-        #    DATE(created_at) 输出恒为 'YYYY-MM-DD'，[5:] 切片直接得 'MM-DD'，
-        #    避免逐行 datetime.strptime 解析
+        # 2. ═══ 近 14 天会话逐条读取（messages 只取前 16 字节判断格式） ═══
+        #    新格式（append-only）：messages 列仅存指针 df-log-v1:<head>，
+        #    正文在 session_message_objects、变更在 session_message_events，
+        #    且 message_count 列不再等于完整消息数 → 消息数按事件日志重放；
+        #    旧格式：messages 列是完整 JSON/zstd BLOB，message_count 仍可信。
+        #    DATE(created_at) 输出恒为 'YYYY-MM-DD'，[5:] 切片直接得 'MM-DD'
         cursor.execute(
-            "SELECT DATE(created_at) as day, "
-            "COALESCE(SUM(CASE WHEN context_usage > 0 THEN context_usage END), 0) as total_tokens, "
-            "COALESCE(SUM(message_count), 0) as msgs "
+            "SELECT session_id, DATE(created_at) as day, "
+            "COALESCE(message_count, 0) as message_count, "
+            "COALESCE(context_usage, 0) as context_usage, "
+            "substr(messages, 1, 16) as msg_head "
             "FROM sessions "
             "WHERE created_at >= date('now', '-13 days') "
             "AND project NOT LIKE '__archived__%' "
-            "GROUP BY DATE(created_at) ORDER BY day"
+            "ORDER BY created_at DESC"
         )
+        log_heads: Dict[str, int] = {}
+        log_days: Dict[str, str] = {}
+        legacy_zero: List[Tuple[str, str]] = []
+        log_zero: List[Tuple[str, int, str]] = []
         for row in cursor.fetchall():
             day_str = row["day"]
             if not day_str:
                 continue
             label = day_str[5:]
-            daily_tokens_map[label] = row["total_tokens"]
-            daily_messages_map[label] = row["msgs"]
+            if label not in daily_messages_map:
+                continue
+            sid = row["session_id"]
+            head = _parse_head(row["msg_head"])
+            if head:
+                log_heads[sid] = head
+                log_days[sid] = label
+            else:
+                daily_messages_map[label] += row["message_count"]
+            usage = row["context_usage"]
+            if usage > 0:
+                daily_tokens_map[label] += usage
+            elif head:
+                log_zero.append((sid, head, label))
+            else:
+                legacy_zero.append((sid, label))
 
-        # 3. ═══ 回退：context_usage=0 的旧会话用 messages 估算 token ═══
-        #    SQL 侧 substr 截断（避免 messages 大字段全量传到 Python，
-        #    实测单条可达 13MB）+ LIMIT 兜底（只取最近 100 条足够反映趋势）
-        cursor.execute(
-            "SELECT DATE(created_at) as day, substr(messages, 1, 50000) as msg "
-            "FROM sessions "
-            "WHERE created_at >= date('now', '-13 days') "
-            "AND project NOT LIKE '__archived__%' "
-            "AND (context_usage IS NULL OR context_usage = 0) "
-            "AND messages IS NOT NULL AND messages != '' "
-            "ORDER BY created_at DESC LIMIT 100"
-        )
-        for row in cursor.fetchall():
-            day_str = row["day"]
-            if not day_str:
+        # 3. ═══ 新格式消息数：事件日志重放（区间替换净增量 = refs 条数 - removed） ═══
+        for sid, count in _log_message_counts(conn, log_heads).items():
+            label = log_days.get(sid)
+            if label:
+                daily_messages_map[label] += count
+
+        # 4. ═══ 回退：context_usage=0 的会话估算 token（各取最近 100 条足够反映趋势） ═══
+        for sid, head, label in log_zero[:100]:
+            daily_tokens_map[label] += _estimate_log_tokens(conn, sid, head)
+        for sid, label in legacy_zero[:100]:
+            row = conn.execute(
+                "SELECT messages FROM sessions WHERE session_id = ?", (sid,)
+            ).fetchone()
+            if row is None or row["messages"] is None:
                 continue
-            label = day_str[5:]
-            msg_data = row["msg"]
-            if isinstance(msg_data, (str, bytes)):
-                tokens = _fast_estimate_tokens(str(msg_data))
-                daily_tokens_map[label] = daily_tokens_map.get(label, 0) + tokens
+            text = _decode_blob(row["messages"])[:_ESTIMATE_TEXT_LIMIT]
+            daily_tokens_map[label] += _fast_estimate_tokens(text)
 
         # 4. ═══ 组装结果 ═══
         for dl in date_labels:

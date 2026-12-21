@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+### 欢迎卡片用量统计 0.1.2
+- 适配主仓库 append-only 消息日志（`df-log-v1:<head>`）：消息量按 `session_message_events` 区间替换重放当前消息数（`sessions.message_count` 在释放消息体后只反映窗口内消息，不再可信）；token 回退估算重放 `session_message_objects` 并解压 `ZSTD\x01` 正文，旧格式 zstd BLOB 同样解压后估算。
 ### 文件设计器 0.7.1
 - 修复标注角标被插入原文 DOM 导致正文位移/变形的问题：角标改画在视口固定覆盖层，与内置浏览器批注同款 26px 蓝色气泡，悬浮显示高亮框，点角标可编辑/删除。
 - 标注编辑框改为内置浏览器同款白色胶囊（300px 宽，跟随点击位置，Enter 保存 / Esc 取消 / 点外部保存），清空标注仍走页面内确认。

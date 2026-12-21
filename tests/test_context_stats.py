@@ -62,7 +62,7 @@ def mock_db(tmp_path, monkeypatch):
     conn = sqlite3.connect(str(db_path))
     conn.execute(
         "CREATE TABLE sessions ("
-        "id INTEGER PRIMARY KEY, project TEXT, created_at TEXT, "
+        "id INTEGER PRIMARY KEY, session_id TEXT, project TEXT, created_at TEXT, "
         "message_count INTEGER, context_usage INTEGER, messages TEXT, compaction_state TEXT)"
     )
 
@@ -71,29 +71,29 @@ def mock_db(tmp_path, monkeypatch):
     for i in range(1, 4):
         day = (today - timedelta(days=i)).strftime("%Y-%m-%d")
         conn.execute(
-            "INSERT INTO sessions (project, created_at, message_count, context_usage, messages, compaction_state) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            ("test-proj", f"{day} 10:00:00", 5, 1000, '[{"role":"user"}]', None),
+            "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (f"legacy-{i}", "test-proj", f"{day} 10:00:00", 5, 1000, '[{"role":"user"}]', None),
         )
     # 5 天前：context_usage 缺失 → 走 messages 估算
     day5 = (today - timedelta(days=5)).strftime("%Y-%m-%d")
     conn.execute(
-        "INSERT INTO sessions (project, created_at, message_count, context_usage, messages, compaction_state) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        ("test-proj", f"{day5} 12:00:00", 8, 0, "中文内容" * 100, None),
+        "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("legacy-5", "test-proj", f"{day5} 12:00:00", 8, 0, "中文内容" * 100, None),
     )
     # 20 天前：超出 14 天窗口，不应计入
     day20 = (today - timedelta(days=20)).strftime("%Y-%m-%d")
     conn.execute(
-        "INSERT INTO sessions (project, created_at, message_count, context_usage, messages, compaction_state) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        ("test-proj", f"{day20} 09:00:00", 99, 99999, "", None),
+        "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("legacy-20", "test-proj", f"{day20} 09:00:00", 99, 99999, "", None),
     )
     # 归档项目：不应计入
     conn.execute(
-        "INSERT INTO sessions (project, created_at, message_count, context_usage, messages, compaction_state) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        ("__archived__/old", f"{day5} 08:00:00", 50, 50000, "", None),
+        "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("archived-1", "__archived__/old", f"{day5} 08:00:00", 50, 50000, "", None),
     )
     conn.commit()
     conn.close()
@@ -146,9 +146,9 @@ def test_fetch_stats_cache_hit(mock_db, monkeypatch):
     conn = sqlite3.connect(str(mock_db))
     day = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
     conn.execute(
-        "INSERT INTO sessions (project, created_at, message_count, context_usage, messages, compaction_state) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        ("proj2", f"{day} 11:00:00", 3, 500, "", None),
+        "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        ("proj2-1", "proj2", f"{day} 11:00:00", 3, 500, "", None),
     )
     conn.commit()
     conn.close()
@@ -276,7 +276,7 @@ def test_render_no_data(tmp_path, monkeypatch):
     conn = sqlite3.connect(str(db_path))
     conn.execute(
         "CREATE TABLE sessions ("
-        "id INTEGER PRIMARY KEY, project TEXT, created_at TEXT, "
+        "id INTEGER PRIMARY KEY, session_id TEXT, project TEXT, created_at TEXT, "
         "message_count INTEGER, context_usage INTEGER, messages TEXT, compaction_state TEXT)"
     )
     conn.commit()
@@ -287,3 +287,108 @@ def test_render_no_data(tmp_path, monkeypatch):
     html = render_mod.render_welcome_tab({"is_dark": True})
     assert "暂无会话数据" in html
     assert "```echarts" not in html
+
+
+# ── append-only（df-log-v1）消息格式 ──────────────────────
+
+
+def _digest(tag: str) -> bytes:
+    import hashlib
+
+    return hashlib.sha256(tag.encode("utf-8")).digest()
+
+
+def _zstd_blob(text: str) -> bytes:
+    """构造宿主 serde 序列化格式（ZSTD\x01 + zstd frame）"""
+    from compression import zstd
+
+    raw = text.encode("utf-8")
+    comp = zstd.ZstdCompressor(level=3)
+    comp.set_pledged_input_size(len(raw))
+    return b"ZSTD\x01" + comp.compress(raw) + comp.flush()
+
+
+def _add_log_tables(conn):
+    conn.execute(
+        "CREATE TABLE session_message_events ("
+        "session_id TEXT, revision INTEGER, position INTEGER, removed INTEGER, refs BLOB)"
+    )
+    conn.execute(
+        "CREATE TABLE session_message_objects ("
+        "session_id TEXT, digest BLOB, body BLOB, extra BLOB)"
+    )
+
+
+def test_parse_head(plugin):
+    """_parse_head：只认 df-log-v1:<head> 指针，旧格式返回 0"""
+    data_mod = sys.modules["ui_plugin_context_stats.data"]
+    assert data_mod._parse_head(b"df-log-v1:12") == 12
+    assert data_mod._parse_head("df-log-v1:3") == 3
+    assert data_mod._parse_head(b"df-log-v1:0") == 0
+    assert data_mod._parse_head(b"ZSTD\x01\x00\x01") == 0
+    assert data_mod._parse_head('[{"role":"user"}]') == 0
+    assert data_mod._parse_head(None) == 0
+
+
+def test_fetch_stats_append_only(mock_db, monkeypatch):
+    """新格式：消息数按事件日志重放（不信任失真的 message_count 列），
+    token 回退解压 session_message_objects 正文估算"""
+    _load_plugin_package()
+    data_mod = sys.modules["ui_plugin_context_stats.data"]
+    monkeypatch.setattr(data_mod, "_CACHE_TTL_SECONDS", 0.0)
+    monkeypatch.setattr(data_mod, "_cache", {})
+
+    conn = sqlite3.connect(str(mock_db))
+    _add_log_tables(conn)
+
+    today = datetime.now()
+    day2 = (today - timedelta(days=2)).strftime("%Y-%m-%d")
+    day4 = (today - timedelta(days=4)).strftime("%Y-%m-%d")
+
+    # 会话 A：context_usage 有值；message_count 列失真（1），事件日志重放当前 2 条
+    sid_a = "log-a"
+    d1, d2 = _digest("a1"), _digest("a2")
+    conn.execute(
+        "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (sid_a, "test-proj", f"{day2} 10:00:00", 1, 5000, b"df-log-v1:2", None),
+    )
+    # rev1 追加 2 条；rev2 把第 2 条替换成 d2（净 2 条）
+    conn.execute("INSERT INTO session_message_events VALUES (?,?,?,?,?)", (sid_a, 1, 0, 0, d1 + d2))
+    conn.execute("INSERT INTO session_message_events VALUES (?,?,?,?,?)", (sid_a, 2, 1, 1, d2))
+
+    # 会话 B：context_usage=0 → 重放 objects 正文估算 token
+    sid_b = "log-b"
+    d3 = _digest("b1")
+    body = _zstd_blob(json.dumps({"role": "user", "content": "中文内容" * 100}, ensure_ascii=False))
+    conn.execute(
+        "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (sid_b, "test-proj", f"{day2} 11:00:00", 0, 0, b"df-log-v1:1", None),
+    )
+    conn.execute("INSERT INTO session_message_events VALUES (?,?,?,?,?)", (sid_b, 1, 0, 0, d3))
+    conn.execute("INSERT INTO session_message_objects VALUES (?,?,?,?)", (sid_b, d3, body, None))
+
+    # 会话 C：旧格式 zstd BLOB，context_usage=0 → 解压后估算
+    sid_c = "legacy-zstd"
+    conn.execute(
+        "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (sid_c, "test-proj", f"{day4} 09:00:00", 2, 0, _zstd_blob("中文内容" * 100), None),
+    )
+    conn.commit()
+    conn.close()
+
+    stats = data_mod.get_stats()
+    assert stats["error"] is None
+    toks = dict(stats["daily_tokens"])
+    msgs = dict(stats["daily_messages"])
+
+    # 2 天前：原 mock 会话 5 条 + 会话 A 2 条 + 会话 B 1 条 = 8（A 的 message_count=1 不生效）
+    assert msgs[day2[5:]] == 8
+    # 2 天前 token：原 1000 + A 5000 + B 估算（约 1200+）
+    assert toks[day2[5:]] > 6000
+    # 4 天前：旧格式 zstd 解压估算 > 0（原实现直接 str(压缩字节) 会得到极小值）
+    assert toks[day4[5:]] > 100
+    # 总消息数：原 23 + A 2 + B 1 + C 2 = 28
+    assert stats["total_messages"] == 28

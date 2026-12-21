@@ -77,16 +77,21 @@ def register_ui(registry: UIPluginRegistry) -> None:
 
 | 数据 | 来源 |
 |------|------|
-| token 用量 | `.drifox/sessions.db` `sessions.context_usage` 按日求和；缺失/为 0 的旧会话用 `messages` 文本快速估算 |
-| 消息量 | `sessions.message_count` 按日求和 |
+| token 用量 | `.drifox/sessions.db` `sessions.context_usage` 按日求和；缺失/为 0 的会话回退估算：新格式重放 `session_message_events` 取当前消息、解压 `session_message_objects` 正文估算，旧格式解压 `messages` zstd BLOB 估算 |
+| 消息量 | 新格式（`messages` 列是 `df-log-v1:<head>` 指针）按 `session_message_events` 区间替换净增量（refs 条数 - removed）重放当前消息数；旧格式用 `sessions.message_count` |
 | 窗口 | 近 14 天，排除 `__archived__%` 项目 |
+
+> 主仓库 0.8+ 把会话消息改为 append-only 日志：`sessions.messages` 只存指针
+> `df-log-v1:<head>`，正文在 `session_message_objects`（`ZSTD\x01` + zstd 压缩 JSON），
+> 变更事件在 `session_message_events`（每个事件是 `refs` 区间替换）。此时
+> `sessions.message_count` 只反映内存保活窗口内的消息数，不能用于统计。
 
 ## 设计约束
 
 - 不导入 `app.core` 或 `app.widgets` 内部模块
 - SQLite 通过 `sqlite3` stdlib 直读（只读连接）
 - `render_func` 主线程同步调用 → 查询轻量聚合 + 模块级缓存（db mtime + 日期作 key，60s TTL 防快速切 tab 反复查询）
-- 性能：聚合查询合并为单次全表扫描（轻量列）；回退估算在 SQL 侧 `substr` 截断 + `LIMIT` 限制，避免超大 `messages` 字段全量传输；token 估算用 `str.translate` 删除表（C 层）替代逐字符循环
+- 性能：会话元数据只取轻量列（`messages` 仅 `substr` 前 16 字节判断格式）；新格式消息数按事件日志一次批量聚合；回退估算各取最近 100 条、解压文本截断 5 万字符；token 估算用 `str.translate` 删除表（C 层）替代逐字符循环
 - 热重载：`register_ui` 清理 `ui_plugin_context_stats.` sys.modules 前缀
 
 ## 参考
