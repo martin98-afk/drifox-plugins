@@ -2,7 +2,7 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-## [0.5.13] - 2026-12-21
+## [0.5.14] - 2026-12-21
 ### 变更
 - 适配单窗口并发会话架构：活动表的 `states`/`subscribe_states` 补齐切走后仍在后台输出的会话，`session.list` 补全标题并判断会话是否仍打开；同窗口切换会话不再把其他会话标成可恢复。
 - 后台会话开始输出、等待回答、报错和完成时同步更新通知卡片与桌宠状态。
