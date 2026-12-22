@@ -261,13 +261,8 @@ const Library = (() => {
     const host = $('#viewLibrary');
     const s = Store.get();
 
-    // 封面懒加载
-    $$('img[data-src]', host).forEach((img) => {
-      img.onload = () => img.classList.add('loaded');
-      img.onerror = () => { img.style.display = 'none'; };
-      img.src = img.dataset.src;
-      img.removeAttribute('data-src');
-    });
+    // 封面懒加载：交给 UI 的 IntersectionObserver（可视区外不解码）
+    UI.observeLazyImages(host);
 
     // 歌单切换
     $$('[data-pl-id]', host).forEach((item) => {

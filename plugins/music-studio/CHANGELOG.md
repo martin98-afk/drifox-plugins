@@ -3,6 +3,16 @@
 本文件记录 music-studio 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [1.4.2] - 2026-12-20
+
+### 变更（内存占用优化）
+- **封面按场景降采样**：`web/theme.js` 新增 `coverUrl(url, size)`，按元素实际宽度选档（行内 120、卡片 200、详情 300）。实测网易云封面原图 1024×1024 / 2.7MB（解码 4MB），`?param=200y200` 仅 117KB / 0.15MB（约 1/26）。QQ 按 150/300/500 规格替换 `R300x300M000`，B 站追加 `@Nw_Nh.jpg`。
+- **真懒加载**：封面加载从「拿到元素就赋 src」改为 `IntersectionObserver`（`rootMargin: 300px`），离屏元素不再解码；无 IO 内核退回立即加载。实测首屏 45 张封面只加载 6 张（其余 39 张待滚入）。
+- **视图切换回收 DOM**：`switchView` 清空切走视图的 `innerHTML` 并解除图片观察，回切按需重建，避免五个视图的封面解码结果常驻内存。
+- **队列切歌增量更新**：`UI.updateQueueActive()` 只切换高亮类，不再每次切歌重建 100 行队列 DOM。
+- **歌词背景与取色用小图**：歌词背景改用 120 缩略图（拉伸 + 模糊观感一致），`applyCoverColor` 改用 64px 缩略图取色，不再为取色额外解码一张原图。
+- **循环动画优化**：播放跳动条由 `height` 动画改为 `transform: scaleY`（不再每帧重排）；页面不可见 / 失焦时通过 `body.page-hidden` 暂停跳动条与骨架屏动画，减少 Servo 整幅回读空转。
+
 ## [1.4.1] - 2026-12-11
 
 ### 修复

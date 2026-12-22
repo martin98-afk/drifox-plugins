@@ -4,6 +4,47 @@
    让整个界面随当前曲目氛围变化。
    ═══════════════════════════════════════════════════════════════ */
 
+/* ═══════════════════════════════════════════════════════════════
+   封面降采样
+   各平台 CDN 都支持尺寸参数，原图常是 1024² 甚至更大（解码后 4MB+/张）。
+   按显示场景取缩略图：行内 38px → 120，卡片 118~148px → 200，
+   详情 132px → 300，歌词背景 → 120（模糊放大后与原图观感一致）。
+     - 网易云：?param=NyN
+     - QQ：只有 150/300/500 三档规格（T002R300x300M000）
+     - B 站：@Nw_Nh.jpg（追加或替换已有 @ 后缀）
+   ═══════════════════════════════════════════════════════════════ */
+function coverUrl(url, size) {
+  if (!url) return '';
+  const px = Math.max(64, Math.min(600, Math.round(size || 200)));
+  let u;
+  try {
+    u = new URL(url);
+  } catch (e) {
+    return url;
+  }
+  const host = (u.hostname || '').toLowerCase();
+  try {
+    if (host.endsWith('.music.126.net')) {
+      const cur = u.searchParams.get('param') || '';
+      const m = /^(\d+)y(\d+)$/.exec(cur);
+      const target = m ? Math.min(Math.max(+m[1], +m[2]), px) : px;
+      u.searchParams.set('param', `${target}y${target}`);
+      return u.toString();
+    }
+    if (host === 'y.gtimg.cn' || host.endsWith('.qq.com')) {
+      const slot = px <= 200 ? 150 : px <= 300 ? 300 : 500;
+      return url.replace(/R\d+x\d+M000/, `R${slot}x${slot}M000`);
+    }
+    if (host.endsWith('hdslb.com')) {
+      u.pathname = u.pathname.replace(/@[^/]*$/, '') + `@${px}w_${px}h.jpg`;
+      return u.toString();
+    }
+  } catch (e) {
+    // 解析失败就退回原图
+  }
+  return url;
+}
+
 const Theme = (() => {
   let current = { dark: true };
 
@@ -166,7 +207,8 @@ const Theme = (() => {
       }
     };
     img.onerror = () => {};
-    img.src = imgUrl;
+    // 取色只需要 24×24 的采样，用缩略图避免再解一张原图（原图解码 4MB+）
+    img.src = coverUrl(imgUrl, 64);
   }
 
   return { apply, applyCoverColor };

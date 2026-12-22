@@ -343,12 +343,7 @@ const Search = (() => {
   }
 
   function lazyImages(host) {
-    $$('img[data-src]', host).forEach((img) => {
-      img.onload = () => img.classList.add('loaded');
-      img.onerror = () => { img.style.display = 'none'; };
-      img.src = img.dataset.src;
-      img.removeAttribute('data-src');
-    });
+    UI.observeLazyImages(host);
   }
 
   function bindPodcastCards(host, items) {

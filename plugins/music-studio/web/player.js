@@ -391,7 +391,7 @@ const Player = (() => {
     consecutiveFailures = 0;
     Store.set({ queueIndex: idx });
     playTrack(s.queue[idx], { forceReload: true });
-    UI.renderQueue();
+    UI.updateQueueActive();
   }
 
   /**

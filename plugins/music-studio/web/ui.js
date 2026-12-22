@@ -359,6 +359,16 @@ const UI = (() => {
       const playerEl = document.querySelector('.player');
       if (playerEl) ro.observe(playerEl);
     }
+
+    // 页面不可见时停循环动画与骨架屏闪烁，避免 Servo 空转。
+    // 宿主切页签 / 隐藏卡片时可能只发 visibilitychange 或只发 blur，两者都接。
+    const syncHidden = () => {
+      document.body.classList.toggle('page-hidden', document.hidden === true);
+    };
+    document.addEventListener('visibilitychange', syncHidden);
+    window.addEventListener('blur', () => document.body.classList.add('page-hidden'));
+    window.addEventListener('focus', syncHidden);
+    syncHidden();
   }
 
   /** 展示/隐藏播放错误条。toast 会消失，这里保留可读状态与重试入口。 */
@@ -571,7 +581,8 @@ const UI = (() => {
     if (track.cover) {
       els.npCoverImg.onload = () => els.npCoverImg.classList.add('loaded');
       els.npCoverImg.onerror = () => els.npCoverImg.classList.remove('loaded');
-      els.npCoverImg.src = track.cover;
+      // 播放条封面只有 42px，用 120 档缩略图
+      els.npCoverImg.src = coverUrl(track.cover, 120);
     } else {
       els.npCoverImg.classList.remove('loaded');
       els.npCoverImg.removeAttribute('src');
@@ -583,9 +594,9 @@ const UI = (() => {
   }
 
   // ── 歌词 ────────────────────────────────────────────────
-  /** 歌词视图的封面背景层（模糊放大 + 压暗），随当前曲目切换。 */
+  /** 歌词视图的封面背景层（缩小后拉伸模糊，颜色与原图一致，像素开销小得多）。 */
   function lyricsBackdropHTML(track) {
-    const cover = track && track.cover ? track.cover : '';
+    const cover = track && track.cover ? coverUrl(track.cover, 120) : '';
     return `
       <div class="lyrics-bg">
         ${cover ? `<img class="lyrics-bg-img" data-src="${esc(cover)}" alt="">` : ''}
@@ -769,7 +780,6 @@ const UI = (() => {
     // 进详情时记住来源，返回能回到用户真正来的那个视图
     if (view === 'detail' && s.view !== 'detail') Store.setQuiet({ detailFrom: s.view });
     Store.set({ view });
-    $$('.view').forEach((el) => el.classList.remove('active'));
     const map = {
       market: els.viewMarket,
       search: els.viewSearch,
@@ -778,7 +788,26 @@ const UI = (() => {
       detail: els.viewDetail,
     };
     const target = map[view];
-    if (target) target.classList.add('active');
+    // 回收切走视图的 DOM：display:none 不会释放 <img> 解码后的像素，
+    // 五个视图全留着会把几百张封面的解码结果钉在内存里。回切时按需重建。
+    Object.keys(map).forEach((key) => {
+      const el = map[key];
+      if (!el || el === target) return;
+      el.classList.remove('active');
+      if (el.firstChild) {
+        releaseLazyImages(el);
+        el.innerHTML = '';
+        el.dataset.evicted = '1';
+      }
+    });
+    if (target) {
+      target.classList.add('active');
+      if (target.dataset.evicted === '1') {
+        delete target.dataset.evicted;
+        // 搜索 / 我的 / 歌词在下方各有渲染调用，市场页没有，这里补上
+        if (view === 'market' && typeof Market !== 'undefined') Market.render();
+      }
+    }
     // 切视图回到顶部：否则从长列表切到歌词会停在半截
     if (els.content) els.content.scrollTop = 0;
 
@@ -803,6 +832,56 @@ const UI = (() => {
     if (view === 'search' && typeof Search !== 'undefined') Search.render();
   }
 
+  // ── 懒加载 ──────────────────────────────────────────────
+  // 以前拿到 img[data-src] 就立刻赋 src，等于一次性把整个列表的原图全解码。
+  // 现在交给 IntersectionObserver 按可视区域加载，离屏元素不占像素内存。
+  // 老内核没有 IO 时退回立即加载。
+  let lazyObserver = null;
+  function ensureLazyObserver() {
+    if (lazyObserver) return lazyObserver;
+    if (typeof IntersectionObserver === 'undefined') return null;
+    lazyObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const img = entry.target;
+        lazyObserver.unobserve(img);
+        loadLazyImage(img);
+      });
+    }, { root: null, rootMargin: '300px 0px' });
+    return lazyObserver;
+  }
+
+  function loadLazyImage(img) {
+    const raw = img.dataset.src;
+    if (!raw) return;
+    img.removeAttribute('data-src');
+    img.onload = () => img.classList.add('loaded');
+    img.onerror = () => { img.style.display = 'none'; };
+    // 尺寸按元素实际宽度选档：行内封面 38~44px 用 120，卡片 118~148px 用 200
+    const width = img.getBoundingClientRect().width || parseInt(img.dataset.size, 10) || 200;
+    const px = width <= 60 ? 120 : width <= 160 ? 200 : 300;
+    img.src = coverUrl(raw, px);
+  }
+
+  /** 登记容器内所有待加载封面。 */
+  function observeLazyImages(container) {
+    if (!container) return;
+    const list = $$('img[data-src]', container);
+    if (!list.length) return;
+    const observer = ensureLazyObserver();
+    if (!observer) {
+      list.forEach(loadLazyImage);
+      return;
+    }
+    list.forEach((img) => observer.observe(img));
+  }
+
+  /** 容器 DOM 即将被替换前解除观察，避免 observer 持有已丢弃的节点。 */
+  function releaseLazyImages(container) {
+    if (!container || !lazyObserver) return;
+    $$('img[data-src]', container).forEach((img) => lazyObserver.unobserve(img));
+  }
+
   // ── 队列 ────────────────────────────────────────────────
   function toggleQueue() {
     const open = !els.queuePanel.classList.contains('open');
@@ -816,6 +895,7 @@ const UI = (() => {
     const s = Store.get();
     els.queueCount.textContent = `${s.queue.length} 首`;
     if (!s.queue.length) {
+      releaseLazyImages(els.queueList);
       els.queueList.innerHTML = `
         <div class="state-box" style="padding:28px 16px">
           ${ICONS.queue}
@@ -823,8 +903,19 @@ const UI = (() => {
         </div>`;
       return;
     }
+    releaseLazyImages(els.queueList);
     els.queueList.innerHTML = s.queue.map((t, i) => trackRowHTML(t, i, i === s.queueIndex, true)).join('');
     bindTrackRows(els.queueList, s.queue, { fromQueue: true });
+  }
+
+  /** 队列切歌只挪高亮类，不重建 100 行 DOM 与封面。 */
+  function updateQueueActive() {
+    if (!els.queueList) return;
+    const s = Store.get();
+    $$('.track-row', els.queueList).forEach((row) => {
+      const idx = parseInt(row.dataset.index, 10);
+      row.classList.toggle('playing', idx === s.queueIndex);
+    });
   }
 
   // ── 曲目行 ──────────────────────────────────────────────
@@ -865,13 +956,8 @@ const UI = (() => {
 
   function bindTrackRows(container, tracks, opts) {
     const options = opts || {};
-    // 懒加载封面
-    $$('img[data-src]', container).forEach((img) => {
-      img.onload = () => img.classList.add('loaded');
-      img.onerror = () => img.remove();
-      img.src = img.dataset.src;
-      img.removeAttribute('data-src');
-    });
+    // 懒加载封面：交给 IntersectionObserver，只加载可视区域内的
+    observeLazyImages(container);
 
     $$('.track-row', container).forEach((row) => {
       const idx = parseInt(row.dataset.index, 10);
@@ -1186,9 +1272,10 @@ const UI = (() => {
   // ── 导出 ────────────────────────────────────────────────
   return {
     init, ICONS, $, $$, esc, toast, skeletonRows, stateBox,
-    switchView, renderNowPlaying, renderQueue, renderLyrics,
+    switchView, renderNowPlaying, renderQueue, updateQueueActive, renderLyrics,
     highlightLyric, updateProgress, updateVolume, setPlaying, updateMode,
     bindTrackRows, trackRowHTML, refreshTrackStates,
+    observeLazyImages, releaseLazyImages, loadLazyImage, coverUrl,
     toggleFavorite, addToPlaylist, createPlaylistAndAdd,
     showAddToPlaylistMenu, showContextMenu, hideContextMenu, showTrackMoreMenu, showPartsPicker,
     bindLyricScrollLock, showPlayerError, renderSearchDropdown, syncPlayerLayout,

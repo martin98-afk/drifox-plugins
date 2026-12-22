@@ -283,13 +283,8 @@ const Market = (() => {
     const host = $('#viewMarket');
     const s = Store.get();
 
-    // 封面懒加载
-    $$('img[data-src]', host).forEach((img) => {
-      img.onload = () => img.classList.add('loaded');
-      img.onerror = () => { img.style.display = 'none'; };
-      img.src = img.dataset.src;
-      img.removeAttribute('data-src');
-    });
+    // 封面懒加载：交给 UI 的 IntersectionObserver（可视区外不解码）
+    UI.observeLazyImages(host);
 
     // 榜单卡片：点击展开曲目
     $$('[data-type="chart"]', host).forEach((card) => {
@@ -575,7 +570,7 @@ const Market = (() => {
         return;
       }
       const tracks = res.data.tracks || [];
-      host.innerHTML = `<div class="detail-top"><button class="detail-back" id="backFromAlbum2" title="返回">${ICONS.back}<span>返回</span></button></div><div class="album-detail-head"><div class="album-detail-cover">${res.data.cover ? `<img src="${esc(res.data.cover)}" alt="">` : ICONS.music}</div><div class="album-detail-copy"><span class="eyebrow">专辑</span><h1>${esc(res.data.name || album.name)}</h1><p>${esc(res.data.artist || album.artist || '专辑')} · ${tracks.length} 首</p><button class="btn-primary" id="playAlbum">${ICONS.play} 播放整张</button></div></div>${detailActionsHTML(tracks)}<div class="track-list">${tracks.length ? tracks.map((t, i) => UI.trackRowHTML(t, i, false, false)).join('') : '<div class="state-box"><p>专辑为空</p></div>'}</div>`;
+      host.innerHTML = `<div class="detail-top"><button class="detail-back" id="backFromAlbum2" title="返回">${ICONS.back}<span>返回</span></button></div><div class="album-detail-head"><div class="album-detail-cover">${res.data.cover ? `<img src="${esc(coverUrl(res.data.cover, 300))}" alt="">` : ICONS.music}</div><div class="album-detail-copy"><span class="eyebrow">专辑</span><h1>${esc(res.data.name || album.name)}</h1><p>${esc(res.data.artist || album.artist || '专辑')} · ${tracks.length} 首</p><button class="btn-primary" id="playAlbum">${ICONS.play} 播放整张</button></div></div>${detailActionsHTML(tracks)}<div class="track-list">${tracks.length ? tracks.map((t, i) => UI.trackRowHTML(t, i, false, false)).join('') : '<div class="state-box"><p>专辑为空</p></div>'}</div>`;
       $('#backFromAlbum2').addEventListener('click', backFromDetail);
       $('#playAlbum').addEventListener('click', () => { if (tracks.length) { Player.setQueue(tracks, 0, true); toast(`开始播放「${res.data.name || album.name}」`); } });
       bindDetailActions(host, tracks, {

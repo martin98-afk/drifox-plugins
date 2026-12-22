@@ -615,16 +615,20 @@ img.loaded + .cover-fallback { visibility: hidden; }
 .playing-bars > * + * { margin-left: 2px; }
 .playing-bars span {
   width: 2px;
+  height: 12px;
   background: var(--accent);
   border-radius: 1px;
+  transform-origin: bottom;
+  /* 用 transform 而不是 height：height 动画每帧触发整页重排，Servo 软件渲染下
+     还会放大成全幅回读；transform 只改绘制属性。 */
   animation: barBounce 900ms ease-in-out infinite;
 }
 .playing-bars span:nth-child(1) { animation-delay: 0ms; }
 .playing-bars span:nth-child(2) { animation-delay: 160ms; }
 .playing-bars span:nth-child(3) { animation-delay: 320ms; }
 @keyframes barBounce {
-  0%, 100% { height: 3px; }
-  50% { height: 12px; }
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
 }
 .track-row.playing .playing-bars { display: flex; }
 .track-row.playing .track-index-num { display: none; }
@@ -1807,6 +1811,11 @@ body.low-distraction .playing-bars { display: none !important; }
 body.low-distraction .track-cover { display: none; }
 body.low-distraction .np-cover { display: none; }
 body.low-distraction .card:hover { transform: none; }
+
+/* 页面被藏起来（切到别的插件页）时停掉循环动画：Servo 每帧都要整幅回读，
+   一个无限动画就会让共享宿主进程常驻 60fps 空转。 */
+body.page-hidden .playing-bars span,
+body.page-hidden .skeleton { animation: none; }
 
 /* ── Music Space refresh ─────────────────────────────────────
    Refined dark/light chrome, compact browsing density, album-first discovery.
