@@ -2196,7 +2196,7 @@
         {
             "name": "context-stats",
             "description": "欢迎卡片用量统计 — 在欢迎卡片新增「📊 用量」tab，用 echarts 展示模型上下文（token）用量与消息量趋势",
-            "version": "0.1.1",
+            "version": "0.1.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2236,16 +2236,16 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.1.1/context-stats-0.1.1-all.tar.gz",
-                    "sha256": "dd4b4bc741c719f621fd93b708aee80b8e6353e6d8de80109149b8a6f504c86c",
-                    "size": 102774
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.1.3/context-stats-0.1.3-all.tar.gz",
+                    "sha256": "425b7e7d98e199ce2ae49c034c6d3417584b919aa7c6b0b7d8e3672ba417e92d",
+                    "size": 105269
                 }
             }
         },
         {
             "name": "context-usage-stats",
             "description": "对话上下文用量统计 — 展示最近对话的 token 用量、消息数量趋势、会话活跃度图表",
-            "version": "0.2.0",
+            "version": "0.2.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2271,9 +2271,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-usage-stats-v0.2.0/context-usage-stats-0.2.0-all.tar.gz",
-                    "sha256": "dc5298ac9c97dd0f8c3bede5067dc3ef4dcb222a193a28573cd95531ad60dcce",
-                    "size": 98550
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-usage-stats-v0.2.2/context-usage-stats-0.2.2-all.tar.gz",
+                    "sha256": "742ca32bde47e1f5623bb84b9b0297252bcd96c1e61044040a2599a06af2707d",
+                    "size": 101265
                 }
             }
         },
@@ -8498,6 +8498,49 @@
             }
         },
         {
+            "name": "notes",
+            "description": "项目隔离的 Markdown 笔记面板：项目/收件箱/全部、搜索、置顶、预览、自动保存、快照与项目记忆。基于 CodeFox 原版 sidebar-note（MIT）适配，需系统 Node.js。",
+            "version": "1.0.0",
+            "author": "G1oow",
+            "license": "MIT",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/notes",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "笔记",
+                "en": "Notes"
+            },
+            "keywords": [
+                "note",
+                "notes",
+                "markdown",
+                "sidebar",
+                "笔记"
+            ],
+            "min_host_version": "0.7.0",
+            "api_version": 2,
+            "icon": {
+                "light": "icon.png",
+                "dark": "icon.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notes-v1.0.0/notes-1.0.0-all.tar.gz",
+                    "sha256": "f098c111d5a95be3e6797edf8b85c18c7f8b9065b0fadc65e7cd287f0464b9b5",
+                    "size": 55614
+                }
+            }
+        },
+        {
             "name": "notion",
             "description": "Notion — 搜索、阅读和编辑你的 Notion 页面与数据库。",
             "version": "1.0.0",
@@ -11722,7 +11765,7 @@
         {
             "name": "token-usage",
             "description": "欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage",
-            "version": "0.1.8",
+            "version": "0.1.10",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11764,9 +11807,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-token-usage-v0.1.8/token-usage-0.1.8-all.tar.gz",
-                    "sha256": "cb65727b91f662035a7bb5c140caab4d181509472f590d6e9e5446584982a1e2",
-                    "size": 104740
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-token-usage-v0.1.10/token-usage-0.1.10-all.tar.gz",
+                    "sha256": "93403687655ff650f8cb88666a0807f781513c577bbff8d9a6c465843c17f3cc",
+                    "size": 106296
                 }
             }
         },
