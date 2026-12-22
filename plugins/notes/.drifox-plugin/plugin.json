@@ -1,0 +1,34 @@
+{
+  "name": "notes",
+  "display_name": {
+    "zh": "笔记",
+    "en": "Notes"
+  },
+  "description": "项目隔离的 Markdown 笔记面板：项目/收件箱/全部、搜索、置顶、预览、自动保存、快照与项目记忆。基于 CodeFox 原版 sidebar-note（MIT）适配，需系统 Node.js。",
+  "icon": {
+    "light": "icon.png",
+    "dark": "icon.png"
+  },
+  "version": "1.0.0",
+  "type": "user",
+  "license": "MIT",
+  "author": {
+    "name": "G1oow"
+  },
+  "keywords": [
+    "note",
+    "notes",
+    "markdown",
+    "sidebar",
+    "笔记"
+  ],
+  "components": {
+    "ui": true
+  },
+  "capabilities": [
+    "storage.data_dir",
+    "window.workbench"
+  ],
+  "api_version": 2,
+  "min_host_version": "0.7.0"
+}
