@@ -1078,6 +1078,7 @@
                 "zh": "打砖块游戏"
             },
             "downloads": 10,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -1088,8 +1089,7 @@
                     "sha256": "2554e96dc6c8fbc626988cc6a69530f5a0a5cdb9d640af5e0fa80013226a0986",
                     "size": 93864
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "calendar",
@@ -1118,6 +1118,7 @@
                 "date",
                 "welcome"
             ],
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -1128,8 +1129,7 @@
                     "sha256": "ac141a2c160eeddf0a1d5e252918e8cedf0dfda2e9d17a6c44a3aa19a38574da",
                     "size": 5770
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "canva",
@@ -2378,6 +2378,7 @@
                 "zh": "上下文用量统计"
             },
             "downloads": 6,
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.png",
@@ -2389,8 +2390,7 @@
                     "sha256": "742ca32bde47e1f5623bb84b9b0297252bcd96c1e61044040a2599a06af2707d",
                     "size": 101265
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "context7",
@@ -4893,6 +4893,7 @@
                 "zh": "2048 游戏"
             },
             "downloads": 13,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -4903,8 +4904,7 @@
                     "sha256": "86934405d4e813ee9ce5ebe134746c25b7007e525b93c62ebe572cbf3327fbcf",
                     "size": 98234
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "gateway-dingtalk",
@@ -5457,6 +5457,7 @@
                 "dashboard",
                 "visualization"
             ],
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -5468,8 +5469,7 @@
                     "sha256": "5d9f1da302741e566b3cc8f6b8354ae8ea7d62c27b7407339eae31ef6299c3e1",
                     "size": 14280
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "git-panel",
@@ -5608,6 +5608,7 @@
                 "zh": "Git 状态注入"
             },
             "downloads": 3,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -5618,8 +5619,7 @@
                     "sha256": "b70b0faef92267c37cb6aa3635022c90e1a5a71b8b65eb9c961a81c54bc162b4",
                     "size": 90973
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "git-workflow",
@@ -6399,6 +6399,7 @@
                 "zh": "Hookify 钩子生成"
             },
             "downloads": 2,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -6409,8 +6410,7 @@
                     "sha256": "ab95688d3c7f51439e7bbc68f8f0fff8684c3c9a3eba1e32ab358e7c65c4fc66",
                     "size": 127331
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "huashu-art-motion",
@@ -7504,6 +7504,7 @@
                     ]
                 }
             },
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -7524,8 +7525,7 @@
                     "sha256": "6ea03052d7e28f9f5d0c35d74d9bf91360cdde4919c85ab0edc9e729e520d6ca",
                     "size": 22458479
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "lucy-edgerunner",
@@ -7948,6 +7948,7 @@
                 "zh": "记忆翻牌游戏"
             },
             "downloads": 5,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -7958,8 +7959,7 @@
                     "sha256": "eddb104bac1da185e82479beeb8ab3aa49dbb8b61bf1ec7e3d6c9fc07b97e9ef",
                     "size": 168980
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "meteors-dawn",
@@ -8113,6 +8113,7 @@
                 "zh": "扫雷游戏"
             },
             "downloads": 11,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -8123,8 +8124,7 @@
                     "sha256": "4eafb3d68f39e41f8f1d4a4a10cd9320deed4b8572f86f2fe112105341223b52",
                     "size": 76347
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "minimax-h3",
@@ -10678,6 +10678,7 @@
                 "sidebar",
                 "conversation"
             ],
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.png",
@@ -10689,8 +10690,7 @@
                     "sha256": "188f6024ff7511e0c912eec6e13a97454268dc1b8b7ed5c61ebf6516650276eb",
                     "size": 102743
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "shadowheart",
@@ -10982,6 +10982,7 @@
                 "welcome",
                 "小游戏"
             ],
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -10992,8 +10993,7 @@
                     "sha256": "1f97f2c677322f4e45105e57aa7d997ba02127642c51ddc925e38a4484b68e56",
                     "size": 10409
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "slack-gif-creator",
@@ -11149,6 +11149,7 @@
                 "zh": "贪吃蛇游戏"
             },
             "downloads": 8,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -11159,8 +11160,7 @@
                     "sha256": "e723147d5214cadb3a79a57894f768a9fcf7f1783defd8e25bb583daf78c7beb",
                     "size": 112136
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "solitaire",
@@ -11185,6 +11185,7 @@
                 "zh": "接龙纸牌游戏"
             },
             "downloads": 1,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -11195,8 +11196,7 @@
                     "sha256": "3043cd27a49fc2c5d4444837dbcce925336e50a0ba118d34291e75f16915be0f",
                     "size": 116558
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "sometimes-happy",
@@ -12016,6 +12016,7 @@
                 "zh": "俄罗斯方块"
             },
             "downloads": 3,
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12026,8 +12027,7 @@
                     "sha256": "232cf04adcc9bf22f73a59a80f9f3ab067a0b62ee34dfe36dca54a5d2faee8b2",
                     "size": 95404
                 }
-            },
-            "capabilities": null
+            }
         },
         {
             "name": "the-last-of-us",
