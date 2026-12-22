@@ -31,6 +31,7 @@
                 "art"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://inference.sh",
             "icon": {
                 "light": "icon.png",
@@ -72,6 +73,7 @@
                 "generative"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://inference.sh",
             "icon": {
                 "light": "icon.png",
@@ -113,6 +115,7 @@
                 "creative-coding"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills/tree/main/skills/algorithmic-art",
             "icon": {
                 "light": "icon.png",
@@ -154,6 +157,7 @@
                 "amap"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.amap.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -193,6 +197,7 @@
                 "服务商"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "providers/icons_light/Anthropic.svg",
                 "dark": "providers/icons/Anthropic.svg"
@@ -235,6 +240,7 @@
                 "Claude Code"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -278,6 +284,7 @@
                 "education"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -318,6 +325,7 @@
                 "apify"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.apify.com",
             "icon": {
                 "light": "icon.png",
@@ -373,6 +381,7 @@
                 "archify"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -423,6 +432,19 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "engine.stack",
+                "ui.exclusive",
+                "agent.read",
+                "model.config",
+                "tool.execute",
+                "model.schema",
+                "workdir.read",
+                "workdir.write",
+                "ui.card.hide",
+                "ui.notify",
+                "session.write"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icons/无限.svg",
@@ -463,6 +485,7 @@
                 "aws-knowledge"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://knowledge-mcp.global.api.aws",
             "icon": {
                 "light": "icon.png",
@@ -503,6 +526,7 @@
                 "baidu-ai-search"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://appbuilder.baidu.com/v2/ai_search/mcp/sse",
             "icon": {
                 "light": "icon.png",
@@ -544,6 +568,7 @@
                 "baidu-map"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.map.baidu.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -584,6 +609,7 @@
                 "bailian-amap"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://dashscope.aliyuncs.com/api/v1/mcps/amap-maps/mcp",
             "icon": {
                 "light": "icon.png",
@@ -625,6 +651,7 @@
                 "bailian-websearch"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://dashscope.aliyuncs.com/api/v1/mcps/WebSearch/mcp",
             "icon": {
                 "light": "icon.png",
@@ -669,6 +696,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -712,6 +740,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -752,6 +781,7 @@
                 "design"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -812,6 +842,7 @@
             ],
             "min_host_version": "0.6.10",
             "api_version": 2,
+            "capabilities": [],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -894,6 +925,23 @@
             },
             "min_host_version": "0.6.15",
             "api_version": 2,
+            "capabilities": [
+                "engine.session",
+                "model.metadata",
+                "ui.card.show",
+                "ui.card.hide",
+                "ui.notify",
+                "ui.events",
+                "theme.read",
+                "storage.data_dir",
+                "window.host",
+                "tool.read",
+                "mcp.call",
+                "mcp.register",
+                "model.config_for",
+                "model.enumerate",
+                "provider.list"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -947,6 +995,7 @@
                 "抽帧"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -993,6 +1042,7 @@
             ],
             "min_host_version": "0.6.10",
             "api_version": 2,
+            "capabilities": [],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -1038,7 +1088,8 @@
                     "sha256": "2554e96dc6c8fbc626988cc6a69530f5a0a5cdb9d640af5e0fa80013226a0986",
                     "size": 93864
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "calendar",
@@ -1077,7 +1128,8 @@
                     "sha256": "ac141a2c160eeddf0a1d5e252918e8cedf0dfda2e9d17a6c44a3aa19a38574da",
                     "size": 5770
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "canva",
@@ -1108,6 +1160,7 @@
                 "canva"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.canva.com",
             "icon": {
                 "light": "icon.png",
@@ -1150,6 +1203,7 @@
                 "visual"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills/tree/main/skills/canvas-design",
             "icon": {
                 "light": "icon.png",
@@ -1193,6 +1247,7 @@
                 "主题"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/catppuccin/catppuccin",
             "icon": {
                 "light": "icon.svg",
@@ -1238,6 +1293,7 @@
                 "compression"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/JuliusBrussee/caveman",
             "icon": "icon.png",
             "tarball": {
@@ -1281,6 +1337,23 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "conversation.activity",
+                "session.list",
+                "window.current",
+                "window.focus_main",
+                "input.write",
+                "session.focus",
+                "question.control",
+                "permission.control",
+                "session.send",
+                "session.new",
+                "session.interrupt",
+                "plugin.config.read",
+                "plugin.config.write",
+                "ui.events",
+                "ui.notify"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -1339,6 +1412,14 @@
             ],
             "min_host_version": "0.6.10",
             "api_version": 2,
+            "capabilities": [
+                "ui.notify",
+                "model.config",
+                "model.config_for",
+                "engine.session",
+                "provider.list",
+                "model.enumerate"
+            ],
             "tarball": {
                 "default": {
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chinese-chess-v0.4.4/chinese-chess-0.4.4-all.tar.gz",
@@ -1377,6 +1458,7 @@
                 "主题"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -1418,6 +1500,7 @@
                 "api"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://docs.anthropic.com",
             "icon": {
                 "light": "icon.png",
@@ -1458,6 +1541,7 @@
                 "clickup"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.clickup.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -1498,6 +1582,7 @@
                 "cloudflare-bindings"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://bindings.mcp.cloudflare.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -1538,6 +1623,7 @@
                 "cloudflare-docs"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://docs.mcp.cloudflare.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -1578,6 +1664,7 @@
                 "cloudflare-observability"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://observability.mcp.cloudflare.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -1622,6 +1709,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/Gostyan/docx-skill-4-cn-paper",
             "icon": {
                 "light": "icon.svg",
@@ -1676,6 +1764,7 @@
                 "视频"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -1721,6 +1810,7 @@
                 "audit"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -1763,6 +1853,7 @@
                 "clean-code"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/claude-plugins-official/tree/main/plugins/code-simplifier",
             "icon": {
                 "light": "icon.png",
@@ -1809,6 +1900,7 @@
                 "逐帧渲染"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "tarball": {
                 "default": {
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-code-video-showcase-v1.1.0/code-video-showcase-1.1.0-all.tar.gz",
@@ -1850,6 +1942,7 @@
             ],
             "min_host_version": "0.6.10",
             "api_version": 2,
+            "capabilities": [],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -1894,6 +1987,7 @@
                 }
             },
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.png",
@@ -1952,6 +2046,9 @@
             ],
             "min_host_version": "0.7.8",
             "api_version": 2,
+            "capabilities": [
+                "plugin.config.read"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -2006,6 +2103,7 @@
                 "GPT"
             ],
             "min_host_version": "0.8.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -2063,6 +2161,7 @@
                 "evolved"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -2123,6 +2222,10 @@
             },
             "min_host_version": "0.8.0",
             "api_version": 2,
+            "capabilities": [
+                "plugin.config.read",
+                "session.read"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -2180,6 +2283,16 @@
             ],
             "min_host_version": "0.7.3",
             "api_version": 2,
+            "capabilities": [
+                "model.schema",
+                "session.history",
+                "session.manage",
+                "storage.data_dir",
+                "stream.subscribe",
+                "team.read",
+                "ui.notify",
+                "ui.card.hide"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -2229,6 +2342,7 @@
                 "趋势"
             ],
             "min_host_version": "0.4.15",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.png",
@@ -2275,7 +2389,8 @@
                     "sha256": "742ca32bde47e1f5623bb84b9b0297252bcd96c1e61044040a2599a06af2707d",
                     "size": 101265
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "context7",
@@ -2308,6 +2423,7 @@
                 "文档"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://context7.com",
             "icon": {
                 "light": "icon.svg",
@@ -2349,6 +2465,7 @@
                 "context7"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.context7.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -2393,6 +2510,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -2438,6 +2556,7 @@
                 "动态背景"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.png",
@@ -2487,6 +2606,18 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "engine.session",
+                "agent.read",
+                "model.schema",
+                "model.config_for",
+                "provider.list",
+                "model.enumerate",
+                "workdir.read",
+                "workdir.write",
+                "platform.send",
+                "platform.read"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icons/clock.svg",
@@ -2531,6 +2662,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -2574,6 +2706,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -2619,6 +2752,7 @@
                 "dml"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/deluxghost/darktide-skills",
             "icon": {
                 "light": "icon.svg",
@@ -2663,6 +2797,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -2706,6 +2841,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -2773,6 +2909,11 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "storage.data_dir",
+                "ui.notify",
+                "plugin.read"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.svg",
@@ -2814,6 +2955,7 @@
                 "dingtalk-ai-table"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp-gw.dingtalk.com",
             "icon": {
                 "light": "icon.png",
@@ -2855,6 +2997,7 @@
                 "dingtalk-calendar"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp-gw.dingtalk.com",
             "icon": {
                 "light": "icon.png",
@@ -2896,6 +3039,7 @@
                 "dingtalk-contacts"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp-gw.dingtalk.com",
             "icon": {
                 "light": "icon.png",
@@ -2937,6 +3081,7 @@
                 "dingtalk-docs"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp-gw.dingtalk.com",
             "icon": {
                 "light": "icon.png",
@@ -2978,6 +3123,7 @@
                 "dingtalk-todo"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp-gw.dingtalk.com",
             "icon": {
                 "light": "icon.png",
@@ -3020,6 +3166,7 @@
                 "collaboration"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills",
             "icon": {
                 "light": "icon.png",
@@ -3066,6 +3213,12 @@
                 "任务管理"
             ],
             "api_version": 2,
+            "capabilities": [
+                "storage.data_dir",
+                "plugin.config.read",
+                "plugin.config.write",
+                "ui.notify"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon.svg"
@@ -3109,6 +3262,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -3148,6 +3302,7 @@
                 "dropbox"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.dropbox.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -3192,6 +3347,7 @@
                 "plugin"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -3237,6 +3393,7 @@
                 "mode-router"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "tarball": {
                 "default": {
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-dsh-presets-v1.0.0/dsh-presets-1.0.0-all.tar.gz",
@@ -3271,6 +3428,7 @@
             },
             "downloads": 2,
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "tarball": {
                 "default": {
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-dsh-router-v1.0.0/dsh-router-1.0.0-all.tar.gz",
@@ -3303,6 +3461,7 @@
             },
             "downloads": 2,
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "tarball": {
                 "default": {
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-dsh-super-injector-v1.0.1/dsh-super-injector-1.0.1-all.tar.gz",
@@ -3345,6 +3504,7 @@
                 "code-review"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://ecc.tools",
             "icon": {
                 "light": "icon.svg",
@@ -3385,6 +3545,7 @@
                 "edgeone-pages"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp-on-edge.edgeone.app/mcp-server",
             "icon": {
                 "light": "icon.png",
@@ -3423,6 +3584,7 @@
             },
             "downloads": 2,
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://evomap.ai",
             "icon": {
                 "light": "icon.svg",
@@ -3463,6 +3625,7 @@
                 "exa"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.exa.ai/mcp",
             "icon": {
                 "light": "icon.png",
@@ -3517,6 +3680,7 @@
                 "development"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -3557,6 +3721,7 @@
                 "visualization"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/github/awesome-copilot/tree/main/skills/excalidraw-diagram-generator",
             "icon": {
                 "light": "icon.png",
@@ -3618,6 +3783,7 @@
                 "workflow"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -3657,6 +3823,7 @@
                 "consulting"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -3699,6 +3866,7 @@
                 "content"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -3740,6 +3908,7 @@
                 "data"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -3781,6 +3950,7 @@
                 "engineering"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -3821,6 +3991,7 @@
                 "finance"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -3862,6 +4033,7 @@
                 "game"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -3902,6 +4074,7 @@
                 "legal"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -3942,6 +4115,7 @@
                 "marketing"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -3982,6 +4156,7 @@
                 "ops"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -4023,6 +4198,7 @@
                 "product"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -4064,6 +4240,7 @@
                 "quality"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -4104,6 +4281,7 @@
                 "sales"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -4144,6 +4322,7 @@
                 "tencent"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.workbuddy.cn",
             "icon": {
                 "light": "icon.png",
@@ -4188,6 +4367,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -4231,6 +4411,7 @@
                 "主题"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.png",
@@ -4275,6 +4456,7 @@
                 "code-review"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/claude-plugins-official/tree/main/plugins/feature-dev",
             "icon": {
                 "light": "icon.png",
@@ -4325,6 +4507,7 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -4375,6 +4558,7 @@
                 "figma"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.figma.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -4442,6 +4626,11 @@
             },
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "input.read",
+                "input.write",
+                "storage.data_dir"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -4493,6 +4682,7 @@
                 "fosunwealth"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://aiapi.fosunhanig.com",
             "icon": {
                 "light": "icon.svg",
@@ -4537,6 +4727,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -4578,6 +4769,7 @@
                 "动效"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills/tree/main/skills/frontend-design",
             "icon": {
                 "light": "icon.png",
@@ -4622,6 +4814,7 @@
                 "vue"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -4663,6 +4856,7 @@
                 "futu"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.futunn.com",
             "icon": {
                 "light": "icon.png",
@@ -4709,7 +4903,8 @@
                     "sha256": "86934405d4e813ee9ce5ebe134746c25b7007e525b93c62ebe572cbf3327fbcf",
                     "size": 98234
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "gateway-dingtalk",
@@ -4763,6 +4958,11 @@
             },
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "ui.notify",
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins2",
             "icon": {
                 "light": "icon.svg",
@@ -4829,6 +5029,10 @@
                 }
             },
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins2",
             "icon": {
                 "light": "icon.svg",
@@ -4901,6 +5105,11 @@
                 }
             },
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "ui.notify",
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins2",
             "icon": {
                 "light": "icon.svg",
@@ -4958,6 +5167,11 @@
                 }
             },
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "ui.notify",
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins2",
             "icon": {
                 "light": "icon.svg",
@@ -5009,6 +5223,10 @@
                 }
             },
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins2",
             "icon": {
                 "light": "icon.svg",
@@ -5066,6 +5284,10 @@
                 }
             },
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins2",
             "icon": {
                 "light": "icon.svg",
@@ -5120,6 +5342,11 @@
                 }
             },
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "ui.notify",
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins2",
             "icon": {
                 "light": "icon.svg",
@@ -5174,6 +5401,10 @@
             },
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins2",
             "icon": {
                 "light": "icon.svg",
@@ -5237,7 +5468,8 @@
                     "sha256": "5d9f1da302741e566b3cc8f6b8354ae8ea7d62c27b7407339eae31ef6299c3e1",
                     "size": 14280
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "git-panel",
@@ -5271,6 +5503,17 @@
             ],
             "min_host_version": "0.8.0",
             "api_version": 2,
+            "capabilities": [
+                "file.open",
+                "ui.diff.review",
+                "plugin.config.read",
+                "plugin.config.write",
+                "engine.session",
+                "model.config",
+                "model.config_for",
+                "provider.list",
+                "model.enumerate"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -5320,6 +5563,7 @@
             ],
             "min_host_version": "0.7.8",
             "api_version": 2,
+            "capabilities": [],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -5374,7 +5618,8 @@
                     "sha256": "b70b0faef92267c37cb6aa3635022c90e1a5a71b8b65eb9c961a81c54bc162b4",
                     "size": 90973
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "git-workflow",
@@ -5408,6 +5653,7 @@
                 "pr"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -5447,6 +5693,7 @@
                 "gitee"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://api.gitee.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -5488,6 +5735,7 @@
                 "github"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://api.githubcopilot.com/mcp/",
             "icon": {
                 "light": "icon.png",
@@ -5529,6 +5777,7 @@
                 "gitlab"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://gitlab.com/api/v4/mcp",
             "icon": {
                 "light": "icon.png",
@@ -5575,6 +5824,12 @@
             ],
             "min_host_version": "0.8.0",
             "api_version": 2,
+            "capabilities": [
+                "session.read",
+                "session.send",
+                "session.interrupt",
+                "storage.data_dir"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -5619,6 +5874,7 @@
                 "format-check"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "homepage": "https://github.com/linhut/gongwen-skill",
             "icon": {
                 "light": "icon.svg",
@@ -5661,6 +5917,7 @@
                 "提示词工程"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -5703,6 +5960,7 @@
                 "graphflow"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -5745,6 +6003,7 @@
                 "服务商"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -5783,6 +6042,7 @@
                 "服务商"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "providers/icons_light/groq.svg",
                 "dark": "providers/icons/groq.svg"
@@ -5828,6 +6088,17 @@
             ],
             "min_host_version": "0.6.10",
             "api_version": 2,
+            "capabilities": [
+                "agent.read",
+                "engine.session",
+                "model.config_for",
+                "model.schema",
+                "provider.list",
+                "model.enumerate",
+                "storage.data_dir",
+                "plugin.config.read",
+                "workdir.read"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -5870,6 +6141,7 @@
                 "voice"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -5913,6 +6185,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -5955,6 +6228,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/Nutlope/hallmark",
             "icon": {
                 "light": "icon.svg",
@@ -5999,6 +6273,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -6041,6 +6316,7 @@
                 "hash"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.svg",
@@ -6085,6 +6361,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -6132,7 +6409,8 @@
                     "sha256": "ab95688d3c7f51439e7bbc68f8f0fff8684c3c9a3eba1e32ab358e7c65c4fc66",
                     "size": 127331
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "huashu-art-motion",
@@ -6164,6 +6442,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/alchaincyf/huashu-art-motion",
             "icon": {
                 "light": "icon.svg",
@@ -6205,6 +6484,7 @@
                 "huggingface"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://huggingface.co/mcp",
             "icon": {
                 "light": "icon.png",
@@ -6247,6 +6527,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/blader/humanizer",
             "icon": {
                 "light": "icon.svg",
@@ -6292,6 +6573,7 @@
                 "motion-graphics"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://hyperframes.heygen.com",
             "tarball": {
                 "default": {
@@ -6331,6 +6613,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/ayghri/i-have-adhd",
             "icon": {
                 "light": "icon.png",
@@ -6375,6 +6658,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/pbakaus/impeccable",
             "icon": {
                 "light": "icon.svg",
@@ -6417,6 +6701,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/Treasure-hub-agent/interactive-fiction-skill",
             "icon": {
                 "light": "icon.svg",
@@ -6457,6 +6742,7 @@
                 "intercom"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.intercom.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -6499,6 +6785,7 @@
                 "documentation"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills",
             "icon": {
                 "light": "icon.png",
@@ -6540,6 +6827,7 @@
                 "tool"
             ],
             "min_host_version": "0.7.9",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -6590,6 +6878,7 @@
                 "j-space"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/Tiger3807861189/J-Space-Cognition-Suite-V3.6",
             "icon": {
                 "light": "icon.svg",
@@ -6630,6 +6919,7 @@
                 "jam"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.jam.dev/mcp",
             "icon": {
                 "light": "icon.png",
@@ -6675,6 +6965,7 @@
                 "seedance"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.svg",
@@ -6715,6 +7006,7 @@
                 "jina"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.jina.ai/v1",
             "icon": {
                 "light": "icon.png",
@@ -6768,6 +7060,7 @@
                 "evolved"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -6808,6 +7101,7 @@
                 "kdocs"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.kdocs.cn",
             "icon": {
                 "light": "icon.png",
@@ -6854,6 +7148,7 @@
                 "goal"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": "icon.png",
             "tarball": {
                 "default": {
@@ -6892,6 +7187,7 @@
                 "kling-ai"
             ],
             "min_host_version": "0.6.7",
+            "capabilities": null,
             "homepage": "https://www.klingai.com",
             "icon": {
                 "light": "icon.png",
@@ -6935,6 +7231,7 @@
                 "知识库"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -6977,6 +7274,7 @@
                 "主题"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.png",
@@ -7017,6 +7315,7 @@
                 "linear"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.linear.app/mcp",
             "icon": {
                 "light": "icon.png",
@@ -7060,6 +7359,7 @@
                 "服务商"
             ],
             "api_version": 2,
+            "capabilities": null,
             "homepage": "https://linksapi.cn",
             "icon": {
                 "light": "icon.svg",
@@ -7102,6 +7402,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/LindseyyZhang/lit-interactive-fiction",
             "icon": {
                 "light": "icon.svg",
@@ -7155,6 +7456,7 @@
                 "ip"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -7222,7 +7524,8 @@
                     "sha256": "6ea03052d7e28f9f5d0c35d74d9bf91360cdde4919c85ab0edc9e729e520d6ca",
                     "size": 22458479
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "lucy-edgerunner",
@@ -7255,6 +7558,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -7297,6 +7601,7 @@
                 "lunheng"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -7344,6 +7649,11 @@
             ],
             "min_host_version": "0.6.11",
             "api_version": 2,
+            "capabilities": [
+                "input.write",
+                "ui.notify",
+                "process.start"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -7383,6 +7693,7 @@
                 "mapbox"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.mapbox.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -7439,6 +7750,7 @@
                 "evolved"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -7480,6 +7792,7 @@
                 "mattpocock"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -7521,6 +7834,7 @@
                 "development"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://modelcontextprotocol.io",
             "icon": {
                 "light": "icon.svg",
@@ -7589,6 +7903,16 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "ui.notify",
+                "ui.dialog",
+                "engine.session",
+                "model.config",
+                "model.config_for",
+                "provider.list",
+                "model.enumerate",
+                "storage.data_dir"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -7634,7 +7958,8 @@
                     "sha256": "eddb104bac1da185e82479beeb8ab3aa49dbb8b61bf1ec7e3d6c9fc07b97e9ef",
                     "size": 168980
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "meteors-dawn",
@@ -7667,6 +7992,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -7706,6 +8032,7 @@
                 "microsoft-learn"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://learn.microsoft.com/api/mcp",
             "icon": {
                 "light": "icon.png",
@@ -7750,6 +8077,7 @@
                 "主题"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -7795,7 +8123,8 @@
                     "sha256": "4eafb3d68f39e41f8f1d4a4a10cd9320deed4b8572f86f2fe112105341223b52",
                     "size": 76347
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "minimax-h3",
@@ -7826,6 +8155,7 @@
                 "多模态"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.png",
@@ -7866,6 +8196,7 @@
                 "miro"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.miro.com/",
             "icon": {
                 "light": "icon.png",
@@ -7918,6 +8249,32 @@
             },
             "min_host_version": "0.7.8",
             "api_version": 2,
+            "capabilities": [
+                "session.list",
+                "session.read",
+                "session.send",
+                "provider.list",
+                "model.enumerate",
+                "model.set",
+                "session.interrupt",
+                "session.new",
+                "session.manage",
+                "session.focus",
+                "session.history",
+                "project.write",
+                "conversation.activity",
+                "permission.control",
+                "question.control",
+                "stream.subscribe",
+                "window.active",
+                "window.current",
+                "storage.data_dir",
+                "secret.read",
+                "secret.write",
+                "plugin.config.read",
+                "plugin.config.write",
+                "ui.notify"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -7968,6 +8325,7 @@
                 "modelscope"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.modelscope.cn",
             "icon": {
                 "light": "icon.png",
@@ -8011,6 +8369,7 @@
                 "modlens"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -8053,6 +8412,7 @@
                 "modsearch"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -8092,6 +8452,7 @@
                 "monday"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.monday.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -8133,6 +8494,7 @@
                 "moomoo"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.moomoo.com",
             "icon": {
                 "light": "icon.png",
@@ -8174,6 +8536,7 @@
                 "Moonshot"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "providers/icons_light/moonshot.svg",
                 "dark": "providers/icons/moonshot.svg"
@@ -8216,6 +8579,7 @@
                 "speech"
             ],
             "min_host_version": "0.7.1",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -8264,6 +8628,11 @@
             ],
             "min_host_version": "0.8.0",
             "api_version": 2,
+            "capabilities": [
+                "plugin.config.read",
+                "storage.data_dir",
+                "window.workbench"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -8307,6 +8676,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -8346,6 +8716,7 @@
                 "neon"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.neon.tech/mcp",
             "icon": {
                 "light": "icon.png",
@@ -8386,6 +8757,7 @@
                 "netlify"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://netlify-mcp.netlify.app/mcp",
             "icon": {
                 "light": "icon.png",
@@ -8436,6 +8808,7 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -8485,6 +8858,15 @@
             ],
             "min_host_version": "0.6.2",
             "api_version": 2,
+            "capabilities": [
+                "engine.session",
+                "model.schema",
+                "session.read",
+                "session.persist",
+                "session.history",
+                "session.manage",
+                "session.interrupt"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -8528,6 +8910,10 @@
             ],
             "min_host_version": "0.7.0",
             "api_version": 2,
+            "capabilities": [
+                "storage.data_dir",
+                "window.workbench"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon.png"
@@ -8568,6 +8954,7 @@
                 "notion"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.notion.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -8612,6 +8999,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/zenstory-ai/novel-to-game",
             "icon": {
                 "light": "icon.svg",
@@ -8653,6 +9041,7 @@
                 "writing"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/alchaincyf/nuwa-skill",
             "icon": {
                 "light": "icon.png",
@@ -8700,6 +9089,7 @@
             ],
             "min_host_version": "0.7.4",
             "api_version": 2,
+            "capabilities": [],
             "homepage": "https://docs.oaipro.com",
             "icon": {
                 "light": "providers/icons_light/oaipro.svg",
@@ -8744,6 +9134,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -8787,6 +9178,7 @@
                 "document"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills",
             "icon": {
                 "light": "icon.png",
@@ -8826,6 +9218,7 @@
                 "服务商"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "providers/icons_light/Ollama.svg",
                 "dark": "providers/icons/Ollama.svg"
@@ -8873,6 +9266,7 @@
                 "document-generation"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -8921,6 +9315,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/feitangyuan/onetake",
             "icon": {
                 "light": "icon.svg",
@@ -8960,6 +9355,7 @@
                 "服务商"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "providers/icons_light/大模型.svg",
                 "dark": "providers/icons/大模型.svg"
@@ -9022,6 +9418,7 @@
                 "beautify"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "tarball": {
                 "default": {
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-openhanako-adapter-v0.4.1/openhanako-adapter-0.4.1-all.tar.gz",
@@ -9073,6 +9470,7 @@
                 "evolved"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -9116,6 +9514,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -9155,6 +9554,7 @@
                 "paypal"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.paypal.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -9192,6 +9592,9 @@
             "downloads": 28,
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "conversation.activity"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -9233,6 +9636,7 @@
                 "prototype"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/claude-plugins-official/tree/main/plugins/playground",
             "icon": {
                 "light": "icon.png",
@@ -9278,6 +9682,7 @@
                 "commands"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/DietrichGebert/ponytail",
             "tarball": {
                 "default": {
@@ -9318,6 +9723,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -9358,6 +9764,7 @@
                 "postman"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.postman.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -9403,6 +9810,7 @@
                 "幻灯片"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -9442,6 +9850,7 @@
                 "prisma"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.prisma.io/mcp",
             "icon": {
                 "light": "icon.png",
@@ -9488,6 +9897,7 @@
                 "trend"
             ],
             "min_host_version": "0.7.9",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.png",
@@ -9532,6 +9942,14 @@
                 "优化"
             ],
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "engine.session",
+                "model.config",
+                "model.config_for",
+                "provider.list",
+                "model.enumerate",
+                "ui.notify"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -9573,6 +9991,7 @@
                 "lint"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -9622,6 +10041,7 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -9691,6 +10111,10 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "window.host",
+                "ui.notify"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -9733,6 +10157,7 @@
                 "主题"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.png",
@@ -9775,6 +10200,7 @@
                 "frontend"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://nextjs.org",
             "icon": {
                 "light": "icon.png",
@@ -9819,6 +10245,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -9867,6 +10294,7 @@
             ],
             "min_host_version": "0.7.4",
             "api_version": 2,
+            "capabilities": [],
             "homepage": "https://s.rjfw.com",
             "icon": {
                 "light": "icon.svg",
@@ -9919,6 +10347,7 @@
                 "darwin"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.sag.wiki/",
             "icon": {
                 "light": "icon.svg",
@@ -9972,6 +10401,7 @@
                 "hook"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/claude-plugins-official/tree/main/plugins/security-guidance",
             "icon": {
                 "light": "icon.png",
@@ -10024,6 +10454,7 @@
             },
             "min_host_version": "0.6.14",
             "api_version": 2,
+            "capabilities": null,
             "homepage": "https://github.com/SAOS-3624/dsh-see-now",
             "icon": {
                 "light": "icon.svg",
@@ -10080,6 +10511,7 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -10119,6 +10551,7 @@
                 "semgrep"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.semgrep.ai/mcp",
             "icon": {
                 "light": "icon.png",
@@ -10159,6 +10592,7 @@
                 "sentry"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.sentry.dev/mcp",
             "icon": {
                 "light": "icon.png",
@@ -10202,6 +10636,7 @@
                 "marketing"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/coreyhaines31/marketingskills",
             "icon": {
                 "light": "icon.png",
@@ -10254,7 +10689,8 @@
                     "sha256": "188f6024ff7511e0c912eec6e13a97454268dc1b8b7ed5c61ebf6516650276eb",
                     "size": 102743
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "shadowheart",
@@ -10287,6 +10723,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -10329,6 +10766,7 @@
                 "师弟"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -10372,6 +10810,7 @@
                 "文件展示"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.svg",
@@ -10416,6 +10855,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -10456,6 +10896,7 @@
                 "template"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/claude-plugins-official/tree/main/plugins/skill-creator",
             "icon": {
                 "light": "icon.png",
@@ -10499,6 +10940,7 @@
                 "install"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -10550,7 +10992,8 @@
                     "sha256": "1f97f2c677322f4e45105e57aa7d997ba02127642c51ddc925e38a4484b68e56",
                     "size": 10409
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "slack-gif-creator",
@@ -10580,6 +11023,7 @@
                 "image-generation"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills/tree/main/skills/slack-gif-creator",
             "icon": {
                 "light": "icon.png",
@@ -10620,6 +11064,7 @@
                 "slack"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://slack.com",
             "icon": {
                 "light": "icon.svg",
@@ -10668,6 +11113,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -10713,7 +11159,8 @@
                     "sha256": "e723147d5214cadb3a79a57894f768a9fcf7f1783defd8e25bb583daf78c7beb",
                     "size": 112136
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "solitaire",
@@ -10748,7 +11195,8 @@
                     "sha256": "3043cd27a49fc2c5d4444837dbcce925336e50a0ba118d34291e75f16915be0f",
                     "size": 116558
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "sometimes-happy",
@@ -10781,6 +11229,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -10828,6 +11277,11 @@
             ],
             "min_host_version": "0.6.14",
             "api_version": 2,
+            "capabilities": [
+                "session.send",
+                "session.read",
+                "ui.notify"
+            ],
             "homepage": "https://github.com/Yuuyuko-uu/dsh-speak-up",
             "icon": {
                 "light": "icon.svg",
@@ -10868,6 +11322,7 @@
                 "square"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.squareup.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -10924,6 +11379,7 @@
                 }
             },
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -10973,6 +11429,7 @@
                 "stripe"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.stripe.com",
             "icon": {
                 "light": "icon.png",
@@ -11017,6 +11474,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -11060,6 +11518,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -11099,6 +11558,7 @@
                 "supabase"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.supabase.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -11147,6 +11607,7 @@
                 "architecture"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/SuperClaude-Org/SuperClaude_Framework",
             "tarball": {
                 "default": {
@@ -11187,6 +11648,7 @@
                 "planning"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/obra/superpowers",
             "icon": {
                 "light": "icon.svg",
@@ -11230,6 +11692,7 @@
                 "lsp"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://tailwindcss.com",
             "icon": {
                 "light": "icon.svg",
@@ -11277,6 +11740,15 @@
                 "对话引擎"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": [
+                "engine.stack",
+                "agent.read",
+                "model.config",
+                "model.schema",
+                "tool.execute",
+                "workdir.read",
+                "ui.notify"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icons/board.svg",
@@ -11320,6 +11792,7 @@
                 "交互式教学"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -11360,6 +11833,7 @@
                 "tencent-docs"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://docs.qq.com/openapi/mcp",
             "icon": {
                 "light": "icon.png",
@@ -11421,6 +11895,7 @@
                 "llm"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -11461,6 +11936,7 @@
                 "tencent-map"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.map.qq.com/mcp?format=0",
             "icon": {
                 "light": "icon.png",
@@ -11504,6 +11980,7 @@
                 "unit-test"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -11549,7 +12026,8 @@
                     "sha256": "232cf04adcc9bf22f73a59a80f9f3ab067a0b62ee34dfe36dca54a5d2faee8b2",
                     "size": 95404
                 }
-            }
+            },
+            "capabilities": null
         },
         {
             "name": "the-last-of-us",
@@ -11586,6 +12064,7 @@
                 "背景音乐"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.png",
@@ -11626,6 +12105,7 @@
                 "主题"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills/tree/main/skills/theme-factory",
             "icon": {
                 "light": "icon.png",
@@ -11666,6 +12146,7 @@
                 "tiktok"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://ads.tiktok.com",
             "icon": {
                 "light": "icon.svg",
@@ -11710,6 +12191,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -11749,6 +12231,7 @@
                 "todoist"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://ai.todoist.net/mcp",
             "icon": {
                 "light": "icon.png",
@@ -11800,6 +12283,9 @@
                 "统计"
             ],
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "storage.data_dir"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.png",
@@ -11842,6 +12328,7 @@
                 "development"
             ],
             "min_host_version": "0.7.9",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -11882,6 +12369,7 @@
                 "tripo-3d"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://www.tripo3d.ai",
             "icon": {
                 "light": "icon.png",
@@ -11928,6 +12416,7 @@
                 "对话"
             ],
             "min_host_version": "0.7.9",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
@@ -11971,6 +12460,7 @@
                 "easing"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12014,6 +12504,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
             "icon": {
                 "light": "icon.svg",
@@ -12054,6 +12545,7 @@
                 "vercel"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.vercel.com",
             "icon": {
                 "light": "icon.png",
@@ -12099,6 +12591,7 @@
                 "publish"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -12141,6 +12634,7 @@
                 "skills"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://vincentwei1021.github.io/video-shotcraft/",
             "icon": {
                 "light": "icon.svg",
@@ -12188,6 +12682,12 @@
             ],
             "min_host_version": "0.6.10",
             "api_version": 2,
+            "capabilities": [
+                "engine.session",
+                "model.config_for",
+                "provider.list",
+                "model.enumerate"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -12231,6 +12731,7 @@
                 "语音克隆"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icon.png",
@@ -12295,6 +12796,14 @@
                 "darwin"
             ],
             "min_host_version": "0.7.2",
+            "capabilities": [
+                "ui.notify",
+                "provider.list",
+                "model.enumerate",
+                "model.config_for",
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12359,6 +12868,14 @@
                 "darwin"
             ],
             "min_host_version": "0.7.9",
+            "capabilities": [
+                "ui.notify",
+                "provider.list",
+                "model.enumerate",
+                "model.config_for",
+                "plugin.config.read",
+                "plugin.config.write"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12402,6 +12919,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12443,6 +12961,7 @@
                 "前端"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://github.com/anthropics/skills/tree/main/skills/web-artifacts-builder",
             "icon": {
                 "light": "icon.png",
@@ -12486,6 +13005,7 @@
                 "前端"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12528,6 +13048,7 @@
                 "自动化测试"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://playwright.dev",
             "icon": {
                 "light": "icon.png",
@@ -12575,6 +13096,10 @@
             ],
             "min_host_version": "0.7.9",
             "api_version": 2,
+            "capabilities": [
+                "ui.notify",
+                "plugin.config.read"
+            ],
             "homepage": "https://github.com/martin98-afk/drifox-plugins",
             "icon": {
                 "light": "icons/webdav.svg",
@@ -12615,6 +13140,7 @@
                 "webflow"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.webflow.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -12659,6 +13185,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12700,6 +13227,7 @@
                 "terminal"
             ],
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -12743,6 +13271,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12782,6 +13311,7 @@
                 "wix"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://mcp.wix.com/mcp",
             "icon": {
                 "light": "icon.png",
@@ -12831,6 +13361,7 @@
                 "产物面板"
             ],
             "min_host_version": "0.7.9",
+            "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
@@ -12866,6 +13397,7 @@
             },
             "downloads": 7,
             "min_host_version": "0.6.10",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12909,6 +13441,7 @@
                 "动画"
             ],
             "min_host_version": "0.6.15",
+            "capabilities": null,
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
@@ -12949,6 +13482,7 @@
                 "zhipu-webreader"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://open.bigmodel.cn/api/mcp/web_reader/mcp",
             "icon": {
                 "light": "icon.png",
@@ -12990,6 +13524,7 @@
                 "zhipu-websearch"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://open.bigmodel.cn/api/mcp/web_search_prime/mcp",
             "icon": {
                 "light": "icon.png",
@@ -13031,6 +13566,7 @@
                 "zhipu-zread"
             ],
             "min_host_version": "0.5.0",
+            "capabilities": null,
             "homepage": "https://open.bigmodel.cn/api/mcp/zread/mcp",
             "icon": {
                 "light": "icon.png",

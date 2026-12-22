@@ -261,6 +261,17 @@ def build_plugin_entry(plugin_dir: Path, manifest: dict, tarball_entry: dict | N
     if manifest.get("api_version"):
         entry["api_version"] = manifest["api_version"]
 
+    # 能力清单（capabilities）：市场端「安装前权限审查」直接读索引，
+    # 不必每装一次都去拉远端 plugin.json。
+    #   声明的列表 → 原样透传；
+    #   清单未声明 → 写 null（「已知未声明」，客户端据此走兼容模式警告，
+    #   不再尝试远端拉清单）；字段缺失 = 旧索引，客户端仍走远端兜底。
+    caps = manifest.get("capabilities")
+    if isinstance(caps, list):
+        entry["capabilities"] = [str(c).strip() for c in caps if str(c).strip()]
+    else:
+        entry["capabilities"] = None
+
     if manifest.get("homepage"):
         entry["homepage"] = manifest["homepage"]
 
