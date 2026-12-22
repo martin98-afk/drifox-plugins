@@ -153,6 +153,69 @@ const Theme = (() => {
       root.style.setProperty('--shadow-4', 'rgba(0, 0, 0, 0.12)');
       document.body.classList.add('light');
     }
+
+    refreshIcons(document.body);
+  }
+
+  let iconRefreshTimer = null;
+  const iconRefreshRoots = [];
+
+  /** 把 root 加入待烤队列，等按钮 color 过渡结束后统一烤色。 */
+  function refreshIcons(root) {
+    if (!root || !root.querySelectorAll) return;
+    if (iconRefreshRoots.indexOf(root) < 0) iconRefreshRoots.push(root);
+    if (iconRefreshTimer !== null) return;
+    // .ctrl-btn 等写了 transition: all 220ms：主题/状态切换后 color 会从旧值
+    // 平滑过渡到新值，此时立刻读 getComputedStyle 拿到的是中间色，烤死后卡住。
+    // 实测过渡约 220ms 完成，留 280ms 余量。连续切换由同一个定时器合并。
+    iconRefreshTimer = setTimeout(function () {
+      iconRefreshTimer = null;
+      const roots = iconRefreshRoots.splice(0, iconRefreshRoots.length);
+      for (let i = 0; i < roots.length; i++) bakeIcons(roots[i]);
+    }, 280);
+  }
+
+  /**
+   * 把 SVG 里写着的 currentColor 烤成当前实际颜色，再 clone 替换节点。
+   *
+   * Servo 不会因为 CSS color / 变量变化重绘已经渲染好的 SVG（computed style 变了，
+   * 画面停在首次栅格化的颜色），表现为浅色主题下按钮图标还是白色。宿主的
+   * kit_js 同样用 clone + 显式属性绕开这一点。
+   *
+   * 只处理显式写了 currentColor 的 SVG（内联 ICONS 与控制条静态节点都是这种），
+   * 已经烤成具体色值的节点没有匹配项，重复调用是幂等的。
+   */
+  function bakeIcons(root) {
+    const nodes = root.querySelectorAll('svg');
+    for (let i = 0; i < nodes.length; i++) {
+      const svg = nodes[i];
+      // 首次遇到 currentColor 时记下原始模板；已烤过的节点带着 data-icon-tpl，
+      // 状态色变化（active / liked）后可从模板重新生成，不会被旧色钉死。
+      let tpl = svg.getAttribute('data-icon-tpl');
+      if (!tpl) {
+        if (!hasCurrentColor(svg)) continue;
+        tpl = svg.outerHTML;
+      }
+      let color = '';
+      try {
+        color = getComputedStyle(svg).color || '';
+      } catch (e) {
+        color = '';
+      }
+      if (!color || color === 'currentcolor') continue;
+      const holder = document.createElement('div');
+      holder.innerHTML = tpl.replace(/currentColor/g, color);
+      const fresh = holder.firstElementChild;
+      if (!fresh) continue;
+      fresh.setAttribute('data-icon-tpl', tpl);
+      if (svg.parentNode) svg.parentNode.replaceChild(fresh, svg);
+    }
+  }
+
+  function hasCurrentColor(svg) {
+    if ((svg.getAttribute('fill') || '') === 'currentColor') return true;
+    if ((svg.getAttribute('stroke') || '') === 'currentColor') return true;
+    return !!svg.querySelector('[fill="currentColor"], [stroke="currentColor"]');
   }
 
   /**
@@ -211,5 +274,5 @@ const Theme = (() => {
     img.src = coverUrl(imgUrl, 64);
   }
 
-  return { apply, applyCoverColor };
+  return { apply, applyCoverColor, refreshIcons };
 })();

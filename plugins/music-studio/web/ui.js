@@ -530,6 +530,15 @@ const UI = (() => {
     els.btnMute.innerHTML = muted || vol === 0 ? ICONS.mute : ICONS.volume;
     els.btnMute.classList.toggle('active', muted || vol === 0);
     if (els.btnPopMute) els.btnPopMute.classList.toggle('active', muted || vol === 0);
+    // innerHTML 换节点后再切 active：新节点渲染时还没带 active，
+    // CSS color 变化 Servo 不会重绘，这里补一次刷新。
+    refreshIcon(els.btnMute);
+    if (els.btnPopMute) refreshIcon(els.btnPopMute);
+  }
+
+  /** 状态类变化后重烤图标颜色：Servo 不会因 CSS color 变化重绘已渲染的 SVG。 */
+  function refreshIcon(el) {
+    if (el && typeof Theme !== 'undefined' && Theme.refreshIcons) Theme.refreshIcons(el);
   }
 
   // ── 播放状态 ────────────────────────────────────────────
@@ -814,6 +823,7 @@ const UI = (() => {
     // 歌词视图要铺满：内容区的 padding / 限宽会把封面背景挤成一块圆角矩形
     document.body.classList.toggle('view-lyrics', view === 'lyrics');
     els.btnLyrics.classList.toggle('active', view === 'lyrics');
+    refreshIcon(els.btnLyrics);
 
     if (els.viewSwitch) {
       // 详情页不属于任何 tab：保持来源 tab 高亮，避免整条空白
@@ -887,6 +897,7 @@ const UI = (() => {
     const open = !els.queuePanel.classList.contains('open');
     els.queuePanel.classList.toggle('open', open);
     els.btnQueue.classList.toggle('active', open);
+    refreshIcon(els.btnQueue);
     Store.set({ queueOpen: open });
     if (open) renderQueue();
   }
@@ -1013,6 +1024,7 @@ const UI = (() => {
         const liked = s.favorites.has(key);
         likeBtn.classList.toggle('liked', liked);
         likeBtn.innerHTML = liked ? ICONS.heart : ICONS.heartOutline;
+        refreshIcon(likeBtn);
         likeBtn.title = liked ? '取消喜欢' : '喜欢';
       }
     });
