@@ -3,6 +3,13 @@
 本文件记录 music-studio 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [1.4.3] - 2026-12-23
+
+### 修复
+- **浅色主题下播放器控制条图标仍是白色**：Servo 不会因 CSS `color` / 变量变化重绘已渲染的 SVG（computed style 变了，画面停在首次栅格化的颜色）。`web/theme.js` 新增 `Theme.refreshIcons(root)`：把 SVG 里写着的 `currentColor` 烤成当前实际颜色，并用原始模板 `data-icon-tpl` 重建节点强制重绘。主题应用、音量/歌词/队列/喜欢等 active 状态切换后触发；因按钮有 220ms 的 color 过渡，延迟 280ms 烤色，多次触发合并为一个定时器。
+- `web/ui.js` 新增 `refreshIcon(el)` 并在 `updateVolume`、`switchView`、`toggleQueue`、`refreshTrackStates` 的 active / liked 状态切换后调用。
+- 新增 `tests/icon-refresh.test.cjs` 回归单测。
+
 ## [1.4.2] - 2026-12-20
 
 ### 变更（内存占用优化）

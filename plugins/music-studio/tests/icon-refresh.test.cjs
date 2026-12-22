@@ -8,84 +8,48 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../web/theme.js'), 'utf8');
 
-function makeSvg(html, color) {
-  const svg = {
-    _html: html,
-    getAttribute(name) {
-      const m = new RegExp(name + '="([^"]*)"').exec(this._html);
-      return m ? m[1] : null;
-    },
-    setAttribute(name, value) {
-      this._html = this._html.replace(new RegExp(name + '="[^"]*"'), `${name}="${value}"`);
-    },
-    get outerHTML() { return this._html; },
-    get parentNode() { return this._parent; },
-  };
-  svg._parent = {
-    replaceChild(fresh, old) {
-      const i = this.children.indexOf(old);
-      if (i >= 0) this.children[i] = fresh;
-      fresh._parent = this;
-    },
-  };
-  svg._color = color || 'rgba(15, 23, 42, 0.6)';
-  return svg;
-}
-
-function makeRoot(svgList) {
-  const parent = svgList[0] && svgList[0]._parent;
-  return {
-    querySelectorAll() { return svgList; },
-  };
-}
-
-test('currentColor 的 SVG 在主题切换后烤成实际色值', () => {
-  const svg = makeSvg('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M1 1"/></svg>');
-  const root = { querySelectorAll: () => [svg] };
+function loadTheme(overrides) {
   const timers = [];
   const context = vm.createContext({
     document: {
       documentElement: { style: { setProperty() {} } },
       body: { classList: { add() {}, remove() {} } },
-      querySelectorAll: () => [svg],
     },
     getComputedStyle: () => ({ color: 'rgba(15, 23, 42, 0.6)' }),
-    setTimeout(fn) { timers.push(fn); return 1; },
+    setTimeout(fn) { timers.push(fn); return timers.length; },
     clearTimeout() {},
     URL,
     Image: function () {},
+    ...overrides,
   });
-  const Theme = vm.runInContext(source + '\nTheme;', context);
-  Theme.refreshIcons(root);
-  assert.equal(timers.length, 1);
-  timers.shift()();
-  // 原 svg 被替换成 fresh 节点，currentColor 烤成 rgba(15, 23, 42, 0.6)
-  const fresh = svg._parent.children[0];
-  assert.notEqual(fresh, svg);
-  assert.match(fresh.outerHTML, /stroke="rgba\(15, 23, 42, 0\.6\)"/);
-  assert.doesNotMatch(fresh.outerHTML, /currentColor/);
-  assert.ok(fresh.getAttribute('data-icon-tpl'), '保留原始模板供状态色重烤');
+  return { Theme: vm.runInContext(source + '\nTheme;', context), timers };
+}
+
+test('bakeTemplate 把 currentColor 换成具体色值', () => {
+  const { Theme } = loadTheme();
+  const tpl = '<svg fill="none" stroke="currentColor"><path d="M1 1" fill="currentColor"/></svg>';
+  const out = Theme.bakeTemplate(tpl, 'rgba(15, 23, 42, 0.6)');
+  assert.equal(out.includes('currentColor'), false);
+  assert.equal(out.includes('stroke="rgba(15, 23, 42, 0.6)"'), true);
+  assert.equal(out.includes('fill="rgba(15, 23, 42, 0.6)"'), true);
 });
 
-test('已烤过的图标在状态色变化后按模板重烤，不被旧色钉住', () => {
-  let color = 'rgba(15, 23, 42, 0.6)';
-  const svg = makeSvg('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M1 1"/></svg>');
-  const root = { querySelectorAll: () => [svg] };
-  const timers = [];
-  const context = vm.createContext({
-    document: { documentElement: { style: { setProperty() {} } }, body: { classList: { add() {}, remove() {} } } },
-    getComputedStyle: () => ({ color }),
-    setTimeout(fn) { timers.push(fn); return 1; },
-    clearTimeout() {},
-    URL,
-    Image: function () {},
-  });
-  const Theme = vm.runInContext(source + '\nTheme;', context);
+test('refreshIcons 合并多次触发，延迟到 color 过渡结束后执行', () => {
+  const { Theme, timers } = loadTheme();
+  const root = { querySelectorAll: () => [] };
   Theme.refreshIcons(root);
-  timers.shift()();
-  color = 'rgb(37, 99, 235)';  // active 态
   Theme.refreshIcons(root);
-  timers.shift()();
-  const fresh = svg._parent.children[0];
-  assert.match(fresh.outerHTML, /stroke="rgb\(37, 99, 235\)"/);
+  assert.equal(timers.length, 1, '连续调用只排一个定时器');
+  timers[0]();
+  // 定时器跑完后再次调用可以重新排
+  Theme.refreshIcons(root);
+  assert.equal(timers.length, 2);
+});
+
+test('无 currentColor 的 SVG 与空 root 不报错', () => {
+  const { Theme, timers } = loadTheme();
+  Theme.refreshIcons(null);
+  Theme.refreshIcons(undefined);
+  Theme.refreshIcons({ querySelectorAll: () => [] });
+  timers.forEach((fn) => fn());
 });

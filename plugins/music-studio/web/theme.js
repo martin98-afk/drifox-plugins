@@ -204,12 +204,17 @@ const Theme = (() => {
       }
       if (!color || color === 'currentcolor') continue;
       const holder = document.createElement('div');
-      holder.innerHTML = tpl.replace(/currentColor/g, color);
+      holder.innerHTML = bakeTemplate(tpl, color);
       const fresh = holder.firstElementChild;
       if (!fresh) continue;
       fresh.setAttribute('data-icon-tpl', tpl);
       if (svg.parentNode) svg.parentNode.replaceChild(fresh, svg);
     }
+  }
+
+  /** 把模板里的 currentColor 替换成具体色值。 */
+  function bakeTemplate(tpl, color) {
+    return String(tpl || '').replace(/currentColor/g, color);
   }
 
   function hasCurrentColor(svg) {
@@ -274,5 +279,5 @@ const Theme = (() => {
     img.src = coverUrl(imgUrl, 64);
   }
 
-  return { apply, applyCoverColor, refreshIcons };
+  return { apply, applyCoverColor, refreshIcons, bakeTemplate };
 })();
