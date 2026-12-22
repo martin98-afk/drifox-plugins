@@ -8,7 +8,7 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "0.1.9",
+    "version": "0.1.10",
     "capabilities": [
         "storage.data_dir"
     ],
