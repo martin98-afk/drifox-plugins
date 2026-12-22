@@ -561,7 +561,7 @@
             "display_name": {
                 "zh": "百度地图"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "mcp",
                 "connector",
@@ -774,7 +774,7 @@
             "display_name": {
                 "zh": "精美文章排版"
             },
-            "downloads": 6,
+            "downloads": 7,
             "keywords": [
                 "html",
                 "writing",
@@ -1327,7 +1327,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 35,
+            "downloads": 39,
             "keywords": [
                 "companion",
                 "mascot",
@@ -2093,7 +2093,7 @@
             "display_name": {
                 "zh": "Codex OAuth 登录"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "OpenAI",
                 "Codex",
@@ -2328,7 +2328,7 @@
             "display_name": {
                 "zh": "欢迎卡片用量统计"
             },
-            "downloads": 30,
+            "downloads": 32,
             "keywords": [
                 "welcome",
                 "stats",
@@ -4596,7 +4596,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 31,
+            "downloads": 37,
             "keywords": [
                 "document",
                 "docx",
@@ -8232,7 +8232,7 @@
                 "zh": "手机远程对话",
                 "en": "Mobile Remote Chat"
             },
-            "downloads": 2,
+            "downloads": 4,
             "keywords": [
                 "mobile",
                 "remote",
@@ -8901,6 +8901,7 @@
                 "zh": "笔记",
                 "en": "Notes"
             },
+            "downloads": 2,
             "keywords": [
                 "note",
                 "notes",
@@ -9589,7 +9590,7 @@
             "display_name": {
                 "zh": "像素团队工作室"
             },
-            "downloads": 28,
+            "downloads": 31,
             "min_host_version": "0.7.9",
             "api_version": 2,
             "capabilities": [
@@ -9932,7 +9933,7 @@
             "display_name": {
                 "zh": "提示词增强"
             },
-            "downloads": 97,
+            "downloads": 98,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -12267,7 +12268,7 @@
             "display_name": {
                 "zh": "Token 用量统计"
             },
-            "downloads": 37,
+            "downloads": 39,
             "keywords": [
                 "welcome",
                 "token",
