@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1797994884.6341286,
+  "fetched_at": 1798018854.3252351,
   "downloads": {
     "ai-image-gen": 2,
     "ai-video-gen": 1,
@@ -186,7 +186,7 @@
     "moomoo-mcp": 0,
     "moonshot": 1,
     "multimodal-providers": 4,
-    "music-studio": 28,
+    "music-studio": 29,
     "mystical-landscape": 4,
     "neon": 0,
     "netlify": 0,
@@ -266,7 +266,7 @@
     "tiktok": 0,
     "tlou-hdr": 2,
     "todoist": 0,
-    "token-usage": 39,
+    "token-usage": 40,
     "tool-locator": 8,
     "tripo-3d": 0,
     "twin-chat": 16,
