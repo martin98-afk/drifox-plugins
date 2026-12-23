@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1798018854.3252351,
+  "fetched_at": 1798045046.2394967,
   "downloads": {
     "ai-image-gen": 2,
     "ai-video-gen": 1,
@@ -186,7 +186,7 @@
     "moomoo-mcp": 0,
     "moonshot": 1,
     "multimodal-providers": 4,
-    "music-studio": 29,
+    "music-studio": 31,
     "mystical-landscape": 4,
     "neon": 0,
     "netlify": 0,
@@ -292,6 +292,7 @@
     "workbuddy": 14,
     "workflow": 7,
     "world-of-warships": 4,
+    "yimoyiyang": 1,
     "zhipu-webreader": 1,
     "zhipu-websearch": 1,
     "zhipu-zread": 3
