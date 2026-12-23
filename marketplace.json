@@ -8596,7 +8596,7 @@
         {
             "name": "music-studio",
             "description": "工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听",
-            "version": "1.4.4",
+            "version": "1.4.5",
             "author": "DriFox",
             "license": "MIT",
             "categories": [
@@ -8639,9 +8639,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.4/music-studio-1.4.4-all.tar.gz",
-                    "sha256": "59fbbe4a50d8b07829d92d1200bec2333e00a8c91102981cf7e8dc2a7e079eff",
-                    "size": 141179
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.5/music-studio-1.4.5-all.tar.gz",
+                    "sha256": "a14c3b9bcda1d595d716f7dadaac5bbab1c129c8aebf721d0e46001563fb0ec2",
+                    "size": 147117
                 }
             }
         },
@@ -13452,6 +13452,57 @@
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-world-of-warships-v1.0.1/world-of-warships-1.0.1-all.tar.gz",
                     "sha256": "f965c2b928eb337d666239b8a1961e987f5401a32a9b569b132126687fd8d90b",
                     "size": 6184052
+                }
+            }
+        },
+        {
+            "name": "yimoyiyang",
+            "description": "右侧工作台里的亿模亿样（ArenaGalleri）：浏览各题目的模型作品与截图，一键把提示词写入输入框或复制，支持榜单与在线预览",
+            "version": "1.0.0",
+            "author": "DriFox",
+            "license": "MIT",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/yimoyiyang",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "亿模亿样",
+                "en": "Yimo Yiyang Gallery"
+            },
+            "keywords": [
+                "yimoyiyang",
+                "arena",
+                "gallery",
+                "prompt",
+                "model",
+                "亿模亿样",
+                "提示词",
+                "模型对比"
+            ],
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [
+                "net.http",
+                "input.write",
+                "storage.data_dir"
+            ],
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-yimoyiyang-v1.0.0/yimoyiyang-1.0.0-all.tar.gz",
+                    "sha256": "c7f23c8f17fb4c236bb1bde035874878ebab9af3114a1d6787180da561feb0c5",
+                    "size": 48068
                 }
             }
         },
