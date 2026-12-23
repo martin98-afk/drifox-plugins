@@ -159,6 +159,9 @@ const Theme = (() => {
 
   let iconRefreshTimer = null;
   const iconRefreshRoots = [];
+  // 图标原始模板（未烤色）。不能存成 SVG 的 DOM 属性：Servo 下只要元素上某个
+  // 属性的值含原始 `<`、`>`、`"`（模板 HTML 正是这种），整个 SVG 会完全不绘制。
+  const iconTemplates = new WeakMap();
 
   /** 把 root 加入待烤队列，等按钮 color 过渡结束后统一烤色。 */
   function refreshIcons(root) {
@@ -189,9 +192,9 @@ const Theme = (() => {
     const nodes = root.querySelectorAll('svg');
     for (let i = 0; i < nodes.length; i++) {
       const svg = nodes[i];
-      // 首次遇到 currentColor 时记下原始模板；已烤过的节点带着 data-icon-tpl，
-      // 状态色变化（active / liked）后可从模板重新生成，不会被旧色钉死。
-      let tpl = svg.getAttribute('data-icon-tpl');
+      // 首次遇到 currentColor 时记下原始模板；已烤过的节点在 iconTemplates 里
+      // 存着模板，状态色变化（active / liked）后可从模板重新生成，不会被旧色钉死。
+      let tpl = iconTemplates.get(svg);
       if (!tpl) {
         if (!hasCurrentColor(svg)) continue;
         tpl = svg.outerHTML;
@@ -207,7 +210,7 @@ const Theme = (() => {
       holder.innerHTML = bakeTemplate(tpl, color);
       const fresh = holder.firstElementChild;
       if (!fresh) continue;
-      fresh.setAttribute('data-icon-tpl', tpl);
+      iconTemplates.set(fresh, tpl);
       if (svg.parentNode) svg.parentNode.replaceChild(fresh, svg);
     }
   }

@@ -46,6 +46,11 @@ test('refreshIcons 合并多次触发，延迟到 color 过渡结束后执行', 
   assert.equal(timers.length, 2);
 });
 
+test('模板不写进 DOM 属性：Servo 下属性值含 < > \" 会让整个 SVG 不绘制', () => {
+  assert.equal(source.includes('data-icon-tpl'), false);
+  assert.equal(source.includes('new WeakMap'), true);
+});
+
 test('无 currentColor 的 SVG 与空 root 不报错', () => {
   const { Theme, timers } = loadTheme();
   Theme.refreshIcons(null);

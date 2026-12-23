@@ -3,6 +3,12 @@
 本文件记录 music-studio 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [1.4.4] - 2026-12-23
+
+### 修复
+- **图标烤色后完全不显示**：1.4.3 把 SVG 原模板存进 `data-icon-tpl` 属性，模板 HTML 里含 `<`、`>`、`"`。Servo 下 SVG 元素只要某个属性值含这些字符，整个 SVG 就不绘制（播放键只剩纯色圆，图标全空）。模板改存 JS `WeakMap`（`iconTemplates`），不再写回 DOM。
+- `tests/icon-refresh.test.cjs` 补断言：模板不得写回 DOM 属性，必须走 `WeakMap`。
+
 ## [1.4.3] - 2026-12-23
 
 ### 修复
