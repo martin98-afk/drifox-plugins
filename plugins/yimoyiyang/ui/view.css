@@ -9,7 +9,7 @@
 .ym-tabs-row .tab { padding: 7px 10px; }
 .ym-tabs-row .tab .count { margin-left: 4px; }
 /* 合并行里的搜索框：无边框胶囊，和标签页齐平，不再是一个方框 */
-.ym-tabs-row .search { flex: 1 1 100px; min-width: 56px; max-width: 240px; }
+.ym-tabs-row .search { margin-left: auto; flex: 0 1 190px; min-width: 56px; max-width: 240px; }
 .ym-tabs-row .search input {
     height: 30px;
     padding: 0 24px 0 27px;
@@ -125,3 +125,13 @@
 .lb-score { flex: none; display: flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
 .lb-score b { font-size: 1.12em; font-weight: var(--fw-bold); color: var(--text); }
 .lb-score span { font-size: .72em; color: var(--text-muted); }
+
+/* ── 收藏 ─────────────────────────────────────────── */
+.fav-btn {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 24px; height: 24px; padding: 0 4px; border: 0; border-radius: 6px;
+    background: none; color: var(--text-muted); font-size: 1.05em; line-height: 1; cursor: pointer;
+}
+.fav-btn:hover { color: var(--warn); background: var(--hover); }
+.fav-btn.on { color: var(--warn); }
+.d-meta .fav-btn { height: auto; font-size: 1em; margin-left: 2px; }

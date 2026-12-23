@@ -43,6 +43,10 @@ const state = {
   status: 'loading',
   error: '',
   rev: 0,
+  favorites: [],
+  onlyFav: false,
+  qFavChip: null,
+  favDetailBtn: null,
   stats: null,
   categories: [],
 };
@@ -154,6 +158,7 @@ function applyCatalogState(payload) {
   state.error = payload.error || '';
   if (payload.stats) state.stats = payload.stats;
   if (payload.categories) state.categories = payload.categories;
+  if (Array.isArray(payload.favorites)) state.favorites = payload.favorites;
   if (payload.refreshing !== undefined) setBusy(!!payload.refreshing);
 
   if (status === 'loading') {
@@ -221,6 +226,9 @@ function switchTab(key) {
   state.wQuery = '';
   state.wPage = 1;
   state.boardQuery = '';
+  state.onlyFav = false;
+  state.qFavChip = null;
+  state.favDetailBtn = null;
   state.qList = null;
   state.worksList = null;
   state.boardList = null;
@@ -303,10 +311,17 @@ function renderQuestions() {
   const head = el('div', 'q-head');
   const chips = el('div', 'chips');
   const total = state.stats ? state.stats.questions : 0;
-  chips.appendChild(makeChip('全部 ' + total, state.category === '', () => {
+  chips.appendChild(makeChip('全部 ' + total, state.category === '' && !state.onlyFav, () => {
     state.category = '';
+    state.onlyFav = false;
     renderQuestions();
   }));
+  const favChip = makeChip('★ 收藏 ' + ((state.favorites || []).length), state.onlyFav, () => {
+    state.onlyFav = !state.onlyFav;
+    renderQuestions();
+  });
+  state.qFavChip = favChip;
+  chips.appendChild(favChip);
   for (const cat of state.categories || []) {
     chips.appendChild(makeChip(cat.name + ' ' + cat.count, state.category === cat.name, () => {
       state.category = cat.name;
@@ -338,14 +353,25 @@ function renderQuestions() {
 
 function loadQuestionsInto(list) {
   const seq = ++state.qSeq;
-  drifox.rpc('questions', { query: state.qQuery, category: state.category }).then((res) => {
+  drifox.rpc('questions', {
+    query: state.qQuery,
+    category: state.category,
+    favorites_only: !!state.onlyFav,
+  }).then((res) => {
     if (seq !== state.qSeq || !list.node.isConnected) return;
     list.update((res && res.items) || []);
-    const total = state.stats ? state.stats.questions : (res && res.total) || 0;
+    const hit = (res && res.total) || 0;
+    const total = state.stats ? state.stats.questions : hit;
     if (state.qStatText) {
-      state.qStatText.textContent = (state.qQuery || state.category)
-        ? '找到 ' + fmt((res && res.total) || 0) + ' 道题（共 ' + fmt(total) + ' 道）'
-        : '共 ' + fmt(total) + ' 道题 · ' + fmt(state.stats ? state.stats.works : 0) + ' 件作品';
+      if (state.onlyFav) {
+        state.qStatText.textContent = (state.qQuery || state.category)
+          ? '收藏中匹配 ' + fmt(hit) + ' 道（共收藏 ' + (state.favorites || []).length + ' 道）'
+          : '收藏 ' + fmt(hit) + ' 道题';
+      } else {
+        state.qStatText.textContent = (state.qQuery || state.category)
+          ? '找到 ' + fmt(hit) + ' 道题（共 ' + fmt(total) + ' 道）'
+          : '共 ' + fmt(total) + ' 道题 · ' + fmt(state.stats ? state.stats.works : 0) + ' 件作品';
+      }
     }
   }).catch((e) => kit.toast((e && e.message) || '题目加载失败', { tone: 'danger' }));
 }
@@ -357,6 +383,7 @@ function renderQuestionRow(node, item) {
   top.appendChild(fitNode('span', 'q-title', item.title));
   top.appendChild(kit.badge(item.category || '未分类'));
   top.appendChild(el('span', 'q-count', (item.works || 0) + ' 件'));
+  top.appendChild(favButton(item.id, false));
   const sum = fitNode('div', 'q-sum', item.summary || '');
   const meta = fitNode('div', 'q-meta', [
     item.date,
@@ -425,6 +452,9 @@ function renderDetail() {
     if (i > 0) meta.appendChild(el('span', 'dot', '·'));
     meta.appendChild(el('span', '', bit));
   });
+  const favBtn = favButton(q.id, true);
+  state.favDetailBtn = favBtn;
+  meta.appendChild(favBtn);
   const siteLink = el('span', 'd-link', '官网查看 ↗');
   siteLink.addEventListener('click', () => openUrl(q.siteUrl));
   meta.appendChild(siteLink);
@@ -908,6 +938,56 @@ function renderBoardRow(node, row) {
   score.appendChild(el('span', '', '分'));
   node.appendChild(score);
   node.onclick = () => jumpToWorks(row.modelName || '');
+}
+
+/* ── 收藏 ───────────────────────────────────────────── */
+
+function isFav(id) {
+  return (state.favorites || []).indexOf(id) >= 0;
+}
+
+function favButton(id, withText) {
+  const on = isFav(id);
+  const b = el('button', 'fav-btn' + (on ? ' on' : ''),
+    withText ? (on ? '★ 已收藏' : '☆ 收藏') : (on ? '★' : '☆'));
+  b.type = 'button';
+  b.title = on ? '取消收藏' : '收藏';
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.addEventListener('click', (ev) => {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    toggleFavorite(id);
+  });
+  return b;
+}
+
+function toggleFavorite(taskId) {
+  drifox.rpc('toggle_favorite', { task: taskId }).then((res) => {
+    state.favorites = (res && res.items) || [];
+    kit.toast(res && res.favorited ? '已收藏' : '已取消收藏', { tone: 'ok' });
+    syncFavUI();
+  }).catch((e) => kit.toast((e && e.message) || '收藏失败', { tone: 'danger' }));
+}
+
+function syncFavUI() {
+  if (state.qFavChip) state.qFavChip.textContent = '★ 收藏 ' + ((state.favorites || []).length);
+  if (state.tab !== 'questions') return;
+  if (state.view === 'detail' && state.question) {
+    const on = isFav(state.question.id);
+    const btn = state.favDetailBtn;
+    if (btn) {
+      btn.textContent = on ? '★ 已收藏' : '☆ 收藏';
+      btn.title = on ? '取消收藏' : '收藏';
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    return;
+  }
+  if (!state.qList) return;
+  if (state.onlyFav) {
+    loadQuestionsInto(state.qList);
+  } else if (state.qList.items && state.qList.items.length) {
+    state.qList.update(state.qList.items.map((x) => Object.assign({}, x)));
+  }
 }
 
 /* ── 提示词动作 / 外链 ──────────────────────────────── */

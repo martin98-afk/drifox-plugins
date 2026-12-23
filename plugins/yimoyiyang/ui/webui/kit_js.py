@@ -673,7 +673,7 @@ kit.drawer = function (opts) {
         for (const action of o.footer) foot.appendChild(action);
         node.appendChild(foot);
     }
-    backdrop.addEventListener('mousedown', closeDrawer);
+    backdrop.addEventListener('click', closeDrawer);
     document.body.append(backdrop, node);
     openDrawer = { backdrop, node, onClose: o.onClose };
     return { node, body, close: closeDrawer };

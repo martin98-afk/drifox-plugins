@@ -26,6 +26,7 @@ SITE_BASE = "https://gallery.arenaofbias.icu/"
 _PROTECTED_MEDIA = ("media/references/", "media/pack-references/")
 _DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 CACHE_FILENAME = "catalog.json.gz"
+FAVORITES_FILENAME = "favorites.json"
 
 
 def _s(value: Any) -> str:
@@ -361,4 +362,44 @@ def write_catalog_cache(directory: str | Path | None, text: str) -> bool:
         os.replace(tmp, folder / CACHE_FILENAME)
         return True
     except Exception:  # noqa: BLE001 - 写缓存失败不影响主流程
+        return False
+
+
+# ── 收藏（题目 id 列表，持久化到 plugin_data/<name>/favorites.json） ──
+
+
+def load_favorites(directory: str | Path | None) -> list[str]:
+    """读收藏列表；不存在 / 损坏返回空列表。"""
+    if not directory:
+        return []
+    path = Path(directory) / FAVORITES_FILENAME
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 - 损坏的收藏文件按空处理
+        return []
+    if isinstance(raw, dict):
+        raw = raw.get("items")
+    if not isinstance(raw, list):
+        return []
+    out: list[str] = []
+    for item in raw:
+        tid = str(item or "").strip()
+        if tid and tid not in out:
+            out.append(tid)
+    return out
+
+
+def save_favorites(directory: str | Path | None, items: list[str]) -> bool:
+    """写收藏列表（临时文件 + 原子替换）。"""
+    if not directory:
+        return False
+    try:
+        folder = Path(directory)
+        folder.mkdir(parents=True, exist_ok=True)
+        tmp = folder / (FAVORITES_FILENAME + ".tmp")
+        payload = {"items": [str(x) for x in items]}
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, folder / FAVORITES_FILENAME)
+        return True
+    except Exception:  # noqa: BLE001
         return False

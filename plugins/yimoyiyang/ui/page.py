@@ -44,6 +44,7 @@ class YimoyiyangPage(WebUIPage):
         self._fetching = False
         self._boards: dict[str, dict] = {}
         self._board_loading: set[str] = set()
+        self._favorites: list[str] | None = None
         super().__init__(parent)
         self._fetched.connect(self._on_fetched)
 
@@ -213,12 +214,18 @@ class YimoyiyangPage(WebUIPage):
 
     # ── 状态 ──────────────────────────────────────────────
 
+    def _fav_list(self) -> list[str]:
+        if self._favorites is None:
+            self._favorites = data.load_favorites(self._cache_dir())
+        return self._favorites
+
     def _state_payload(self) -> dict:
         payload: dict = {
             "status": self._status,
             "error": self._error,
             "refreshing": self._fetching,
             "rev": self._rev,
+            "favorites": list(self._fav_list()),
         }
         if self._index is not None:
             payload.update(self._index.summary())
@@ -241,9 +248,32 @@ class YimoyiyangPage(WebUIPage):
             self._start_catalog_fetch()
         return self._state_payload()
 
-    def rpc_questions(self, query: str = "", category: str = "") -> dict:
+    def rpc_questions(self, query: str = "", category: str = "", favorites_only: bool = False) -> dict:
         rows = self._need_index().questions(query=query, category=category)
+        if favorites_only:
+            fav = self._fav_list()
+            rank = {tid: i for i, tid in enumerate(fav)}
+            rows = [r for r in rows if r["id"] in rank]
+            rows.sort(key=lambda r: rank.get(r["id"], 1 << 30))
         return {"items": rows, "total": len(rows)}
+
+    def rpc_favorites(self) -> dict:
+        return {"items": list(self._fav_list())}
+
+    def rpc_toggle_favorite(self, task: str = "") -> dict:
+        tid = str(task or "").strip()
+        if not tid:
+            raise RuntimeError("缺少题目 ID")
+        favs = list(self._fav_list())
+        if tid in favs:
+            favs = [x for x in favs if x != tid]
+            favorited = False
+        else:
+            favs = [tid] + favs
+            favorited = True
+        self._favorites = favs
+        data.save_favorites(self._cache_dir(), favs)
+        return {"task": tid, "favorited": favorited, "items": list(favs)}
 
     def rpc_question(self, task: str = "") -> dict:
         idx = self._need_index()

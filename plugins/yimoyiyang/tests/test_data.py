@@ -203,3 +203,17 @@ def test_catalog_cache_bad_inputs(tmp_path):
     assert data.read_catalog_cache(tmp_path) is None          # 损坏
     assert data.write_catalog_cache(None, "x") is False
     assert data.write_catalog_cache(tmp_path, "") is False
+
+
+def test_favorites_roundtrip(tmp_path):
+    assert data.load_favorites(tmp_path) == []          # 不存在
+    assert data.load_favorites(None) == []
+    assert data.save_favorites(tmp_path, ["q-arch", "q-story", "q-arch"]) is True
+    assert data.load_favorites(tmp_path) == ["q-arch", "q-story"]  # 去重
+
+    # 兼容裸数组 / 文件损坏
+    (tmp_path / data.FAVORITES_FILENAME).write_text('["q-1"]', encoding="utf-8")
+    assert data.load_favorites(tmp_path) == ["q-1"]
+    (tmp_path / data.FAVORITES_FILENAME).write_text("{bad", encoding="utf-8")
+    assert data.load_favorites(tmp_path) == []
+    assert data.save_favorites(None, ["x"]) is False
