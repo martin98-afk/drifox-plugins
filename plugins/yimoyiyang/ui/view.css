@@ -1,0 +1,127 @@
+/* 亿模亿样工作台页样式：变全部取自 WebUIPage tokens，与 kit 组件库同源 */
+
+/* ── 页面骨架 ─────────────────────────────────────── */
+.app-body.ym-body { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.ym-view { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 8px 12px 2px; }
+/* 顶部合并行：标签页 + 搜索 + 刷新（标题已在工作台 tab 上） */
+.ym-tabs-row { display: flex; align-items: center; gap: 6px; flex: none; border-bottom: 1px solid var(--border); }
+.ym-tabs-row .ym-nav { flex: 0 1 auto; min-width: 0; border-bottom: 0; }
+.ym-tabs-row .tab { padding: 7px 10px; }
+.ym-tabs-row .tab .count { margin-left: 4px; }
+/* 合并行里的搜索框：无边框胶囊，和标签页齐平，不再是一个方框 */
+.ym-tabs-row .search { flex: 1 1 100px; min-width: 56px; max-width: 240px; }
+.ym-tabs-row .search input {
+    height: 30px;
+    padding: 0 24px 0 27px;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--hover);
+    font-size: .92em;
+    transition: background var(--dur-hover) var(--ease-hover);
+}
+.ym-tabs-row .search input:hover { background: var(--selected); }
+.ym-tabs-row .search input:focus { background: var(--sunken); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); outline: none; }
+.ym-tabs-row .search:focus-within { box-shadow: none; }
+.ym-tabs-row .search svg { left: 9px; width: 13px; height: 13px; margin-top: -6.5px; }
+.ym-tabs-row .search .hint { left: 27px; font-size: .84em; color: var(--text-muted); }
+.ym-tabs-row .search .clear { right: 4px; }
+.ym-view.scroll { overflow: auto; overscroll-behavior: contain; }
+.ym-view.ym-works { padding: 10px 0 2px 2px; }
+.ym-view.ym-works .pager { padding: 4px 0 0; }
+.ym-view.ym-works .q-head { margin-bottom: 6px; }
+.ym-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+/* .ym-list 定高滚动：非虚拟行是 flex 子项，必须禁止压缩，否则 60 行会被挤进一屏重叠 */
+.list > .list-item { flex: none; }
+.ym-more { display: flex; justify-content: center; padding: 10px 0 2px; }
+/* 刷新按钮加载中转圈（与插件市场同款：按钮内 SVG 旋转） */
+.btn.ym-spin svg { animation: ym-spin 0.9s linear infinite; }
+@keyframes ym-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ── 题库 ─────────────────────────────────────────── */
+.q-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.chips .chip { flex: none; }
+.q-stat { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 5px; font-size: .82em; line-height: 1.5; color: var(--text-muted); }
+.q-stat .dot { opacity: .55; }
+
+.q-row { flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; height: 96px; padding: 6px 10px 6px 8px; cursor: pointer; }
+.q-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.q-title { flex: 1; min-width: 0; font-size: 1em; font-weight: var(--fw-semibold); color: var(--text); white-space: nowrap; overflow: hidden; }
+.q-count { flex: none; font-size: .82em; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.q-sum { font-size: .875em; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
+.q-meta { font-size: .8em; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+
+/* ── 题面详情 ─────────────────────────────────────── */
+.back { align-self: flex-start; margin: -4px 0 2px -8px; }
+.d-title { margin: 0 0 6px; font-size: 1.3em; font-weight: var(--fw-bold); letter-spacing: .01em; line-height: 1.35; }
+.d-sum { margin: 0 0 8px; font-size: .93em; color: var(--text-secondary); line-height: 1.6; }
+.d-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; font-size: .82em; color: var(--text-muted); }
+.d-meta .dot { opacity: .55; }
+.d-link { margin-left: auto; color: var(--accent); cursor: pointer; white-space: nowrap; }
+
+.prompt-card { padding: 11px 12px 10px; margin-bottom: 14px; }
+.prompt-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.prompt-head .section-label { margin: 0; }
+.prompt-head .spacer { flex: 1; min-width: 4px; }
+.prompt-head .chips { min-height: 0; }
+.prompt-text {
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--divider);
+    font-size: .9em; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere;
+    color: var(--text); user-select: text;
+}
+.prompt-more { margin-top: 5px; }
+.link-btn { padding: 0; border: 0; background: none; color: var(--accent); font-size: .86em; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.prompt-foot { margin-top: 8px; font-size: .78em; color: var(--text-muted); }
+
+.sec-head { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 4px; }
+.sec-title { font-size: .95em; font-weight: var(--fw-semibold); color: var(--text); }
+.sec-count { font-size: .82em; color: var(--text-muted); }
+.sec-link { margin-left: auto; font-size: .82em; color: var(--accent); cursor: pointer; }
+
+.ref-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+.ref-item { flex: none; width: 120px; }
+.ref-img { display: block; width: 120px; height: 80px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); background: var(--sunken); }
+.ref-cap { margin-top: 3px; font-size: .76em; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+
+/* ── 作品行 ───────────────────────────────────────── */
+.work-row { height: 84px; padding: 10px 10px 10px 8px; gap: 10px; cursor: pointer; }
+/* 作品 tab：行更紧凑（更矮的行、更小的缩略图与内边距） */
+.work-row.compact { height: 72px; padding: 4px 8px 4px 6px; gap: 8px; line-height: 1.25; overflow: hidden; }
+.work-row.compact .thumb { width: 64px; height: 42px; border-radius: 4px; }
+.work-row.compact .w-main { gap: 1px; }
+.work-row.compact .w-model { font-size: .88em; }
+.work-row.compact .w-title { font-size: .82em; }
+.work-row.compact .w-sub { font-size: .74em; }
+.work-row.compact .badge { padding: 0 5px; }
+.thumb { flex: none; width: 96px; height: 60px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border); background: var(--sunken); }
+.thumb.ph { display: flex; align-items: center; justify-content: center; font-size: .76em; color: var(--text-muted); }
+.w-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.w-line1 { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.w-model { font-size: .95em; font-weight: var(--fw-semibold); color: var(--text); white-space: nowrap; overflow: hidden; }
+.w-vendor { font-size: .8em; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+.w-title { font-size: .87em; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
+.w-sub { font-size: .78em; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+.w-arrow { flex: none; color: var(--text-muted); font-size: 1.15em; line-height: 1; }
+
+/* ── 作品抽屉 ─────────────────────────────────────── */
+.drawer-wrap { display: flex; flex-direction: column; }
+.big-shot { display: block; width: 100%; border-radius: 8px; border: 1px solid var(--border); background: var(--sunken); }
+.shot-chips { margin-top: 8px; }
+.wl-line { display: flex; align-items: center; gap: 6px; margin-top: 12px; min-width: 0; }
+.wl-line .muted { white-space: nowrap; }
+.wl-sub { margin-top: 3px; font-size: .82em; color: var(--text-muted); }
+.wl-sum { margin: 10px 0 0; font-size: .9em; line-height: 1.7; color: var(--text-secondary); }
+.action-row { display: flex; gap: 8px; margin-top: 12px; }
+.action-row .btn { flex: 1; min-height: 34px; }
+.prompt-snippet { margin-top: 4px; font-size: .86em; line-height: 1.75; color: var(--text-secondary); }
+
+/* ── 榜单 ─────────────────────────────────────────── */
+.lb-row { height: 64px; padding: 8px 10px 8px 6px; gap: 8px; cursor: pointer; }
+.lb-rank { flex: none; width: 26px; text-align: right; font-size: 1.05em; font-weight: var(--fw-bold); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.lb-rank.top { color: var(--accent); }
+.lb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lb-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.lb-sub { font-size: .8em; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
+.lb-score { flex: none; display: flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
+.lb-score b { font-size: 1.12em; font-weight: var(--fw-bold); color: var(--text); }
+.lb-score span { font-size: .72em; color: var(--text-muted); }

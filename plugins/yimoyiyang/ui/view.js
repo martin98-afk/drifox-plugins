@@ -1,0 +1,935 @@
+'use strict';
+
+/* 亿模亿样 — 右侧工作台页：题库 / 作品 / 榜单 + 提示词复用
+   数据经 Python 侧 net.http 抓取（catalog / leaderboard），经 drifox.rpc 走桥。 */
+
+const PAGE_SIZE = 60;
+const DETAIL_PAGE = 40;
+const PROMPT_FOLD = 150;
+const BOARD_CATEGORIES = ['建模', '静态网页', '文学', '游戏'];
+
+const state = {
+  tab: 'questions',
+  view: 'list',              // 题库页内：list | detail
+  qQuery: '',
+  category: '',
+  qSeq: 0,
+  qList: null,
+  qStatText: null,
+  wQuery: '',
+  wFilter: '',
+  wPage: 1,
+  wSeq: 0,
+  taskId: '',
+  question: null,
+  works: [],
+  worksFiltered: [],
+  worksQuery: '',
+  worksShown: DETAIL_PAGE,
+  worksList: null,
+  worksMoreBox: null,
+  worksCountEl: null,
+  variant: '',
+  promptOpen: false,
+  boardCategory: '',
+  board: null,
+  boardQuery: '',
+  boardList: null,
+  boardStatText: null,
+  worksMainList: null,
+  worksStatText: null,
+  worksPager: null,
+  ready: false,
+  status: 'loading',
+  error: '',
+  rev: 0,
+  stats: null,
+  categories: [],
+};
+
+let app = null;
+let refreshBtn = null;
+let searchTimer = 0;
+let renderQueued = false;
+
+/* ── 小工具 ─────────────────────────────────────────── */
+
+function fmt(n) {
+  const s = String(Math.max(0, Math.trunc(Number(n) || 0)));
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function variantLabel(id) {
+  if (!id) return '';
+  if (id === 'long') return '长提示词';
+  if (id === 'short') return '短提示词';
+  return String(id);
+}
+
+function formatWhen(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const p = (n) => (n < 10 ? '0' + n : '' + n);
+  return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function makeChip(label, active, onClick) {
+  const b = el('button', 'chip', label);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', String(!!active));
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function fitNode(tag, cls, text) {
+  const node = el(tag, cls, text || '');
+  node.setAttribute('data-fit', '');
+  return node;
+}
+
+/* ── 启动 ───────────────────────────────────────────── */
+
+function boot() {
+  refreshBtn = kit.button('', {
+    variant: 'ghost', icon: 'refresh', title: '刷新数据',
+    onClick: () => onRefresh(),
+  });
+  setBusy(true);
+  app = shell.mount({
+    title: '亿模亿样',
+    search: { placeholder: '搜索  /', label: '搜索', onInput: onSearchInput },
+    actions: [refreshBtn],
+    tabs: [
+      { key: 'questions', label: '题库' },
+      { key: 'works', label: '作品' },
+      { key: 'board', label: '榜单' },
+    ],
+    tab: 'questions',
+    onTab: (key) => switchTab(key),
+  });
+  app.body.classList.add('ym-body');
+  // 工作台 tab 已显示「亿模亿样」：去掉页内大标题行，搜索与刷新并到标签页行右侧
+  if (app.head) {
+    if (app.search && app.search.parentNode) app.search.parentNode.removeChild(app.search);
+    if (refreshBtn && refreshBtn.parentNode) refreshBtn.parentNode.removeChild(refreshBtn);
+    app.head.remove();
+  }
+  if (app.nav) {
+    app.nav.classList.add('ym-nav');
+    const row = el('div', 'ym-tabs-row');
+    row.append(app.nav, app.search, refreshBtn);
+    app.node.insertBefore(row, app.body);
+  }
+
+  drifox.on('catalog', applyCatalogState);
+  drifox.on('board', onBoardEvent);
+
+  renderBootState('正在读取亿模亿样题库…');
+  drifox.rpc('state').then(applyCatalogState).catch((e) => {
+    state.status = 'error';
+    state.error = (e && e.message) || '加载失败';
+    setBusy(false);
+    renderCatalogError();
+  });
+}
+
+function setBusy(busy) {
+  if (!refreshBtn) return;
+  refreshBtn.classList.toggle('ym-spin', !!busy);
+  refreshBtn.setAttribute('aria-busy', busy ? 'true' : 'false');
+}
+
+function onRefresh() {
+  drifox.rpc('reload').then((payload) => {
+    kit.toast('正在刷新…');
+    applyCatalogState(payload);
+  }).catch((e) => kit.toast((e && e.message) || '刷新失败', { tone: 'danger' }));
+}
+
+function applyCatalogState(payload) {
+  if (!payload) return;
+  const status = payload.status || 'loading';
+  state.status = status;
+  state.error = payload.error || '';
+  if (payload.stats) state.stats = payload.stats;
+  if (payload.categories) state.categories = payload.categories;
+  if (payload.refreshing !== undefined) setBusy(!!payload.refreshing);
+
+  if (status === 'loading') {
+    if (state.ready) return; // 后台刷新中保留旧界面，只转刷新按钮
+    renderBootState('正在读取亿模亿样题库…');
+    return;
+  }
+  if (status === 'error') {
+    if (state.ready) {
+      kit.toast('刷新失败：' + (state.error || '未知错误'), { tone: 'danger' });
+      return;
+    }
+    renderCatalogError();
+    return;
+  }
+  const becameReady = !state.ready;
+  state.ready = true;
+  if (app && app.nav && state.stats) {
+    app.nav.setCount('questions', state.stats.questions);
+    app.nav.setCount('works', state.stats.works);
+  }
+  const rev = payload.rev === undefined ? state.rev : Number(payload.rev);
+  if (!becameReady && rev === state.rev) return; // 数据没变：只更新了 busy 状态
+  state.rev = rev;
+  if (!becameReady) {
+    // 后台刷新拿到新数据：题面详情重新拉一次，其余视图直接重画
+    if (state.tab === 'questions' && state.view === 'detail' && state.taskId) {
+      openQuestion(state.taskId);
+      return;
+    }
+  }
+  scheduleRender();
+}
+
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  setTimeout(() => {
+    renderQueued = false;
+    renderCurrentTab();
+  }, 0);
+}
+
+function renderCurrentTab() {
+  if (!state.ready) return;
+  if (state.tab === 'questions') {
+    if (state.view === 'detail' && state.question) renderDetail();
+    else renderQuestions();
+  } else if (state.tab === 'works') {
+    renderWorks();
+  } else if (state.tab === 'board') {
+    renderBoard();
+  }
+}
+
+function switchTab(key) {
+  if (state.tab === key) return;
+  state.tab = key;
+  state.view = 'list';
+  state.question = null;
+  state.taskId = '';
+  state.works = [];
+  state.worksQuery = '';
+  state.qQuery = '';
+  state.wQuery = '';
+  state.wPage = 1;
+  state.boardQuery = '';
+  state.qList = null;
+  state.worksList = null;
+  state.boardList = null;
+  if (app && app.search) app.search.set('');
+  if (state.ready) renderCurrentTab();
+}
+
+/* ── 搜索 ───────────────────────────────────────────── */
+
+function onSearchInput(value) {
+  const q = String(value || '').trim();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => applySearch(q), 200);
+}
+
+function applySearch(q) {
+  if (!state.ready) return;
+  if (state.tab === 'questions') {
+    if (state.view === 'detail' && state.question) {
+      state.worksQuery = q;
+      state.worksShown = DETAIL_PAGE;
+      renderDetailWorks();
+    } else if (state.qList) {
+      state.qQuery = q;
+      loadQuestionsInto(state.qList);
+    }
+  } else if (state.tab === 'works' && state.worksMainList) {
+    state.wQuery = q;
+    state.wPage = 1;
+    loadWorks(state.worksMainList, state.worksStatText, state.worksPager);
+  } else if (state.tab === 'board' && state.boardList) {
+    state.boardQuery = q;
+    renderBoardRows(state.boardList, state.boardStatText);
+  }
+}
+
+/* ── 加载 / 错误占位 ─────────────────────────────────── */
+
+function renderBootState(text) {
+  const body = app.clear();
+  const view = el('div', 'ym-view scroll');
+  view.appendChild(kit.loading(text));
+  body.appendChild(view);
+}
+
+function renderCatalogError() {
+  const body = app.clear();
+  const view = el('div', 'ym-view scroll');
+  view.appendChild(el('div', 'error-box', state.error || '目录加载失败'));
+  const row = el('div', 'action-row');
+  row.appendChild(kit.button('重试', {
+    variant: 'primary',
+    onClick: () => {
+      renderBootState('正在重新连接亿模亿样…');
+      drifox.rpc('reload').then(applyCatalogState).catch((e) => {
+        state.status = 'error';
+        state.error = (e && e.message) || '加载失败';
+        renderCatalogError();
+      });
+    },
+  }));
+  view.appendChild(row);
+  body.appendChild(view);
+}
+
+function renderDetailLoading() {
+  const body = app.clear();
+  const view = el('div', 'ym-view scroll');
+  view.appendChild(kit.loading('正在读取题面…'));
+  body.appendChild(view);
+}
+
+/* ── 题库 tab ───────────────────────────────────────── */
+
+function renderQuestions() {
+  const body = app.clear();
+  const view = el('div', 'ym-view');
+  body.appendChild(view);
+
+  const head = el('div', 'q-head');
+  const chips = el('div', 'chips');
+  const total = state.stats ? state.stats.questions : 0;
+  chips.appendChild(makeChip('全部 ' + total, state.category === '', () => {
+    state.category = '';
+    renderQuestions();
+  }));
+  for (const cat of state.categories || []) {
+    chips.appendChild(makeChip(cat.name + ' ' + cat.count, state.category === cat.name, () => {
+      state.category = cat.name;
+      renderQuestions();
+    }));
+  }
+  head.appendChild(chips);
+
+  const stat = el('div', 'q-stat');
+  const statText = el('span', '', '共 ' + fmt(total) + ' 道题 · ' + fmt(state.stats ? state.stats.works : 0) + ' 件作品');
+  stat.appendChild(statText);
+  head.appendChild(stat);
+  view.appendChild(head);
+
+  const listHost = el('div', 'ym-list');
+  view.appendChild(listHost);
+
+  const list = kit.list(listHost, {
+    rowHeight: 96,
+    key: (item) => item.id,
+    virtualThreshold: 120,
+    empty: () => kit.empty({ icon: 'inbox', title: '没有匹配的题目', desc: '换个关键词或分类再试' }),
+    render: renderQuestionRow,
+  });
+  state.qList = list;
+  state.qStatText = statText;
+  loadQuestionsInto(list);
+}
+
+function loadQuestionsInto(list) {
+  const seq = ++state.qSeq;
+  drifox.rpc('questions', { query: state.qQuery, category: state.category }).then((res) => {
+    if (seq !== state.qSeq || !list.node.isConnected) return;
+    list.update((res && res.items) || []);
+    const total = state.stats ? state.stats.questions : (res && res.total) || 0;
+    if (state.qStatText) {
+      state.qStatText.textContent = (state.qQuery || state.category)
+        ? '找到 ' + fmt((res && res.total) || 0) + ' 道题（共 ' + fmt(total) + ' 道）'
+        : '共 ' + fmt(total) + ' 道题 · ' + fmt(state.stats ? state.stats.works : 0) + ' 件作品';
+    }
+  }).catch((e) => kit.toast((e && e.message) || '题目加载失败', { tone: 'danger' }));
+}
+
+function renderQuestionRow(node, item) {
+  node.textContent = '';
+  node.classList.add('q-row');
+  const top = el('div', 'q-top');
+  top.appendChild(fitNode('span', 'q-title', item.title));
+  top.appendChild(kit.badge(item.category || '未分类'));
+  top.appendChild(el('span', 'q-count', (item.works || 0) + ' 件'));
+  const sum = fitNode('div', 'q-sum', item.summary || '');
+  const meta = fitNode('div', 'q-meta', [
+    item.date,
+    ...((item.domains || []).slice(0, 2)),
+    ...((item.tags || []).slice(0, 3)),
+  ].filter(Boolean).join(' · '));
+  node.append(top, sum, meta);
+  node.onclick = () => openQuestion(item.id);
+}
+
+/* ── 题面详情 ───────────────────────────────────────── */
+
+function openQuestion(id) {
+  state.tab = 'questions';
+  state.view = 'detail';
+  state.taskId = id;
+  state.question = null;
+  state.works = [];
+  state.worksQuery = '';
+  state.worksShown = DETAIL_PAGE;
+  state.variant = '';
+  state.promptOpen = false;
+  if (app && app.search) app.search.set('');
+  renderDetailLoading();
+  drifox.rpc('question', { task: id }).then((res) => {
+    if (state.view !== 'detail' || state.taskId !== id) return;
+    state.question = res.question;
+    state.works = res.works || [];
+    renderDetail();
+  }).catch((e) => {
+    kit.toast((e && e.message) || '题面加载失败', { tone: 'danger' });
+    backToQuestions();
+  });
+}
+
+function backToQuestions() {
+  state.view = 'list';
+  state.question = null;
+  state.taskId = '';
+  state.works = [];
+  state.worksQuery = '';
+  state.qList = null;
+  if (app && app.search) app.search.set('');
+  if (state.ready) renderQuestions();
+}
+
+function renderDetail() {
+  const q = state.question;
+  if (!q) return;
+  const body = app.clear();
+  const view = el('div', 'ym-view scroll');
+
+  const back = kit.button('‹ 返回题库', { variant: 'ghost', size: 'sm', onClick: backToQuestions });
+  back.classList.add('back');
+  view.appendChild(back);
+  view.appendChild(el('h2', 'd-title', q.title));
+  if (q.summary) view.appendChild(el('p', 'd-sum', q.summary));
+
+  const meta = el('div', 'd-meta');
+  meta.appendChild(kit.badge(q.category || '未分类'));
+  const bits = [];
+  if ((q.domains || []).length) bits.push(q.domains.join(' · '));
+  if (q.date) bits.push(q.date);
+  bits.push((q.works || 0) + ' 件作品');
+  bits.forEach((bit, i) => {
+    if (i > 0) meta.appendChild(el('span', 'dot', '·'));
+    meta.appendChild(el('span', '', bit));
+  });
+  const siteLink = el('span', 'd-link', '官网查看 ↗');
+  siteLink.addEventListener('click', () => openUrl(q.siteUrl));
+  meta.appendChild(siteLink);
+  view.appendChild(meta);
+
+  /* 提示词卡片 */
+  const card = el('section', 'card pad prompt-card');
+  const phead = el('div', 'prompt-head');
+  phead.appendChild(el('span', 'section-label', '提示词'));
+  const chips = el('div', 'chips');
+  const variants = q.variants || [];
+  const promptText = el('div', 'prompt-text');
+  const moreWrap = el('div', 'prompt-more');
+  const moreBtn = el('button', 'link-btn', '展开全文');
+  moreBtn.type = 'button';
+  moreWrap.appendChild(moreBtn);
+  const foot = el('div', 'prompt-foot');
+
+  const currentPrompt = () => {
+    if (state.variant) {
+      const found = variants.find((v) => v.id === state.variant);
+      if (found) return found.prompt;
+    }
+    return q.prompt || '';
+  };
+  const paintPrompt = () => {
+    const text = currentPrompt();
+    const folded = !state.promptOpen && text.length > PROMPT_FOLD;
+    promptText.textContent = folded ? text.slice(0, PROMPT_FOLD) + '…' : text;
+    moreWrap.hidden = text.length <= PROMPT_FOLD;
+    moreBtn.textContent = state.promptOpen ? '收起全文' : '展开全文';
+    foot.textContent = text.length + ' 字 · 来源：亿模亿样 · ' + q.title;
+    for (const b of chips.children) {
+      b.setAttribute('aria-pressed', String((b.dataset.variant || '') === state.variant));
+    }
+  };
+  if (variants.length) {
+    const options = [{ id: '', label: '默认' }].concat(variants);
+    for (const v of options) {
+      const b = makeChip(v.label, state.variant === (v.id || ''), () => {
+        state.variant = v.id || '';
+        state.promptOpen = false;
+        paintPrompt();
+      });
+      b.dataset.variant = v.id || '';
+      chips.appendChild(b);
+    }
+    phead.appendChild(chips);
+  }
+  moreBtn.addEventListener('click', () => {
+    state.promptOpen = !state.promptOpen;
+    paintPrompt();
+  });
+  phead.appendChild(el('span', 'spacer'));
+  phead.appendChild(kit.button('写入输入框', {
+    variant: 'primary', size: 'sm',
+    onClick: () => usePrompt(q.id, state.variant),
+  }));
+  phead.appendChild(kit.button('复制', {
+    size: 'sm',
+    onClick: () => copyPrompt(q.id, state.variant),
+  }));
+  card.append(phead, promptText, moreWrap, foot);
+  view.appendChild(card);
+  paintPrompt();
+
+  /* 参考资料 */
+  if ((q.references || []).length) {
+    const head = el('div', 'sec-head');
+    head.appendChild(el('span', 'sec-title', '参考资料'));
+    head.appendChild(el('span', 'sec-count', q.references.length + ' 张'));
+    view.appendChild(head);
+    const strip = el('div', 'ref-strip');
+    for (const ref of q.references) {
+      const item = el('div', 'ref-item');
+      const img = el('img', 'ref-img');
+      img.src = ref.src;
+      img.alt = ref.caption || ref.name || '';
+      item.appendChild(img);
+      if (ref.caption) item.appendChild(fitNode('div', 'ref-cap', ref.caption));
+      strip.appendChild(item);
+    }
+    view.appendChild(strip);
+  }
+
+  /* 作品列表 */
+  const head = el('div', 'sec-head');
+  head.appendChild(el('span', 'sec-title', '模型作品'));
+  const countEl = el('span', 'sec-count', '');
+  head.appendChild(countEl);
+  const filterLink = el('span', 'sec-link', '按模型筛选');
+  filterLink.addEventListener('click', () => {
+    if (app && app.search) app.search.focus();
+  });
+  head.appendChild(filterLink);
+  view.appendChild(head);
+
+  const worksHost = el('div', '');
+  view.appendChild(worksHost);
+  state.worksList = kit.list(worksHost, {
+    rowHeight: 84,
+    key: (w) => w.id,
+    virtualThreshold: 500,
+    empty: () => kit.empty({ icon: 'inbox', title: '没有匹配的作品', desc: '换个模型名或关键词试试' }),
+    render: (node, w) => renderWorkRow(node, w, false),
+  });
+  const moreBox = el('div', 'ym-more');
+  view.appendChild(moreBox);
+  state.worksMoreBox = moreBox;
+  state.worksCountEl = countEl;
+  state.worksFiltered = state.works || [];
+  body.appendChild(view);
+  renderDetailWorks();
+}
+
+function workRowMatches(w, query) {
+  const hay = [w.modelName, w.model, w.vendor, w.title, w.summary, w.tool, w.effort]
+    .join(' ').toLowerCase();
+  return String(query).toLowerCase().split(/\s+/).every((p) => !p || hay.indexOf(p) >= 0);
+}
+
+function renderDetailWorks() {
+  const all = state.works || [];
+  const query = (state.worksQuery || '').trim();
+  const filtered = query ? all.filter((w) => workRowMatches(w, query)) : all;
+  state.worksFiltered = filtered;
+  const shown = Math.min(filtered.length, state.worksShown || DETAIL_PAGE);
+  if (state.worksList) state.worksList.update(filtered.slice(0, shown));
+  if (state.worksCountEl) {
+    state.worksCountEl.textContent = query
+      ? '匹配 ' + filtered.length + ' / ' + all.length + ' 件'
+      : all.length + ' 件';
+  }
+  const box = state.worksMoreBox;
+  if (!box) return;
+  box.textContent = '';
+  if (shown < filtered.length) {
+    box.appendChild(kit.button('加载更多（还有 ' + (filtered.length - shown) + ' 件）', {
+      size: 'sm', variant: 'ghost',
+      onClick: () => {
+        state.worksShown = (state.worksShown || DETAIL_PAGE) + DETAIL_PAGE;
+        renderDetailWorks();
+      },
+    }));
+  }
+}
+
+function renderWorkRow(node, w, withTask) {
+  node.textContent = '';
+  node.classList.add('work-row');
+  if (withTask) node.classList.add('compact');
+  let thumb;
+  if (w.thumb) {
+    thumb = el('img', 'thumb');
+    thumb.src = w.thumb;
+    thumb.alt = '';
+  } else {
+    thumb = el('div', 'thumb ph', '无截图');
+  }
+  const main = el('div', 'w-main');
+  const line1 = el('div', 'w-line1');
+  line1.appendChild(fitNode('span', 'w-model', w.modelName || w.model || '未知模型'));
+  if (w.effort) line1.appendChild(kit.badge(w.effort));
+  if (w.vendor) line1.appendChild(fitNode('span', 'w-vendor', w.vendor));
+  main.appendChild(line1);
+  main.appendChild(fitNode('div', 'w-title', w.title || ''));
+  const subBits = [];
+  if (withTask && w.taskTitle) subBits.push('《' + w.taskTitle + '》');
+  if (w.tool) subBits.push(w.tool);
+  const vlabel = variantLabel(w.variant);
+  if (vlabel) subBits.push(vlabel);
+  if (w.date) subBits.push(w.date);
+  main.appendChild(fitNode('div', 'w-sub', subBits.join(' · ')));
+  node.append(thumb, main, el('span', 'w-arrow', '›'));
+  node.onclick = () => openWork(w.task, w.id);
+}
+
+/* ── 作品 tab ───────────────────────────────────────── */
+
+function renderWorks() {
+  const body = app.clear();
+  const view = el('div', 'ym-view ym-works');
+  body.appendChild(view);
+
+  const head = el('div', 'q-head');
+  const chips = el('div', 'chips');
+  const filters = [['', '全部'], ['official', '官方'], ['unofficial', '非官方']];
+  for (const pair of filters) {
+    chips.appendChild(makeChip(pair[1], state.wFilter === pair[0], () => {
+      state.wFilter = pair[0];
+      state.wPage = 1;
+      renderWorks();
+    }));
+  }
+  head.appendChild(chips);
+  const stat = el('div', 'q-stat');
+  const statText = el('span', '', '');
+  stat.appendChild(statText);
+  head.appendChild(stat);
+  view.appendChild(head);
+
+  const listHost = el('div', 'ym-list');
+  view.appendChild(listHost);
+  const list = kit.list(listHost, {
+    rowHeight: 72,
+    key: (w) => w.task + ':' + w.id,
+    virtualThreshold: 120,
+    empty: () => kit.empty({ icon: 'inbox', title: '没有匹配的作品', desc: '换个关键词或筛选条件试试' }),
+    render: (node, w) => renderWorkRow(node, w, true),
+  });
+  const pager = kit.pager({
+    page: state.wPage,
+    pages: 1,
+    onChange: (p) => {
+      state.wPage = p;
+      loadWorks(list, statText, pager);
+    },
+  });
+  view.appendChild(pager);
+  state.worksMainList = list;
+  state.worksStatText = statText;
+  state.worksPager = pager;
+  loadWorks(list, statText, pager);
+}
+
+function loadWorks(list, statText, pager) {
+  const seq = ++state.wSeq;
+  const page = Math.max(1, state.wPage || 1);
+  drifox.rpc('works', {
+    query: state.wQuery,
+    filter: state.wFilter,
+    offset: (page - 1) * PAGE_SIZE,
+    limit: PAGE_SIZE,
+  }).then((res) => {
+    if (seq !== state.wSeq || !list.node.isConnected) return;
+    const total = (res && res.total) || 0;
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (page > pages && total > 0) {
+      state.wPage = pages;
+      loadWorks(list, statText, pager);
+      return;
+    }
+    list.update((res && res.items) || []);
+    pager.set(page, pages);
+    if (statText) {
+      const all = state.stats ? state.stats.works : total;
+      statText.textContent = (state.wQuery || state.wFilter)
+        ? '匹配 ' + fmt(total) + ' 件（共 ' + fmt(all) + ' 件作品）'
+        : '共 ' + fmt(all) + ' 件作品 · 新收录在前';
+    }
+  }).catch((e) => kit.toast((e && e.message) || '作品加载失败', { tone: 'danger' }));
+}
+
+function jumpToWorks(query) {
+  state.tab = 'works';
+  state.view = 'list';
+  state.question = null;
+  state.works = [];
+  state.wQuery = query || '';
+  state.wFilter = '';
+  state.wPage = 1;
+  if (app && app.setTab) app.setTab('works');
+  if (app && app.search) app.search.set(state.wQuery);
+  if (state.ready) renderWorks();
+}
+
+/* ── 作品抽屉 ───────────────────────────────────────── */
+
+function openWork(task, id) {
+  drifox.rpc('work', { task: task, id: id }).then((w) => showWorkDrawer(w))
+    .catch((e) => kit.toast((e && e.message) || '作品加载失败', { tone: 'danger' }));
+}
+
+function showWorkDrawer(w) {
+  let shotIndex = 0;
+  const shots = w.shots || [];
+  kit.drawer({
+    title: w.title || w.modelName || '作品详情',
+    render: (body) => {
+      const wrap = el('div', 'drawer-wrap');
+      if (shots.length) {
+        const big = el('img', 'big-shot');
+        big.src = shots[0].src;
+        big.alt = w.title || w.modelName || '';
+        wrap.appendChild(big);
+        if (shots.length > 1) {
+          const chips = el('div', 'chips shot-chips');
+          shots.forEach((shot, idx) => {
+            const b = makeChip(shot.label, idx === shotIndex, () => {
+              shotIndex = idx;
+              big.src = shots[idx].src;
+              for (const c of chips.children) c.setAttribute('aria-pressed', String(c === b));
+            });
+            chips.appendChild(b);
+          });
+          wrap.appendChild(chips);
+        }
+      } else {
+        wrap.appendChild(el('div', 'note', '这件作品没有截图，可直接打开在线预览查看效果。'));
+      }
+
+      const line = el('div', 'wl-line');
+      line.appendChild(el('span', 'w-model', w.modelName || '未知模型'));
+      if (w.effort) line.appendChild(kit.badge(w.effort));
+      if (w.provider === 'official') line.appendChild(kit.badge('官方', 'accent'));
+      if (w.provider === 'unofficial') line.appendChild(kit.badge('非官方'));
+      line.appendChild(el('span', 'grow'));
+      if (w.tool) line.appendChild(el('span', 'muted', w.tool));
+      wrap.appendChild(line);
+
+      const subBits = [];
+      if (w.vendor) subBits.push('厂商 ' + w.vendor);
+      if (w.author) subBits.push('作者 ' + w.author);
+      if (w.date) subBits.push('收录 ' + w.date);
+      if (w.status === 'verified') subBits.push('已核验');
+      else if (w.status === 'questioned') subBits.push('存疑');
+      else if (w.status === 'unverified') subBits.push('未验证');
+      wrap.appendChild(el('div', 'wl-sub', subBits.join(' · ')));
+
+      if (w.summary) wrap.appendChild(el('p', 'wl-sum', w.summary));
+      if (w.note) wrap.appendChild(el('p', 'wl-sum', w.note));
+
+      const actions = el('div', 'action-row');
+      if (w.scene) {
+        actions.appendChild(kit.button('在线预览 ↗', {
+          variant: 'primary',
+          onClick: () => openUrl(w.scene),
+        }));
+      }
+      actions.appendChild(kit.button('官网查看 ↗', { onClick: () => openUrl(w.siteUrl) }));
+      wrap.appendChild(actions);
+
+      wrap.appendChild(el('div', 'divider'));
+
+      const q = w.question || {};
+      const phead = el('div', 'prompt-head');
+      phead.appendChild(el('span', 'section-label', '本题提示词'));
+      const vlabel = variantLabel(w.variant);
+      if (vlabel) phead.appendChild(kit.badge(vlabel));
+      phead.appendChild(el('span', 'spacer'));
+      phead.appendChild(kit.button('复制', {
+        size: 'sm',
+        onClick: () => copyPrompt(q.id, w.variant || ''),
+      }));
+      phead.appendChild(kit.button('写入输入框', {
+        variant: 'primary', size: 'sm',
+        onClick: () => usePrompt(q.id, w.variant || ''),
+      }));
+      wrap.appendChild(phead);
+      const prompt = q.prompt || '';
+      wrap.appendChild(el('div', 'prompt-snippet',
+        prompt ? (prompt.length > 110 ? prompt.slice(0, 110) + '…' : prompt) : '（无提示词）'));
+      body.appendChild(wrap);
+    },
+  });
+}
+
+/* ── 榜单 tab ───────────────────────────────────────── */
+
+function renderBoard() {
+  const body = app.clear();
+  const view = el('div', 'ym-view');
+  body.appendChild(view);
+
+  const head = el('div', 'q-head');
+  const chips = el('div', 'chips');
+  chips.appendChild(makeChip('总榜', state.boardCategory === '', () => {
+    state.boardCategory = '';
+    renderBoard();
+  }));
+  for (const cat of BOARD_CATEGORIES) {
+    chips.appendChild(makeChip(cat, state.boardCategory === cat, () => {
+      state.boardCategory = cat;
+      renderBoard();
+    }));
+  }
+  head.appendChild(chips);
+  const stat = el('div', 'q-stat');
+  const statText = el('span', '', '');
+  stat.appendChild(statText);
+  head.appendChild(stat);
+  view.appendChild(head);
+
+  const listHost = el('div', 'ym-list');
+  view.appendChild(listHost);
+  const list = kit.list(listHost, {
+    rowHeight: 64,
+    key: (row) => row.key || ('rank-' + row.rank),
+    virtualThreshold: 120,
+    empty: () => kit.empty({ icon: 'inbox', title: '榜单还没有数据', desc: '换个分类试试' }),
+    render: renderBoardRow,
+  });
+  state.boardList = list;
+  state.boardStatText = statText;
+  loadBoard(list, statText);
+  body.appendChild(view);
+}
+
+function loadBoard(list, statText) {
+  const category = state.boardCategory;
+  drifox.rpc('board', { category: category }).then((res) => {
+    if (state.tab !== 'board' || state.boardCategory !== category || !list.node.isConnected) return;
+    if (res && res.pending) {
+      // 榜单线程可能比这轮 pending 响应更快，事件已先到并渲染好
+      if (state.board && (state.board.category || '') === category) {
+        renderBoardRows(list, statText);
+        return;
+      }
+      if (statText) statText.textContent = '正在读取榜单…';
+      list.update([]);
+      return;
+    }
+    applyBoardPayload(res, list, statText);
+  }).catch((e) => kit.toast((e && e.message) || '榜单加载失败', { tone: 'danger' }));
+}
+
+function onBoardEvent(payload) {
+  if (!payload || state.tab !== 'board') return;
+  if ((payload.category || '') !== state.boardCategory) return;
+  const list = state.boardList;
+  const statText = state.boardStatText;
+  if (!list || !list.node.isConnected) return;
+  applyBoardPayload(payload, list, statText);
+}
+
+function applyBoardPayload(board, list, statText) {
+  if (!board) return;
+  if (board.error) {
+    state.board = null;
+    if (statText) statText.textContent = '榜单读取失败：' + board.error;
+    list.update([]);
+    return;
+  }
+  state.board = board;
+  renderBoardRows(list, statText);
+}
+
+function renderBoardRows(list, statText) {
+  const board = state.board;
+  if (!board) return;
+  const query = (state.boardQuery || '').toLowerCase();
+  const all = board.rows || [];
+  const rows = query
+    ? all.filter((r) => [r.modelName, r.vendor, r.effort].join(' ').toLowerCase().indexOf(query) >= 0)
+    : all;
+  list.update(rows);
+  if (statText) {
+    const t = board.totals || {};
+    const bits = [
+      fmt(t.votes) + ' 次有效比较',
+      fmt(t.voters) + ' 位投票者',
+      fmt(t.tasks) + ' 道题',
+    ];
+    if (board.minimumGames) bits.push('满 ' + board.minimumGames + ' 场上榜');
+    const when = formatWhen(board.updatedAt);
+    if (when) bits.push(when + ' 更新');
+    statText.textContent = (query ? '匹配 ' + rows.length + ' / ' + all.length + ' 条 · ' : '') + bits.join(' · ');
+  }
+}
+
+function renderBoardRow(node, row) {
+  node.textContent = '';
+  node.classList.add('lb-row');
+  const rank = (row.rank === null || row.rank === undefined) ? '' : String(row.rank);
+  node.appendChild(el('span', 'lb-rank' + (Number(row.rank) <= 3 ? ' top' : ''), rank));
+  const main = el('div', 'lb-main');
+  const top = el('div', 'lb-top');
+  top.appendChild(fitNode('span', 'w-model', row.modelName || ''));
+  if (row.effort) top.appendChild(kit.badge(row.effort));
+  main.appendChild(top);
+  const win = row.winRate == null ? null : Math.round(Number(row.winRate) * 100);
+  const bits = [];
+  if (row.vendor) bits.push(row.vendor);
+  if (win !== null) bits.push(win + '% 胜率');
+  if (row.games) bits.push(row.games + ' 场');
+  if (row.tasks) bits.push(row.tasks + ' 题');
+  main.appendChild(el('div', 'lb-sub', bits.join(' · ')));
+  node.appendChild(main);
+  const score = el('div', 'lb-score');
+  score.appendChild(el('b', '', row.score == null ? '—' : String(row.score)));
+  score.appendChild(el('span', '', '分'));
+  node.appendChild(score);
+  node.onclick = () => jumpToWorks(row.modelName || '');
+}
+
+/* ── 提示词动作 / 外链 ──────────────────────────────── */
+
+function usePrompt(task, variant) {
+  drifox.rpc('use_prompt', { task: task, variant: variant || '' }).then((res) => {
+    const chars = res && res.chars ? '（' + res.chars + ' 字）' : '';
+    kit.toast('已写入输入框' + chars, { tone: 'ok' });
+  }).catch((e) => kit.toast((e && e.message) || '写入失败', { tone: 'danger' }));
+}
+
+function copyPrompt(task, variant) {
+  drifox.rpc('copy_prompt', { task: task, variant: variant || '' }).then(() => {
+    kit.toast('已复制提示词', { tone: 'ok' });
+  }).catch((e) => kit.toast((e && e.message) || '复制失败', { tone: 'danger' }));
+}
+
+function openUrl(url) {
+  if (!url) return;
+  drifox.rpc('open_url', { url: String(url) }).catch((e) => {
+    kit.toast((e && e.message) || '打开失败', { tone: 'danger' });
+  });
+}
+
+boot();
