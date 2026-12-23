@@ -10,3 +10,4 @@
 - 榜单 tab：总榜与分类榜，点行跳转到该模型的作品列表
 - 目录磁盘缓存（`plugin_data/yimoyiyang/catalog.json.gz`）秒开 + 后台 `catalogDigest` 校验刷新
 - 刷新按钮加载中转圈（同插件市场）
+- 插件图标改用亿模亿样官网 logo
