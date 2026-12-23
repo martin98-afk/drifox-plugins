@@ -122,7 +122,7 @@ const Library = (() => {
   function accountHTML() {
     if (!account.logged_in) {
       return `<div class="account-login">
-        <button class="account-entry" id="neteaseLoginBtn" title="在网易云官方窗口完成登录" ${loginPending ? 'disabled' : ''}>
+        <button class="account-entry" id="neteaseLoginBtn" title="在内置浏览器标签中打开网易云登录页" ${loginPending ? 'disabled' : ''}>
           ${ICONS.music}<span>${loginPending ? '正在等待登录结果…' : '登录网易云'}</span>
         </button>
       </div>`;
@@ -160,8 +160,8 @@ const Library = (() => {
   }
 
   /**
-   * 网页登录：宿主弹内嵌网易云登录页，用户在里面登录，
-   * 成功后宿主自动读 Cookie 并落盘。
+   * 网页登录：宿主在系统内置浏览器开新标签加载网易云登录页，
+   * 用户在里面登录，成功后宿主自动读 Cookie 并落盘。
    * 扫码接口在部分账号上返回 8821「需要行为验证码验证」，
    * 网页登录走完整浏览器环境，能过掉这类风控。
    */

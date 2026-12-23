@@ -58,6 +58,7 @@ const UI = (() => {
       providerName: $('#providerName'),
       providerDropdown: $('#providerDropdown'),
       btnQueue: $('#btnQueue'),
+      btnLike: $('#btnLike'),
       btnLyrics: $('#btnLyrics'),
 
       btnMore: $('#btnMore'),
@@ -104,6 +105,7 @@ const UI = (() => {
       playerError: $('#playerError'),
     };
     bindEvents();
+    updateNowPlayingLike();
   }
 
   // ── 事件绑定 ────────────────────────────────────────────
@@ -238,6 +240,14 @@ const UI = (() => {
     els.btnQueue.addEventListener('click', () => toggleQueue());
     els.queueClear.addEventListener('click', () => Player.clearQueue());
 
+    // 播放栏喜爱按钮：切当前曲目的喜欢态
+    if (els.btnLike) {
+      els.btnLike.addEventListener('click', () => {
+        const track = Store.get().currentTrack;
+        if (track) toggleFavorite(track);
+      });
+    }
+
     // 视图切换
     els.btnLyrics.addEventListener('click', () => switchView(Store.get().view === 'lyrics' ? 'market' : 'lyrics'));
 
@@ -329,6 +339,12 @@ const UI = (() => {
         case 'Q':
           toggleQueue();
           break;
+        case 'f':
+        case 'F': {
+          const track = Store.get().currentTrack;
+          if (track) toggleFavorite(track);
+          break;
+        }
         case 'Escape':
           // 详情页用 Esc 返回，和浏览器/编辑器的返回直觉一致
           if (Store.get().view === 'detail' && typeof Market !== 'undefined' && Market.backFromDetail) {
@@ -566,7 +582,22 @@ const UI = (() => {
   }
 
   // ── 当前播放 ────────────────────────────────────────────
+  /** 刷新播放栏喜爱按钮：实心=已喜欢，空心=未喜欢；无当前曲目时禁用。 */
+  function updateNowPlayingLike() {
+    if (!els.btnLike) return;
+    const s = Store.get();
+    const track = s.currentTrack;
+    const liked = !!track && s.favorites.has(Store.trackKey(track));
+    els.btnLike.innerHTML = liked ? ICONS.heart : ICONS.heartOutline;
+    els.btnLike.classList.toggle('liked', liked);
+    els.btnLike.title = liked ? '取消喜欢' : '喜欢';
+    els.btnLike.setAttribute('aria-label', els.btnLike.title);
+    els.btnLike.disabled = !track;
+    refreshIcon(els.btnLike);
+  }
+
   function renderNowPlaying(track) {
+    updateNowPlayingLike();
     if (!track) {
       els.npTitle.textContent = '未在播放';
       els.npArtist.textContent = '选择一首歌开始';
@@ -1028,6 +1059,7 @@ const UI = (() => {
         likeBtn.title = liked ? '取消喜欢' : '喜欢';
       }
     });
+    updateNowPlayingLike();
   }
 
   // ── 喜欢 ────────────────────────────────────────────────

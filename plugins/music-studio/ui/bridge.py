@@ -19,7 +19,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
-from PyQt5.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
+from PyQt5.QtCore import QObject, QTimer, QUrl, pyqtSignal, pyqtSlot
 from loguru import logger
 
 # 宿主把 ui/ 当顶层包加载， 会越界（attempted relative import beyond
@@ -61,8 +61,10 @@ class MusicBridge(QObject):
         super().__init__(parent)
         self._config = dict(config or {})
         self._store = Store()
-        # 网易云扫码登录：登录态是账号级 Cookie，存 auth.json
+        # 网易云登录：登录态是账号级 Cookie，存 auth.json
         self._login_dialog = None
+        self._login_card = None
+        self._login_timer = None
         self._auth = NeteaseAuth()
         self._apply_auth_cookie()
         self._registry = ProviderRegistry(self._config)
@@ -160,15 +162,17 @@ class MusicBridge(QObject):
 
     @pyqtSlot(result=str)
     def netease_login_window(self) -> str:
-        """弹出网易云网页登录窗（异步，结果经 resultReady 回传）。
+        """用主程序内置浏览器打开网易云登录页（异步，结果经 resultReady 回传）。
+
+        登录页开在 system-browser 插件的工作台标签里（内置浏览器），
+        登录态写进它的持久 profile；本插件轮询该页 getCookies，拿到
+        MUSIC_U 即完成登录。内置浏览器不可用时回退到自带弹窗。
 
         为什么不能用模态 exec_()：
             exec_() 在 GUI 线程里开嵌套事件循环，QWebChannel 把本方法
             的返回值送回 JS 依赖主循环，嵌套期间可能送不出去，JS 侧
             就永远等不到，表现为「点登录没反应」。
-            这里立即返回 request id，窗口关闭时再回传结果。
-
-        为什么不在线程池：QWebEngineView 只能在主线程创建。
+            这里立即返回 request id，登录完成时再回传结果。
         """
         rid = self._next_id()
 
@@ -179,33 +183,146 @@ class MusicBridge(QObject):
             self._reload_registry()
             return {"uid": result.get("uid", ""), "nickname": result.get("nickname", "")}
 
-        def done(cookie: str) -> None:
-            self._login_dialog = None
-            if not cookie:
-                self._emit(rid, {"ok": False, "error": "已取消"})
-                return
-            # set_cookie 会联网取账号资料，必须让 GUI 线程先处理关窗与重绘。
-            self._run_async(rid, lambda: save_session(cookie))
-
-        def show_dialog() -> None:
+        def show_login() -> None:
             if self._closed:
                 return
-            try:
-                from PyQt5.QtWidgets import QApplication
-                from .login_window import open_login_window
-
-                if self._login_dialog is not None:
-                    self._login_dialog.raise_()
-                    self._emit(rid, {"ok": False, "error": "登录窗口已打开"})
-                    return
-                self._login_dialog = open_login_window(QApplication.activeWindow(), done)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"[music-studio] 打开登录窗失败: {e}")
-                self._emit(rid, {"ok": False, "error": f"无法打开网易云登录窗口：{e}"})
+            if self._login_card is not None or self._login_timer is not None:
+                self._emit(rid, {"ok": False, "error": "登录窗口已打开"})
+                return
+            if self._start_browser_login(rid, save_session):
+                return
+            self._open_login_dialog(rid, save_session)
 
         # 先返回请求编号，再开窗。创建失败也能回到发起登录的页面。
-        QTimer.singleShot(0, show_dialog)
+        QTimer.singleShot(0, show_login)
         return rid
+
+    def _open_login_dialog(self, rid: str, save_session) -> None:
+        """自带弹窗回退路径（内置浏览器不可用时）。"""
+        try:
+            from PyQt5.QtWidgets import QApplication
+            from .login_window import open_login_window
+
+            if self._login_dialog is not None:
+                self._login_dialog.raise_()
+                self._emit(rid, {"ok": False, "error": "登录窗口已打开"})
+                return
+
+            def done(cookie: str) -> None:
+                self._login_dialog = None
+                if not cookie:
+                    self._emit(rid, {"ok": False, "error": "已取消"})
+                    return
+                # set_cookie 会联网取账号资料，必须让 GUI 线程先处理关窗与重绘。
+                self._run_async(rid, lambda: save_session(cookie))
+
+            self._login_dialog = open_login_window(QApplication.activeWindow(), done)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[music-studio] 打开登录窗失败: {e}")
+            self._emit(rid, {"ok": False, "error": f"无法打开网易云登录窗口：{e}"})
+
+    def _start_browser_login(self, rid: str, save_session) -> bool:
+        """在内置浏览器新标签打开登录页并轮询 cookie；不可用返回 False。
+
+        直接调 system-browser 插件的 open_browser_tab：与侧栏「浏览器」
+        开的是同一种工作台页签（同一持久 profile），不依赖外链拦截开关。
+        """
+        module = _sys.modules.get("ui_plugin_system_browser.browser_window")
+        open_tab = getattr(module, "open_browser_tab", None)
+        if not callable(open_tab):
+            return False
+        from .login_window import _POLL_INTERVAL_MS, LOGIN_URL, _cookie_text, merge_login_cookies
+
+        try:
+            card = open_tab(LOGIN_URL)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[music-studio] 内置浏览器打开登录页失败: {e}")
+            return False
+        if card is None:
+            return False
+
+        cookies: Dict[str, str] = {}
+        #: pending_since：上一次 getCookies 的发出时刻（0 表示没有在途请求）。
+        #: 回调丢失时 5 秒后允许重发，避免轮询永久卡死。
+        state = {"done": False, "pending_since": 0.0}
+
+        def card_view():
+            try:
+                getter = getattr(card, "_current_view", None)
+                view = getter() if callable(getter) else getattr(card, "_view", None)
+                if view is not None:
+                    return view
+            except Exception:  # noqa: BLE001
+                pass
+            return None
+
+        def close_card() -> None:
+            try:
+                closer = getattr(card, "_close_card", None)
+                if callable(closer):
+                    closer()
+            except Exception as e:  # noqa: BLE001
+                logger.info(f"[music-studio] 关闭登录浏览器标签失败: {e}")
+
+        poll = QTimer(self)
+        poll.setInterval(_POLL_INTERVAL_MS)
+
+        def finish(payload: Dict[str, Any], cookie: str = "") -> None:
+            if state["done"]:
+                return
+            state["done"] = True
+            poll.stop()
+            poll.deleteLater()
+            if self._login_timer is poll:
+                self._login_timer = None
+            if self._login_card is card:
+                self._login_card = None
+            if cookie:
+                self._run_async(rid, lambda: save_session(cookie))
+            else:
+                self._emit(rid, payload)
+
+        def collect(items) -> None:  # noqa: ANN001
+            state["pending_since"] = 0.0
+            if state["done"] or not items:
+                return
+            if merge_login_cookies(cookies, items):
+                logger.info(f"[music-studio] 内置浏览器登录成功，Cookie 键: {list(cookies.keys())}")
+                finish({}, cookie=_cookie_text(cookies))
+                close_card()
+
+        def tick() -> None:
+            if state["done"]:
+                return
+            if self._closed:
+                finish({"ok": False, "error": "插件已关闭"})
+                return
+            view = card_view()
+            if view is None:
+                # 页签关闭后卡片会被 deleteLater，destroyed 信号兜底取消
+                return
+            now = time.monotonic()
+            if state["pending_since"] and now - state["pending_since"] < 5.0:
+                return
+            target = view.url()
+            if not target.isValid() or target.scheme() not in ("http", "https"):
+                target = QUrl(LOGIN_URL)
+            state["pending_since"] = now
+            try:
+                view.page().getCookies(target, collect)
+            except Exception as e:  # noqa: BLE001
+                state["pending_since"] = 0.0
+                logger.warning(f"[music-studio] 读取内置浏览器 cookie 失败: {e}")
+
+        def on_destroyed(*_args) -> None:
+            finish({"ok": False, "error": "已取消"})
+
+        poll.timeout.connect(tick)
+        card.destroyed.connect(on_destroyed)
+        self._login_card = card
+        self._login_timer = poll
+        poll.start()
+        return True
 
     @pyqtSlot(result=str)
     def netease_logout(self) -> str:
@@ -221,7 +338,95 @@ class MusicBridge(QObject):
             clear_profile()
         except Exception as e:  # noqa: BLE001
             logger.warning(f"[music-studio] 清理登录 profile 失败: {e}")
+        # 内置浏览器用持久 profile：不清掉网易云 cookie 的话，再点登录
+        # 会直接以已登录状态自动登回去。
+        self._clear_browser_login_cookies()
         return json.dumps({"ok": True}, ensure_ascii=False)
+
+    def _browser_module(self):
+        return _sys.modules.get("ui_plugin_system_browser.browser_window")
+
+    def _clear_browser_cookies_via_cards(self) -> bool:
+        """通过打开的内置浏览器页签清站点数据；找到页签返回 True。"""
+        module = self._browser_module()
+        cards_fn = getattr(module, "browser_cards", None)
+        if not callable(cards_fn):
+            return False
+        try:
+            cards = list(cards_fn() or [])
+        except Exception:  # noqa: BLE001
+            return False
+        cleared = False
+        for card in cards:
+            try:
+                getter = getattr(card, "_current_view", None)
+                view = getter() if callable(getter) else getattr(card, "_view", None)
+            except Exception:  # noqa: BLE001
+                view = None
+            if view is None:
+                continue
+            cleared = True
+
+            def on_sites(items, _view=view):
+                for item in items or []:
+                    name = str((item or {}).get("name") or "")
+                    if "163.com" in name.lower():
+                        try:
+                            _view.page().clearSiteData(name)
+                        except Exception:  # noqa: BLE001
+                            pass
+
+            try:
+                view.page().siteData(on_sites)
+            except Exception:  # noqa: BLE001
+                pass
+        return cleared
+
+    def _browser_cookie_jar_path(self):
+        from music_studio_core.store import _data_root
+
+        return _data_root().parent.parent / "cache" / "system-browser" / "profile" / "cookie_jar.json"
+
+    def _purge_browser_cookie_jar(self) -> None:
+        """没有打开的浏览器页签时，直接删 cookie_jar.json 里的网易云条目。
+
+        该文件只在 Servo 宿主退出时写入，所以只在确认宿主空闲退出后调用。
+        """
+        path = self._browser_cookie_jar_path()
+        if not path.exists():
+            return
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            cookies_map = data.get("cookies_map")
+            if not isinstance(cookies_map, dict):
+                return
+            removed = [host for host in list(cookies_map) if "163.com" in str(host).lower()]
+            if not removed:
+                return
+            for host in removed:
+                cookies_map.pop(host, None)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(path)
+            logger.info(f"[music-studio] 已清理内置浏览器网易云 cookie: {removed}")
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[music-studio] 清理内置浏览器 cookie 文件失败: {e}")
+
+    def _clear_browser_login_cookies(self) -> None:
+        """退出登录时清内置浏览器里的网易云登录态。"""
+        if self._clear_browser_cookies_via_cards():
+            return
+        # 无打开的页签：宿主可能还在 5 秒空闲复用窗口内，先清一次，
+        # 6 秒后（宿主已退出）再确认补一次，避免退出时又写回旧 jar。
+        self._purge_browser_cookie_jar()
+        QTimer.singleShot(6000, self._retry_clear_browser_login_cookies)
+
+    def _retry_clear_browser_login_cookies(self) -> None:
+        if self._closed or self._auth.cookie or self._login_card is not None:
+            return
+        if self._clear_browser_cookies_via_cards():
+            return
+        self._purge_browser_cookie_jar()
 
     @pyqtSlot(result=str)
     def netease_account_playlists(self) -> str:
@@ -355,6 +560,14 @@ class MusicBridge(QObject):
             self._closed = True
         if self._login_dialog is not None:
             self._login_dialog.reject()
+        if self._login_timer is not None:
+            try:
+                self._login_timer.stop()
+                self._login_timer.deleteLater()
+            except Exception:  # noqa: BLE001
+                pass
+            self._login_timer = None
+        self._login_card = None
         try:
             self._audio.shutdown()
         except Exception:  # noqa: BLE001

@@ -39,6 +39,22 @@ def _cookie_text(cookies: Dict[str, str]) -> str:
     return "; ".join(f"{k}={v}" for k, v in cookies.items() if k and v)
 
 
+def merge_login_cookies(cookies: Dict[str, str], items) -> bool:
+    """把 page().getCookies 回调结果并入 cookies，返回是否已拿到登录态。"""
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        domain = str(item.get("domain") or "").lower().lstrip(".")
+        if domain not in _COOKIE_DOMAINS:
+            continue
+        name = str(item.get("name") or "")
+        value = str(item.get("value") or "")
+        if not name or not value:
+            continue
+        cookies[name] = value
+    return AUTH_COOKIE in cookies
+
+
 def clear_profile() -> List[str]:
     """删除登录窗遗留的 Chromium profile 目录，返回删掉的条目名。
 
@@ -120,18 +136,7 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
     def collect(items) -> None:  # noqa: ANN001
         if finished["done"] or not items:
             return
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            domain = str(item.get("domain") or "").lower().lstrip(".")
-            if domain not in _COOKIE_DOMAINS:
-                continue
-            name = str(item.get("name") or "")
-            value = str(item.get("value") or "")
-            if not name or not value:
-                continue
-            cookies[name] = value
-        if AUTH_COOKIE in cookies:
+        if merge_login_cookies(cookies, items):
             result["cookie"] = _cookie_text(cookies)
             logger.info(f"[music-studio] 网页登录成功，Cookie 键: {list(cookies.keys())}")
             dialog.accept()

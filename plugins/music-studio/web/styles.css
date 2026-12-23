@@ -1038,6 +1038,9 @@ body.light .lyric-line.active { text-shadow: 0 0 20px var(--accent-soft), 0 1px 
    （stroke 由 SVG 自带属性决定），统一 fill 会把线条图标糊成实心块。 */
 .ctrl-btn svg { width: 18px; height: 18px; display: block; }
 .ctrl-btn.active { color: var(--accent); }
+.ctrl-btn.liked { color: #ff5d7a; }
+.ctrl-btn.liked:hover { color: #ff5d7a; }
+.ctrl-btn:disabled { opacity: 0.4; cursor: default; }
 
 .ctrl-play {
   width: 42px;
