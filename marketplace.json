@@ -8596,7 +8596,7 @@
         {
             "name": "music-studio",
             "description": "工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听",
-            "version": "1.4.3",
+            "version": "1.4.4",
             "author": "DriFox",
             "license": "MIT",
             "categories": [
@@ -8639,9 +8639,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.3/music-studio-1.4.3-all.tar.gz",
-                    "sha256": "20a4aa0e3d29436b18f33aadcbaad3635a46d13230f6a8ca649bf9e1a797d5ef",
-                    "size": 140758
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.4/music-studio-1.4.4-all.tar.gz",
+                    "sha256": "59fbbe4a50d8b07829d92d1200bec2333e00a8c91102981cf7e8dc2a7e079eff",
+                    "size": 141179
                 }
             }
         },
