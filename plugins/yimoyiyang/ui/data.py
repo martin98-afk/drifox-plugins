@@ -19,6 +19,7 @@ from typing import Any
 API_BASE = "https://api.arenaofbias.icu/api/"
 API_CATALOG_URL = API_BASE + "catalog"
 API_BOARD_URL = API_BASE + "leaderboard"
+API_ACTIVITY_URL = API_BASE + "activity"
 API_HOST = "https://api.arenaofbias.icu/"
 MEDIA_HOST = "https://media.arenaofbias.icu/"
 SITE_BASE = "https://gallery.arenaofbias.icu/"
@@ -91,6 +92,12 @@ class CatalogIndex:
         raw_questions = [q for q in (catalog.get("questions") or []) if isinstance(q, dict) and q.get("id")]
         raw_works = [w for w in (catalog.get("works") or []) if isinstance(w, dict) and w.get("id")]
         self._questions_raw: dict[str, dict] = {str(q["id"]): q for q in raw_questions}
+        self._domains = [str(d) for d in (catalog.get("domains") or []) if d]
+        self._domain_groups = [
+            {"title": _s(g.get("title")), "domains": [str(d) for d in (g.get("domains") or []) if d]}
+            for g in (catalog.get("domainGroups") or [])
+            if isinstance(g, dict)
+        ]
         self._counts = Counter(_s(w.get("task")) for w in raw_works)
         self._q_prompt: dict[str, str] = {
             str(q["id"]): _s(q.get("prompt")) + "\n" + "\n".join(v["prompt"] for v in _variants(q))
@@ -137,7 +144,11 @@ class CatalogIndex:
 
     def summary(self) -> dict:
         categories = Counter(r["category"] for r in self._q_rows if r["category"])
+        domains = Counter(d for r in self._q_rows for d in r["domains"])
         models = {r["modelName"] for r in self._all_rows if r["modelName"]}
+        domain_rows = [{"name": name, "count": domains.get(name, 0)} for name in self._domains]
+        if not domain_rows:
+            domain_rows = [{"name": name, "count": count} for name, count in domains.most_common()]
         return {
             "stats": {
                 "questions": len(self._q_rows),
@@ -145,6 +156,8 @@ class CatalogIndex:
                 "models": len(models),
             },
             "categories": [{"name": name, "count": count} for name, count in categories.most_common()],
+            "domains": domain_rows,
+            "domainGroups": [dict(g) for g in self._domain_groups],
         }
 
     def _question_matches(self, row: dict, query: str) -> bool:
@@ -155,12 +168,15 @@ class CatalogIndex:
         ]).lower()
         return all(part in hay for part in query.split())
 
-    def questions(self, query: str = "", category: str = "") -> list[dict]:
+    def questions(self, query: str = "", category: str = "", domain: str = "") -> list[dict]:
         needle = _s(query).lower()
         cat = _s(category)
+        dom = _s(domain)
         out: list[dict] = []
         for row in self._q_rows:
             if cat and row["category"] != cat:
+                continue
+            if dom and dom not in row["domains"]:
                 continue
             if needle and not self._question_matches(row, needle):
                 continue
@@ -303,10 +319,12 @@ def normalize_board(data: dict, category: str = "") -> dict:
         rows.append({
             "rank": item.get("rank"),
             "key": _s(item.get("key")),
+            "model": _s(item.get("model")),
             "modelName": _s(item.get("modelName")) or _s(item.get("model")),
             "vendor": _s(item.get("vendor")),
             "effort": _s(item.get("effort")),
             "score": item.get("score"),
+            "interval": item.get("interval"),
             "winRate": item.get("winRate"),
             "games": item.get("games") or 0,
             "wins": item.get("wins") or 0,
@@ -316,10 +334,27 @@ def normalize_board(data: dict, category: str = "") -> dict:
             "works": item.get("works") or 0,
             "provisional": bool(item.get("provisional")),
         })
+    unranked: list[dict] = []
+    for item in data.get("unranked") or []:
+        if not isinstance(item, dict):
+            continue
+        unranked.append({
+            "model": _s(item.get("model")),
+            "modelName": _s(item.get("modelName")) or _s(item.get("model")),
+            "vendor": _s(item.get("vendor")),
+            "effort": _s(item.get("effort")),
+            "works": item.get("works") or 0,
+        })
     totals = data.get("totals") if isinstance(data.get("totals"), dict) else {}
+    filters = data.get("filters") if isinstance(data.get("filters"), dict) else None
     return {
         "category": _s(category),
+        "domain": _s(data.get("domain")),
+        "task": _s(data.get("task")),
+        "by": _s(data.get("by")) or "config",
+        "filters": filters,
         "rows": rows,
+        "unranked": unranked,
         "totals": {
             "votes": totals.get("votes") or 0,
             "voters": totals.get("voters") or 0,
@@ -329,6 +364,24 @@ def normalize_board(data: dict, category: str = "") -> dict:
         "updatedAt": _s(data.get("updatedAt")),
         "minimumGames": data.get("minimumGames") or 0,
     }
+
+
+def normalize_activity(data: dict) -> dict:
+    """activity 接口 → 只用到的两块：盲评池规模与代表作（裁剪掉 reactions 大表）。"""
+    arena: dict[str, dict] = {}
+    for key, val in (data.get("arena") or {}).items():
+        if isinstance(val, dict):
+            arena[str(key)] = {
+                "works": int(val.get("works") or 0),
+                "entries": int(val.get("entries") or 0),
+            }
+    featured: dict[str, dict] = {}
+    for key, val in (data.get("featured") or {}).items():
+        if not isinstance(val, dict):
+            continue
+        models = {str(k): str(v) for k, v in (val.get("models") or {}).items() if k and v}
+        featured[str(key)] = {"cover": _s(val.get("cover")), "models": models}
+    return {"arena": arena, "featured": featured}
 
 
 # ── 本地缓存（原始目录 JSON 的 gzip 存盘，下次打开秒开） ────────────

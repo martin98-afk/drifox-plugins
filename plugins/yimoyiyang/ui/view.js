@@ -13,6 +13,7 @@ const state = {
   view: 'list',              // 题库页内：list | detail
   qQuery: '',
   category: '',
+  domain: '',
   qSeq: 0,
   qList: null,
   qStatText: null,
@@ -29,9 +30,16 @@ const state = {
   worksList: null,
   worksMoreBox: null,
   worksCountEl: null,
+  blindInfoEl: null,
+  taskBoardRanks: null,     // 本题榜：{ "model|effort": rank }
   variant: '',
   promptOpen: false,
   boardCategory: '',
+  boardDomain: '',
+  boardBy: 'config',
+  boardProvider: '',
+  boardKey: '',
+  boardPendingKey: '',
   board: null,
   boardQuery: '',
   boardList: null,
@@ -40,6 +48,8 @@ const state = {
   worksStatText: null,
   worksPager: null,
   ready: false,
+  uiRestored: false,        // 已消费 Python 侧存档的界面位置
+  detailLoading: false,
   status: 'loading',
   error: '',
   rev: 0,
@@ -49,6 +59,9 @@ const state = {
   favDetailBtn: null,
   stats: null,
   categories: [],
+  domains: [],
+  domainGroups: [],
+  activity: null,           // { arena, featured } 盲评池与代表作
 };
 
 let app = null;
@@ -92,6 +105,44 @@ function fitNode(tag, cls, text) {
   return node;
 }
 
+/* 下拉按钮 + 页面内菜单：不用原生 <select>（Servo 点击会弹独立窗口） */
+function makeMenuPicker(text, openItems, title) {
+  const btn = el('button', 'ym-picker', text + ' ▾');
+  btn.type = 'button';
+  btn.title = title || '';
+  btn.setAttribute('aria-haspopup', 'menu');
+  btn.addEventListener('click', () => {
+    const rect = btn.getBoundingClientRect();
+    kit.menu(rect.left, rect.bottom + 2, openItems());
+  });
+  return btn;
+}
+
+function domainMenuItems(value, onPick) {
+  const counts = {};
+  for (const d of state.domains || []) counts[d.name] = d.count;
+  const items = [{ label: '全部领域', checked: value === '', action: () => onPick('') }];
+  const seen = {};
+  const push = (name) => {
+    if (seen[name]) return;
+    seen[name] = true;
+    const text = counts[name] != null ? name + ' ' + counts[name] : name;
+    items.push({ label: text, checked: value === name, action: () => onPick(name) });
+  };
+  for (const g of state.domainGroups || []) {
+    const names = (g.domains || []).filter((n) => !seen[n]);
+    if (!names.length) continue;
+    items.push('-');
+    for (const name of names) push(name);
+  }
+  const rest = (state.domains || []).map((d) => d.name).filter((n) => !seen[n]);
+  if (rest.length) {
+    items.push('-');
+    for (const name of rest) push(name);
+  }
+  return items;
+}
+
 /* ── 启动 ───────────────────────────────────────────── */
 
 function boot() {
@@ -128,6 +179,7 @@ function boot() {
 
   drifox.on('catalog', applyCatalogState);
   drifox.on('board', onBoardEvent);
+  drifox.on('activity', applyActivity);
 
   renderBootState('正在读取亿模亿样题库…');
   drifox.rpc('state').then(applyCatalogState).catch((e) => {
@@ -136,6 +188,7 @@ function boot() {
     setBusy(false);
     renderCatalogError();
   });
+  loadActivity();
 }
 
 function setBusy(busy) {
@@ -148,16 +201,88 @@ function onRefresh() {
   drifox.rpc('reload').then((payload) => {
     kit.toast('正在刷新…');
     applyCatalogState(payload);
+    loadActivity();
   }).catch((e) => kit.toast((e && e.message) || '刷新失败', { tone: 'danger' }));
+}
+
+/* ── 界面位置存档：view 隐藏 8 秒销毁重建后恢复现场 ──── */
+
+function snapshotUiState() {
+  return {
+    tab: state.tab,
+    view: state.view,
+    taskId: state.taskId,
+    qQuery: state.qQuery,
+    category: state.category,
+    domain: state.domain,
+    onlyFav: !!state.onlyFav,
+    wQuery: state.wQuery,
+    wFilter: state.wFilter,
+    wPage: state.wPage,
+    worksQuery: state.worksQuery,
+    worksShown: state.worksShown,
+    variant: state.variant,
+    promptOpen: !!state.promptOpen,
+    boardCategory: state.boardCategory,
+    boardDomain: state.boardDomain,
+    boardBy: state.boardBy,
+    boardProvider: state.boardProvider,
+    boardQuery: state.boardQuery,
+  };
+}
+
+function saveUiState() {
+  state.uiRestored = true; // 用户已操作：稍后到达的旧存档不再覆盖
+  drifox.rpc('ui_state', { state: snapshotUiState() }).catch(() => {});
+}
+
+function restoreUiState(ui) {
+  if (!ui || typeof ui !== 'object' || !Object.keys(ui).length) return;
+  if (ui.tab === 'questions' || ui.tab === 'works' || ui.tab === 'board') state.tab = ui.tab;
+  state.qQuery = String(ui.qQuery || '');
+  state.category = String(ui.category || '');
+  state.domain = String(ui.domain || '');
+  state.onlyFav = !!ui.onlyFav;
+  state.wQuery = String(ui.wQuery || '');
+  state.wFilter = String(ui.wFilter || '');
+  state.wPage = Math.max(1, Math.trunc(Number(ui.wPage) || 1));
+  state.boardCategory = String(ui.boardCategory || '');
+  state.boardDomain = String(ui.boardDomain || '');
+  state.boardBy = String(ui.boardBy || '') === 'model' ? 'model' : 'config';
+  state.boardProvider = String(ui.boardProvider || '');
+  state.boardQuery = String(ui.boardQuery || '');
+  state.view = 'list';
+  state.taskId = '';
+  if (state.tab === 'questions' && ui.view === 'detail' && ui.taskId) {
+    state.view = 'detail';
+    state.taskId = String(ui.taskId);
+    state.worksQuery = String(ui.worksQuery || '');
+    state.worksShown = Math.max(DETAIL_PAGE, Math.trunc(Number(ui.worksShown) || DETAIL_PAGE));
+    state.variant = String(ui.variant || '');
+    state.promptOpen = !!ui.promptOpen;
+  }
+  if (app && app.setTab) app.setTab(state.tab);
+  if (app && app.search) {
+    const q = state.tab === 'questions'
+      ? (state.view === 'detail' ? state.worksQuery : state.qQuery)
+      : (state.tab === 'works' ? state.wQuery : state.boardQuery);
+    app.search.set(q || '');
+  }
 }
 
 function applyCatalogState(payload) {
   if (!payload) return;
+  if (!state.uiRestored) {
+    state.uiRestored = true;
+    restoreUiState(payload.ui);
+  }
   const status = payload.status || 'loading';
   state.status = status;
   state.error = payload.error || '';
   if (payload.stats) state.stats = payload.stats;
   if (payload.categories) state.categories = payload.categories;
+  if (payload.domains) state.domains = payload.domains;
+  if (payload.domainGroups) state.domainGroups = payload.domainGroups;
   if (Array.isArray(payload.favorites)) state.favorites = payload.favorites;
   if (payload.refreshing !== undefined) setBusy(!!payload.refreshing);
 
@@ -186,11 +311,53 @@ function applyCatalogState(payload) {
   if (!becameReady) {
     // 后台刷新拿到新数据：题面详情重新拉一次，其余视图直接重画
     if (state.tab === 'questions' && state.view === 'detail' && state.taskId) {
-      openQuestion(state.taskId);
+      state.question = null;
+      state.detailLoading = false;
+      scheduleRender();
       return;
     }
   }
   scheduleRender();
+}
+
+/* ── 盲评池 / 代表作 / 本题榜（公开只读统计） ─────────── */
+
+function loadActivity() {
+  drifox.rpc('activity').then(applyActivity).catch(() => {});
+}
+
+function applyActivity(payload) {
+  if (!payload || payload.pending || payload.ok === false) return;
+  state.activity = { arena: payload.arena || {}, featured: payload.featured || {} };
+  refreshDetailExtras();
+}
+
+function taskRanksMap(board) {
+  const ranks = {};
+  for (const row of (board && board.rows) || []) {
+    if (row && row.key && row.rank != null) ranks[String(row.key).toLowerCase()] = row.rank;
+  }
+  return ranks;
+}
+
+function applyTaskBoard(board, task) {
+  if (!board || board.pending || board.error) return;
+  if (state.tab !== 'questions' || state.view !== 'detail' || state.taskId !== task) return;
+  state.taskBoardRanks = taskRanksMap(board);
+  refreshDetailExtras();
+}
+
+function loadTaskBoard(task) {
+  state.taskBoardRanks = null;
+  drifox.rpc('board', { task: task }).then((res) => {
+    if (!res || res.pending) return; // 未缓存：抓完走 board 事件
+    applyTaskBoard(res, task);
+  }).catch(() => {});
+}
+
+function refreshDetailExtras() {
+  if (state.tab !== 'questions' || state.view !== 'detail' || !state.question) return;
+  renderDetailWorks();
 }
 
 function scheduleRender() {
@@ -205,8 +372,19 @@ function scheduleRender() {
 function renderCurrentTab() {
   if (!state.ready) return;
   if (state.tab === 'questions') {
-    if (state.view === 'detail' && state.question) renderDetail();
-    else renderQuestions();
+    if (state.view === 'detail' && state.taskId) {
+      if (state.question) renderDetail();
+      else if (!state.detailLoading) {
+        openQuestion(state.taskId, {
+          worksQuery: state.worksQuery,
+          worksShown: state.worksShown,
+          variant: state.variant,
+          promptOpen: state.promptOpen,
+        });
+      }
+    } else {
+      renderQuestions();
+    }
   } else if (state.tab === 'works') {
     renderWorks();
   } else if (state.tab === 'board') {
@@ -231,9 +409,13 @@ function switchTab(key) {
   state.favDetailBtn = null;
   state.qList = null;
   state.worksList = null;
+  state.taskBoardRanks = null;
+  state.blindInfoEl = null;
   state.boardList = null;
+  state.detailLoading = false;
   if (app && app.search) app.search.set('');
   if (state.ready) renderCurrentTab();
+  saveUiState();
 }
 
 /* ── 搜索 ───────────────────────────────────────────── */
@@ -263,6 +445,7 @@ function applySearch(q) {
     state.boardQuery = q;
     renderBoardRows(state.boardList, state.boardStatText);
   }
+  saveUiState();
 }
 
 /* ── 加载 / 错误占位 ─────────────────────────────────── */
@@ -315,10 +498,12 @@ function renderQuestions() {
     state.category = '';
     state.onlyFav = false;
     renderQuestions();
+    saveUiState();
   }));
   const favChip = makeChip('★ 收藏 ' + ((state.favorites || []).length), state.onlyFav, () => {
     state.onlyFav = !state.onlyFav;
     renderQuestions();
+    saveUiState();
   });
   state.qFavChip = favChip;
   chips.appendChild(favChip);
@@ -326,6 +511,7 @@ function renderQuestions() {
     chips.appendChild(makeChip(cat.name + ' ' + cat.count, state.category === cat.name, () => {
       state.category = cat.name;
       renderQuestions();
+      saveUiState();
     }));
   }
   head.appendChild(chips);
@@ -333,6 +519,15 @@ function renderQuestions() {
   const stat = el('div', 'q-stat');
   const statText = el('span', '', '共 ' + fmt(total) + ' 道题 · ' + fmt(state.stats ? state.stats.works : 0) + ' 件作品');
   stat.appendChild(statText);
+  stat.appendChild(makeMenuPicker(
+    '领域：' + (state.domain || '全部'),
+    () => domainMenuItems(state.domain, (name) => {
+      state.domain = name;
+      renderQuestions();
+      saveUiState();
+    }),
+    '按领域筛选'
+  ));
   head.appendChild(stat);
   view.appendChild(head);
 
@@ -356,19 +551,21 @@ function loadQuestionsInto(list) {
   drifox.rpc('questions', {
     query: state.qQuery,
     category: state.category,
+    domain: state.domain,
     favorites_only: !!state.onlyFav,
   }).then((res) => {
     if (seq !== state.qSeq || !list.node.isConnected) return;
     list.update((res && res.items) || []);
     const hit = (res && res.total) || 0;
     const total = state.stats ? state.stats.questions : hit;
+    const filtered = state.qQuery || state.category || state.domain;
     if (state.qStatText) {
       if (state.onlyFav) {
-        state.qStatText.textContent = (state.qQuery || state.category)
+        state.qStatText.textContent = filtered
           ? '收藏中匹配 ' + fmt(hit) + ' 道（共收藏 ' + (state.favorites || []).length + ' 道）'
           : '收藏 ' + fmt(hit) + ' 道题';
       } else {
-        state.qStatText.textContent = (state.qQuery || state.category)
+        state.qStatText.textContent = filtered
           ? '找到 ' + fmt(hit) + ' 道题（共 ' + fmt(total) + ' 道）'
           : '共 ' + fmt(total) + ' 道题 · ' + fmt(state.stats ? state.stats.works : 0) + ' 件作品';
       }
@@ -396,24 +593,29 @@ function renderQuestionRow(node, item) {
 
 /* ── 题面详情 ───────────────────────────────────────── */
 
-function openQuestion(id) {
+function openQuestion(id, restore) {
   state.tab = 'questions';
   state.view = 'detail';
   state.taskId = id;
   state.question = null;
   state.works = [];
-  state.worksQuery = '';
-  state.worksShown = DETAIL_PAGE;
-  state.variant = '';
-  state.promptOpen = false;
-  if (app && app.search) app.search.set('');
+  state.worksQuery = (restore && restore.worksQuery) || '';
+  state.worksShown = (restore && restore.worksShown) || DETAIL_PAGE;
+  state.variant = (restore && restore.variant) || '';
+  state.promptOpen = !!(restore && restore.promptOpen);
+  state.detailLoading = true;
+  if (app && app.search) app.search.set(state.worksQuery);
+  saveUiState();
   renderDetailLoading();
+  loadTaskBoard(id);
   drifox.rpc('question', { task: id }).then((res) => {
+    state.detailLoading = false;
     if (state.view !== 'detail' || state.taskId !== id) return;
     state.question = res.question;
     state.works = res.works || [];
     renderDetail();
   }).catch((e) => {
+    state.detailLoading = false;
     kit.toast((e && e.message) || '题面加载失败', { tone: 'danger' });
     backToQuestions();
   });
@@ -423,11 +625,15 @@ function backToQuestions() {
   state.view = 'list';
   state.question = null;
   state.taskId = '';
+  state.detailLoading = false;
+  state.taskBoardRanks = null;
+  state.blindInfoEl = null;
   state.works = [];
   state.worksQuery = '';
   state.qList = null;
   if (app && app.search) app.search.set('');
   if (state.ready) renderQuestions();
+  saveUiState();
 }
 
 function renderDetail() {
@@ -498,6 +704,7 @@ function renderDetail() {
         state.variant = v.id || '';
         state.promptOpen = false;
         paintPrompt();
+        saveUiState();
       });
       b.dataset.variant = v.id || '';
       chips.appendChild(b);
@@ -507,6 +714,7 @@ function renderDetail() {
   moreBtn.addEventListener('click', () => {
     state.promptOpen = !state.promptOpen;
     paintPrompt();
+    saveUiState();
   });
   phead.appendChild(el('span', 'spacer'));
   phead.appendChild(kit.button('写入输入框', {
@@ -545,6 +753,9 @@ function renderDetail() {
   head.appendChild(el('span', 'sec-title', '模型作品'));
   const countEl = el('span', 'sec-count', '');
   head.appendChild(countEl);
+  const blindInfoEl = el('span', 'sec-count blind-info', '');
+  state.blindInfoEl = blindInfoEl;
+  head.appendChild(blindInfoEl);
   const filterLink = el('span', 'sec-link', '按模型筛选');
   filterLink.addEventListener('click', () => {
     if (app && app.search) app.search.focus();
@@ -576,18 +787,29 @@ function workRowMatches(w, query) {
   return String(query).toLowerCase().split(/\s+/).every((p) => !p || hay.indexOf(p) >= 0);
 }
 
+function paintBlindInfo() {
+  const info = state.blindInfoEl;
+  if (!info) return;
+  const arena = state.activity && state.activity.arena ? state.activity.arena[state.taskId] : null;
+  info.textContent = arena && arena.works
+    ? '盲评池 ' + fmt(arena.entries) + ' / ' + fmt(arena.works) + ' 件'
+    : '';
+}
+
 function renderDetailWorks() {
   const all = state.works || [];
   const query = (state.worksQuery || '').trim();
   const filtered = query ? all.filter((w) => workRowMatches(w, query)) : all;
   state.worksFiltered = filtered;
   const shown = Math.min(filtered.length, state.worksShown || DETAIL_PAGE);
-  if (state.worksList) state.worksList.update(filtered.slice(0, shown));
+  // 浅拷贝让行重绘：名次与代表作标随本题榜 / activity 更新
+  if (state.worksList) state.worksList.update(filtered.slice(0, shown).map((w) => Object.assign({}, w)));
   if (state.worksCountEl) {
     state.worksCountEl.textContent = query
       ? '匹配 ' + filtered.length + ' / ' + all.length + ' 件'
       : all.length + ' 件';
   }
+  paintBlindInfo();
   const box = state.worksMoreBox;
   if (!box) return;
   box.textContent = '';
@@ -597,6 +819,7 @@ function renderDetailWorks() {
       onClick: () => {
         state.worksShown = (state.worksShown || DETAIL_PAGE) + DETAIL_PAGE;
         renderDetailWorks();
+        saveUiState();
       },
     }));
   }
@@ -618,6 +841,18 @@ function renderWorkRow(node, w, withTask) {
   const line1 = el('div', 'w-line1');
   line1.appendChild(fitNode('span', 'w-model', w.modelName || w.model || '未知模型'));
   if (w.effort) line1.appendChild(kit.badge(w.effort));
+  if (!withTask) {
+    const rankKey = String(w.model || '').toLowerCase() + '|' + String(w.effort || '').toLowerCase();
+    const rank = state.taskBoardRanks ? state.taskBoardRanks[rankKey] : null;
+    if (rank != null) line1.appendChild(kit.badge('#' + rank));
+    const feat = state.activity && state.activity.featured ? state.activity.featured[w.task] : null;
+    if (feat) {
+      const rep = feat.models && Object.values(feat.models).some((v) => String(v) === String(w.id));
+      const cover = String(feat.cover || '') === String(w.id);
+      if (rep) line1.appendChild(kit.badge('代表作', 'accent'));
+      else if (cover) line1.appendChild(kit.badge('封面'));
+    }
+  }
   if (w.vendor) line1.appendChild(fitNode('span', 'w-vendor', w.vendor));
   main.appendChild(line1);
   main.appendChild(fitNode('div', 'w-title', w.title || ''));
@@ -647,6 +882,7 @@ function renderWorks() {
       state.wFilter = pair[0];
       state.wPage = 1;
       renderWorks();
+      saveUiState();
     }));
   }
   head.appendChild(chips);
@@ -671,6 +907,7 @@ function renderWorks() {
     onChange: (p) => {
       state.wPage = p;
       loadWorks(list, statText, pager);
+      saveUiState();
     },
   });
   view.appendChild(pager);
@@ -694,6 +931,7 @@ function loadWorks(list, statText, pager) {
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     if (page > pages && total > 0) {
       state.wPage = pages;
+      saveUiState();
       loadWorks(list, statText, pager);
       return;
     }
@@ -719,6 +957,7 @@ function jumpToWorks(query) {
   if (app && app.setTab) app.setTab('works');
   if (app && app.search) app.search.set(state.wQuery);
   if (state.ready) renderWorks();
+  saveUiState();
 }
 
 /* ── 作品抽屉 ───────────────────────────────────────── */
@@ -814,6 +1053,18 @@ function showWorkDrawer(w) {
 
 /* ── 榜单 tab ───────────────────────────────────────── */
 
+const BOARD_BY_OPTIONS = [['config', '按配置'], ['model', '按模型']];
+const BOARD_PROVIDER_OPTIONS = [['', '全部来源'], ['official', '官方'], ['unofficial', '非官方']];
+
+function boardKeyOf(params) {
+  const fields = ['task', 'category', 'domain', 'by', 'provider'];
+  const parts = [];
+  for (const k of fields) {
+    if (params && params[k]) parts.push(k + '=' + params[k]);
+  }
+  return parts.join('&') || 'by=config';
+}
+
 function renderBoard() {
   const body = app.clear();
   const view = el('div', 'ym-view');
@@ -824,14 +1075,46 @@ function renderBoard() {
   chips.appendChild(makeChip('总榜', state.boardCategory === '', () => {
     state.boardCategory = '';
     renderBoard();
+    saveUiState();
   }));
   for (const cat of BOARD_CATEGORIES) {
     chips.appendChild(makeChip(cat, state.boardCategory === cat, () => {
       state.boardCategory = cat;
       renderBoard();
+      saveUiState();
     }));
   }
   head.appendChild(chips);
+
+  const filters = el('div', 'q-filters');
+  filters.appendChild(makeMenuPicker(
+    '领域：' + (state.boardDomain || '全部'),
+    () => domainMenuItems(state.boardDomain, (name) => {
+      state.boardDomain = name;
+      renderBoard();
+      saveUiState();
+    }),
+    '按领域筛选榜单'
+  ));
+  const byChips = el('div', 'chips');
+  for (const pair of BOARD_BY_OPTIONS) {
+    byChips.appendChild(makeChip(pair[1], state.boardBy === pair[0], () => {
+      state.boardBy = pair[0] === 'model' ? 'model' : 'config';
+      renderBoard();
+      saveUiState();
+    }));
+  }
+  filters.appendChild(byChips);
+  const srcChips = el('div', 'chips');
+  for (const pair of BOARD_PROVIDER_OPTIONS) {
+    srcChips.appendChild(makeChip(pair[1], state.boardProvider === pair[0], () => {
+      state.boardProvider = pair[0];
+      renderBoard();
+      saveUiState();
+    }));
+  }
+  filters.appendChild(srcChips);
+  head.appendChild(filters);
   const stat = el('div', 'q-stat');
   const statText = el('span', '', '');
   stat.appendChild(statText);
@@ -854,12 +1137,24 @@ function renderBoard() {
 }
 
 function loadBoard(list, statText) {
-  const category = state.boardCategory;
-  drifox.rpc('board', { category: category }).then((res) => {
-    if (state.tab !== 'board' || state.boardCategory !== category || !list.node.isConnected) return;
+  const params = {
+    category: state.boardCategory,
+    domain: state.boardDomain,
+    by: state.boardBy,
+    provider: state.boardProvider,
+  };
+  const key = boardKeyOf(params);
+  state.boardPendingKey = key;
+  drifox.rpc('board', params).then((res) => {
+    if (state.tab !== 'board' || state.boardPendingKey !== key || !list.node.isConnected) return;
     if (res && res.pending) {
       // 榜单线程可能比这轮 pending 响应更快，事件已先到并渲染好
-      if (state.board && (state.board.category || '') === category) {
+      if (state.board && state.boardKey === key) {
+        if (state.board.error) {
+          if (statText) statText.textContent = '榜单读取失败：' + state.board.error;
+          list.update([]);
+          return;
+        }
         renderBoardRows(list, statText);
         return;
       }
@@ -867,23 +1162,33 @@ function loadBoard(list, statText) {
       list.update([]);
       return;
     }
+    state.boardKey = key;
     applyBoardPayload(res, list, statText);
   }).catch((e) => kit.toast((e && e.message) || '榜单加载失败', { tone: 'danger' }));
 }
 
 function onBoardEvent(payload) {
-  if (!payload || state.tab !== 'board') return;
-  if ((payload.category || '') !== state.boardCategory) return;
+  if (!payload) return;
+  const params = payload.params || {};
+  if (params.task) {
+    if (state.tab === 'questions' && state.view === 'detail' && state.taskId === params.task) {
+      applyTaskBoard(payload, params.task);
+    }
+    return;
+  }
+  if (state.tab !== 'board') return;
+  if (!payload.key || payload.key !== state.boardPendingKey) return;
   const list = state.boardList;
   const statText = state.boardStatText;
   if (!list || !list.node.isConnected) return;
+  state.boardKey = payload.key;
   applyBoardPayload(payload, list, statText);
 }
 
 function applyBoardPayload(board, list, statText) {
   if (!board) return;
   if (board.error) {
-    state.board = null;
+    state.board = { error: String(board.error) };
     if (statText) statText.textContent = '榜单读取失败：' + board.error;
     list.update([]);
     return;
@@ -894,7 +1199,7 @@ function applyBoardPayload(board, list, statText) {
 
 function renderBoardRows(list, statText) {
   const board = state.board;
-  if (!board) return;
+  if (!board || board.error) return;
   const query = (state.boardQuery || '').toLowerCase();
   const all = board.rows || [];
   const rows = query
@@ -936,6 +1241,7 @@ function renderBoardRow(node, row) {
   const score = el('div', 'lb-score');
   score.appendChild(el('b', '', row.score == null ? '—' : String(row.score)));
   score.appendChild(el('span', '', '分'));
+  if (row.interval != null) score.appendChild(el('span', 'pm', '±' + row.interval));
   node.appendChild(score);
   node.onclick = () => jumpToWorks(row.modelName || '');
 }

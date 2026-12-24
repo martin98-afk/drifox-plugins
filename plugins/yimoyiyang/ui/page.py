@@ -14,7 +14,7 @@ import json
 import threading
 import webbrowser
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
 from loguru import logger
 from PyQt5.QtCore import pyqtSignal
@@ -26,7 +26,9 @@ from .webui import WebUIPage
 PLUGIN_NAME = "yimoyiyang"
 
 # 同一次进程内跨页面实例共享的目录（热重载会重建模块，届时走磁盘缓存）
-_SHARED: dict = {"index": None, "digest": ""}
+_SHARED: dict = {"index": None, "digest": "", "activity": None}
+
+_BOARD_FIELDS = ("task", "category", "domain", "by", "provider")
 
 
 class YimoyiyangPage(WebUIPage):
@@ -45,6 +47,9 @@ class YimoyiyangPage(WebUIPage):
         self._boards: dict[str, dict] = {}
         self._board_loading: set[str] = set()
         self._favorites: list[str] | None = None
+        self._ui_state: dict = {}
+        self._activity: dict | None = None
+        self._activity_loading = False
         super().__init__(parent)
         self._fetched.connect(self._on_fetched)
 
@@ -157,28 +162,60 @@ class YimoyiyangPage(WebUIPage):
                     "ok": False, "error": str(e) or "目录抓取失败", "final": True,
                 })
 
-    def _start_board_fetch(self, category: str) -> None:
-        self._board_loading.add(category)
+    @staticmethod
+    def _board_params(category: str = "", domain: str = "", task: str = "",
+                      by: str = "config", provider: str = "") -> dict:
+        return {
+            "task": str(task or "").strip(),
+            "category": str(category or "").strip(),
+            "domain": str(domain or "").strip(),
+            "by": "model" if str(by or "").strip() == "model" else "config",
+            "provider": str(provider or "").strip(),
+        }
+
+    @classmethod
+    def _board_key(cls, params: dict) -> str:
+        return "&".join(f"{k}={params[k]}" for k in _BOARD_FIELDS if params.get(k)) or "by=config"
+
+    @staticmethod
+    def _board_url(params: dict) -> str:
+        query = {k: params[k] for k in _BOARD_FIELDS if params.get(k)}
+        query.setdefault("by", "config")
+        return data.API_BOARD_URL + "?" + urlencode(query)
+
+    def _start_board_fetch(self, params: dict) -> None:
+        key = self._board_key(params)
+        self._board_loading.add(key)
         threading.Thread(
-            target=self._fetch_board_worker, args=(category,), daemon=True,
+            target=self._fetch_board_worker, args=(key, dict(params)), daemon=True,
             name="ymyy-board",
         ).start()
 
-    def _fetch_board_worker(self, category: str) -> None:
+    def _fetch_board_worker(self, key: str, params: dict) -> None:
+        label = params.get("task") or params.get("domain") or params.get("category") or "总榜"
         try:
-            url = data.API_BOARD_URL
-            if category:
-                from urllib.parse import quote
-
-                url += "?category=" + quote(category)
-            raw = self._http_json(url)
-            board = data.normalize_board(raw, category)
-            self._fetched.emit("board", {"ok": True, "category": category, "board": board})
+            raw = self._http_json(self._board_url(params))
+            board = data.normalize_board(raw, params.get("category") or "")
+            self._fetched.emit("board", {"ok": True, "key": key, "params": params, "board": board})
         except Exception as e:  # noqa: BLE001
-            logger.warning(f"[{PLUGIN_NAME}] 榜单抓取失败（{category or '总榜'}）: {e}")
+            logger.warning(f"[{PLUGIN_NAME}] 榜单抓取失败（{label}）: {e}")
             self._fetched.emit("board", {
-                "ok": False, "category": category, "error": str(e) or "榜单抓取失败",
+                "ok": False, "key": key, "params": params, "error": str(e) or "榜单抓取失败",
             })
+
+    def _start_activity_fetch(self) -> None:
+        self._activity_loading = True
+        threading.Thread(
+            target=self._fetch_activity_worker, daemon=True, name="ymyy-activity",
+        ).start()
+
+    def _fetch_activity_worker(self) -> None:
+        try:
+            raw = self._http_json(data.API_ACTIVITY_URL)
+            self._fetched.emit("activity", {"ok": True, **data.normalize_activity(raw)})
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"[{PLUGIN_NAME}] 盲评/代表作统计抓取失败: {e}")
+            self._fetched.emit("activity", {"ok": False, "error": str(e) or "统计抓取失败"})
 
     def _on_fetched(self, kind: str, payload: dict) -> None:
         """工作线程完成信号（队列到主线程执行）。"""
@@ -204,13 +241,26 @@ class YimoyiyangPage(WebUIPage):
             self.emit("catalog", self._state_payload())
             return
         if kind == "board":
-            category = str(payload.get("category") or "")
-            self._board_loading.discard(category)
+            params = payload.get("params") if isinstance(payload.get("params"), dict) else {}
+            key = str(payload.get("key") or self._board_key(params))
+            self._board_loading.discard(key)
             if payload.get("ok"):
-                self._boards[category] = payload["board"]
+                self._boards[key] = payload["board"]
             else:
-                self._boards[category] = {"error": str(payload.get("error") or "榜单抓取失败")}
-            self.emit("board", {"category": category, **self._boards[category]})
+                self._boards[key] = {"error": str(payload.get("error") or "榜单抓取失败")}
+            self.emit("board", {"key": key, "params": params, **self._boards[key]})
+            return
+        if kind == "activity":
+            self._activity_loading = False
+            if payload.get("ok"):
+                self._activity = {
+                    "arena": payload.get("arena") or {},
+                    "featured": payload.get("featured") or {},
+                }
+                _SHARED["activity"] = self._activity
+                self.emit("activity", {"ok": True, **self._activity})
+            else:
+                self.emit("activity", {"ok": False, "error": str(payload.get("error") or "统计抓取失败")})
 
     # ── 状态 ──────────────────────────────────────────────
 
@@ -226,6 +276,7 @@ class YimoyiyangPage(WebUIPage):
             "refreshing": self._fetching,
             "rev": self._rev,
             "favorites": list(self._fav_list()),
+            "ui": dict(self._ui_state),
         }
         if self._index is not None:
             payload.update(self._index.summary())
@@ -241,15 +292,28 @@ class YimoyiyangPage(WebUIPage):
     def rpc_state(self) -> dict:
         return self._state_payload()
 
+    def rpc_ui_state(self, state: dict | None = None) -> dict:
+        """读取/保存界面位置（页签、题面、搜索词、筛选、分页）。
+
+        view 隐藏 8 秒后被销毁重建，boot 时靠这份存档回到离开前的界面。
+        """
+        if isinstance(state, dict):
+            self._ui_state = dict(state)
+        return {"ui": dict(self._ui_state)}
+
     def rpc_reload(self) -> dict:
         if not self._fetching:
             self._boards = {}
             self._board_loading.clear()
+            self._activity = None
+            self._activity_loading = False
+            _SHARED["activity"] = None
             self._start_catalog_fetch()
         return self._state_payload()
 
-    def rpc_questions(self, query: str = "", category: str = "", favorites_only: bool = False) -> dict:
-        rows = self._need_index().questions(query=query, category=category)
+    def rpc_questions(self, query: str = "", category: str = "", domain: str = "",
+                      favorites_only: bool = False) -> dict:
+        rows = self._need_index().questions(query=query, category=category, domain=domain)
         if favorites_only:
             fav = self._fav_list()
             rank = {tid: i for i, tid in enumerate(fav)}
@@ -291,15 +355,27 @@ class YimoyiyangPage(WebUIPage):
             raise RuntimeError("作品不存在")
         return work
 
-    def rpc_board(self, category: str = "") -> dict:
-        cat = str(category or "")
-        board = self._boards.get(cat)
+    def rpc_board(self, category: str = "", domain: str = "", task: str = "",
+                  by: str = "config", provider: str = "") -> dict:
+        params = self._board_params(category=category, domain=domain, task=task, by=by, provider=provider)
+        key = self._board_key(params)
+        board = self._boards.get(key)
         if board is not None:
-            return {"category": cat, **board}
-        if cat in self._board_loading:
-            return {"category": cat, "pending": True}
-        self._start_board_fetch(cat)
-        return {"category": cat, "pending": True}
+            return {"key": key, "params": params, **board}
+        if key in self._board_loading:
+            return {"key": key, "params": params, "pending": True}
+        self._start_board_fetch(params)
+        return {"key": key, "params": params, "pending": True}
+
+    def rpc_activity(self) -> dict:
+        """盲评池规模与代表作统计（只读）；未缓存时后台抓一次，完了推 activity 事件。"""
+        if self._activity is None and _SHARED["activity"] is not None:
+            self._activity = _SHARED["activity"]
+        if self._activity is not None:
+            return {"ok": True, **self._activity}
+        if not self._activity_loading:
+            self._start_activity_fetch()
+        return {"pending": True}
 
     # ── RPC：提示词复用 ───────────────────────────────────
 

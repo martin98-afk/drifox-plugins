@@ -43,6 +43,17 @@
 .q-stat { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 5px; font-size: .82em; line-height: 1.5; color: var(--text-muted); }
 .q-stat .dot { opacity: .55; }
 
+.q-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.q-filters .chips { min-height: 0; }
+.ym-picker {
+    height: 26px; max-width: 190px; padding: 0 9px;
+    border: 1px solid var(--border); border-radius: 6px;
+    background: transparent; color: var(--text); font-size: .8em; cursor: pointer;
+    white-space: nowrap; overflow: hidden;
+}
+.ym-picker:hover { background: var(--hover); }
+.ym-picker:focus { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+.q-stat .ym-picker { height: 22px; margin-left: auto; padding: 0 8px; font-size: 1em; }
 .q-row { flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; height: 96px; padding: 6px 10px 6px 8px; cursor: pointer; }
 .q-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .q-title { flex: 1; min-width: 0; font-size: 1em; font-weight: var(--fw-semibold); color: var(--text); white-space: nowrap; overflow: hidden; }
@@ -125,6 +136,8 @@
 .lb-score { flex: none; display: flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
 .lb-score b { font-size: 1.12em; font-weight: var(--fw-bold); color: var(--text); }
 .lb-score span { font-size: .72em; color: var(--text-muted); }
+.lb-score .pm { margin-left: 1px; }
+.blind-info { margin-left: 2px; }
 
 /* ── 收藏 ─────────────────────────────────────────── */
 .fav-btn {

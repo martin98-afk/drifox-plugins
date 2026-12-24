@@ -14,6 +14,11 @@ _spec.loader.exec_module(data)
 
 def _catalog():
     return {
+        "domains": ["建筑", "文学艺术", "产品与品牌"],
+        "domainGroups": [
+            {"title": "空间与产品", "domains": ["建筑", "产品与品牌"]},
+            {"title": "人文与社会", "domains": ["文学艺术"]},
+        ],
         "questions": [
             {
                 "id": "q-arch",
@@ -91,6 +96,12 @@ def test_summary_and_categories():
         {"name": "建模", "count": 1},
         {"name": "文学", "count": 1},
     ]
+    assert summary["domains"] == [
+        {"name": "建筑", "count": 1},
+        {"name": "文学艺术", "count": 1},
+        {"name": "产品与品牌", "count": 0},
+    ]
+    assert summary["domainGroups"][0] == {"title": "空间与产品", "domains": ["建筑", "产品与品牌"]}
 
 
 def test_questions_filter_and_search():
@@ -107,6 +118,12 @@ def test_questions_filter_and_search():
     # 多词 AND
     assert idx.questions(query="体素 古建")[0]["id"] == "q-arch"
     assert idx.questions(query="不存在的词") == []
+    # 领域过滤（可与分类叠加）
+    assert [r["id"] for r in idx.questions(domain="建筑")] == ["q-arch"]
+    assert [r["id"] for r in idx.questions(domain="文学艺术")] == ["q-story"]
+    assert [r["id"] for r in idx.questions(category="建模", domain="建筑")] == ["q-arch"]
+    assert idx.questions(category="文学", domain="建筑") == []
+    assert idx.questions(domain="产品与品牌") == []
 
 
 def test_question_detail():
@@ -169,12 +186,19 @@ def test_work_detail():
 
 def test_normalize_board():
     raw = {
+        "by": "model",
+        "domain": "产品与品牌",
+        "filters": {"provider": "official"},
         "totals": {"votes": 64423, "voters": 2374, "entries": 571, "tasks": 303},
         "updatedAt": "2026-12-23T12:44:05.125Z",
         "minimumGames": 21,
         "rows": [
-            {"rank": 1, "key": "a|max", "modelName": "A", "vendor": "OpenAI", "effort": "Max",
-             "score": 1523, "winRate": 0.81, "games": 440, "tasks": 81, "provisional": False},
+            {"rank": 1, "key": "a|max", "model": "a", "modelName": "A", "vendor": "OpenAI", "effort": "Max",
+             "score": 1523, "interval": 80, "winRate": 0.81, "games": 440, "tasks": 81, "provisional": False},
+            "跳过非对象",
+        ],
+        "unranked": [
+            {"model": "m1", "modelName": "M1", "effort": "Max", "works": 2},
             "跳过非对象",
         ],
     }
@@ -183,9 +207,26 @@ def test_normalize_board():
     assert len(board["rows"]) == 1
     row = board["rows"][0]
     assert row["modelName"] == "A" and row["score"] == 1523
+    assert row["interval"] == 80 and row["model"] == "a"
+    assert board["by"] == "model" and board["domain"] == "产品与品牌"
+    assert board["filters"] == {"provider": "official"}
+    assert board["unranked"] == [{"model": "m1", "modelName": "M1", "vendor": "", "effort": "Max", "works": 2}]
     assert board["totals"]["votes"] == 64423
     assert board["minimumGames"] == 21
     assert data.normalize_board({}, "")["rows"] == []
+    assert data.normalize_board({}, "")["by"] == "config"
+
+
+def test_normalize_activity():
+    activity = data.normalize_activity({
+        "arena": {"t1": {"works": 3, "entries": 2}, "bad": "x"},
+        "featured": {"t1": {"cover": "w1", "models": {"m": "w1"}}},
+        "reactions": {"counts": {"x": {"yes": 1}}},
+    })
+    assert activity == {
+        "arena": {"t1": {"works": 3, "entries": 2}},
+        "featured": {"t1": {"cover": "w1", "models": {"m": "w1"}}},
+    }
 
 
 def test_catalog_cache_roundtrip(tmp_path):
