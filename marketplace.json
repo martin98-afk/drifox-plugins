@@ -13459,7 +13459,7 @@
         {
             "name": "yimoyiyang",
             "description": "右侧工作台里的亿模亿样（ArenaGalleri）：浏览各题目的模型作品与截图，一键把提示词写入输入框或复制，支持榜单与在线预览",
-            "version": "1.1.0",
+            "version": "1.2.0",
             "author": "DriFox",
             "license": "MIT",
             "categories": [
@@ -13502,9 +13502,9 @@
             },
             "tarball": {
                 "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-yimoyiyang-v1.1.0/yimoyiyang-1.1.0-all.tar.gz",
-                    "sha256": "2ae142380d800c6043b4315c435b3d6565fd572abed70de4ee6b99d1ef69a4b1",
-                    "size": 48845
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-yimoyiyang-v1.2.0/yimoyiyang-1.2.0-all.tar.gz",
+                    "sha256": "7fd2c79e6aa378bd4c5900277af7b362d41fee1f3391c3d6e2bbb8d57ae7d3c4",
+                    "size": 54060
                 }
             }
         },
