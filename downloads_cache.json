@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1798130494.4493766,
+  "fetched_at": 1798148775.3376899,
   "downloads": {
     "ai-image-gen": 2,
     "ai-video-gen": 1,
@@ -186,7 +186,7 @@
     "moomoo-mcp": 0,
     "moonshot": 1,
     "multimodal-providers": 4,
-    "music-studio": 33,
+    "music-studio": 34,
     "mystical-landscape": 4,
     "neon": 0,
     "netlify": 0,
@@ -266,7 +266,7 @@
     "tiktok": 0,
     "tlou-hdr": 2,
     "todoist": 0,
-    "token-usage": 40,
+    "token-usage": 41,
     "tool-locator": 8,
     "tripo-3d": 0,
     "twin-chat": 16,
@@ -292,7 +292,7 @@
     "workbuddy": 14,
     "workflow": 7,
     "world-of-warships": 4,
-    "yimoyiyang": 8,
+    "yimoyiyang": 9,
     "zhipu-webreader": 1,
     "zhipu-websearch": 1,
     "zhipu-zread": 3
