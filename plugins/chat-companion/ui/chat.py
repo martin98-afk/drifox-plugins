@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import (
     QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
-from qfluentwidgets import ComboBox
+from app.plugins.sdk import ComboBox
 
 from .activity import capability
 from .appearance import Colors, IconButton, font_size_css, scale_font_size, track_surface, typography

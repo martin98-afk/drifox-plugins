@@ -3,7 +3,7 @@
 
 点「扫码登录」→ 弹窗展示二维码 → 后台轮询设备授权状态 → 确认后写凭据并重连网关。
 
-注册失败（qfluentwidgets 缺失 / 老宿主无 register_settings_card）时降级到
+注册失败（宿主 UI SDK 缺失 / 老宿主无 register_settings_card）时降级到
 config_schema 自动卡（app_id/app_secret 可手填），插件不会因此变砖。
 
 ⚠️ UI 改动不热重载，改本目录后须重启宿主。

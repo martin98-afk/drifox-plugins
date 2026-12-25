@@ -72,82 +72,17 @@ layout.addWidget(control, 1)                   # 控件 stretch=1，撑满剩余
 - 逐控件 `blockSignals(True)` → 写值 → `blockSignals(False)`，避免回显触发保存
 - 存值不在选项清单里时（服务商被删、模型下线）用 `insertItem` 插回首项保住用户配置，不静默重置
 - 空值 = 清除 → 回默认，与 `PluginConfigStore` 语义一致
-- 长文本回显后 `setCursorPosition(0)`：默认光标在末尾，会把 `FunAudioLLM/CosyVoice2-0.5B` 显示成 `…2-0.5B`
+- 长文本回显后 `combo.lineEdit().setCursorPosition(0)`：默认光标在末尾，会把 `FunAudioLLM/CosyVoice2-0.5B` 显示成 `…2-0.5B`
 - 回显结束调一次状态刷新（置灰 / 联动 / 来源显隐），保证首屏就是正确状态
 
 ## 5. 折叠高度与动画
 
-qfluentwidgets 的 `ExpandSettingCard` 展开会把 `spaceWidget` 撑成内容等高，导致展开高度 = 内容 + 等高空白、卡片关不上。同时基类的折叠动画依赖这个占位，占位归零后就没了动画。
+从 `app.plugins.sdk` 导入 `ExpandSettingCard` 和 `AppIcon`。把表单添加到
+`self.viewLayout`，宿主负责展开、收起、内容可见性和高度动画。无需复制动画驱动。
 
-插件不能 import 主程序的 `expand_height_mixin`（`app.widgets.*` 不是稳定契约），所以每个卡内联一份高度动画：
-
-```python
-class _CardHeightDriver(QObject):
-    """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
-
-    def __init__(self, card):
-        super().__init__(card)
-        self._card = card
-        self._value = 0
-
-    def _get_value(self):
-        return self._value
-
-    def _set_value(self, value):
-        self._value = int(value)
-        try:
-            self._card.setFixedHeight(self._value)
-        except RuntimeError:  # 卡片已销毁
-            pass
-
-    value = pyqtProperty(int, _get_value, _set_value)
-
-
-def _animate_card_height(card, target: int, duration: int = 180) -> None:
-    from PyQt5.QtCore import QEasingCurve, QPropertyAnimation
-
-    ani = getattr(card, "_expand_height_ani", None)
-    if ani is None:
-        driver = _CardHeightDriver(card)
-        ani = QPropertyAnimation(driver, b"value", card)
-        ani.setDuration(duration)
-        ani.setEasingCurve(QEasingCurve.OutCubic)
-        card._expand_height_driver = driver
-        card._expand_height_ani = ani
-    ani.stop()
-    ani.setStartValue(int(card.height()))
-    ani.setEndValue(max(0, int(target)))
-    ani.start()
-```
-
-卡片侧：`_adjustViewSize()` 只负责「直接定格」（供基类与内容变化后调用），`setExpand()` 走动画：
-
-```python
-def _target_height(self, is_expand: bool) -> int:
-    try:
-        self.spaceWidget.setFixedHeight(0)
-    except Exception:
-        pass
-    return self.card.height() + (self.viewLayout.sizeHint().height() if is_expand else 0)
-
-def _adjustViewSize(self):
-    self.setFixedHeight(self._target_height(self.isExpand))
-
-def setExpand(self, isExpand: bool):
-    if self.isExpand == isExpand:
-        return
-    self.isExpand = isExpand
-    self.setProperty("isExpand", isExpand)
-    self.setStyle(QApplication.style())
-    self.card.expandButton.setExpand(isExpand)
-    _animate_card_height(self, self._target_height(isExpand))
-```
-
-列表型卡把 `_target_height` 换成自己的实测函数（`_measure_content_height()`）：动态重建的行还没 show，`viewLayout.sizeHint()` 会漏算。
-
-验证方法：连续采样 `card.height()`，展开/折叠都应是渐变序列（如 `70 → 175 → 381 → 397`），而不是一步跳到终点。
-
-列表型卡在增删行后，若处于展开态要补一次 `_adjustViewSize()`，否则留白。
+- 动态增删行或切换二维码后调用 `self._adjustViewSize()` 重新计算高度。
+- 有换行或动态行时可覆写 `_target_height(self, is_expand)`，返回含标题栏的总高度。
+- 展开前需要重载数据时，在重载后调用 `super().setExpand(isExpand)`。
 
 ## 6. 列表型卡
 
@@ -169,17 +104,17 @@ def setExpand(self, isExpand: bool):
 4. 不适用的字段已置灰（整行），布局不跳动；若属于另一配置来源则已隐藏且卡片高度已重算
 5. 重置按钮右对齐不撑满
 6. 展开无空白、折叠能收回去，展开/折叠有高度动画（帧序列渐变，见第 5 节），增删行后高度同步
-7. 深浅主题都正常：优先用 qfluentwidgets 控件自带配色，必须自定义时用 `rgba()`
+7. 深浅主题都正常：优先用宿主 SDK 控件自带配色，必须自定义时用 `rgba()`
 8. 文案中文、标点统一，不出现「请点击下方按钮进行…」式冗余
 
 ## 8. 常见坑
 
 | 现象 | 原因与修法 |
 |------|-----------|
-| 下拉里选中的文本被裁掉前半截 | `EditableComboBox` 回显后光标在末尾，`setCursorPosition(0)` |
+| 下拉里选中的文本被裁掉前半截 | `EditableComboBox` 回显后光标在末尾，`combo.lineEdit().setCursorPosition(0)` |
 | 选中音色/模型后配置被写坏 | 取的是 `text()`（item label）而非 `currentData()`（真值） |
 | `currentData()` 恒为 None | `addItem` 位置传参把值当成了 icon，`userData=` 必须关键字传 |
-| 枚举属性不存在导致整卡构建失败 | qfluentwidgets 枚举名不可凭记忆（`GLOBE` 不是 `GLOB`），用 `getattr(F, "X", None) or F.SETTING` |
-| 卡片展开后关不上 | 未归零 `spaceWidget`，见第 5 节 |
+| 枚举属性不存在导致整卡构建失败 | 宿主 SDK 枚举名不可凭记忆（`GLOBE` 不是 `GLOB`），用 `getattr(F, "X", None) or F.SETTING` |
+| 卡片展开后关不上 | 检查是否拦截了基类的展开逻辑，见第 5 节 |
 | 未 show 时高度算少 | `sizeHint()` 在未显示时不完整，需要时手工累加 |
 | 设置卡与 tools 抢同一份状态 | UI 侧必须 import 同一顶层模块名复用实例，按路径重载会得到两个实例 |

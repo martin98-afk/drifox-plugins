@@ -20,11 +20,11 @@ _UI_AVAILABLE = False
 try:
     from PyQt5.QtCore import Qt, QTimer
     from PyQt5.QtWidgets import QHBoxLayout, QWidget
-    from qfluentwidgets import (
+    from app.plugins.sdk import (
         BodyLabel,
         ComboBox,
         ExpandSettingCard,
-        FluentIcon,
+        AppIcon,
         HyperlinkButton,
         PasswordLineEdit,
         PushButton,
@@ -99,7 +99,7 @@ if _UI_AVAILABLE:
 
         def __init__(self, parent=None):
             super().__init__(
-                FluentIcon.MICROPHONE,
+                AppIcon.MUSIC,
                 "会议纪要配置",
                 "识别引擎与纪要模型：识别默认走免费的说话人分离模型，纪要跟随当前对话模型",
                 parent,
@@ -131,10 +131,7 @@ if _UI_AVAILABLE:
             self._key.editingFinished.connect(
                 lambda: _save({"siliconflow_api_key": self._key.text().strip()})
             )
-            link = HyperlinkButton(self.view)
-            link.setIcon(FluentIcon.LINK)
-            link.setText("获取 Key")
-            link.setUrl(_SF_KEY_URL)
+            link = HyperlinkButton(_SF_KEY_URL, "获取 Key", self.view, icon=AppIcon.LINK)
             self._key_row = _FieldRow("硅基流动 Key", _InlineRow(self._key, link, self.view), self.view)
             self.viewLayout.addWidget(self._key_row)
 
@@ -376,10 +373,8 @@ if _UI_AVAILABLE:
 
         @staticmethod
         def _move_cursor(combo) -> None:
-            try:
-                combo.setCursorPosition(0)
-            except Exception:  # noqa: BLE001 — 不可编辑下拉无光标
-                return
+            if combo.isEditable():
+                combo.lineEdit().setCursorPosition(0)
 
         def _refill_source_models(self, config_id: str, selected: str = "") -> None:
             """按语音识别实例重填模型下拉；不使用宿主实例（config_id 空）时置灰。"""

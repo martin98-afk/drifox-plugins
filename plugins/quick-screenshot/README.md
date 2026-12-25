@@ -75,7 +75,7 @@ quick-screenshot/
 
 ## 依赖
 
-仅依赖主程序内置能力（PyQt5 + qfluentwidgets + loguru），零第三方新依赖。
+仅依赖主程序内置能力（PyQt5 + DriFox UI SDK + loguru），零第三方新依赖。
 
 ## License
 

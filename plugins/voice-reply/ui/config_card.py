@@ -35,15 +35,15 @@ from .voice_presets import (
 )
 
 _UI_AVAILABLE = False
-try:  # 宿主可能未装 qfluentwidgets（理论上必然有），缺失时降级不注册卡
-    from PyQt5.QtCore import Qt, QObject, QThread, pyqtProperty, pyqtSignal
+try:  # UI 控件由宿主提供，缺失时降级不注册卡
+    from PyQt5.QtCore import Qt, QThread, pyqtSignal
     from PyQt5.QtWidgets import QHBoxLayout, QWidget
-    from qfluentwidgets import (
+    from app.plugins.sdk import (
         BodyLabel,
         ComboBox,
         EditableComboBox,
         ExpandSettingCard,
-        FluentIcon,
+        AppIcon,
         HyperlinkButton,
         LineEdit,
         PasswordLineEdit,
@@ -65,46 +65,6 @@ _CUSTOM_PROVIDER = ""
 
 if _UI_AVAILABLE:
 
-    class _CardHeightDriver(QObject):
-        """把动画值写成卡片 fixedHeight。
-
-        QPropertyAnimation 不能直接驱动 setFixedHeight（min/max 两个属性），
-        所以用中间对象的 value 属性驱动，setter 里写 fixedHeight。
-        """
-
-        def __init__(self, card):
-            super().__init__(card)
-            self._card = card
-            self._value = 0
-
-        def _get_value(self) -> int:
-            return self._value
-
-        def _set_value(self, value) -> None:
-            self._value = int(value)
-            try:
-                self._card.setFixedHeight(self._value)
-            except RuntimeError:  # 卡片已销毁（设置面板关闭）
-                pass
-
-        value = pyqtProperty(int, _get_value, _set_value)
-
-    def _animate_card_height(card, target: int, duration: int = 180) -> None:
-        """展开/折叠高度动画：逐帧写 fixedHeight，避免高度瞬移。"""
-        from PyQt5.QtCore import QEasingCurve, QPropertyAnimation
-
-        ani = getattr(card, "_expand_height_ani", None)
-        if ani is None:
-            driver = _CardHeightDriver(card)
-            ani = QPropertyAnimation(driver, b"value", card)
-            ani.setDuration(duration)
-            ani.setEasingCurve(QEasingCurve.OutCubic)
-            card._expand_height_driver = driver
-            card._expand_height_ani = ani
-        ani.stop()
-        ani.setStartValue(int(card.height()))
-        ani.setEndValue(max(0, int(target)))
-        ani.start()
 
     class _FieldRow(QWidget):
         """字段行：左侧定宽 label，右侧控件撑满剩余宽度。"""
@@ -169,7 +129,7 @@ if _UI_AVAILABLE:
 
         def __init__(self, parent=None):
             super().__init__(
-                FluentIcon.VOLUME,
+                AppIcon.MUSIC,
                 "语音播报配置",
                 "本地引擎零配置；在线引擎按服务商填 Key（可一键跳转获取）",
                 parent,
@@ -248,9 +208,7 @@ if _UI_AVAILABLE:
             self._key_edit.setClearButtonEnabled(True)
             self._key_edit.setPlaceholderText("仅在线引擎需要")
             self._key_edit.editingFinished.connect(self._on_key_finished)
-            self._key_link = HyperlinkButton(self.view)
-            self._key_link.setIcon(FluentIcon.LINK)
-            self._key_link.setText("获取 Key")
+            self._key_link = HyperlinkButton("", "获取 Key", self.view, icon=AppIcon.LINK)
             self._key_link.setVisible(False)
             self._key_row = _FieldRow("API Key", _InlineRow(self._key_edit, self._key_link, self.view), self.view)
             self._custom_rows.append(self._key_row)
@@ -385,12 +343,9 @@ if _UI_AVAILABLE:
             """可编辑下拉的文本超出可视宽时，默认光标停在末尾会显示成「后半截」。
 
             回显后把光标拨到开头：长模型名（FunAudioLLM/CosyVoice2-0.5B）能读到前缀。
-            EditableComboBox 自身就是 QLineEdit，普通 ComboBox 没有 setCursorPosition。
             """
-            try:
-                combo.setCursorPosition(0)
-            except Exception:  # noqa: BLE001 — 不可编辑下拉没有光标概念
-                return
+            if combo.isEditable():
+                combo.lineEdit().setCursorPosition(0)
 
         # ── 音色包重建 ──────────────────────────────────────
 
@@ -510,14 +465,20 @@ if _UI_AVAILABLE:
             voice_name = str(self._voice_combo.currentData() or DEFAULT_VOICE_NAME)
             self._save("api_voice", f"{model}:{voice_name}")
 
+        def _selected_voice(self):
+            combo = self._voice_combo
+            if combo.currentText() == combo.itemText(combo.currentIndex()):
+                return combo.currentData()
+            return None
+
         def _on_voice_changed(self, text: str) -> None:
             """选中或手填音色：存完整 voice 值（模型名:音色名）。
 
             从下拉选中时 lineEdit 文本是 label（「沉稳男声 alex」），真正的音色名在
-            userData；手填时 currentIndex 为 -1，只能解析文本。优先取 userData，
+            userData；手填时 Qt 可能保留旧索引，仅显示文本匹配时才取 userData，
             否则会把 label 整串当音色名存进配置，请求时报「音色不存在」。
             """
-            data = self._voice_combo.currentData()
+            data = self._selected_voice()
             if data:
                 name = str(data)
             else:
@@ -545,7 +506,7 @@ if _UI_AVAILABLE:
 
         def _current_voice(self) -> str:
             """当前音色值（模型名:音色名），手填与下拉两种情形都补齐模型前缀。"""
-            data = self._voice_combo.currentData()
+            data = self._selected_voice()
             if data:
                 return f"{self._current_model()}:{data}"
             _model, name = split_voice(self._voice_combo.text().strip())
@@ -613,33 +574,10 @@ if _UI_AVAILABLE:
             except Exception as e:  # noqa: BLE001 — 写盘失败不影响界面操作
                 logger.warning(f"[voice-reply] 配置保存失败({key}): {e}")
 
-        # ── 折叠动画（对齐主程序 PluginConfigCard 的处理） ──
 
-        def _target_height(self, is_expand: bool) -> int:
-            """目标高度：空白占位归零后，header + 内容。"""
-            try:
-                self.spaceWidget.setFixedHeight(0)
-            except Exception:  # noqa: BLE001 — 旧版宿主无该成员时跳过
-                pass
-            return self.card.height() + (self.viewLayout.sizeHint().height() if is_expand else 0)
 
-        def _adjustViewSize(self):
-            """内容尺寸变化后直接定格（不动画，供基类/回显后调用）。"""
-            self.setFixedHeight(self._target_height(self.isExpand))
-
-        def setExpand(self, isExpand: bool):
-            if self.isExpand == isExpand:
-                return
-            self.isExpand = isExpand
-            self.setProperty("isExpand", isExpand)
-            from PyQt5.QtWidgets import QApplication
-
-            self.setStyle(QApplication.style())
-            self.card.expandButton.setExpand(isExpand)
-            _animate_card_height(self, self._target_height(isExpand))
-
-else:  # pragma: no cover — 仅在没有 qfluentwidgets 的环境走到
+else:  # pragma: no cover — 仅在宿主缺少 UI SDK 时走到
 
     class _VoiceConfigCard:  # type: ignore[no-redef]
         def __init__(self, parent=None):
-            raise RuntimeError("qfluentwidgets 不可用，无法构建语音播报配置卡")
+            raise RuntimeError("宿主 UI SDK 不可用，无法构建语音播报配置卡")

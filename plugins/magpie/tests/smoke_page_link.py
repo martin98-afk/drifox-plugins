@@ -138,7 +138,7 @@ class _App:
 qtwidgets.QApplication = _App
 sys.modules.setdefault("PyQt5.QtWidgets", qtwidgets)
 
-qfluent = types.ModuleType("qfluentwidgets")
+sdk = types.ModuleType("app.plugins.sdk")
 
 
 class _Btn(_W):
@@ -151,9 +151,9 @@ class _Btn(_W):
         return self._clicked
 
 
-qfluent.PushButton = _Btn
-qfluent.isDarkTheme = lambda: False
-sys.modules.setdefault("qfluentwidgets", qfluent)
+sdk.PushButton = _Btn
+sdk.isDarkTheme = lambda: False
+sys.modules.setdefault("app.plugins.sdk", sdk)
 
 # 包形态加载（页面用相对 import 取 agent_link）
 pkg = types.ModuleType("magpie_ui")

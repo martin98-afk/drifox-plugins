@@ -27,7 +27,7 @@ _UI_AVAILABLE = False
 try:
     from PyQt5.QtCore import Qt, QTimer
     from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
-    from qfluentwidgets import (  # noqa: F401
+    from app.plugins.sdk import (  # noqa: F401
         BodyLabel,
         CaptionLabel,
         PushButton,
@@ -36,7 +36,7 @@ try:
     )
 
     _UI_AVAILABLE = True
-except Exception:  # noqa: BLE001 - 宿主缺 qfluentwidgets 时整个卡不注册
+except Exception:  # noqa: BLE001 - 缺少宿主 UI SDK 时整个卡不注册
     QWidget = object  # type: ignore
 
 # runner 单例与 bind_caps/get_runner/shutdown_runner 实体在 speakup_core.runtime，
@@ -159,7 +159,7 @@ def register_ui(registry):
 
         page_class = get_settings_page_class()
         if page_class is None:
-            logger.warning("[speak-up] 宿主缺 qfluentwidgets，跳过设置页注册")
+            logger.warning("[speak-up] 缺少宿主 UI SDK，跳过设置页注册")
         else:
             registry.register_settings_tab(
                 PLUGIN_NAME, "config", "主动搭话", page_class, icon="说话", priority=0
@@ -172,7 +172,7 @@ def register_ui(registry):
         logger.warning(f"[speak-up] 注册设置页失败: {e}")
 
     if not _UI_AVAILABLE:
-        logger.warning("[speak-up] 宿主缺 qfluentwidgets，跳过卡片注册（定时器仍可用）")
+        logger.warning("[speak-up] 缺少宿主 UI SDK，跳过卡片注册（定时器仍可用）")
         try:
             get_runner()
         except Exception:  # noqa: BLE001

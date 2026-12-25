@@ -12,8 +12,8 @@ from typing import Optional
 
 from loguru import logger
 
-try:  # qfluentwidgets 由 DriFox 运行时提供；缺失时降级原生控件
-    from qfluentwidgets import BodyLabel, ComboBox, ExpandSettingCard, PushButton, TextEdit
+try:  # 由 DriFox 运行时提供；缺失时降级原生控件
+    from app.plugins.sdk import AppIcon, BodyLabel, ComboBox, ExpandSettingCard, PushButton, TextEdit
 except Exception:  # noqa: BLE001
     ExpandSettingCard = None  # type: ignore
     BodyLabel = None  # type: ignore
@@ -21,9 +21,8 @@ except Exception:  # noqa: BLE001
     PushButton = None  # type: ignore
     TextEdit = None  # type: ignore
 
-from PyQt5.QtCore import QEvent, QObject, Qt, pyqtProperty
+from PyQt5.QtCore import QEvent, Qt
 from PyQt5.QtWidgets import (
-    QApplication,
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
@@ -45,45 +44,6 @@ _MAX_MODEL_VISIBLE_ITEMS = 8
 # 标签列宽度（与主程序 PluginConfigCard._FieldRow 一致，全卡字段名对齐）
 _LABEL_MIN_WIDTH = 120
 _RESET_BTN_WIDTH = 140
-
-
-class _CardHeightDriver(QObject):
-    """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
-
-    def __init__(self, card):
-        super().__init__(card)
-        self._card = card
-        self._value = 0
-
-    def _get_value(self) -> int:
-        return self._value
-
-    def _set_value(self, value) -> None:
-        self._value = int(value)
-        try:
-            self._card.setFixedHeight(self._value)
-        except RuntimeError:  # 卡片已销毁（设置面板关闭）
-            pass
-
-    value = pyqtProperty(int, _get_value, _set_value)
-
-
-def _animate_card_height(card, target: int, duration: int = 180) -> None:
-    """展开/折叠高度动画：逐帧写 fixedHeight，避免高度瞬移。"""
-    from PyQt5.QtCore import QEasingCurve, QPropertyAnimation
-
-    ani = getattr(card, "_expand_height_ani", None)
-    if ani is None:
-        driver = _CardHeightDriver(card)
-        ani = QPropertyAnimation(driver, b"value", card)
-        ani.setDuration(duration)
-        ani.setEasingCurve(QEasingCurve.OutCubic)
-        card._expand_height_driver = driver
-        card._expand_height_ani = ani
-    ani.stop()
-    ani.setStartValue(int(card.height()))
-    ani.setEndValue(max(0, int(target)))
-    ani.start()
 
 
 def _field_row(label_text: str, control: QWidget, parent=None, valign=Qt.AlignVCenter) -> QWidget:
@@ -118,7 +78,7 @@ class _CommitConfigCard(_CONFIG_CARD_BASE):
 
     def __init__(self, parent=None):
         super().__init__(
-            __import__("qfluentwidgets", fromlist=["FluentIcon"]).FluentIcon.ROBOT,
+            AppIcon.ROBOT,
             "Git 提交描述生成",
             "生成提示词 + 模型选择（即时保存）",
             parent,
@@ -162,27 +122,6 @@ class _CommitConfigCard(_CONFIG_CARD_BASE):
 
         self._echo()
 
-    def _target_height(self, is_expand: bool) -> int:
-        """目标高度：空白占位归零后，header + 内容。"""
-        try:
-            self.spaceWidget.setFixedHeight(0)
-        except Exception:  # noqa: BLE001
-            pass
-        return self.card.height() + (self.viewLayout.sizeHint().height() if is_expand else 0)
-
-    def _adjustViewSize(self):
-        """内容尺寸变化后直接定格（不动画，供基类/回显后调用）。"""
-        self.setFixedHeight(self._target_height(self.isExpand))
-
-    def setExpand(self, isExpand: bool):
-        """覆写：不用基类的 spaceWidget 滚动动画（占位已归零），改走高度动画。"""
-        if self.isExpand == isExpand:
-            return
-        self.isExpand = isExpand
-        self.setProperty("isExpand", isExpand)
-        self.setStyle(QApplication.style())
-        self.card.expandButton.setExpand(isExpand)
-        _animate_card_height(self, self._target_height(isExpand))
 
     # ── 回显 / 保存 ──
 

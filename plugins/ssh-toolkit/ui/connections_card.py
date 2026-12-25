@@ -17,17 +17,17 @@ from pathlib import Path
 
 from loguru import logger
 
-try:  # qfluentwidgets 由 DriFox 运行时提供
-    from qfluentwidgets import ExpandSettingCard, isDarkTheme, qconfig
+try:  # 由 DriFox 运行时提供
+    from app.plugins.sdk import ExpandSettingCard, isDarkTheme, on_theme_changed
 except Exception:  # noqa: BLE001  测试/裸环境回退：按浅色处理，无主题切换订阅
     ExpandSettingCard = None  # type: ignore
 
     def isDarkTheme():  # type: ignore
         return False
 
-    qconfig = None  # type: ignore
+    on_theme_changed = None  # type: ignore
 
-from PyQt5.QtCore import QObject, QRunnable, Qt, QThreadPool, pyqtProperty, pyqtSignal
+from PyQt5.QtCore import QObject, QRunnable, Qt, QThreadPool, pyqtSignal
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (
     QApplication,
@@ -99,45 +99,6 @@ def _ui_font(size=11, bold=False):
     f.setPointSize(size)
     f.setBold(bold)
     return f
-
-
-class _CardHeightDriver(QObject):
-    """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
-
-    def __init__(self, card):
-        super().__init__(card)
-        self._card = card
-        self._value = 0
-
-    def _get_value(self) -> int:
-        return self._value
-
-    def _set_value(self, value) -> None:
-        self._value = int(value)
-        try:
-            self._card.setFixedHeight(self._value)
-        except RuntimeError:  # 卡片已销毁（设置面板关闭）
-            pass
-
-    value = pyqtProperty(int, _get_value, _set_value)
-
-
-def _animate_card_height(card, target: int, duration: int = 180) -> None:
-    """展开/折叠高度动画：逐帧写 fixedHeight，避免高度瞬移。"""
-    from PyQt5.QtCore import QEasingCurve, QPropertyAnimation
-
-    ani = getattr(card, "_expand_height_ani", None)
-    if ani is None:
-        driver = _CardHeightDriver(card)
-        ani = QPropertyAnimation(driver, b"value", card)
-        ani.setDuration(duration)
-        ani.setEasingCurve(QEasingCurve.OutCubic)
-        card._expand_height_driver = driver
-        card._expand_height_ani = ani
-    ani.stop()
-    ani.setStartValue(int(card.height()))
-    ani.setEndValue(max(0, int(target)))
-    ani.start()
 
 
 class _StatusDot(QLabel):
@@ -322,13 +283,10 @@ class _ConnectionsCard(_CARD_BASE):
     """
 
     def __init__(self, parent=None):
-        from qfluentwidgets import FluentIcon
+        from app.plugins.sdk import AppIcon
 
-        # GLOB 在部分 qfluentwidgets 版本不存在（实测本机报 no attribute 'GLOB'），
-        # getattr 回退 SETTING，避免枚举名差异炸掉整卡构建
-        icon = getattr(FluentIcon, "GLOBE", None) or FluentIcon.SETTING
         super().__init__(
-            icon,
+            AppIcon.GLOBE,
             "SSH 远程连接",
             "审查 AI 保存的连接；删除将同时断开其活跃连接与端口转发",
             parent,
@@ -354,10 +312,10 @@ class _ConnectionsCard(_CARD_BASE):
 
         # 主题深浅切换：重建列表行并重刷摘要样式（行样式按 isDarkTheme 分支取色）。
         # 宿主对插件设置卡无 refresh_style 派发链（只覆盖浮动卡），卡片自理；
-        # qconfig.themeChanged 仅深↔浅真切换时发射，同深/同浅主题互切不发射
+        # on_theme_changed 仅深↔浅真切换时发射，同深/同浅主题互切不发射
         # （isDarkTheme 结果不变，无需刷新），接收者销毁时 Qt 自动断连。
-        if qconfig is not None:
-            qconfig.themeChanged.connect(self._on_theme_switched)
+        if on_theme_changed is not None:
+            on_theme_changed(self._on_theme_switched)
 
         self._reload()
 
@@ -579,7 +537,7 @@ class _ConnectionsCard(_CARD_BASE):
         if self.isExpand:
             self._adjustViewSize()  # 展开态删行后收缩高度，避免留白
 
-    # ── 展开几何（qfluentwidgets ExpandSettingCard 占位坑，同 git-panel 处理） ──
+    # ── 展开几何（动态连接列表） ──
 
     def _measure_content_height(self):
         """内容区应有高度：递归手工累加，不依赖 viewLayout.sizeHint 汇总。
@@ -615,35 +573,14 @@ class _ConnectionsCard(_CARD_BASE):
             total += self.viewLayout.spacing() * (n - 1)
         return total
 
-    def _adjustViewSize(self):
-        """内容尺寸变化后直接定格（不动画）：删行/重建后用。"""
-        try:
-            self.spaceWidget.setFixedHeight(0)
-        except Exception:  # noqa: BLE001
-            pass
-        h = self._measure_content_height() if self.isExpand else 0
-        self.setFixedHeight(self.card.height() + h)
+
+    def _target_height(self, is_expand: bool) -> int:
+        return self.card.height() + (self._measure_content_height() if is_expand else 0)
 
     def setExpand(self, isExpand: bool):
-        """覆写：展开前先重载数据（AI 改动后即为最新），高度走动画。
-
-        列表是动态重建的，目标高度必须用 _measure_content_height 实测
-        （viewLayout.sizeHint 会跳过尚未 show 的新行）。
-        """
         if isExpand:
             self._reload()
-        if self.isExpand == isExpand:
-            return
-        self.isExpand = isExpand
-        self.setProperty("isExpand", isExpand)
-        self.setStyle(QApplication.style())
-        self.card.expandButton.setExpand(isExpand)
-        try:
-            self.spaceWidget.setFixedHeight(0)
-        except Exception:  # noqa: BLE001
-            pass
-        target = self.card.height() + (self._measure_content_height() if isExpand else 0)
-        _animate_card_height(self, target)
+        super().setExpand(isExpand)
 
 
 def register_connections_card(registry):

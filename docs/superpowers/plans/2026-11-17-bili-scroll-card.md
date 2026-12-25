@@ -6,7 +6,7 @@
 
 **架构：** 保留 `BiliScrollCard` 入口、上下文与快照接口，使用原生 Qt 面板、摘要网格和富文本阅读器组织页面；只在卡片宽度跨断点时调整布局。异步任务继续使用现有 worker，显式分发值班轮结果。
 
-**技术栈：** PyQt5、qfluentwidgets、pytest，无新增依赖。
+**技术栈：** PyQt5、DriFox UI SDK、pytest，无新增依赖。
 
 ---
 

@@ -3,7 +3,7 @@
 
 自绘原因：E1 自动卡放不下配对码、访问地址、已配对设备列表与吊销入口。
 ``priority=1`` 覆盖自动卡，故 ``config_schema`` 的全部字段都在本卡补回。
-本模块在宿主缺 qfluentwidgets 时会 import 失败，由 ``ui/__init__.py`` 的
+本模块在缺少宿主 UI SDK 时会 import 失败，由 ``ui/__init__.py`` 的
 try/except 兜住并回退到 E1 自动卡。
 """
 
@@ -27,12 +27,12 @@ from PyQt5.QtWidgets import (
     QWidget,
     QWIDGETSIZE_MAX,
 )
-from qfluentwidgets import (
+from app.plugins.sdk import (
     BodyLabel,
     CaptionLabel,
     ComboBox,
     ExpandSettingCard,
-    FluentIcon,
+    AppIcon,
     HyperlinkButton,
     LineEdit,
     PushButton,
@@ -40,7 +40,7 @@ from qfluentwidgets import (
 )
 
 try:
-    from qfluentwidgets import SpinBox as _SpinBox
+    from app.plugins.sdk import SpinBox as _SpinBox
 except Exception:  # noqa: BLE001
     from PyQt5.QtWidgets import QSpinBox as _SpinBox  # type: ignore
 
@@ -58,7 +58,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
 
     def __init__(self, parent=None):
         super().__init__(
-            getattr(FluentIcon, "PHONE", None) or FluentIcon.SETTING,
+            AppIcon.CONNECT,
             "手机远程对话",
             "配对后手机浏览器即可查看并继续当前对话",
             parent,
@@ -75,7 +75,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._switch.setOnText("启用服务")
         self._switch.setOffText("启用服务")
         self._switch.checkedChanged.connect(self._on_toggle)
-        self.card.addWidget(self._switch)
+        self.addWidget(self._switch)
 
         self._lan = SwitchButton(self.view)
         self._lan.setOnText("允许局域网访问")
@@ -204,30 +204,18 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             layout.addWidget(tail, 0)
         return row
 
-    def _adjustViewSize(self) -> None:
+    def _target_height(self, is_expand: bool) -> int:
         # 二维码在 QLabel 内从文本切成 pixmap 后，布局缓存不会立即失效，
         # sizeHint/heightForWidth 会返回上一状态的旧高度，导致卡片被压扁。
         # 先同步派发挂起的布局请求，再取高度。
         QApplication.sendPostedEvents(None, QEvent.LayoutRequest)
         height = self.viewLayout.sizeHint().height()
-        try:
-            self.spaceWidget.setFixedHeight(0)
-        except Exception:  # noqa: BLE001
-            pass
         width = self.viewport().width()
         if width > 200 and self.viewLayout.hasHeightForWidth():
             # heightForWidth 只按换行文本算，pixmap 行会被算矮，取两者较大值。
             height = max(height, self.viewLayout.heightForWidth(width))
-        self.setFixedHeight(self.card.height() + (height if self.isExpand else 0))
+        return self.card.height() + (height if is_expand else 0)
 
-    def setExpand(self, isExpand: bool) -> None:
-        if self.isExpand == isExpand:
-            return
-        self.isExpand = isExpand
-        self.setProperty("isExpand", isExpand)
-        self.setStyle(QApplication.style())
-        self.card.expandButton.setExpand(isExpand)
-        self._adjustViewSize()
 
     # ── 回显与刷新 ──
 

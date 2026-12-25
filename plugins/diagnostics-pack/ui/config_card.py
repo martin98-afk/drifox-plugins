@@ -18,15 +18,15 @@ _LABEL_MIN_WIDTH = 120
 _BTN_WIDTH = 120
 
 _UI_AVAILABLE = False
-try:  # 缺 qfluentwidgets 时整卡退化为占位类，插件其余组件不受影响
+try:  # 缺少宿主 UI SDK 时整卡退化为占位类，插件其余组件不受影响
     from PyQt5.QtCore import Qt, QUrl
     from PyQt5.QtGui import QDesktopServices
-    from PyQt5.QtWidgets import QApplication, QHBoxLayout, QWidget
-    from qfluentwidgets import (
+    from PyQt5.QtWidgets import QHBoxLayout, QWidget
+    from app.plugins.sdk import (
         BodyLabel,
         CaptionLabel,
         ExpandSettingCard,
-        FluentIcon,
+        AppIcon,
         PrimaryPushButton,
         PushButton,
         SpinBox,
@@ -76,7 +76,7 @@ if _UI_AVAILABLE:
         """诊断包配置卡（构造签名必须是 (parent=None)）。"""
 
         def __init__(self, parent=None):
-            icon = getattr(FluentIcon, "DEVELOPER_TOOLS", None) or getattr(FluentIcon, "SETTING")
+            icon = AppIcon.DEVELOPER_TOOLS
             super().__init__(
                 icon,
                 "诊断包",
@@ -209,25 +209,10 @@ if _UI_AVAILABLE:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(out_dir)))
 
         # ── 展开高度（对齐 settings-card.md 口径） ──
-        def _adjustViewSize(self) -> None:
-            height = self.viewLayout.sizeHint().height()
-            try:
-                self.spaceWidget.setFixedHeight(0)
-            except Exception:  # noqa: BLE001 — 旧宿主无该成员
-                pass
-            self.setFixedHeight(self.card.height() + (height if self.isExpand else 0))
 
-        def setExpand(self, isExpand: bool) -> None:
-            if self.isExpand == isExpand:
-                return
-            self.isExpand = isExpand
-            self.setProperty("isExpand", isExpand)
-            self.setStyle(QApplication.style())
-            self.card.expandButton.setExpand(isExpand)
-            self._adjustViewSize()
 
 else:
 
     class DiagnosticsCard:  # type: ignore[no-redef]
         def __init__(self, parent=None):
-            raise RuntimeError("qfluentwidgets 不可用，无法构建诊断包设置卡")
+            raise RuntimeError("宿主 UI SDK 不可用，无法构建诊断包设置卡")

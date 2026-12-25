@@ -5,7 +5,7 @@ from time import monotonic
 from PyQt5.QtCore import QByteArray, QBuffer, QIODevice, QObject, QSize, Qt, QTimer, pyqtSignal, pyqtSlot
 from PyQt5.QtGui import QImageReader, QPixmap
 from PyQt5.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
-from qfluentwidgets import isDarkTheme
+from app.plugins.sdk import isDarkTheme
 
 _ACTION = {
     "list_windows": "查找窗口",

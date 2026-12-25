@@ -6,7 +6,7 @@
 
 为什么也不用 host 的 ui.dialog 能力：该能力要解析窗口宿主，卡片在少数
 时序下拿不到 host 时会静默返回 None，就退化成原生弹窗了（实测踩过）。
-这里直接用 qfluentwidgets 的 MaskDialogBase 自绘，样式与宿主内置弹窗一致，
+这里直接用 宿主 UI SDK 的 MaskDialogBase 自绘，样式与宿主内置弹窗一致，
 不依赖任何宿主能力。
 
 ⚠ MaskDialogBase 的 _hBoxLayout 默认 addWidget 会把卡片拉到全屏，必须显式
@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout
-from qfluentwidgets import MaskDialogBase
+from app.plugins.sdk import MaskDialogBase
 
 if TYPE_CHECKING:  # pragma: no cover
     from .theme import Theme

@@ -33,14 +33,13 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 from loguru import logger
-from qfluentwidgets import (
-    FluentIcon,
+from app.plugins.sdk import (
+    AppIcon,
     IconWidget,
     LineEdit,
-    MessageBox,
-    MessageBoxBase,
-    PlainTextEdit,
-    SubtitleLabel,
+    ConfirmDialog,
+    FormDialog,
+    StrongBodyLabel,
     BodyLabel,
     TransparentToolButton,
 )
@@ -164,7 +163,7 @@ class PixelTeamStudioCard(QWidget):
         if self._context_provider is None or self._header_icon is None:
             return
         try:
-            from qfluentwidgets import isDarkTheme
+            from app.plugins.sdk import isDarkTheme
 
             ctx = self._context_provider()
             icon_info = ctx.get("plugin_icon", {})
@@ -221,8 +220,8 @@ class PixelTeamStudioCard(QWidget):
         """空白区 drop 建团：弹输入框确认团队名，创建团队并加入首个成员"""
         if not agent_name:
             return
-        dlg = MessageBoxBase(self.window())
-        title = SubtitleLabel("新建团队", dlg)
+        dlg = FormDialog(self.window())
+        title = StrongBodyLabel("新建团队", dlg)
         dlg.viewLayout.addWidget(title)
         hint = BodyLabel(f"将创建新团队并加入「{agent_name}」作为首个成员", dlg)
         dlg.viewLayout.addWidget(hint)
@@ -321,7 +320,7 @@ class PixelTeamStudioCard(QWidget):
         hly.setContentsMargins(0, 0, 0, 0)
         hly.setSpacing(8)
 
-        self._header_icon = IconWidget(FluentIcon.ROBOT, header)
+        self._header_icon = IconWidget(AppIcon.ROBOT, header)
         self._header_icon.setFixedSize(22, 22)
         hly.addWidget(self._header_icon)
 
@@ -338,13 +337,13 @@ class PixelTeamStudioCard(QWidget):
         self._status_label.setObjectName("ptsStatus")
         hly.addWidget(self._status_label)
 
-        refresh_btn = TransparentToolButton(FluentIcon.SYNC, header)
+        refresh_btn = TransparentToolButton(AppIcon.SYNC, header)
         refresh_btn.setFixedSize(28, 28)
         refresh_btn.setToolTip("立即刷新")
         refresh_btn.clicked.connect(self._on_manual_refresh)
         hly.addWidget(refresh_btn)
 
-        close_btn = TransparentToolButton(FluentIcon.CLOSE, header)
+        close_btn = TransparentToolButton(AppIcon.CLOSE, header)
         close_btn.setFixedSize(28, 28)
         close_btn.clicked.connect(self._on_close)
         hly.addWidget(close_btn)
@@ -626,16 +625,18 @@ class PixelTeamStudioCard(QWidget):
         """团队面板右键广播：弹多行输入框，逐成员发送"""
         if not run_id:
             return
-        dlg = MessageBoxBase(self.window())
-        title = SubtitleLabel(f"广播消息到「{team_label or run_id[:8]}」", dlg)
+        dlg = FormDialog(self.window())
+        title = StrongBodyLabel(f"广播消息到「{team_label or run_id[:8]}」", dlg)
         dlg.viewLayout.addWidget(title)
         hint = BodyLabel("消息将逐个发送到团队每个成员会话（不切当前会话）", dlg)
         dlg.viewLayout.addWidget(hint)
-        editor = PlainTextEdit(dlg)
+        from PyQt5.QtWidgets import QPlainTextEdit
+
+        editor = QPlainTextEdit(dlg)
         editor.setPlaceholderText("输入要广播的消息…")
         editor.setFixedHeight(120)
         editor.setStyleSheet(
-            f"PlainTextEdit {{ background: {rgba(self._palette['card_bg'])}; "
+            f"QPlainTextEdit {{ background: {rgba(self._palette['card_bg'])}; "
             f"color: {rgba(self._palette['text'])}; border: 1px solid {rgba(self._palette['border'])}; "
             f"border-radius: 8px; padding: 6px; {self._palette.get('font_css', '')} }}"
         )
@@ -654,12 +655,14 @@ class PixelTeamStudioCard(QWidget):
     def _on_dissolve_team(self, run_id: str, team_label: str):
         """团队面板右键解散：确认后逐成员移除（离队后会话保留）"""
         label = team_label or run_id[:8]
-        box = MessageBox(self.window())
-        box.setWindowTitle("解散团队")
-        box.setText(f"确定解散团队「{label}」？\n所有成员将移出团队，会话保留为普通对话。")
-        box.setYesButtonText("解散")
-        box.setNoButtonText("取消")
-        if not box.exec():
+        box = ConfirmDialog(
+            "解散团队",
+            f"确定解散团队「{label}」？\n所有成员将移出团队，会话保留为普通对话。",
+            confirm_text="解散",
+            cancel_text="取消",
+            parent=self.window(),
+        )
+        if not box.exec_():
             return
         ok = team_data.dissolve_team(run_id)
         self._set_status(f"已解散「{label}」：{ok} 个成员移除" if ok else "解散失败：无可用成员")

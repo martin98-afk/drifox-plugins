@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """webdav-backup 卡片组件 — 备份中心卡（full 覆盖对话区）
 
-布局参考 cron-tasks / autoloop cards.py（design_tokens 配色 + ElevatedCardWidget 分组）。
+布局参考 cron-tasks / autoloop cards.py（design_tokens 配色 + CardWidget 分组）。
 线程纪律：所有网络/文件 IO 经 QThread + _Worker(QObject)，信号 queued 回主线程渲染；
 worker 内禁止触碰任何 UI 对象。
 """
@@ -23,23 +23,22 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import (
+from app.plugins.sdk import (
     BodyLabel,
     CaptionLabel,
     CheckBox,
-    ElevatedCardWidget,
-    FluentIcon,
+    CardWidget,
+    AppIcon,
     IconWidget,
     LineEdit,
-    MessageBoxBase,
+    FormDialog,
     PrimaryPushButton,
     PushButton,
     StrongBodyLabel,
-    SubtitleLabel,
     TransparentToolButton,
     isDarkTheme,
 )
-from qfluentwidgets.components.widgets.card_widget import CardSeparator
+from app.plugins.sdk import CardSeparator
 
 from webdavbackup_core import config as cfg_mod
 from webdavbackup_core import engine
@@ -92,8 +91,8 @@ def _name_css() -> str:
     return f"color: {_color('TEXT_PRIMARY', 'rgba(0,0,0,0.9)', 'rgba(255,255,255,0.9)')}; {font_size_css(13)} {FONT_CSS};"
 
 
-def _make_section_card() -> ElevatedCardWidget:
-    card = ElevatedCardWidget()
+def _make_section_card() -> CardWidget:
+    card = CardWidget()
     card.setBorderRadius(12)
     return card
 
@@ -183,7 +182,7 @@ class CloudFileRow(QFrame):
         self._restore_btn.clicked.connect(lambda: self._on_restore())
         lay.addWidget(self._restore_btn, 0, Qt.AlignVCenter)
 
-        self._delete_btn = TransparentToolButton(FluentIcon.DELETE)
+        self._delete_btn = TransparentToolButton(AppIcon.DELETE)
         self._delete_btn.setToolTip("删除此备份")
         self._delete_btn.setFixedSize(30, 30)
         self._delete_btn.clicked.connect(lambda: self._on_delete())
@@ -237,11 +236,11 @@ class CloudFileRow(QFrame):
 # ============================================================
 
 
-class _RestoreGuideDialog(MessageBoxBase):
+class _RestoreGuideDialog(FormDialog):
     """恢复存在被占用文件时的手动收尾指引：编号步骤 + 脚本路径 + 打开所在文件夹"""
 
     def __init__(self, result: dict, parent=None):
-        # MessageBoxBase 依赖 parent 尺寸（无 parent 时 setGeometry 会炸）；兜底挂到当前活动窗口
+        # FormDialog 依赖 parent 尺寸（无 parent 时 setGeometry 会炸）；兜底挂到当前活动窗口
         if parent is None:
             from PyQt5.QtWidgets import QApplication, QWidget
 
@@ -250,7 +249,7 @@ class _RestoreGuideDialog(MessageBoxBase):
         self._script = str(result.get("finish_script") or "")
 
         self.widget.setMinimumWidth(480)
-        title = SubtitleLabel("恢复需要手动收尾", self)
+        title = StrongBodyLabel("恢复需要手动收尾", self)
         self.viewLayout.addWidget(title)
 
         applied = int(result.get("applied", 0) or 0)
@@ -388,7 +387,7 @@ class WebDavBackupCard(QFrame):
         # ── Hero header ──
         hero = QHBoxLayout()
         hero.setSpacing(12)
-        self._header_icon = IconWidget(FluentIcon.CLOUD)
+        self._header_icon = IconWidget(AppIcon.CLOUD)
         self._header_icon.setFixedSize(40, 40)
         hero.addWidget(self._header_icon, 0, Qt.AlignVCenter)
 
@@ -402,7 +401,7 @@ class WebDavBackupCard(QFrame):
         titles.addWidget(self._subtitle_label)
         hero.addLayout(titles, 1)
 
-        close_btn = TransparentToolButton(FluentIcon.CLOSE)
+        close_btn = TransparentToolButton(AppIcon.CLOSE)
         close_btn.setFixedSize(32, 32)
         close_btn.clicked.connect(self._on_close)
         hero.addWidget(close_btn, 0, Qt.AlignVCenter)
@@ -416,17 +415,17 @@ class WebDavBackupCard(QFrame):
 
         btn_row = QHBoxLayout()
         btn_row.setSpacing(10)
-        self._backup_btn = PrimaryPushButton(FluentIcon.CLOUD, "立即备份")
+        self._backup_btn = PrimaryPushButton(AppIcon.CLOUD, "立即备份")
         self._backup_btn.setFixedHeight(34)
         self._backup_btn.clicked.connect(self._on_backup)
         btn_row.addWidget(self._backup_btn)
 
-        self._test_btn = PushButton(FluentIcon.SYNC, "测试连接")
+        self._test_btn = PushButton(AppIcon.SYNC, "测试连接")
         self._test_btn.setFixedHeight(34)
         self._test_btn.clicked.connect(self._on_test)
         btn_row.addWidget(self._test_btn)
 
-        self._refresh_btn = PushButton(FluentIcon.SYNC, "刷新列表")
+        self._refresh_btn = PushButton(AppIcon.SYNC, "刷新列表")
         self._refresh_btn.setFixedHeight(34)
         self._refresh_btn.clicked.connect(self.refresh_all)
         btn_row.addWidget(self._refresh_btn)
@@ -438,7 +437,7 @@ class WebDavBackupCard(QFrame):
         btn_row.addWidget(self._test_result)
 
         # 恢复完成后显示（走主程序重启逻辑：拉起新进程 + 优雅退出）
-        self._restart_btn = PrimaryPushButton(FluentIcon.SYNC, "重启 DriFox")
+        self._restart_btn = PrimaryPushButton(AppIcon.SYNC, "重启 DriFox")
         self._restart_btn.setFixedHeight(34)
         self._restart_btn.clicked.connect(self._on_restart)
         self._restart_btn.hide()
@@ -485,7 +484,7 @@ class WebDavBackupCard(QFrame):
 
         lay.addWidget(CardSeparator())
 
-        from qfluentwidgets import ScrollArea
+        from app.plugins.sdk import ScrollArea
 
         self._list_scroll = ScrollArea(self)
         self._list_scroll.setWidgetResizable(True)

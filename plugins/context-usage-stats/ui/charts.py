@@ -20,7 +20,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import IconWidget, isDarkTheme
+from app.plugins.sdk import IconWidget, isDarkTheme
 
 
 # ── 主题色 → 图表色转换 ────────────────────────────────

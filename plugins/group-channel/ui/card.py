@@ -43,7 +43,7 @@ MESSAGE_MERGE_MS = 240
 
 def _fallback_theme() -> Theme:
     try:
-        from qfluentwidgets import isDarkTheme
+        from app.plugins.sdk import isDarkTheme
 
         dark = bool(isDarkTheme())
     except Exception:  # noqa: BLE001

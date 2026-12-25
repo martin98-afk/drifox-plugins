@@ -6,7 +6,7 @@
 
 **架构：** 保留 cards.py 的 Git 操作、AI 与 Diff 对话框。新增 changes_view.py 承载 Qt 模型/视图文件列表，新增 task_runner.py 承载串行后台调度；卡片负责页面和数据快照，不将 QWidget 状态读取放到后台。
 
-**技术栈：** Python、PyQt5、qfluentwidgets、stdlib unittest、git CLI。
+**技术栈：** Python、PyQt5、DriFox UI SDK、stdlib unittest、git CLI。
 
 ## 1. 基线与回归入口
 

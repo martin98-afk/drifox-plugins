@@ -33,7 +33,7 @@ from PyQt5.QtWidgets import (  # noqa: E402
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import FluentIcon, TransparentToolButton  # noqa: E402
+from app.plugins.sdk import AppIcon, TransparentToolButton  # noqa: E402
 
 from app.plugins.sdk import apply_font_size_to_widget  # noqa: E402
 from downloader_core import engine  # noqa: E402
@@ -101,7 +101,7 @@ class TaskRow(QFrame):
         head.addWidget(self._title, 1)
         self._status = QLabel("", self)
         head.addWidget(self._status, 0)
-        self._cancel = TransparentToolButton(FluentIcon.CANCEL, self)
+        self._cancel = TransparentToolButton(AppIcon.CLOSE, self)
         self._cancel.setFixedSize(22, 22)
         self._cancel.setToolTip("取消")
         self._cancel.clicked.connect(
@@ -219,12 +219,12 @@ class DownloaderCard(QFrame):
         head.addWidget(self._title, 0)
         self._summary = QLabel("", self)
         head.addWidget(self._summary, 1)
-        self._refresh_btn = TransparentToolButton(FluentIcon.SYNC, self)
+        self._refresh_btn = TransparentToolButton(AppIcon.SYNC, self)
         self._refresh_btn.setFixedSize(28, 28)
         self._refresh_btn.setToolTip("刷新")
         self._refresh_btn.clicked.connect(self.tick)
         head.addWidget(self._refresh_btn, 0)
-        self._close_btn = TransparentToolButton(FluentIcon.CLOSE, self)
+        self._close_btn = TransparentToolButton(AppIcon.CLOSE, self)
         self._close_btn.setFixedSize(28, 28)
         self._close_btn.clicked.connect(self._on_close)
         head.addWidget(self._close_btn, 0)

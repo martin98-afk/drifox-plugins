@@ -37,12 +37,12 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import (
-    FluentIcon,
+from app.plugins.sdk import (
+    AppIcon,
     PushButton,
     SearchLineEdit,
     SegmentedWidget,
-    SmoothScrollArea,
+    ScrollArea,
     TransparentToolButton,
 )
 
@@ -269,7 +269,7 @@ class MeetingNotesCard(QWidget):
     def _sync_search_btn(self) -> None:
         t = self._theme
         active = self._search_open
-        self._search_btn.setIcon((FluentIcon.CANCEL if active else FluentIcon.SEARCH).icon())
+        self._search_btn.setIcon((AppIcon.CLOSE if active else AppIcon.SEARCH).icon())
         self._search_btn.setToolTip("收起搜索" if active else "搜索会议")
         bg = t.with_alpha(t.accent, 0.16) if active else "transparent"
         border = t.with_alpha(t.accent, 0.5) if active else "transparent"
@@ -449,11 +449,11 @@ class MeetingNotesCard(QWidget):
         # 6px 间距：宿主侧栏约 247px 时刚好放得下完整「导入音频」，8px 就差 1px 裁字
         btn_row.setSpacing(6)
         self._btn_row = btn_row
-        self._new_btn = PushButton(FluentIcon.ADD, "新建", panel)
+        self._new_btn = PushButton(AppIcon.ADD, "新建", panel)
         self._new_btn.setCursor(Qt.PointingHandCursor)
         self._new_btn.setToolTip("新建一场空会议")
         self._new_btn.clicked.connect(self._on_new_meeting)
-        self._import_btn = PushButton(FluentIcon.FOLDER, _IMPORT_LABEL_FULL, panel)
+        self._import_btn = PushButton(AppIcon.FOLDER, _IMPORT_LABEL_FULL, panel)
         self._import_btn.setCursor(Qt.PointingHandCursor)
         self._import_btn.setToolTip("把已有录音（16bit WAV）导入成一场会议并识别")
         self._import_btn.clicked.connect(self._on_import_audio)
@@ -461,7 +461,7 @@ class MeetingNotesCard(QWidget):
         self._search_btn.setFixedSize(32, 32)
         self._search_btn.setCursor(Qt.PointingHandCursor)
         self._search_btn.setAccessibleName("搜索会议")
-        self._search_btn.setIcon(FluentIcon.SEARCH.icon())
+        self._search_btn.setIcon(AppIcon.SEARCH.icon())
         self._search_btn.setIconSize(QSize(16, 16))
         self._search_btn.clicked.connect(self._toggle_search)
         btn_row.addWidget(self._new_btn, 0)
@@ -476,18 +476,18 @@ class MeetingNotesCard(QWidget):
         self._compact_new_btn.setCursor(Qt.PointingHandCursor)
         self._compact_new_btn.setToolTip("新建会议")
         self._compact_new_btn.setAccessibleName("新建会议")
-        self._compact_new_btn.setIcon(FluentIcon.ADD.icon())
+        self._compact_new_btn.setIcon(AppIcon.ADD.icon())
         self._compact_new_btn.setIconSize(QSize(16, 16))
         self._compact_new_btn.clicked.connect(self._on_new_meeting)
         self._compact_new_btn.setVisible(False)
         lay.addWidget(self._compact_new_btn, 0, Qt.AlignHCenter)
 
-        self._list_scroll = SmoothScrollArea(panel)
+        self._list_scroll = ScrollArea(panel)
         self._list_scroll.setWidgetResizable(True)
         self._list_scroll.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
         self._list_scroll.setFrameShape(QFrame.NoFrame)
         self._list_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self._list_scroll.enableTransparentBackground()
+        self._list_scroll.viewport().setAutoFillBackground(False)
         self._list_host = QWidget()
         self._list_host.setStyleSheet("background: transparent;")
         self._list_lay = QVBoxLayout(self._list_host)
@@ -522,7 +522,7 @@ class MeetingNotesCard(QWidget):
         head.addLayout(title_box, 1)
         self._timer_lbl = QLabel("00:00", panel)
         head.addWidget(self._timer_lbl, 0, Qt.AlignTop)
-        self._more_btn = TransparentToolButton(FluentIcon.MORE, panel)
+        self._more_btn = TransparentToolButton(AppIcon.MORE, panel)
         self._more_btn.setToolTip("更多操作")
         self._more_btn.clicked.connect(self._on_more_menu)
         self._more_btn.setVisible(False)
@@ -588,11 +588,11 @@ class MeetingNotesCard(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
 
-        self._tr_scroll = SmoothScrollArea(page)
+        self._tr_scroll = ScrollArea(page)
         self._tr_scroll.setWidgetResizable(True)
         self._tr_scroll.setFrameShape(QFrame.NoFrame)
         self._tr_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self._tr_scroll.enableTransparentBackground()
+        self._tr_scroll.viewport().setAutoFillBackground(False)
         self._tr_host = QWidget()
         self._tr_host.setStyleSheet("background: transparent;")
         self._tr_lay = QVBoxLayout(self._tr_host)
@@ -1601,25 +1601,26 @@ class MeetingNotesCard(QWidget):
         m = self._meeting
         if m is None:
             return
-        from qfluentwidgets import Action, RoundMenu
+        from app.plugins.sdk import Action, CheckableMenu
 
-        menu = RoundMenu(parent=self)
-        menu.addAction(Action(FluentIcon.EDIT, "重命名会议", triggered=self._on_rename))
+        menu = CheckableMenu(parent=self)
+        menu.addAction(Action(AppIcon.EDIT, "重命名会议", menu, triggered=self._on_rename))
         menu.addAction(
             Action(
-                FluentIcon.SAVE, "导出 Markdown", triggered=lambda: self._export_meeting(m.id)
+                AppIcon.SAVE, "导出 Markdown", menu, triggered=lambda: self._export_meeting(m.id)
             )
         )
         audio_action = Action(
-            FluentIcon.FOLDER, "打开录音位置", triggered=lambda: self._open_audio_of(m.id)
+            AppIcon.FOLDER, "打开录音位置", menu, triggered=lambda: self._open_audio_of(m.id)
         )
         audio_action.setEnabled(store.audio_path_for(m).exists())
         menu.addAction(audio_action)
         menu.addSeparator()
         menu.addAction(
-            Action(FluentIcon.DELETE, "删除会议", triggered=lambda: self._delete_meeting(m.id))
+            Action(AppIcon.DELETE, "删除会议", menu, triggered=lambda: self._delete_meeting(m.id))
         )
-        menu.exec_(self._more_btn.mapToGlobal(self._more_btn.rect().bottomLeft()))
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(self._more_btn.mapToGlobal(self._more_btn.rect().bottomLeft()))
 
     def _on_rename(self) -> None:
         """菜单里的重命名：直接让标题进入就地编辑态（不弹框）。"""
@@ -1662,23 +1663,24 @@ class MeetingNotesCard(QWidget):
 
     def _on_item_menu(self, meeting_id: str, global_pos) -> None:
         """左栏列表项右键菜单：导出 / 定位录音 / 删除，不用先选中再开 ⋯。"""
-        from qfluentwidgets import Action, RoundMenu
+        from app.plugins.sdk import Action, CheckableMenu
 
         m = store.load(meeting_id)
         if m is None:
             return
-        menu = RoundMenu(parent=self)
+        menu = CheckableMenu(parent=self)
         menu.addAction(
-            Action(FluentIcon.SAVE, "导出 Markdown", triggered=lambda: self._export_meeting(m.id))
+            Action(AppIcon.SAVE, "导出 Markdown", menu, triggered=lambda: self._export_meeting(m.id))
         )
         audio_action = Action(
-            FluentIcon.FOLDER, "打开录音位置", triggered=lambda: self._open_audio_of(m.id)
+            AppIcon.FOLDER, "打开录音位置", menu, triggered=lambda: self._open_audio_of(m.id)
         )
         audio_action.setEnabled(store.audio_path_for(m).exists())
         menu.addAction(audio_action)
         menu.addSeparator()
-        menu.addAction(Action(FluentIcon.DELETE, "删除会议", triggered=lambda: self._delete_meeting(m.id)))
-        menu.exec_(global_pos)
+        menu.addAction(Action(AppIcon.DELETE, "删除会议", menu, triggered=lambda: self._delete_meeting(m.id)))
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(global_pos)
 
     def _export_meeting(self, meeting_id: str) -> None:
         m = store.load(meeting_id)

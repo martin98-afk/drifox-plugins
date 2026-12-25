@@ -4,9 +4,9 @@
 
 **Goal:** 修复「任务启动后静默自停、无日志」的 P0 缺陷，并将看板 UI 从"emoji 草稿级"提升到"信息完整、进度可见、视觉统一"的可用版本。
 
-**Architecture:** 保持现有四层结构（agents → taskboard_core → ui/controller → ui/cards）不变。修复集中在 worker 全链路诊断日志与空响应处理；UI 层去 emoji 换 FluentIcon、任务卡信息密度重构、看板头部环境信息栏（模型/工作路径）、处理进度实时化（工具轮次/耗时/流式预览）、任务详情对话框。
+**Architecture:** 保持现有四层结构（agents → taskboard_core → ui/controller → ui/cards）不变。修复集中在 worker 全链路诊断日志与空响应处理；UI 层去 emoji 换 AppIcon、任务卡信息密度重构、看板头部环境信息栏（模型/工作路径）、处理进度实时化（工具轮次/耗时/流式预览）、任务详情对话框。
 
-**Tech Stack:** PyQt5 + qfluentwidgets（FluentIcon / IndeterminateProgressRing）、loguru、DriFox UIPluginRegistry。
+**Tech Stack:** PyQt5 + DriFox UI SDK（AppIcon / IndeterminateProgressRing）、loguru、DriFox UIPluginRegistry。
 
 **验证门禁（本仓库无 pytest 基础设施，以可执行命令代替单测）：**
 - 每文件 `python -m py_compile`
@@ -37,7 +37,7 @@
 |------|------|------|
 | `plugins/taskboard/taskboard_core/worker.py` | 修改 | 诊断日志、假完成修复、进度信号 |
 | `plugins/taskboard/ui/controller.py` | 修改 | 环境信息暴露、进度桥接、启动失败可见 |
-| `plugins/taskboard/ui/task_card.py` | 重写 | 信息密度、FluentIcon、进度环 |
+| `plugins/taskboard/ui/task_card.py` | 重写 | 信息密度、AppIcon、进度环 |
 | `plugins/taskboard/ui/board_card.py` | 修改 | 头部信息栏、图标替换、详情对话框 |
 | `plugins/taskboard/.drifox-plugin/plugin.json` | 修改 | version 0.2.0 |
 | `plugins/taskboard/README.md` | 修改 | 同步新能力描述 |
@@ -197,13 +197,13 @@ git commit -m "fix(taskboard): 全链路诊断日志 + 空响应假完成修复 
 
 ---
 
-### Task 2: FluentIcon 全面替换 emoji
+### Task 2: AppIcon 全面替换 emoji
 
 **Files:**
 - Modify: `plugins/taskboard/ui/task_card.py`
 - Modify: `plugins/taskboard/ui/board_card.py`
 
-**图标映射（已验证 qfluentwidgets 均存在）：**
+**图标映射（已验证 DriFox UI SDK 均存在）：**
 
 | 旧 | 新 |
 |----|----|
@@ -223,12 +223,12 @@ git commit -m "fix(taskboard): 全链路诊断日志 + 空响应假完成修复 
 - [x] **Step 2.1: task_card.py import 更新**
 
 ```python
-from qfluentwidgets import StrongBodyLabel, TransparentToolButton
-from qfluentwidgets.components.widgets.indeterminate_progress_ring import IndeterminateProgressRing
+from app.plugins.sdk import StrongBodyLabel, TransparentToolButton
+from app.plugins.sdk import IndeterminateProgressRing
 from app.utils.utils import get_icon
 ```
 
-（`get_icon(FIF.X, color)` 是 DriFox 现成的 FluentIcon→QIcon 工具，autoloop 在用。）
+（`get_icon(FIF.X, color)` 是 DriFox 现成的 AppIcon→QIcon 工具，autoloop 在用。）
 
 - [x] **Step 2.2: 按钮创建改为图标**
 
@@ -250,7 +250,7 @@ from app.utils.utils import get_icon
         self._delete_btn = _mkbtn(FIF.DELETE, "删除任务")
 ```
 
-（顶部 import 需补 `from qfluentwidgets import FluentIcon as FIF`；删除原 setText 写法与 setFixedSize 循环。）
+（顶部 import 需补 `from app.plugins.sdk import AppIcon as FIF`；删除原 setText 写法与 setFixedSize 循环。）
 
 - [x] **Step 2.3: spinner 换进度环**
 
@@ -283,7 +283,7 @@ from app.utils.utils import get_icon
 
 - `self._add_btn = PrimaryPushButton("＋ 发布任务")` → `PrimaryPushButton(FIF.ADD, "发布任务")`
 - `self._clear_btn.setText("🧹")` → `self._clear_btn.setIcon(get_icon(FIF.BROOM))`
-- import 补 `from qfluentwidgets import FluentIcon as FIF` 与 `from app.utils.utils import get_icon`
+- import 补 `from app.plugins.sdk import AppIcon as FIF` 与 `from app.utils.utils import get_icon`
 
 - [x] **Step 2.5: 验证编译 + 冒烟**
 
@@ -304,7 +304,7 @@ Expected: 无 AssertionError
 
 ```bash
 git add plugins/taskboard/ui/task_card.py plugins/taskboard/ui/board_card.py
-git commit -m "refactor(taskboard): 全面替换 emoji 为 FluentIcon + 进度环"
+git commit -m "refactor(taskboard): 全面替换 emoji 为 AppIcon + 进度环"
 ```
 
 ---
@@ -847,7 +847,7 @@ README「核心特性」后追加：
 - 任务卡：状态点 / 相对时间 / 元信息行（@agent · 链 N · N 轮工具 · 耗时）/ 错误条 / done 淡化
 - 看板头部：模型（服务商·模型名）+ 工作路径实时显示
 - 处理进度：工具轮次实时计数、流式预览多行、双击卡片看任务详情
-- 视觉：FluentIcon 全量替换 emoji、列头 accent 色带、处理中进度环
+- 视觉：AppIcon 全量替换 emoji、列头 accent 色带、处理中进度环
 ```
 
 - [x] **Step 7.4: Commit**

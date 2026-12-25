@@ -193,7 +193,7 @@ def card_container_qss() -> str:
 
 
 def infobar_error_qss() -> str:
-    """错误红条 QSS（不依赖 qfluentwidgets，回退样式）"""
+    """错误红条 QSS（不依赖 宿主 UI SDK，回退样式）"""
     return (
         f"QWidget#infobarError {{"
         f"background-color: {INFOBAR_ERROR_BG};"

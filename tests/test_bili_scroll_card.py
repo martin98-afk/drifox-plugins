@@ -7,7 +7,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt5")
-pytest.importorskip("qfluentwidgets")
+pytest.importorskip("app.plugins.sdk")
 from PyQt5.QtCore import QEventLoop, QThread, QTimer, Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import QApplication, QBoxLayout

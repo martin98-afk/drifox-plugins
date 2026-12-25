@@ -5,11 +5,11 @@
     "en": "Mobile Remote Chat"
   },
   "description": "手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "author": "dingma",
   "license": "GPL-3.0-or-later",
   "type": "user",
-  "min_host_version": "0.7.8",
+  "min_host_version": "0.8.0",
   "api_version": 2,
   "module_prefixes": [
     "mobile_remote_core"

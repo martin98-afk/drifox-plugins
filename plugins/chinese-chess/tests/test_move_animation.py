@@ -263,7 +263,7 @@ class TestAnimatingGuard(unittest.TestCase):
         from PyQt5.QtWidgets import QApplication
         self._app = QApplication.instance() or QApplication(sys.argv)
 
-        # 加载 ChessCard（之前需 mock qfluentwidgets 和 PluginConfigStore）
+        # 加载 ChessCard（之前需 mock PluginConfigStore）
         from app.plugins.managers import plugin_config_store
         store = plugin_config_store.PluginConfigStore.return_value
         store.get.side_effect = lambda p, k, d=None: {"red_control": "manual"}.get(k, d)
@@ -297,14 +297,6 @@ class TestAnimatingGuard(unittest.TestCase):
         sys.modules["app.plugins.managers.plugin_config_store"] = mod_store
         sys.modules["app.plugins.registries"] = mod_regs
         sys.modules["app.plugins.registries.ui_plugin_registry"] = mod_reg
-        # qfluentwidgets
-        qfw = types.ModuleType("qfluentwidgets")
-        qfw.InfoBar = MagicMock()
-        qfw.InfoBarPosition = MagicMock()
-        qfw.PushButton = MagicMock()
-        qfw.ExpandSettingCard = MagicMock()
-        qfw.FluentIcon = MagicMock()
-        sys.modules["qfluentwidgets"] = qfw
 
     def test_animating_blocks_click(self):
         """_animating=True 时 _on_board_click 应直接返回"""

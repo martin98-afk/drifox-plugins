@@ -48,7 +48,7 @@ def parse_color(value: Any, fallback: str = "#888888") -> QColor:
 
 def _is_dark() -> bool:
     try:
-        from qfluentwidgets import isDarkTheme
+        from app.plugins.sdk import isDarkTheme
 
         return bool(isDarkTheme())
     except Exception:

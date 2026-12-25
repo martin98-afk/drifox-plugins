@@ -31,7 +31,7 @@
 - `git` 命令行工具（系统已安装即可）
 - 文件图标使用 Seti UI 字形与文件关联，随插件提供明暗配色及授权声明（见 `ui/icons/seti-notice.txt`）。打开文件优先使用宿主的 `file.open` 预览能力。
 - 宿主需支持 `engine.session` / `model.config` 能力（plugin.json `capabilities` 已声明；缺失会导致「主程序没有提供 engine.session 能力」报错）
-- 无需 Python 第三方包（运行时依赖 PyQt5 / qfluentwidgets，由 DriFox 提供）
+- 无需 Python 第三方包（运行时依赖 PyQt5 / DriFox UI SDK，由 DriFox 提供）
 
 ## 安装
 

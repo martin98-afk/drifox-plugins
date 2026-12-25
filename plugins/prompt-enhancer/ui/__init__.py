@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from loguru import logger
 from PyQt5 import sip
-from PyQt5.QtCore import QObject, QRectF, QRunnable, QThreadPool, QTimer, Qt, pyqtProperty, pyqtSignal
+from PyQt5.QtCore import QObject, QRectF, QRunnable, QThreadPool, QTimer, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QTextCharFormat, QTextCursor
 from PyQt5.QtWidgets import QApplication, QHBoxLayout, QLabel, QPlainTextEdit, QWidget
 
@@ -39,7 +39,7 @@ from app.plugins.managers.plugin_config_store import PluginConfigStore
 from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
 
 try:  # 模块级导入设置卡基类；失败则跳过自定义设置卡注册
-    from qfluentwidgets import BodyLabel, ComboBox, ExpandSettingCard, TextEdit
+    from app.plugins.sdk import BodyLabel, ComboBox, ExpandSettingCard, TextEdit
 except Exception:  # noqa: BLE001
     ExpandSettingCard = None  # type: ignore
     BodyLabel = None  # type: ignore
@@ -215,44 +215,6 @@ def _register_config_card(registry: "UIPluginRegistry") -> None:
 _ConfigCardBase = ExpandSettingCard if ExpandSettingCard is not None else object  # type: ignore
 
 
-class _CardHeightDriver(QObject):
-    """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
-
-    def __init__(self, card):
-        super().__init__(card)
-        self._card = card
-        self._value = 0
-
-    def _get_value(self) -> int:
-        return self._value
-
-    def _set_value(self, value) -> None:
-        self._value = int(value)
-        try:
-            self._card.setFixedHeight(self._value)
-        except RuntimeError:  # 卡片已销毁（设置面板关闭）
-            pass
-
-    value = pyqtProperty(int, _get_value, _set_value)
-
-
-def _animate_card_height(card, target: int, duration: int = 180) -> None:
-    """展开/折叠高度动画：逐帧写 fixedHeight，避免高度瞬移。"""
-    from PyQt5.QtCore import QEasingCurve, QPropertyAnimation
-
-    ani = getattr(card, "_expand_height_ani", None)
-    if ani is None:
-        driver = _CardHeightDriver(card)
-        ani = QPropertyAnimation(driver, b"value", card)
-        ani.setDuration(duration)
-        ani.setEasingCurve(QEasingCurve.OutCubic)
-        card._expand_height_driver = driver
-        card._expand_height_ani = ani
-    ani.stop()
-    ani.setStartValue(int(card.height()))
-    ani.setEndValue(max(0, int(target)))
-    ani.start()
-
 # 标签列宽度与重置按钮宽度（与主程序 PluginConfigCard._FieldRow 一致，全卡对齐）
 _LABEL_MIN_WIDTH = 120
 _RESET_BTN_WIDTH = 140
@@ -399,9 +361,9 @@ class _EnhanceConfigCard(_ConfigCardBase):
     """
 
     def __init__(self, parent=None):
-        from qfluentwidgets import FluentIcon, PushButton
+        from app.plugins.sdk import AppIcon, PushButton
 
-        super().__init__(FluentIcon.EDIT, "提示词增强", "自定义改写指令与模型，更改自动保存", parent)
+        super().__init__(AppIcon.EDIT, "提示词增强", "自定义改写指令与模型，更改自动保存", parent)
         self.viewLayout.setContentsMargins(48, 8, 48, 8)
         self.viewLayout.setSpacing(4)
 
@@ -420,7 +382,7 @@ class _EnhanceConfigCard(_ConfigCardBase):
             self._provider_combo.setMaxVisibleItems(MAX_MODEL_VISIBLE_ITEMS)
             self._provider_combo.addItem("跟随当前会话", userData="")
             for label, pid in self._providers:
-                # 关键字 userData：qfluentwidgets.addItem 第二参数是 icon，
+                # 关键字 userData：宿主 UI SDK.addItem 第二参数是 icon，
                 # 位置传参 userData 会丢失 → currentData() 恒 None → 配置不固化
                 self._provider_combo.addItem(label, userData=pid)
             self._provider_combo.setToolTip(
@@ -445,27 +407,6 @@ class _EnhanceConfigCard(_ConfigCardBase):
 
         self._echo()
 
-    def _target_height(self, is_expand: bool) -> int:
-        """目标高度：空白占位归零后，header + 内容。"""
-        try:
-            self.spaceWidget.setFixedHeight(0)
-        except Exception:  # noqa: BLE001
-            pass
-        return self.card.height() + (self.viewLayout.sizeHint().height() if is_expand else 0)
-
-    def _adjustViewSize(self):
-        """内容尺寸变化后直接定格（不动画，供基类/回显后调用）。"""
-        self.setFixedHeight(self._target_height(self.isExpand))
-
-    def setExpand(self, isExpand: bool):
-        """覆写：不用基类的 spaceWidget 滚动动画（占位已归零），改走高度动画。"""
-        if self.isExpand == isExpand:
-            return
-        self.isExpand = isExpand
-        self.setProperty("isExpand", isExpand)
-        self.setStyle(QApplication.style())
-        self.card.expandButton.setExpand(isExpand)
-        _animate_card_height(self, self._target_height(isExpand))
 
     def _echo(self) -> None:
         """回显当前生效值（默认兜底可见）；阻断信号循环。"""
@@ -783,7 +724,7 @@ def _on_done(main_widget, input_area, result, window_id, original_text):
         _notify(main_widget, "提示词增强", "模型返回为空", "warning")
         return
     if input_area.toPlainText() != original_text:
-        from qfluentwidgets import InfoBar, InfoBarIcon, InfoBarPosition, PushButton
+        from app.plugins.sdk import InfoBar, InfoBarIcon, InfoBarPosition, PushButton
 
         bar = InfoBar(InfoBarIcon.INFORMATION, "优化已完成", "草稿已更改，可单独复制结果。",
                       duration=-1, position=InfoBarPosition.BOTTOM, parent=main_widget)
@@ -822,7 +763,7 @@ def _show_progress(main_widget, window_id, text):
     窗口（TabManagerWindow），避免多标签下弹到非激活页。
     """
     try:
-        from qfluentwidgets import InfoBar, InfoBarPosition
+        from app.plugins.sdk import InfoBar, InfoBarPosition
 
         try:
             from app.plugins.sdk import TabManagerWindow
@@ -862,7 +803,7 @@ def _notify(main_widget, title, content, kind="info"):
         except Exception as e:  # noqa: BLE001
             logger.warning(f"[PromptEnhancer] ui.notify 失败: {e}")
     try:
-        from qfluentwidgets import InfoBar, InfoBarPosition
+        from app.plugins.sdk import InfoBar, InfoBarPosition
 
         fallback = getattr(InfoBar, kind, InfoBar.info)
         fallback(title, content, parent=main_widget, position=InfoBarPosition.BOTTOM)

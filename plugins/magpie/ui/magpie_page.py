@@ -189,7 +189,7 @@ class MagpieWebPage(QWidget):
     # ── 骨架 ─────────────────────────────────────────────
 
     def _build_ui(self):
-        from qfluentwidgets import PushButton
+        from app.plugins.sdk import PushButton
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -542,7 +542,7 @@ class MagpieWebPage(QWidget):
     # ── 主题 ─────────────────────────────────────────────
 
     def _ctx_colors(self) -> dict:
-        from qfluentwidgets import isDarkTheme
+        from app.plugins.sdk import isDarkTheme
 
         ctx = self._provider() if callable(self._provider) else {}
         colors = (ctx or {}).get("colors", {}) or {}

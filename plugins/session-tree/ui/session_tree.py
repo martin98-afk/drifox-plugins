@@ -52,7 +52,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import CaptionLabel, FluentIcon, IconWidget, StrongBodyLabel, TransparentToolButton, isDarkTheme
+from app.plugins.sdk import CaptionLabel, AppIcon, IconWidget, StrongBodyLabel, TransparentToolButton
 
 # ── 常量 ──────────────────────────────────────────────────
 
@@ -583,7 +583,7 @@ class SessionTreeCard(QWidget):
         header.setContentsMargins(4, 0, 0, 0)
         header.setSpacing(2)
 
-        self._header_icon = IconWidget(FluentIcon.CHAT, self)
+        self._header_icon = IconWidget(AppIcon.CHAT, self)
         self._header_icon.setFixedSize(18, 18)
         header.addWidget(self._header_icon, 0)
 
@@ -593,12 +593,12 @@ class SessionTreeCard(QWidget):
         self._count_lb = CaptionLabel("", self)
         header.addWidget(self._count_lb, 1, Qt.AlignVCenter)
 
-        self._new_btn = TransparentToolButton(FluentIcon.ADD, self)
+        self._new_btn = TransparentToolButton(AppIcon.ADD, self)
         self._new_btn.setToolTip("新建会话")
         self._new_btn.clicked.connect(self._on_new_clicked)
         header.addWidget(self._new_btn, 0)
 
-        self._refresh_btn = TransparentToolButton(FluentIcon.SYNC, self)
+        self._refresh_btn = TransparentToolButton(AppIcon.SYNC, self)
         self._refresh_btn.setToolTip("刷新列表")
         self._refresh_btn.clicked.connect(self._refresh)
         header.addWidget(self._refresh_btn, 0)

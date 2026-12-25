@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+### 插件界面
+- 本次更新涉及的 44 个插件均升级补丁版本，最低宿主版本统一为 0.8.0。UI 设计技能的 Qt 示例同步采用原生控件。
+- 43 个插件改用 DriFox UI SDK 与原生 PyQt5。设置卡复用宿主的折叠动画，菜单、图标和遮罩表单跟随宿主主题。请配套使用提供这些控件的新版宿主。
 ### Token 用量统计 0.1.9
 - 适配主仓库 append-only 消息日志（`df-log-v1:<head>`）：从 `session_message_events` + `session_message_objects` 重放当前消息取真实 API usage；增量指纹追加日志版本 `head`（`message_count` 释放消息体后只反映内存窗口，同秒追加不再漏扫）。
 ### 上下文用量统计 0.2.1
@@ -397,7 +400,7 @@
 - **回归测试**：新增 `tests/smoke_recorder_mac.py`，在子进程内用 objc 手工 push/pop 池模拟 Qt 每事件语义，跑 3 轮「开始 → 200 次事件 → 停止 → 200 次事件」，同时断言 WAV 头为 16000Hz/1ch/16bit 且数据区非空（防「不崩但录空」的假通过）；非 macOS 或未授权麦克风自动 skip
 - **验证**：修复前 `exit=-6`（SIGABRT，stderr 打印 `Invalid or prematurely-freed autorelease pool`），修复后 3 轮全绿；另做 5 轮压力测试（每轮穿插 600 次事件）零崩溃；录音数据有效性实测 3.24 秒录得 104778 字节、时长 3.15s、头 16000Hz/1ch/16bit，与预期 103635 字节吻合；`validate_plugins.py --strict` 中 voice-input 为 OK，`generate_marketplace.py --check` 一致
 ### ✨ git-panel v2.3.0：AI 生成按钮生成中变停止按钮，可点击取消（原禁用无反馈）
-- **改动**：`ui/cards.py` AI 生成启动后按钮切 `FluentIcon.PAUSE` 停止图标（原 `setEnabled(False)` 静默禁用，视觉上卡住不动），tooltip 提示「点击停止」；再次点击触发 `_on_ai_cancel`
+- **改动**：`ui/cards.py` AI 生成启动后按钮切 `AppIcon.PAUSE` 停止图标（原 `setEnabled(False)` 静默禁用，视觉上卡住不动），tooltip 提示「点击停止」；再次点击触发 `_on_ai_cancel`
 - **取消链路**：`_AIGenerateTask` 新增 `cancel()`：置位取消事件 + 对活跃 `EngineSession` 调 `cancel()`（宿主契约：turn 随后以 cancelled=True 返回，非阻塞）
 - **run 循环改造**：整段 `done.wait(150s)` 改 0.2s 分段轮询，等待期间发现停止立即 `session.cancel()` 打断；重试退避 `time.sleep` 改 `Event.wait`（停止立即生效，不再白等退避秒数）；取消后一律静默 return，迟到结果不回填输入框、不弹错误条
 - **验证**：插件 30 例测试全绿；pyright 零新增报错
@@ -561,7 +564,7 @@
 - **范围收窄**：移除「团队 / 项目 / 截图 / 本地备份」4 类备份选项（`config.py` 白名单同步删除，仅剩 8 类）；旧配置中的 `inc_teams` 等残留键不再被读取
 - **布局重排**：英雄头下方独立工具条承载「立即备份 / 测试连接 / 刷新列表」（测试结果靠右、恢复后追加「重启 DriFox」）；主区改为左右分栏——左侧云端备份列表（区域内滚动，卡片高度不再随份数增长），右侧备份范围勾选改单列 + 额外包含 + 说明尾注
 - **恢复现场迁出 temp**：统一落 `<数据目录>/restore/`——完成脚本 `restore-<ts>.bat`（原 `finish_restore-*.bat`）、待应用文件 `pending-<ts>/`、旧文件副本 `rollback-<ts>/`；`restore/` 目录显式排除出备份范围
-- **收尾指引**：恢复存在被占用文件时自动用资源管理器定位脚本，并弹 `MessageBoxBase` 对话框给出三步编号指引、脚本绝对路径与回滚副本说明，按钮「打开所在文件夹 / 稍后再说」；弹窗失败时回退为状态行文字提示。新增 `engine.reveal_path()`（Win `explorer /select`、macOS `open -R`、Linux `xdg-open`）与 `engine.get_restore_root()`
+- **收尾指引**：恢复存在被占用文件时自动用资源管理器定位脚本，并弹 `FormDialog` 对话框给出三步编号指引、脚本绝对路径与回滚副本说明，按钮「打开所在文件夹 / 稍后再说」；弹窗失败时回退为状态行文字提示。新增 `engine.reveal_path()`（Win `explorer /select`、macOS `open -R`、Linux `xdg-open`）与 `engine.get_restore_root()`
 - **验证**：`ruff check --select F,E9` 通过；离屏构造自检 20 项全通过（白名单 8 项、恢复现场常量、去 tempfile 化、卡片左右栏构造、对话框文本与按钮文案）；`tools/validate_plugins.py --strict` 中 webdav-backup 为 OK
 
 ## 2.11.1 (2026-09-15)
@@ -631,7 +634,7 @@
 ### 🔧 修复 workbuddy 插件 plan 模式与 UI 产物面板（v1.0.1）
 - **plan 阻断失效（大小写根因）**：`ToolExecutor` 注入 hook context 的 `tool_name` 是 Claude Code 风格（PascalCase `Edit`/`Write`/`MultiEdit`/`BgStart`），而 hook 用小写匹配 → 永匹配不上，进入 plan 后仍可编辑；改为归一化（去下划线+小写）后比较阻断清单，单测通过（MultiEdit/BgStart→block，Read/无标记→放行）
 - **`wb_plan` 报 `setdefault` 不存在**：`_state.py` 补 `plan_set/plan_get/plan_clear`（模块属性持久化），替换误用 setdefault
-- **UI 产物面板未加载（导入崩溃被吞）**：`artifact_panel.py` 顶层 `_TYPE_ICON` 用到 `FluentIcon.PRESENTATION`/`SHEET`（qfluentwidgets 无此枚举）→ 导入抛 AttributeError 被 `register_ui` 吞掉 → 静默未注册；改用 `PROJECTOR`/`ZIP_FOLDER`，注册验证通过
+- **UI 产物面板未加载（导入崩溃被吞）**：`artifact_panel.py` 顶层 `_TYPE_ICON` 用到 `PRESENTATION`/`SHEET`（旧图标库无此枚举）→ 导入抛 AttributeError 被 `register_ui` 吞掉 → 静默未注册；改用 `PROJECTOR`/`ZIP_FOLDER`，注册验证通过
 
 ## 2.8.1 (2026-08-18)
 ### 🔧 修复 browser 插件弹窗与拦截五项问题（v1.4.0）

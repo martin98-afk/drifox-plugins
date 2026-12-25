@@ -15,7 +15,7 @@ if "ui_plugin_git_panel" not in sys.modules:
     spec.loader.exec_module(module)
 from PyQt5.QtCore import QCoreApplication, QEvent  # noqa: E402
 from PyQt5.QtWidgets import QApplication, QWidget  # noqa: E402
-from qfluentwidgets import RoundMenu  # noqa: E402
+from app.plugins.sdk import CheckableMenu  # noqa: E402
 from ui_plugin_git_panel.changes_view import ChangesView, FILE_ROLE  # noqa: E402
 from ui_plugin_git_panel.task_runner import TaskRunner  # noqa: E402
 
@@ -305,13 +305,13 @@ class CardLayoutTests(unittest.TestCase):
             {"name": "main", "current": True, "checked_out_elsewhere": False},
             {"name": "dev", "current": False, "checked_out_elsewhere": True},
         ])
-        titles = [m.title() for m in branch_menu.findChildren(RoundMenu) if m is not branch_menu]
+        titles = [m.title() for m in branch_menu.findChildren(CheckableMenu) if m is not branch_menu]
         self.assertTrue(any("main" in t for t in titles))
         self.assertTrue(any("dev" in t for t in titles))
         stash_menu = self.card._build_stash_menu([
             {"ref": "stash@{0}", "message": "wip", "index": 0},
         ])
-        self.assertTrue(any("stash@{0}" in m.title() for m in stash_menu.findChildren(RoundMenu)))
+        self.assertTrue(any("stash@{0}" in m.title() for m in stash_menu.findChildren(CheckableMenu)))
 
     def test_narrow_widths_keep_minimum_size(self):
         # 最小宽度只守「不被撑爆」上界：分支徽标与同步按钮的精确宽度受字体影响，

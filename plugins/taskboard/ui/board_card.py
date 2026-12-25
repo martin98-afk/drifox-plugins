@@ -21,9 +21,9 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from qfluentwidgets import (
+from app.plugins.sdk import (
     BodyLabel,
-    FluentIcon as FIF,
+    AppIcon as FIF,
     IconWidget,
     LineEdit,
     PrimaryPushButton,

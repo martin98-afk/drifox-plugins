@@ -2,8 +2,7 @@
 """回归测试：Windows 黑窗抑制 + 转写行复用 + mac 转码 + 纪要超时配置。
 
 跑法（需 Qt）：
-    QT_QPA_PLATFORM=offscreen uv run --with loguru --with PyQt5 \
-        --with PyQt-Fluent-Widgets python plugins/meeting-notes/tests/test_perf_regression.py
+    QT_QPA_PLATFORM=offscreen PYTHONPATH="$DRIFOX_ROOT" python plugins/meeting-notes/tests/test_perf_regression.py
 
 黑窗用 mock 断言 subprocess 参数，不真的调 ffmpeg；行复用用真实 QWidget
 断言刷新前后行对象是同一个，且数据被就地改写。
@@ -225,6 +224,8 @@ class RowReuseTests(unittest.TestCase):
         class R:
             def __init__(self): self.card = {}
             def register_floating_card(self, **kw): self.card.update(kw)
+            def register_titlebar_list(self, **kw): self.titlebar = kw
+            def register_settings_card(self, *args, **kw): self.settings = args
         reg = R()
         ui.register_ui(reg)
 

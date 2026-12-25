@@ -6,7 +6,7 @@
 
 布局口径（对齐主程序设置卡）：
 - 每行「定宽 label（120） + 控件撑满剩余宽度」
-- 数值控件用 SpinBox，百分比用整数（qfluentwidgets SpinBox 只收 int）
+- 数值控件用 SpinBox，百分比用整数（宿主 UI SDK SpinBox 只收 int）
 - 分三组：基础 / 命中线 / 时机与冷却，每组一个 StrongBodyLabel 小节标题
 - 底部动作行：左「演练一次」右「恢复默认」
 - 保存即时生效（值变就写盘，不需要「保存」按钮）
@@ -33,7 +33,7 @@ _UI_AVAILABLE = False
 try:
     from PyQt5.QtCore import Qt
     from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
-    from qfluentwidgets import (  # noqa: F401
+    from app.plugins.sdk import (  # noqa: F401
         BodyLabel,
         CaptionLabel,
         PushButton,
@@ -44,7 +44,7 @@ try:
     )
 
     _UI_AVAILABLE = True
-except Exception:  # noqa: BLE001 - 宿主缺 qfluentwidgets 时不注册
+except Exception:  # noqa: BLE001 - 缺少宿主 UI SDK 时不注册
     QWidget = object  # type: ignore
 
 

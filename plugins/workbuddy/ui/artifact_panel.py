@@ -34,7 +34,6 @@ from PyQt5.QtWidgets import (  # noqa: E402
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import FluentIcon  # noqa: E402
 
 from .theme import (  # noqa: E402
     theme_colors,
@@ -167,7 +166,7 @@ class ArtifactPanelCard(QFrame):
         self._summary.setWordWrap(True)
         header.addSpacing(8)
         header.addWidget(self._summary, 1)
-        from qfluentwidgets import FluentIcon as FIF
+        from app.plugins.sdk import AppIcon as FIF
 
         def _icon_btn(icon, tip, cb):
             b = QPushButton(self)

@@ -8,13 +8,13 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.4.4",
+    "version": "1.4.5",
     "author": {
         "name": "DriFox Contributors"
     },
     "license": "GPL-3.0-or-later",
     "type": "user",
-    "min_host_version": "0.7.9",
+    "min_host_version": "0.8.0",
     "keywords": [
         "workbuddy",
         "问答模式",

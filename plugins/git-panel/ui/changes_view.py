@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import (
 )
 
 from .file_icons import paint_file_icon
-from qfluentwidgets import SmoothScrollDelegate
+from app.plugins.sdk import install_fast_wheel
 
 FILE_ROLE = Qt.UserRole + 1
 KEY_ROLE = Qt.UserRole + 2
@@ -255,7 +255,7 @@ class ChangesView(QTreeView):
         self.setMouseTracking(True)
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.scrollDelagate = SmoothScrollDelegate(self)
+        install_fast_wheel(self)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setTextElideMode(Qt.ElideMiddle)
         self.setItemDelegate(_FileDelegate(self))

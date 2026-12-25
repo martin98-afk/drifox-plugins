@@ -25,8 +25,8 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import (
-    FluentIcon,
+from app.plugins.sdk import (
+    AppIcon,
     IconWidget,
     ScrollArea,
     TransparentToolButton,
@@ -137,7 +137,7 @@ class ContextUsageStatsCard(QWidget):
         hly.setContentsMargins(16, 12, 16, 4)
         hly.setSpacing(8)
 
-        icon = IconWidget(FluentIcon.HISTORY, header)
+        icon = IconWidget(AppIcon.HISTORY, header)
         icon.setFixedSize(22, 22)
         hly.addWidget(icon)
         self._header_icon = icon
@@ -155,12 +155,12 @@ class ContextUsageStatsCard(QWidget):
         hly.addWidget(self._status_lb)
         hly.addStretch(1)
 
-        self._refresh_btn = TransparentToolButton(FluentIcon.SYNC, header)
+        self._refresh_btn = TransparentToolButton(AppIcon.SYNC, header)
         self._refresh_btn.setToolTip("刷新数据")
         self._refresh_btn.clicked.connect(self._async_load_data)
         hly.addWidget(self._refresh_btn)
 
-        close_btn = TransparentToolButton(FluentIcon.CLOSE, header)
+        close_btn = TransparentToolButton(AppIcon.CLOSE, header)
         close_btn.setFixedSize(24, 24)
         close_btn.setToolTip("关闭")
         close_btn.clicked.connect(self._on_close)
@@ -285,14 +285,14 @@ class ContextUsageStatsCard(QWidget):
 
         stat_cards = [
             (
-                FluentIcon.FONT,
+                AppIcon.FONT,
                 "总 token 数",
                 _format_number(total_tokens),
                 f"日均 {_format_number(avg_daily_tokens)}（近 14 天）",
                 "",
             ),
-            (FluentIcon.CHAT, "总会话数", str(total_sessions), f"平均 {avg_daily} 次/天", ""),
-            (FluentIcon.MESSAGE, "总消息数", _format_number(total_messages), f"平均 {avg_msgs} 条/会话", ""),
+            (AppIcon.CHAT, "总会话数", str(total_sessions), f"平均 {avg_daily} 次/天", ""),
+            (AppIcon.MESSAGE, "总消息数", _format_number(total_messages), f"平均 {avg_msgs} 条/会话", ""),
         ]
 
         for ic, title, val, sub, extra in stat_cards:

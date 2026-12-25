@@ -55,20 +55,18 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import (
+from app.plugins.sdk import (
     Action,
-    FluentIcon,
-    FluentLabelBase,
+    AppIcon,
     IconWidget,
     InfoBar,
     InfoBarPosition,
     MaskDialogBase,
-    RoundMenu,
+    CheckableMenu,
     ScrollArea,
-    StrongBodyLabel,
     TransparentToolButton,
     isDarkTheme,
-    qconfig,
+    on_theme_changed,
 )
 from loguru import logger
 
@@ -230,7 +228,7 @@ class _StrokeIconEngine(QIconEngine):
 
 
 def _git_icon(kind: str, color: str = "") -> QIcon:
-    """从本地 SVG 加载图标，与 AI 按钮 FluentIcon 同机制（QIcon(path)）。
+    """从本地 SVG 加载图标，与 AI 按钮 AppIcon 同机制（QIcon(path)）。
 
     深浅两套：dark 主题用 *_dark.svg（浅描边），否则用 * .svg（深描边）。
     """
@@ -457,12 +455,12 @@ class _FileRowWidget(QWidget):
             conflict_btn.clicked.connect(self._on_conflict_menu)
             ly.addWidget(conflict_btn)
         elif self._info["staged"]:
-            btn = TransparentToolButton(FluentIcon.CANCEL, self)
+            btn = TransparentToolButton(AppIcon.CLOSE, self)
             btn.setFixedSize(22, 22)
             btn.setToolTip("取消暂存")
             btn.clicked.connect(self._on_unstage)
         else:
-            btn = TransparentToolButton(FluentIcon.ADD, self)
+            btn = TransparentToolButton(AppIcon.ADD, self)
             btn.setFixedSize(22, 22)
             btn.setToolTip("暂存")
             btn.clicked.connect(self._on_stage)
@@ -471,7 +469,7 @@ class _FileRowWidget(QWidget):
 
         # 放弃修改按钮（SVG 图标；冲突文件改用「解决冲突」菜单，避免误操作）
         if self._info["status"] not in _CONFLICT_STATUS:
-            discard_btn = TransparentToolButton(FluentIcon.ERASE_TOOL, self)
+            discard_btn = TransparentToolButton(AppIcon.BROOM, self)
             discard_btn.setFixedSize(22, 22)
             discard_btn.setToolTip("放弃修改")
             discard_btn.clicked.connect(self._on_discard)
@@ -599,13 +597,14 @@ class _FileRowWidget(QWidget):
         """「解决冲突」按钮：弹出操作菜单"""
         menu = self._build_conflict_menu()
         if menu:
-            menu.exec(self.cursor().pos())
+            menu.aboutToHide.connect(menu.deleteLater)
+            menu.popup(self.cursor().pos())
 
-    def _build_conflict_menu(self) -> Optional[RoundMenu]:
-        menu = RoundMenu(parent=self)
+    def _build_conflict_menu(self) -> Optional[CheckableMenu]:
+        menu = CheckableMenu(parent=self)
 
         def _act(text: str, handler) -> Action:
-            a = Action(text)
+            a = Action(text, menu)
             a.triggered.connect(handler)
             return a
 
@@ -675,14 +674,15 @@ class _FileRowWidget(QWidget):
     def contextMenuEvent(self, event):
         menu = self._build_context_menu()
         if menu:
-            menu.exec(event.globalPos())
+            menu.aboutToHide.connect(menu.deleteLater)
+            menu.popup(event.globalPos())
 
-    def _build_context_menu(self) -> Optional[RoundMenu]:
-        menu = RoundMenu(parent=self)
+    def _build_context_menu(self) -> Optional[CheckableMenu]:
+        menu = CheckableMenu(parent=self)
         st = self._info["status"]
 
         def _act(text: str, handler) -> Action:
-            a = Action(text)
+            a = Action(text, menu)
             a.triggered.connect(handler)
             return a
 
@@ -1129,7 +1129,7 @@ class _StashRowWidget(QWidget):
         ly.setSpacing(6)
 
         # 图标
-        icon = IconWidget(FluentIcon.SAVE, self)
+        icon = IconWidget(AppIcon.SAVE, self)
         icon.setFixedSize(16, 16)
         icon.setStyleSheet("background: transparent;")
         ly.addWidget(icon)
@@ -1730,17 +1730,18 @@ class _CommitRowWidget(QWidget):
         h = info["hash"]
 
         def _act(text, handler):
-            a = Action(text)
+            a = Action(text, menu)
             a.triggered.connect(handler)
             return a
 
-        menu = RoundMenu(parent=self)
+        menu = CheckableMenu(parent=self)
         menu.addAction(_act("复制提交哈希", lambda: QApplication.clipboard().setText(h)))
         menu.addAction(_act("复制提交描述", lambda: QApplication.clipboard().setText(info["subject"])))
         menu.addSeparator()
         menu.addAction(_act("检出此提交", lambda: self.commit_action.emit("checkout", h)))
         menu.addAction(_act("还原此提交", lambda: self.commit_action.emit("revert", h)))
-        reset_menu = RoundMenu("重置分支到此提交", menu)
+        reset_menu = CheckableMenu(parent=menu)
+        reset_menu.setTitle("重置分支到此提交")
         for label, mode in (
             ("Soft（改动保留在暂存区）", "soft"),
             ("Mixed（改动保留在工作区）", "mixed"),
@@ -1750,7 +1751,8 @@ class _CommitRowWidget(QWidget):
                 _act(label, lambda checked=False, m=mode: self.commit_action.emit(f"reset:{m}", h))
             )
         menu.addMenu(reset_menu)
-        menu.exec(global_pos)
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(global_pos)
 
     def _on_main_double(self, event):
         self.detail_requested.emit(self._info["hash"])
@@ -1994,7 +1996,7 @@ class GitPanelCard(QWidget):
         self._history_fingerprint = None
         self._disposed = False
         self._setup_ui()
-        qconfig.themeChangedFinished.connect(self._on_theme_changed)
+        on_theme_changed(self._on_theme_changed)
         self._scroll_timer = QTimer(self)
         self._scroll_timer.setSingleShot(True)
         self._scroll_timer.timeout.connect(self._restore_scroll_pos)
@@ -2238,7 +2240,7 @@ class GitPanelCard(QWidget):
             f"QTreeView::item:hover {{ background: {self._cached_hover}; }}"
             f"QTreeView::item:selected {{ background: {self._cached_panel}; color: {tc}; }}"
         )
-        changes_bar = self._changes_view.scrollDelagate.vScrollBar
+        changes_bar = self._changes_view.verticalScrollBar()
         changes_bar.setStyleSheet(
             f"QScrollBar:vertical {{ width: 8px; background: transparent; }}"
             f"QScrollBar::handle:vertical {{ background: {'rgba(255,255,255,0.25)' if isDarkTheme() else 'rgba(0,0,0,0.22)'}; border-radius: 4px; min-height: 28px; }}"
@@ -2269,8 +2271,8 @@ class GitPanelCard(QWidget):
                 # 语义色标签（状态字母/分支标记/hash 等）保留自身颜色
                 continue
             try:
-                from qfluentwidgets import FluentLabelBase
-                if isinstance(child, FluentLabelBase) and ff:
+                from app.plugins.sdk import TextLabel
+                if isinstance(child, TextLabel) and ff:
                     child.setFont(_pixel_font(ff, fs))
 
                 ss = child.styleSheet()
@@ -2401,7 +2403,7 @@ class GitPanelCard(QWidget):
         hly.setContentsMargins(12, 2, 6, 2)
         hly.setSpacing(4)
 
-        self._repo_icon = IconWidget(FluentIcon.FOLDER, self._header_widget)
+        self._repo_icon = IconWidget(AppIcon.FOLDER, self._header_widget)
         self._repo_icon.setFixedSize(16, 16)
         hly.addWidget(self._repo_icon)
 
@@ -2512,7 +2514,7 @@ class GitPanelCard(QWidget):
         )
         igl.addWidget(self._commit_input, 0, 0)
 
-        self._ai_btn = TransparentToolButton(FluentIcon.ROBOT, input_wrap)
+        self._ai_btn = TransparentToolButton(AppIcon.ROBOT, input_wrap)
         self._ai_btn.setFixedSize(32, 26)
         self._ai_btn.setIconSize(QSize(16, 16))
         self._ai_btn.setToolTip("根据暂存区变更由 AI 生成提交描述（失败自动重试）")
@@ -2538,7 +2540,7 @@ class GitPanelCard(QWidget):
         ch.setContentsMargins(0, 0, 0, 0)
         ch.setSpacing(0)
         self._commit_btn = QPushButton(_COMMIT_MODE_LABELS[self._commit_mode], self._commit_bar)
-        self._commit_btn.setIcon(FluentIcon.ACCEPT.icon(color=QColor("white")))
+        self._commit_btn.setIcon(AppIcon.ACCEPT.icon(color=QColor("white")))
         self._commit_btn.setIconSize(QSize(14, 14))
         self._commit_btn.setObjectName("commitMain")
         self._commit_btn.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -2562,7 +2564,7 @@ class GitPanelCard(QWidget):
         self._commit_drop.clicked.connect(self._show_commit_menu)
         ch.addWidget(self._commit_drop)
 
-        self._mode_menu = RoundMenu(parent=self._commit_bar)
+        self._mode_menu = CheckableMenu(parent=self._commit_bar)
         for mode, label in _COMMIT_MODE_LABELS.items():
             if mode == "commit_push":
                 # VSCode 式分组：提交方式 | 提交后动作
@@ -2636,12 +2638,12 @@ class GitPanelCard(QWidget):
         root.addWidget(bar)
         if kind == "changes":
             self._changes_header, self._changes_heading = bar, heading
-            self._filter_btn = TransparentToolButton(FluentIcon.SEARCH, bar)
+            self._filter_btn = TransparentToolButton(AppIcon.SEARCH, bar)
             self._filter_btn.setToolTip("筛选变更文件")
             self._filter_btn.setCheckable(True)
-            self._view_btn = TransparentToolButton(FluentIcon.FOLDER, bar)
+            self._view_btn = TransparentToolButton(AppIcon.FOLDER, bar)
             self._view_btn.clicked.connect(self._toggle_changes_view)
-            self._changes_refresh = TransparentToolButton(FluentIcon.SYNC, bar)
+            self._changes_refresh = TransparentToolButton(AppIcon.SYNC, bar)
             self._changes_refresh.setToolTip("刷新更改")
             self._changes_refresh.clicked.connect(lambda: self._async_refresh(0))
             for button in (self._filter_btn, self._view_btn, self._changes_refresh):
@@ -2756,10 +2758,10 @@ class GitPanelCard(QWidget):
         if pos is None:
             anchor = anchor or self._more_btn
             pos = anchor.mapToGlobal(QPoint(0, anchor.height()))
-        menu.exec(pos)
+        menu.popup(pos)
 
     def _show_more_menu(self):
-        menu = RoundMenu(parent=self)
+        menu = CheckableMenu(parent=self)
         for text, handler in (
             ("暂存全部", self._on_stage_all),
             ("取消暂存全部", self._on_unstage_all),
@@ -2790,7 +2792,7 @@ class GitPanelCard(QWidget):
                              lambda items: self._popup(self._build_branch_menu(items), self._branch_lb))
 
     def _build_branch_menu(self, branches):
-        menu = RoundMenu(parent=self)
+        menu = CheckableMenu(parent=self)
         menu.addAction(Action("新建分支…", menu, triggered=self._on_create_branch))
         menu.addSeparator()
         for branch in branches:
@@ -2798,7 +2800,8 @@ class GitPanelCard(QWidget):
             current = branch.get("current", False)
             elsewhere = branch.get("checked_out_elsewhere", False)
             label = f"{'✓ ' if current else ''}{name}"
-            sub = RoundMenu(label, menu)
+            sub = CheckableMenu(parent=menu)
+            sub.setTitle(label)
             switch = Action("切换到此分支", sub, triggered=lambda _=False, n=name: self._on_switch_branch(n))
             switch.setEnabled(not current and not elsewhere)
             sub.addAction(switch)
@@ -2814,7 +2817,7 @@ class GitPanelCard(QWidget):
                              lambda items: self._popup(self._build_stash_menu(items)))
 
     def _build_stash_menu(self, stashes):
-        menu = RoundMenu(parent=self)
+        menu = CheckableMenu(parent=self)
         menu.addAction(Action("搁置当前更改…", menu, triggered=self._on_stash_create))
         menu.addSeparator()
         if not stashes:
@@ -2823,7 +2826,8 @@ class GitPanelCard(QWidget):
             menu.addAction(action)
         for stash in stashes:
             ref = stash["ref"]
-            sub = RoundMenu(f"{ref}  {stash['message'][:55]}", menu)
+            sub = CheckableMenu(parent=menu)
+            sub.setTitle(f"{ref}  {stash['message'][:55]}")
             for kind, title in (("view", "查看内容"), ("apply", "应用并保留"), ("pop", "应用并删除…"), ("drop", "删除…")):
                 sub.addAction(Action(title, sub, triggered=lambda _=False, k=kind, r=ref: self._on_stash_action(k, r)))
             menu.addMenu(sub)
@@ -2907,7 +2911,7 @@ class GitPanelCard(QWidget):
         if "batch_action" in info:
             action = info["batch_action"]
             title = "取消暂存" if action == "unstage" else "暂存"
-            menu = RoundMenu(parent=self)
+            menu = CheckableMenu(parent=self)
             menu.addAction(Action(f"{title}所选更改", menu, triggered=lambda: self._on_file_action(action, info)))
             if "discard_target" in info:
                 menu.addAction(Action("撤销目录更改…", menu, triggered=lambda: self._on_file_action(
@@ -2925,7 +2929,7 @@ class GitPanelCard(QWidget):
 
     def _update_view_button(self):
         tree = self._changes_view.mode == "tree"
-        self._view_btn.setIcon(FluentIcon.MENU if tree else FluentIcon.FOLDER)
+        self._view_btn.setIcon(AppIcon.MORE if tree else AppIcon.FOLDER)
         self._view_btn.setToolTip("切换为列表" if tree else "切换为文件树")
         self._view_btn.setAccessibleName(self._view_btn.toolTip())
 
@@ -3252,12 +3256,12 @@ class GitPanelCard(QWidget):
             counts = " ".join(f"{n}{arrow}" for key, arrow in (("behind", "↓"), ("ahead", "↑"))
                               if (n := self._snapshot.get(key)))
             self._commit_btn.setText(f"同步更改 {counts}")
-            self._commit_btn.setIcon(FluentIcon.SYNC.icon(color=QColor("white")))
+            self._commit_btn.setIcon(AppIcon.SYNC.icon(color=QColor("white")))
             self._commit_btn.setToolTip("从上游拉取，然后推送本地提交")
             enabled = not self._sync_busy and not self._commit_busy and self._empty.isHidden()
         else:
             self._commit_btn.setText(_COMMIT_MODE_LABELS[self._commit_mode])
-            self._commit_btn.setIcon(FluentIcon.ACCEPT.icon(color=QColor("white")))
+            self._commit_btn.setIcon(AppIcon.ACCEPT.icon(color=QColor("white")))
             self._commit_btn.setToolTip("提交更改")
         self._commit_drop.setVisible(not self._sync_primary)
         self._commit_sep.setVisible(not self._sync_primary)
@@ -3482,10 +3486,10 @@ class GitPanelCard(QWidget):
     def _set_ai_running(self, running: bool):
         """AI 按钮状态机：空闲=机器人图标；生成中=停止图标（点击可取消）"""
         if running:
-            self._ai_btn.setIcon(FluentIcon.PAUSE)
+            self._ai_btn.setIcon(AppIcon.PAUSE)
             self._ai_btn.setToolTip("正在生成提交描述，点击停止")
         else:
-            self._ai_btn.setIcon(FluentIcon.ROBOT)
+            self._ai_btn.setIcon(AppIcon.ROBOT)
             self._ai_btn.setToolTip("根据暂存区变更由 AI 生成提交描述（失败自动重试）")
 
     def _on_ai_done(self, message: str):
@@ -3555,12 +3559,12 @@ class GitPanelCard(QWidget):
     def _show_commit_menu(self):
         """下拉箭头：菜单位于 ▾ 正下方，右缘对齐箭头右缘，宽度自适应内容"""
         menu = self._mode_menu
-        menu.view.setMinimumWidth(0)  # 收缩到内容宽，勿撑满条宽
+        menu.setMinimumWidth(0)  # 收缩到内容宽，勿撑满条宽
         menu.adjustSize()  # 先算准尺寸，否则 width()==0 对齐坐标偏
         g = self._commit_drop.mapToGlobal(QPoint(0, 0))
         x = g.x() + self._commit_drop.width() - menu.width()
         y = g.y() + self._commit_drop.height()
-        menu.exec(QPoint(x, y))
+        menu.popup(QPoint(x, y))
 
     def _set_commit_mode(self, mode: str):
         """切换提交模式（下拉选择，主按钮文字与执行行为跟随）"""

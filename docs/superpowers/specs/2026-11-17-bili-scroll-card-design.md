@@ -15,7 +15,7 @@
 ## 实现边界
 
 - 仅修改 `plugins/bili-scroll/ui/cards.py`、插件 README，按需新增同插件 UI 辅助文件、专项测试。
-- 使用现有 PyQt5 / qfluentwidgets；不引入 WebEngine 和新依赖。
+- 使用现有 PyQt5 / DriFox UI SDK；不引入 WebEngine 和新依赖。
 - 主题优先读取宿主 context 的颜色与字体，深浅模式均有回退，支持 `refresh_style()`。
 - 保留现有数据快照结构和采集逻辑，不改存储、MCP、调度、评论策略。
 - 运行按钮加载中不膨胀宽度；加载与运行避免同一卡片重复启动 worker；轮结果显式交给 `_render_round`，不误走状态渲染。

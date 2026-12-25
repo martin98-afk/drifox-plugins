@@ -61,7 +61,7 @@ pool_for(plugin="voice-reply", surface="ui")["model.config_for"]
 | MiniMax | `api.minimaxi.com` | https://platform.minimaxi.com/user-center/basic-information/interface-key |
 | 月之暗面 Kimi | `api.moonshot.cn` | https://platform.moonshot.cn/console/api-keys |
 
-「音色」为可编辑下拉（qfluentwidgets `EditableComboBox`）：既可从预置项里选，也能直接键入任意值；
+「音色」为可编辑下拉（DriFox UI SDK `EditableComboBox`）：既可从预置项里选，也能直接键入任意值；
 「模型」为普通下拉，只能从预置模型里选。
 切换模型时音色下拉整体换批，且 `音色` 存储值的模型前缀同步跟随，避免用旧模型的音色名请求新模型报错。
 「API 地址」是普通输入框（显示真实 URL 而非平台名），平台选择交给「服务商」下拉。

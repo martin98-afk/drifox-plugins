@@ -13,8 +13,8 @@ from PyQt5.QtCore import QMimeData, QPoint, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QDrag, QEnterEvent
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
-from qfluentwidgets import FluentIcon as FIF, StrongBodyLabel, TransparentToolButton
-from qfluentwidgets.components.widgets.progress_ring import IndeterminateProgressRing
+from app.plugins.sdk import AppIcon as FIF, StrongBodyLabel, TransparentToolButton
+from app.plugins.sdk import IndeterminateProgressRing
 
 from app.plugins.sdk import Colors, get_font_family_css, scale_font_size
 
@@ -97,11 +97,11 @@ class TaskCardWidget(QFrame):
             b.setFixedSize(28, 28)
             return b
 
-        self._start_btn = _mkbtn(FIF.PLAY_SOLID, "开始处理（当前列智能体）")
-        self._stop_btn = _mkbtn(FIF.PAUSE_BOLD, "停止处理")
+        self._start_btn = _mkbtn(FIF.PLAY, "开始处理（当前列智能体）")
+        self._stop_btn = _mkbtn(FIF.PAUSE, "停止处理")
         # _prev_btn 在 inprogress/review 列是「打回上一列（重做）」，其他列是「移到上一列」
         self._prev_btn = _mkbtn(FIF.RETURN, "移到上一列")
-        self._next_btn = _mkbtn(FIF.RIGHT_ARROW, "移到下一列")
+        self._next_btn = _mkbtn(FIF.CHEVRON_RIGHT_MED, "移到下一列")
         self._report_btn = _mkbtn(FIF.DOCUMENT, "查看任务报告")
         self._delete_btn = _mkbtn(FIF.DELETE, "删除任务")
         for b in (self._start_btn, self._stop_btn, self._prev_btn, self._next_btn,

@@ -12,8 +12,10 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 from PyQt5.QtCore import Qt, QSize, QTimer, pyqtSignal
-from PyQt5.QtGui import QFontMetrics
 from PyQt5.QtWidgets import (
+    QStyle,
+    QStyleOptionComboBox,
+    QStylePainter,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -28,17 +30,16 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import (
+from app.plugins.sdk import (
     BodyLabel,
     CaptionLabel,
     CheckBox,
     ComboBox,
-    ElevatedCardWidget,
-    FluentIcon,
+    CardWidget,
+    AppIcon,
     LineEdit,
     PrimaryPushButton,
     PushButton,
-    SimpleCardWidget,
     SpinBox,
     StrongBodyLabel,
     SwitchButton,
@@ -46,14 +47,13 @@ from qfluentwidgets import (
     ToolButton,
     TransparentToolButton,
 )
-from qfluentwidgets.components.widgets.card_widget import CardSeparator
+from app.plugins.sdk import CardSeparator
 
 from app.plugins.sdk import (
     Colors,
     apply_font_size_to_widget,
     font_size_css,
     get_font_family_css,
-    scale_font_size,
 )
 
 from crontasks_core.models import CronJob, WEEKDAY_CN
@@ -139,7 +139,7 @@ _CHIP_BORDER_NEUTRAL = "rgba(138, 143, 156, 0.25)"
 
 class Chip(QLabel):
     """统一风格 chip：圆角矩形 + 半透明背景 + 文字色，圆角/字号/内边距统一
-    用 QLabel 自定义以彻底控制样式（qfluentwidgets PillButton 自带主题色难覆盖）。
+    用 QLabel 自定义以彻底控制样式。
     """
 
     def __init__(
@@ -184,9 +184,9 @@ def make_meta_chip(text: str) -> Chip:
     return Chip(text, color=Colors.TEXT_SECONDARY, bg=_CHIP_BG_NEUTRAL, border=_CHIP_BORDER_NEUTRAL)
 
 
-def make_section_card(margin: int = 14) -> ElevatedCardWidget:
+def make_section_card(margin: int = 14) -> CardWidget:
     """分组容器：圆角阴影卡片，统一边距（用于 EditPanel / HistoryPanel 分组）"""
-    card = ElevatedCardWidget()
+    card = CardWidget()
     card.setBorderRadius(12)
     return card
 
@@ -296,19 +296,19 @@ def _fmt_dt(iso: str) -> str:
         return iso
 
 
-# 调度模式 → FluentIcon 映射（顶部 hero + 模板区复用）
+# 调度模式 → AppIcon 映射（顶部 hero + 模板区复用）
 _MODE_ICON_MAP = {
-    "interval": FluentIcon.SYNC,
-    "daily": FluentIcon.CALENDAR,
-    "weekly": FluentIcon.DATE_TIME,
-    "monthly": FluentIcon.CALENDAR,
-    "once": FluentIcon.PLAY,
-    "advanced": FluentIcon.SETTING,
+    "interval": AppIcon.SYNC,
+    "daily": AppIcon.HISTORY,
+    "weekly": AppIcon.HISTORY,
+    "monthly": AppIcon.HISTORY,
+    "once": AppIcon.PLAY,
+    "advanced": AppIcon.SETTING,
 }
 
 
 def _tpl_icon_for_mode(mode: str):
-    return _MODE_ICON_MAP.get(mode, FluentIcon.CALENDAR)
+    return _MODE_ICON_MAP.get(mode, AppIcon.HISTORY)
 
 
 # ============================================================
@@ -470,8 +470,8 @@ class JobRowCard(QFrame):
 
         # Row 2: 元信息 chips（schedule / agent / model，动态重建）
         # 用 FlowLayout：chips 左对齐 + 自动换行（长 chip 串不会撑爆换行）
-        from qfluentwidgets import FlowLayout
-        self._meta_chips_row = FlowLayout(needAni=False)
+        from app.plugins.sdk import FlowLayout
+        self._meta_chips_row = FlowLayout()
         self._meta_chips_row.setContentsMargins(0, 0, 0, 0)
         self._meta_chips_row.setSpacing(6)
         self._meta_chip_widgets: List[Chip] = []
@@ -497,22 +497,22 @@ class JobRowCard(QFrame):
         from PyQt5.QtWidgets import QGridLayout
         actions = QGridLayout()
         actions.setSpacing(4)
-        self._run_btn = ToolButton(FluentIcon.PLAY)
+        self._run_btn = ToolButton(AppIcon.PLAY)
         self._run_btn.setToolTip("立即运行")
         self._run_btn.setFixedSize(32, 32)
         self._run_btn.clicked.connect(self._on_run_clicked)
         actions.addWidget(self._run_btn, 0, 0, Qt.AlignCenter)
-        btn_edit = ToolButton(FluentIcon.EDIT)
+        btn_edit = ToolButton(AppIcon.EDIT)
         btn_edit.setToolTip("编辑")
         btn_edit.setFixedSize(32, 32)
         btn_edit.clicked.connect(lambda _c: self.editRequested.emit(self._job.id))
         actions.addWidget(btn_edit, 0, 1, Qt.AlignCenter)
-        btn_history = ToolButton(FluentIcon.HISTORY)
+        btn_history = ToolButton(AppIcon.HISTORY)
         btn_history.setToolTip("运行历史")
         btn_history.setFixedSize(32, 32)
         btn_history.clicked.connect(lambda _c: self.historyRequested.emit(self._job.id))
         actions.addWidget(btn_history, 1, 0, Qt.AlignCenter)
-        btn_del = ToolButton(FluentIcon.DELETE)
+        btn_del = ToolButton(AppIcon.DELETE)
         btn_del.setToolTip("删除")
         btn_del.setFixedSize(32, 32)
         btn_del.clicked.connect(lambda _c: self.deleteRequested.emit(self._job.id))
@@ -584,10 +584,10 @@ class JobRowCard(QFrame):
     def _apply_run_state(self):
         """按运行状态切换按钮图标/提示"""
         if self._running:
-            self._run_btn.setIcon(FluentIcon.PAUSE)
+            self._run_btn.setIcon(AppIcon.PAUSE)
             self._run_btn.setToolTip("停止运行")
         else:
-            self._run_btn.setIcon(FluentIcon.PLAY)
+            self._run_btn.setIcon(AppIcon.PLAY)
             self._run_btn.setToolTip("立即运行")
 
     def _refresh_meta_chips(self):
@@ -699,23 +699,19 @@ class _ResponsiveFormBody(QWidget):
 
 
 class ElidedComboBox(ComboBox):
-    """长文本自动中间省略的下拉框：按钮宽度封顶，不挤压双列布局的另一列
-
-    qfluentwidgets 的 ComboBox 是 QPushButton 系，sizeHint/minimumSizeHint
-    随当前文本宽度暴涨（gateway 会话名、模型名等长文本会把编辑面板左列
-    的任务卡挤窄）。此处在文本入口统一 QFontMetrics 中间省略；下拉菜单
-    仍按 items 原文渲染，选中项全文可在菜单里查看。
-    """
+    """限制下拉框宽度，长名称只在绘制时省略，菜单仍保留完整文本。"""
 
     ELIDE_WIDTH = 200  # 按钮文本宽度上限(px)
     HINT_MAX_EXTRA = 40  # 文本宽度之外的余量（padding + 右侧箭头区）
 
-    def setText(self, text: str | None):
-        if not text:
-            super().setText("")
-            return
-        fm = QFontMetrics(self.font())
-        super().setText(fm.elidedText(text, Qt.ElideMiddle, self.ELIDE_WIDTH))
+    def paintEvent(self, event):
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        painter = QStylePainter(self)
+        rect = self.style().subControlRect(QStyle.CC_ComboBox, option, QStyle.SC_ComboBoxEditField, self)
+        option.currentText = self.fontMetrics().elidedText(option.currentText, Qt.ElideMiddle, rect.width())
+        painter.drawComplexControl(QStyle.CC_ComboBox, option)
+        painter.drawControl(QStyle.CE_ComboBoxLabel, option)
 
     def sizeHint(self) -> QSize:
         sh = super().sizeHint()
@@ -754,7 +750,7 @@ class JobEditPanel(QWidget):
         h_layout = QHBoxLayout(header_w)
         h_layout.setContentsMargins(20, 14, 16, 14)
         h_layout.setSpacing(8)
-        icon_w = ToolButton(FluentIcon.EDIT)
+        icon_w = ToolButton(AppIcon.EDIT)
         icon_w.setIconSize(QSize(18, 18))
         icon_w.setFixedSize(24, 24)
         icon_w.setEnabled(False)
@@ -766,7 +762,7 @@ class JobEditPanel(QWidget):
         self._cancel_btn = PushButton("取消")
         self._cancel_btn.clicked.connect(self.cancelRequested.emit)
         h_layout.addWidget(self._cancel_btn)
-        self._save_btn = PrimaryPushButton(FluentIcon.SAVE, "保存")
+        self._save_btn = PrimaryPushButton(AppIcon.SAVE, "保存")
         self._save_btn.clicked.connect(self._on_save)
         h_layout.addWidget(self._save_btn)
         outer.addWidget(header_w)
@@ -799,7 +795,7 @@ class JobEditPanel(QWidget):
 
         # 局部助手：分组卡片（标题 13px + 内层 VBox padding 16/14/16/14）
         def _section(title_text: str):
-            card = ElevatedCardWidget()
+            card = CardWidget()
             card.setBorderRadius(12)
             cl = QVBoxLayout(card)
             cl.setContentsMargins(16, 14, 16, 14)
@@ -863,7 +859,7 @@ class JobEditPanel(QWidget):
         trow = QHBoxLayout(self._time_row)
         trow.setContentsMargins(0, 0, 0, 0)
         trow.setSpacing(6)
-        self._weekday_checks: List[QCheckBox] = []
+        self._weekday_checks: List[CheckBox] = []
         for _lbl, _dow in zip(("一", "二", "三", "四", "五", "六", "日"), (1, 2, 3, 4, 5, 6, 0)):
             cb = CheckBox(_lbl)
             cb.stateChanged.connect(self._refresh_preview)
@@ -944,7 +940,7 @@ class JobEditPanel(QWidget):
         # 工作目录：行内 line + browse 按钮
         self._workdir_edit = LineEdit()
         self._workdir_edit.setPlaceholderText("留空 = 当前工作目录")
-        browse_btn = ToolButton(FluentIcon.FOLDER)
+        browse_btn = ToolButton(AppIcon.FOLDER)
         browse_btn.setToolTip("选择目录")
         browse_btn.setFixedSize(32, 32)
         browse_btn.clicked.connect(self._browse_workdir)
@@ -1383,7 +1379,7 @@ class RunHistoryPanel(QWidget):
         h_layout = QHBoxLayout(header_w)
         h_layout.setContentsMargins(20, 14, 16, 14)
         h_layout.setSpacing(8)
-        icon_w = ToolButton(FluentIcon.HISTORY)
+        icon_w = ToolButton(AppIcon.HISTORY)
         icon_w.setIconSize(QSize(18, 18))
         icon_w.setFixedSize(24, 24)
         icon_w.setEnabled(False)
@@ -1393,7 +1389,7 @@ class RunHistoryPanel(QWidget):
         self._title.setStyleSheet(_panel_title_css())
         h_layout.addWidget(self._title, 1)
         back_btn = PushButton("返回")
-        back_btn.setIcon(FluentIcon.RETURN)
+        back_btn.setIcon(AppIcon.RETURN)
         back_btn.clicked.connect(self.backRequested.emit)
         h_layout.addWidget(back_btn)
         outer.addWidget(header_w)
@@ -1422,8 +1418,8 @@ class RunHistoryPanel(QWidget):
         self._list.itemClicked.connect(self._on_item_clicked)
         body.addWidget(self._list, 3)
 
-        # 右：详情卡（ElevatedCardWidget + 字段网格 + 响应全文）
-        self._detail_card = ElevatedCardWidget()
+        # 右：详情卡（CardWidget + 字段网格 + 响应全文）
+        self._detail_card = CardWidget()
         self._detail_card.setBorderRadius(12)
         detail_layout = QVBoxLayout(self._detail_card)
         detail_layout.setContentsMargins(16, 14, 16, 14)
@@ -1454,7 +1450,7 @@ class RunHistoryPanel(QWidget):
         content_layout.addLayout(body, 1)
         outer.addWidget(content, 1)
 
-        # qfluentwidgets 组件字号跟随系统设置
+        # 宿主 UI SDK 组件字号跟随系统设置
         apply_font_size_to_widget(self)
 
     def load(self, job: CronJob, records: List[dict]):
@@ -1572,7 +1568,7 @@ class CronTasksCard(QFrame):
         self._poll_timer: Optional[QTimer] = None
         self._last_poll_running: Optional[bool] = None
         self._build_ui()
-        # qfluentwidgets 组件字号跟随系统设置
+        # 宿主 UI SDK 组件字号跟随系统设置
         apply_font_size_to_widget(self)
         self._refresh_theme_style()
         # 主题实时刷新：主程序 theme_manager reload 时回调 refresh_theme()
@@ -1718,7 +1714,7 @@ class CronTasksCard(QFrame):
         # Hero header：图标 + 大标题 + 实时统计副标题 + 操作按钮
         hero = QHBoxLayout()
         hero.setSpacing(12)
-        icon_w = ToolButton(FluentIcon.STOP_WATCH)
+        icon_w = ToolButton(AppIcon.SPEED_HIGH)
         icon_w.setIconSize(QSize(20, 20))
         icon_w.setFixedSize(26, 26)
         icon_w.setEnabled(False)
@@ -1739,11 +1735,11 @@ class CronTasksCard(QFrame):
         title_box.addWidget(self._subtitle)
         hero.addLayout(title_box, 1)
 
-        self._new_btn = PrimaryPushButton(FluentIcon.ADD, "新建任务")
+        self._new_btn = PrimaryPushButton(AppIcon.ADD, "新建任务")
         self._new_btn.clicked.connect(self._on_new)
         hero.addWidget(self._new_btn, 0, Qt.AlignVCenter)
 
-        close_btn = TransparentToolButton(FluentIcon.CLOSE)
+        close_btn = TransparentToolButton(AppIcon.CLOSE)
         close_btn.setFixedSize(32, 32)
         close_btn.clicked.connect(self._on_close)
         hero.addWidget(close_btn, 0, Qt.AlignVCenter)
@@ -1796,7 +1792,7 @@ class CronTasksCard(QFrame):
         plo_layout.addWidget(self._list_stack, 1)
 
         # 模板区（常驻）：Flow 布局快捷模板按钮（带模式图标）
-        from qfluentwidgets import FlowLayout
+        from app.plugins.sdk import FlowLayout
 
         tpl_wrap = QWidget()
         tpl_layout = QVBoxLayout(tpl_wrap)
@@ -1807,7 +1803,7 @@ class CronTasksCard(QFrame):
             f"color: {Colors.TEXT_SECONDARY}; {font_size_css(12)} {FONT_CSS}; font-weight: 500;"
         )
         tpl_layout.addWidget(tpl_header)
-        self._tpl_flow = FlowLayout(needAni=False)
+        self._tpl_flow = FlowLayout()
         self._tpl_flow.setContentsMargins(0, 0, 0, 0)
         for tpl in JOB_TEMPLATES:
             btn = PushButton(tpl["name"])
@@ -2076,14 +2072,6 @@ class CronTasksCard(QFrame):
 
     def refresh_theme(self):
         """主题切换刷新（theme_manager dispatch 回调）：主卡/编辑/历史面板/行卡统一重取主题色"""
-        # 同步 qfluent 全局主题（ElevatedCardWidget 等自绘背景依赖它；主程序个别刷新路径可能未调 setTheme）
-        try:
-            from qfluentwidgets import Theme, setTheme
-            from app.plugins.sdk import theme_manager as _tm
-
-            setTheme(Theme.LIGHT if _tm.is_light_theme() else Theme.DARK)
-        except Exception:
-            pass
         # 滚动区 viewport 重申透明
         for sc in (self._jobs_scroll, self._edit_panel._scroll):
             _make_scroll_transparent(sc)

@@ -24,7 +24,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import FluentIcon, IconWidget, StrongBodyLabel, \
+from app.plugins.sdk import AppIcon, IconWidget, StrongBodyLabel, \
     TransparentToolButton, isDarkTheme
 from loguru import logger
 
@@ -148,7 +148,7 @@ class SolitaireCard(QWidget):
         hly.setContentsMargins(16, 12, 16, 4)
         hly.setSpacing(8)
 
-        ic = IconWidget(FluentIcon.GAME, header)
+        ic = IconWidget(AppIcon.TILES, header)
         ic.setFixedSize(22, 22)
         hly.addWidget(ic)
 
@@ -158,13 +158,13 @@ class SolitaireCard(QWidget):
         hly.addWidget(self._title_label)
         hly.addStretch(1)
 
-        help_btn = TransparentToolButton(FluentIcon.INFO, header)
+        help_btn = TransparentToolButton(AppIcon.INFO, header)
         help_btn.setFixedSize(24, 24)
         help_btn.setToolTip("玩法说明")
         help_btn.clicked.connect(self._show_help)
         hly.addWidget(help_btn)
 
-        close_btn = TransparentToolButton(FluentIcon.CLOSE, header)
+        close_btn = TransparentToolButton(AppIcon.CLOSE, header)
         close_btn.setFixedSize(24, 24)
         close_btn.setToolTip("关闭")
         close_btn.clicked.connect(self._on_close)

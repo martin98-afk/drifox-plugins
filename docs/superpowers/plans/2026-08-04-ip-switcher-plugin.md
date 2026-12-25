@@ -1290,7 +1290,7 @@ from .state import SwitchEvent, get_state
 
 
 def _text_color(secondary: bool = False) -> str:
-    from qfluentwidgets import isDarkTheme
+    from app.plugins.sdk import isDarkTheme
 
     if isDarkTheme():
         return "rgba(255,255,255,0.55)" if secondary else "rgba(255,255,255,0.9)"

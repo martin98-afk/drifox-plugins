@@ -38,7 +38,7 @@ def register_ui(registry):
         nonlocal panel, key
         if panel is None:
             try:
-                from qfluentwidgets import isDarkTheme
+                from app.plugins.sdk import isDarkTheme
             except ImportError:
                 isDarkTheme = lambda: False
             panel = Panel(create, dark=isDarkTheme())

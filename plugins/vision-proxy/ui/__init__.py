@@ -4,7 +4,7 @@
 本插件主体是 tools 组件（vision_describe），UI 只负责一张设置卡：
 让用户在服务商 / 模型两级下拉里挑视觉模型，而不是手填名字。
 
-注册失败（qfluentwidgets 缺失 / 能力不可用）时降级到 config_schema 自动卡
+注册失败（宿主 UI SDK 缺失 / 能力不可用）时降级到 config_schema 自动卡
 （text 字段手填），插件不会因此变砖。
 
 ⚠️ UI 改动不热重载，改本目录后须重启宿主。

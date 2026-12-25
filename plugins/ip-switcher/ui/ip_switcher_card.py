@@ -17,7 +17,7 @@
 设计约束：
 - 主题色/字体 100% 走 context 注入（ctx.colors / font_family / font_size），
   不依赖 isDarkTheme()（浮动卡片背景偏暗，text 固定用 ctx 或白色 fallback）
-- 图标用 qfluentwidgets FluentIcon（svg），不用 emoji
+- 图标用 宿主 UI SDK AppIcon（svg），不用 emoji
 - 信号连接保存引用，销毁时断开（防 lambda 访问已删控件）
 """
 
@@ -36,8 +36,8 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import (
-    FluentIcon,
+from app.plugins.sdk import (
+    AppIcon,
     IconWidget,
     StrongBodyLabel,
     TransparentToolButton,
@@ -379,7 +379,7 @@ class IPSwitcherCard(QWidget):
         hly.setContentsMargins(16, 12, 16, 4)
         hly.setSpacing(8)
 
-        self._header_icon = IconWidget(FluentIcon.GLOBE, header)
+        self._header_icon = IconWidget(AppIcon.GLOBE, header)
         self._header_icon.setFixedSize(22, 22)
         hly.addWidget(self._header_icon)
 
@@ -400,7 +400,7 @@ class IPSwitcherCard(QWidget):
         self._badge_label.setStyleSheet(self._badge_style())
         hly.addWidget(self._badge_label)
 
-        close_btn = TransparentToolButton(FluentIcon.CLOSE, header)
+        close_btn = TransparentToolButton(AppIcon.CLOSE, header)
         close_btn.setFixedSize(24, 24)
         close_btn.setToolTip("关闭")
         close_btn.clicked.connect(self._on_close)

@@ -82,7 +82,7 @@ class _InstallCoordinator(QObject):
 
     def _infobar(self, level: str, title: str, content: str):
         try:
-            from qfluentwidgets import InfoBar, InfoBarPosition
+            from app.plugins.sdk import InfoBar, InfoBarPosition
 
             factory = getattr(InfoBar, level)
             factory(

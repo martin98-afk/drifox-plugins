@@ -15,22 +15,21 @@ from typing import Any
 from loguru import logger
 
 _UI_AVAILABLE = False
-try:  # 宿主缺 qfluentwidgets 时整卡退化为占位类，插件其余组件不受影响
-    from PyQt5.QtCore import QObject, Qt, QThread, QTimer, pyqtProperty, pyqtSignal
+try:  # 缺少宿主 UI SDK 时整卡退化为占位类，插件其余组件不受影响
+    from PyQt5.QtCore import Qt, QThread, QTimer, pyqtSignal
     from PyQt5.QtGui import QPixmap
     from PyQt5.QtWidgets import (
-        QApplication,
         QDialog,
         QHBoxLayout,
         QLabel,
         QVBoxLayout,
         QWidget,
     )
-    from qfluentwidgets import (
+    from app.plugins.sdk import (
         BodyLabel,
         CaptionLabel,
         ExpandSettingCard,
-        FluentIcon,
+        AppIcon,
         IndeterminateProgressBar,
         PasswordLineEdit,
         PrimaryPushButton,
@@ -98,41 +97,6 @@ if _UI_AVAILABLE:
     # 存活的轮询线程强引用（QThread 被 GC 会崩：Destroyed while thread is still running）
     _WORKERS: set = set()
 
-    class _CardHeightDriver(QObject):
-        """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
-
-        def __init__(self, card):
-            super().__init__(card)
-            self._card = card
-            self._value = 0
-
-        def _get_value(self) -> int:
-            return self._value
-
-        def _set_value(self, value) -> None:
-            self._value = int(value)
-            try:
-                self._card.setFixedHeight(self._value)
-            except RuntimeError:  # 卡片已销毁（设置面板关闭）
-                pass
-
-        value = pyqtProperty(int, _get_value, _set_value)
-
-    def _animate_card_height(card, target: int, duration: int = 180) -> None:
-        from PyQt5.QtCore import QEasingCurve, QPropertyAnimation
-
-        ani = getattr(card, "_expand_height_ani", None)
-        if ani is None:
-            driver = _CardHeightDriver(card)
-            ani = QPropertyAnimation(driver, b"value", card)
-            ani.setDuration(duration)
-            ani.setEasingCurve(QEasingCurve.OutCubic)
-            card._expand_height_driver = driver
-            card._expand_height_ani = ani
-        ani.stop()
-        ani.setStartValue(int(card.height()))
-        ani.setEndValue(max(0, int(target)))
-        ani.start()
 
     class _FieldRow(QWidget):
         """字段行：左侧定宽 label，右侧控件撑满剩余宽度。"""
@@ -346,7 +310,7 @@ if _UI_AVAILABLE:
 
         def __init__(self, parent=None):
             super().__init__(
-                FluentIcon.CHAT,
+                AppIcon.CHAT,
                 "微信机器人配置",
                 "扫码登录后打开开关即可收发单聊消息",
                 parent,
@@ -359,7 +323,7 @@ if _UI_AVAILABLE:
             self._switch.setOnText("启用微信网关")
             self._switch.setOffText("启用微信网关")
             self._switch.checkedChanged.connect(self._on_toggle)
-            self.card.addWidget(self._switch)
+            self.addWidget(self._switch)
 
             # ── 扫码登录 ──
             self._scan_btn = PrimaryPushButton("扫码登录", self.view)
@@ -419,7 +383,7 @@ if _UI_AVAILABLE:
             except Exception as e:  # noqa: BLE001 — 能力池不可用走旧自绘
                 logger.debug(f"[gateway-wechat] ui.notify 不可用: {e}")
             try:
-                from qfluentwidgets import InfoBar, InfoBarPosition
+                from app.plugins.sdk import InfoBar, InfoBarPosition
 
                 InfoBar.success(
                     msg_title,
@@ -431,29 +395,10 @@ if _UI_AVAILABLE:
             except Exception:  # noqa: BLE001 — 通知失败不影响登录结果
                 pass
 
-        # ── 折叠高度（内联高度动画，插件不能 import 宿主的 expand_height_mixin） ──
 
-        def _target_height(self, is_expand: bool) -> int:
-            try:
-                self.spaceWidget.setFixedHeight(0)
-            except Exception:  # noqa: BLE001 — 旧版宿主无该成员时跳过
-                pass
-            return self.card.height() + (self.viewLayout.sizeHint().height() if is_expand else 0)
 
-        def _adjustViewSize(self):
-            self.setFixedHeight(self._target_height(self.isExpand))
-
-        def setExpand(self, isExpand: bool):
-            if self.isExpand == isExpand:
-                return
-            self.isExpand = isExpand
-            self.setProperty("isExpand", isExpand)
-            self.setStyle(QApplication.style())
-            self.card.expandButton.setExpand(isExpand)
-            _animate_card_height(self, self._target_height(isExpand))
-
-else:  # pragma: no cover — 仅在没有 qfluentwidgets 的环境走到
+else:  # pragma: no cover — 仅在宿主缺少 UI SDK 时走到
 
     class WechatConfigCard:  # type: ignore[no-redef]
         def __init__(self, parent=None):
-            raise RuntimeError("qfluentwidgets 不可用，无法构建微信网关配置卡")
+            raise RuntimeError("宿主 UI SDK 不可用，无法构建微信网关配置卡")

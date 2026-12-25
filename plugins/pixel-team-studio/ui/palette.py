@@ -4,7 +4,7 @@
 设计约束（闭包）：
 - 不导入 app.core / app.widgets 内部模块
 - 黑底黑字免疫（v0.2.0）：文字色亮度决定面板底色——亮字→深底、
-  暗字→浅底，两者永远自洽。不再信任 qfluentwidgets isDarkTheme()
+  暗字→浅底，两者永远自洽。不再信任 宿主 UI SDK isDarkTheme()
   与 theme_manager 注入色可能不一致的问题组合（历史 bug：深底注入黑字）。
 - QColor("#RRGGBBAA") 在 Qt 按 #AARRGGBB 解析（8 位 hex 全是坑），
   所有带 alpha 颜色一律用 QColor(r,g,b,a) 构造。

@@ -115,7 +115,7 @@ plugins/cron-tasks/
 | 依赖 | 说明 |
 |------|------|
 | DriFox ≥ 0.5.10 | 需支持 `create_engine_session` 服务（EP3 契约）+ full 浮动卡注册 + `send_to_platform` / `list_platforms` / `list_platform_sessions`（Gateway 主动投递服务面） |
-| PyQt5 / qfluentwidgets / loguru | UI 与日志 |
+| PyQt5 / DriFox UI SDK / loguru | UI 与日志 |
 
 ## 已知限制
 

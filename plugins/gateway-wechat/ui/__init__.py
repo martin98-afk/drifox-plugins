@@ -4,7 +4,7 @@
 本插件不再提供 tools 组件（wechat_login 已移除），扫码登录完全由本卡接管：
 点「扫码登录」→ 弹窗展示二维码 → 后台长轮询 → 确认后写 bot_token 并重连网关。
 
-注册失败（qfluentwidgets 缺失 / 老宿主无 register_settings_card）时降级到
+注册失败（宿主 UI SDK 缺失 / 老宿主无 register_settings_card）时降级到
 config_schema 自动卡（bot_token 可手填），插件不会因此变砖。
 
 ⚠️ UI 改动不热重载，改本目录后须重启宿主。

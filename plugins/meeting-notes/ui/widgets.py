@@ -239,7 +239,7 @@ class EditableBadge(QLabel):
 class RecordButton(QPushButton):
     """圆形录音按钮，三态：录音（麦克风） / 暂停（两条竖线） / 继续（三角）。
 
-    自绘而不用图标字体：按钮底色是强调色/红色，qfluentwidgets 的 FluentIcon
+    自绘而不用图标字体：按钮底色是强调色/红色，宿主 UI SDK 的 AppIcon
     按主题取色，在彩色底上会变暗看不清；自绘能保证白描边在任何底色上可见。
     """
 

@@ -6,7 +6,7 @@
 
 **Architecture:** 在 `app/widgets/cards/floating/outward_card_panel.py` 新建无边框浮层面板组件；在 `app/core/ui_plugin_registry.py` 中为所有自动注册的 UI 命令注入 `--up/--down/--left/--right` 互斥方向参数，并在 handler 中根据参数分派到内部或外部展示。
 
-**Tech Stack:** PyQt5 (QWidget, Qt.Window, FramelessWindowHint), qfluentwidgets
+**Tech Stack:** PyQt5 (QWidget, Qt.Window, FramelessWindowHint), DriFox UI SDK
 
 ---
 

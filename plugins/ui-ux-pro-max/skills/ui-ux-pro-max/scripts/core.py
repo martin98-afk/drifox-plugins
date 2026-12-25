@@ -203,7 +203,7 @@ _STACK_QUERY_NAMES = {
     "javafx": r"javafx",
     "threejs": r"three(?:\.js|js)?",
     "laravel": r"laravel",
-    "pyside6-qss": r"(?:pyside6|pyqt6|qfluentwidgets|qt\s*qml)",
+    "pyside6-qss": r"(?:pyside6|pyqt6|qt\s*qml)",
 }
 
 AVAILABLE_STACKS = list(STACK_CONFIG.keys())

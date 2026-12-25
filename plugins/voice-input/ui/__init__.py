@@ -66,7 +66,7 @@ def _notify(main_widget, kind: str, title: str, msg: str) -> None:
     except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示
         logger.debug(f"[voice-input] ui.notify 不可用: {e}")
     try:
-        from qfluentwidgets import InfoBar, InfoBarPosition
+        from app.plugins.sdk import InfoBar, InfoBarPosition
 
         factory = {
             "success": InfoBar.success,

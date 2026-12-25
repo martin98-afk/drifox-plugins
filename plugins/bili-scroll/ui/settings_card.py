@@ -22,11 +22,11 @@ from loguru import logger
 try:
     from PyQt5.QtCore import QObject, QThread, Qt, QTimer, pyqtSignal
     from PyQt5.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
-    from qfluentwidgets import (
+    from app.plugins.sdk import (
         BodyLabel,
         CaptionLabel,
         ComboBox,
-        FluentIcon,
+        AppIcon,
         LineEdit,
         PrimaryPushButton,
         PushButton,
@@ -205,7 +205,7 @@ def _group(title: str, parent: QWidget) -> Tuple[QFrame, QVBoxLayout]:
     frame.setObjectName("biliSettingsGroup")
     frame.setAttribute(Qt.WA_StyledBackground, True)
     try:
-        from qfluentwidgets import isDarkTheme
+        from app.plugins.sdk import isDarkTheme
 
         dark = isDarkTheme()
     except Exception:  # noqa: BLE001
@@ -255,7 +255,7 @@ class BiliSettingsCard(QWidget):
         self._login_btn = PrimaryPushButton("扫码登录", self)
         self._login_btn.setFixedWidth(120)
         self._login_btn.clicked.connect(self.start_login)
-        self._refresh_btn = ToolButton(FluentIcon.SYNC, self)
+        self._refresh_btn = ToolButton(AppIcon.SYNC, self)
         self._refresh_btn.setToolTip("重新校验登录有效性")
         self._refresh_btn.clicked.connect(self.refresh_status)
         status_box = QWidget(self)

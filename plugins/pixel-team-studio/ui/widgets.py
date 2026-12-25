@@ -406,18 +406,20 @@ class MemberTile(_DragSource):
 
     def _prompt_message(self):
         """弹多行输入框，确认后发射 message_requested(window_id, text)"""
-        from qfluentwidgets import MessageBoxBase, SubtitleLabel, PlainTextEdit, BodyLabel
+        from app.plugins.sdk import FormDialog, StrongBodyLabel, BodyLabel
 
-        dlg = MessageBoxBase(self.window())
-        title = SubtitleLabel(f"给 {self.agent_name} 发消息", dlg)
+        dlg = FormDialog(self.window())
+        title = StrongBodyLabel(f"给 {self.agent_name} 发消息", dlg)
         dlg.viewLayout.addWidget(title)
         hint = BodyLabel("消息将直接发送到该成员会话（不切换窗口）", dlg)
         dlg.viewLayout.addWidget(hint)
-        editor = PlainTextEdit(dlg)
+        from PyQt5.QtWidgets import QPlainTextEdit
+
+        editor = QPlainTextEdit(dlg)
         editor.setPlaceholderText("输入要发给该成员的消息…")
         editor.setFixedHeight(120)
         editor.setStyleSheet(
-            f"PlainTextEdit {{ background: {rgba(self._palette['card_bg'])}; "
+            f"QPlainTextEdit {{ background: {rgba(self._palette['card_bg'])}; "
             f"color: {rgba(self._palette['text'])}; border: 1px solid {rgba(self._palette['border'])}; "
             f"border-radius: 8px; padding: 6px; {self._palette.get('font_css', '')} }}"
         )

@@ -10,21 +10,9 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-# 必须在导入 ChessCard 之前 mock qfluentwidgets（避免 GUI 依赖）
+# 必须在导入 ChessCard 之前 mock 宿主模块（避免 GUI 依赖）
 import types
 from unittest.mock import MagicMock
-
-
-def _ensure_qfluent_stubs():
-    if "qfluentwidgets" in sys.modules:
-        return
-    qfw = types.ModuleType("qfluentwidgets")
-    qfw.InfoBar = MagicMock()
-    qfw.InfoBarPosition = MagicMock()
-    qfw.PushButton = MagicMock()
-    qfw.ExpandSettingCard = MagicMock()
-    qfw.FluentIcon = MagicMock()
-    sys.modules["qfluentwidgets"] = qfw
 
 
 def _ensure_app_stubs():
@@ -54,7 +42,6 @@ def _ensure_app_stubs():
     sys.modules["app.plugins.registries.ui_plugin_registry"] = mod_reg
 
 
-_ensure_qfluent_stubs()
 _ensure_app_stubs()
 
 

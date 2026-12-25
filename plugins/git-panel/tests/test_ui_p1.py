@@ -192,7 +192,7 @@ class TestWorkbenchDiff(P1UITestBase):
         cards._compute_lanes([info])
         row = cards._CommitRowWidget(info)
         self.addCleanup(row.deleteLater)
-        with patch.object(cards.RoundMenu, "exec", lambda menu, *args, **kw: menu.actions()[0].trigger()):
+        with patch.object(cards.CheckableMenu, "popup", lambda menu, *args, **kw: menu.actions()[0].trigger()):
             row._show_context_menu(cards.QPoint())
         self.assertEqual(QApplication.clipboard().text(), info["hash"])
 

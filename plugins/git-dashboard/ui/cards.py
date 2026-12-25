@@ -24,7 +24,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import FluentIcon, IconWidget, ScrollArea, StrongBodyLabel, TransparentToolButton, isDarkTheme
+from app.plugins.sdk import AppIcon, IconWidget, ScrollArea, StrongBodyLabel, TransparentToolButton, isDarkTheme
 from loguru import logger
 
 PLUGIN_NAME = "git-dashboard"
@@ -873,7 +873,7 @@ class GitDashboardCard(QWidget):
         hl = QHBoxLayout(self._header_widget)
         hl.setContentsMargins(0, 0, 0, 12)
         hl.setSpacing(8)
-        self._repo_icon = IconWidget(FluentIcon.GITHUB, self)
+        self._repo_icon = IconWidget(AppIcon.CODE, self)
         self._repo_icon.setFixedSize(22, 22)
         self._repo_icon.setStyleSheet("background: transparent;")
         hl.addWidget(self._repo_icon)
@@ -881,7 +881,7 @@ class GitDashboardCard(QWidget):
         self._repo_label.setStyleSheet("background: transparent; font-weight: 600;")
         hl.addWidget(self._repo_label)
         hl.addSpacing(12)
-        self._branch_icon = IconWidget(FluentIcon.CODE, self)
+        self._branch_icon = IconWidget(AppIcon.CODE, self)
         self._branch_icon.setFixedSize(15, 15)
         self._branch_icon.setStyleSheet("background: transparent;")
         hl.addWidget(self._branch_icon)
@@ -892,12 +892,12 @@ class GitDashboardCard(QWidget):
         self._status_label = QLabel("", self)
         self._status_label.setStyleSheet("background: transparent;")
         hl.addWidget(self._status_label)
-        self._refresh_btn = TransparentToolButton(FluentIcon.SYNC, self)
+        self._refresh_btn = TransparentToolButton(AppIcon.SYNC, self)
         self._refresh_btn.setFixedSize(28, 28)
         self._refresh_btn.setToolTip("刷新")
         self._refresh_btn.clicked.connect(self._refresh_data)
         hl.addWidget(self._refresh_btn)
-        self._close_btn = TransparentToolButton(FluentIcon.CLOSE, self)
+        self._close_btn = TransparentToolButton(AppIcon.CLOSE, self)
         self._close_btn.setFixedSize(28, 28)
         self._close_btn.setToolTip("关闭")
         self._close_btn.clicked.connect(self.closed.emit)

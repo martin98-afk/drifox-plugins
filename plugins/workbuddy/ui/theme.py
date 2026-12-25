@@ -14,7 +14,7 @@ def _ctx_colors(ctx: dict) -> dict:
 def theme_colors(ctx: dict = None) -> dict:
     """从 UI 上下文解析主题色（真实 token + 深浅 fallback）。"""
     try:
-        from qfluentwidgets import isDarkTheme
+        from app.plugins.sdk import isDarkTheme
 
         _is_dark = isDarkTheme()
     except Exception:

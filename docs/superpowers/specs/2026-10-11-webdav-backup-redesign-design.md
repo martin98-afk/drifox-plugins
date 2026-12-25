@@ -21,7 +21,7 @@
 | 恢复脚本目录 | 统一 `~/.drifox/restore/`：`restore-<ts>.bat` + `pending-<ts>/` |
 | 回滚副本目录 | 一并迁到 `~/.drifox/restore/rollback-<ts>/`，恢复现场集中一处 |
 | 顶部按钮位置 | hero 下方独立工具条：立即备份 / 测试连接 / 刷新列表 |
-| 收尾指引形式 | 模态对话框（`MessageBoxBase`）：标题 + 3 步编号指引 + 脚本路径 + 「打开所在文件夹」 |
+| 收尾指引形式 | 模态对话框（`FormDialog`）：标题 + 3 步编号指引 + 脚本路径 + 「打开所在文件夹」 |
 | 分栏宽度比 | 1.15 : 0.85（列表宽、选项窄） |
 
 ## 3. 改动清单
@@ -76,7 +76,7 @@ hero（图标 + 标题 + 副标题 + 关闭）
 - 范围勾选由两列 `QGridLayout` 改单列 `QVBoxLayout`
 - 左栏列表 `ScrollArea` 撑满可用高度（`stretch=1`），卡片整体高度不再随备份份数增长
 
-**恢复收尾对话框**（新增私有类 `_RestoreGuideDialog(MessageBoxBase)`）：
+**恢复收尾对话框**（新增私有类 `_RestoreGuideDialog(FormDialog)`）：
 
 - 标题「恢复需要手动收尾」
 - 摘要：已应用 N 个文件；M 个正被占用

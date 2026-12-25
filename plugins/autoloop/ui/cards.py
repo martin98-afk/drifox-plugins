@@ -36,9 +36,9 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import (
+from app.plugins.sdk import (
     BodyLabel,
-    FluentIcon,
+    AppIcon,
     LineEdit,
     PrimaryPushButton,
     PushButton,
@@ -47,8 +47,8 @@ from qfluentwidgets import (
     ToolButton,
     TransparentToolButton,
 )
-from qfluentwidgets.components.widgets.card_widget import CardSeparator
-from qfluentwidgets.components.widgets.flyout import IconWidget
+from app.plugins.sdk import CardSeparator
+from app.plugins.sdk import IconWidget
 
 from autoloop_core.config import AutoLoopConfig
 from app.plugins.sdk import Colors, font_size_css, get_font_family_css, get_icon, scale_font_size
@@ -269,7 +269,7 @@ class AutoLoopConfigCard(QFrame):
         title_layout.addWidget(self._start_btn)
 
         # 关闭按钮
-        self.close_btn = TransparentToolButton(FluentIcon.CLOSE)
+        self.close_btn = TransparentToolButton(AppIcon.CLOSE)
         self.close_btn.setFixedSize(24, 24)
         self.close_btn.mousePressEvent = lambda e: self._on_close()
         title_layout.addWidget(self.close_btn)
@@ -335,7 +335,7 @@ class AutoLoopConfigCard(QFrame):
         self._path_edit.setStyleSheet(self._line_style())
         self._path_edit.textEdited.connect(self._on_path_edited)
         path_row.addWidget(self._path_edit, 1)
-        self._path_browse_btn = ToolButton(FluentIcon.FOLDER)
+        self._path_browse_btn = ToolButton(AppIcon.FOLDER)
         self._path_browse_btn.setFixedSize(28, 28)
         self._path_browse_btn.clicked.connect(self._browse_folder)
         path_row.addWidget(self._path_browse_btn)
@@ -368,7 +368,6 @@ class AutoLoopConfigCard(QFrame):
     def _build_title_icon(self, size: int):
         """标题图标：优先插件 manifest 图标（plugin_icon，随主题深浅），
         回退内置「无限」图标。"""
-        from qfluentwidgets.components.widgets.flyout import IconWidget
 
         icon_path = (self._last_ctx.get("plugin_icon") or {}).get(
             "dark" if self._last_ctx.get("is_dark", True) else "light"
@@ -546,7 +545,6 @@ class AutoLoopRunningCard(QFrame):
     def _build_title_icon(self, size: int):
         """标题图标：优先插件 manifest 图标（plugin_icon，随主题深浅），
         回退内置「无限」图标。"""
-        from qfluentwidgets.components.widgets.flyout import IconWidget
 
         icon_path = (self._last_ctx.get("plugin_icon") or {}).get(
             "dark" if self._last_ctx.get("is_dark", True) else "light"

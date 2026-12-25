@@ -33,7 +33,7 @@ from .theme import Palette, apply_tooltip_palette, parse_color
 from .widgets import clear_layout, ElidedLabel, EmptyState, KpiCard, LegendList, SectionCard, SegmentedControl, TabStrip, css, css_html, make_label
 
 try:
-    from qfluentwidgets import ComboBox as _SortCombo
+    from app.plugins.sdk import ComboBox as _SortCombo
 except Exception:  # pragma: no cover
     from PyQt5.QtWidgets import QComboBox as _SortCombo
 

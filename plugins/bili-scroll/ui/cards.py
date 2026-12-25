@@ -31,8 +31,8 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 from loguru import logger
-from qfluentwidgets import (
-    FluentIcon,
+from app.plugins.sdk import (
+    AppIcon,
     InfoBar,
     InfoBarPosition,
     PrimaryPushButton,
@@ -330,11 +330,11 @@ class BiliScrollCard(QWidget):
         self._run_btn.setToolTip("后台搜视频、读字幕、写日报，约 5–20 分钟；评论仍受原有授权控制")
         self._run_btn.clicked.connect(self._on_run_round)
         header.addWidget(self._run_btn)
-        self._refresh_btn = TransparentToolButton(FluentIcon.SYNC, self._page)
+        self._refresh_btn = TransparentToolButton(AppIcon.SYNC, self._page)
         self._refresh_btn.setToolTip("刷新状态与日报")
         self._refresh_btn.clicked.connect(self._async_load)
         header.addWidget(self._refresh_btn)
-        self._close_btn = TransparentToolButton(FluentIcon.CLOSE, self._page)
+        self._close_btn = TransparentToolButton(AppIcon.CLOSE, self._page)
         self._close_btn.setToolTip("关闭值班卡片")
         self._close_btn.clicked.connect(self._on_close)
         header.addWidget(self._close_btn)
@@ -388,7 +388,7 @@ class BiliScrollCard(QWidget):
         self._hint_lb.setWordWrap(True)
         self._hint_lb.setTextInteractionFlags(Qt.TextSelectableByMouse)
         footer.addWidget(self._hint_lb, 1)
-        self._open_btn = TransparentToolButton(FluentIcon.FOLDER, self._page)
+        self._open_btn = TransparentToolButton(AppIcon.FOLDER, self._page)
         self._open_btn.setToolTip("打开值班数据目录：日报、判重表、归档")
         self._open_btn.clicked.connect(self._open_data_dir)
         footer.addWidget(self._open_btn)

@@ -356,13 +356,14 @@ class SessionBubble(QFrame):
         return super().eventFilter(obj, event)
 
     def contextMenuEvent(self, event):
-        from qfluentwidgets import Action, RoundMenu
+        from app.plugins.sdk import Action, CheckableMenu
 
-        menu = RoundMenu(parent=self)
-        action = Action("静音该会话通知")
+        menu = CheckableMenu(parent=self)
+        action = Action("静音该会话通知", menu)
         action.triggered.connect(lambda _checked=False: self.mute())
         menu.addAction(action)
-        menu.exec(event.globalPos())
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(event.globalPos())
 
     def mute(self):
         from .pet import settings

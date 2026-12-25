@@ -22,14 +22,14 @@ from loguru import logger
 from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
 
 _UI_AVAILABLE = False
-try:  # 宿主必然装有 qfluentwidgets；缺失时降级不注册卡
-    from PyQt5.QtCore import Qt, QObject, QThread, pyqtProperty, pyqtSignal
+try:  # 宿主提供 UI SDK；缺失时降级不注册卡
+    from PyQt5.QtCore import Qt, QThread, pyqtSignal
     from PyQt5.QtWidgets import QHBoxLayout, QWidget
-    from qfluentwidgets import (
+    from app.plugins.sdk import (
         BodyLabel,
         ComboBox,
         ExpandSettingCard,
-        FluentIcon,
+        AppIcon,
         HyperlinkButton,
         PasswordLineEdit,
         PushButton,
@@ -62,42 +62,6 @@ _MM_KEY_URL = "https://platform.minimaxi.com/user-center/basic-information/inter
 
 if _UI_AVAILABLE:
 
-    class _CardHeightDriver(QObject):
-        """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
-
-        def __init__(self, card):
-            super().__init__(card)
-            self._card = card
-            self._value = 0
-
-        def _get_value(self) -> int:
-            return self._value
-
-        def _set_value(self, value) -> None:
-            self._value = int(value)
-            try:
-                self._card.setFixedHeight(self._value)
-            except RuntimeError:  # 卡片已销毁（设置面板关闭）
-                pass
-
-        value = pyqtProperty(int, _get_value, _set_value)
-
-    def _animate_card_height(card, target: int, duration: int = 180) -> None:
-        """展开/折叠高度动画：逐帧写 fixedHeight，避免高度瞬移。"""
-        from PyQt5.QtCore import QEasingCurve, QPropertyAnimation
-
-        ani = getattr(card, "_expand_height_ani", None)
-        if ani is None:
-            driver = _CardHeightDriver(card)
-            ani = QPropertyAnimation(driver, b"value", card)
-            ani.setDuration(duration)
-            ani.setEasingCurve(QEasingCurve.OutCubic)
-            card._expand_height_driver = driver
-            card._expand_height_ani = ani
-        ani.stop()
-        ani.setStartValue(int(card.height()))
-        ani.setEndValue(max(0, int(target)))
-        ani.start()
 
     class _FieldRow(QWidget):
         """字段行：左侧定宽 label，右侧控件撑满剩余宽度。"""
@@ -168,7 +132,7 @@ if _UI_AVAILABLE:
 
         def __init__(self, parent=None):
             super().__init__(
-                getattr(FluentIcon, "MICROPHONE", None) or FluentIcon.SETTING,
+                AppIcon.MUSIC,
                 "语音听写配置",
                 "硅基流动免费模型默认；两个引擎都配 Key 才会互为备用",
                 parent,
@@ -213,10 +177,7 @@ if _UI_AVAILABLE:
             self._sf_key.editingFinished.connect(
                 lambda: self._save("siliconflow_api_key", self._sf_key.text().strip())
             )
-            sf_link = HyperlinkButton(self.view)
-            sf_link.setIcon(FluentIcon.LINK)
-            sf_link.setText("获取 Key")
-            sf_link.setUrl(_SF_KEY_URL)
+            sf_link = HyperlinkButton(_SF_KEY_URL, "获取 Key", self.view, icon=AppIcon.LINK)
             sf_link.setToolTip("前往硅基流动创建 API Key")
             self._sf_rows.append(
                 _FieldRow("硅基流动 Key", _InlineRow(self._sf_key, sf_link, self.view), self.view)
@@ -236,10 +197,7 @@ if _UI_AVAILABLE:
             self._mm_key.editingFinished.connect(
                 lambda: self._save("minimax_api_key", self._mm_key.text().strip())
             )
-            mm_link = HyperlinkButton(self.view)
-            mm_link.setIcon(FluentIcon.LINK)
-            mm_link.setText("获取 Key")
-            mm_link.setUrl(_MM_KEY_URL)
+            mm_link = HyperlinkButton(_MM_KEY_URL, "获取 Key", self.view, icon=AppIcon.LINK)
             mm_link.setToolTip("前往 MiniMax 开放平台创建 API Key")
             self._mm_rows.append(
                 _FieldRow("MiniMax Key", _InlineRow(self._mm_key, mm_link, self.view), self.view)
@@ -457,30 +415,9 @@ if _UI_AVAILABLE:
 
         # ── 折叠高度（对齐主程序 PluginConfigCard） ──
 
-        def _target_height(self, is_expand: bool) -> int:
-            try:
-                self.spaceWidget.setFixedHeight(0)
-            except Exception:  # noqa: BLE001 — 旧版宿主无该成员时跳过
-                pass
-            return self.card.height() + (self.viewLayout.sizeHint().height() if is_expand else 0)
 
-        def _adjustViewSize(self):
-            """内容尺寸变化后直接定格（不动画，供基类/回显后调用）。"""
-            self.setFixedHeight(self._target_height(self.isExpand))
-
-        def setExpand(self, isExpand: bool):
-            if self.isExpand == isExpand:
-                return
-            self.isExpand = isExpand
-            self.setProperty("isExpand", isExpand)
-            from PyQt5.QtWidgets import QApplication
-
-            self.setStyle(QApplication.style())
-            self.card.expandButton.setExpand(isExpand)
-            _animate_card_height(self, self._target_height(isExpand))
-
-else:  # pragma: no cover — 仅在没有 qfluentwidgets 的环境走到
+else:  # pragma: no cover — 仅在宿主缺少 UI SDK 时走到
 
     class _VoiceInputConfigCard:  # type: ignore[no-redef]
         def __init__(self, parent=None):
-            raise RuntimeError("qfluentwidgets 不可用，无法构建语音听写配置卡")
+            raise RuntimeError("宿主 UI SDK 不可用，无法构建语音听写配置卡")

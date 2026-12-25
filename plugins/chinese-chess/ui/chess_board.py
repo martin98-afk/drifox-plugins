@@ -48,9 +48,9 @@ try:
 except Exception:  # noqa: BLE001
     AIThoughtPanel = None  # type: ignore
 
-# ── 模块级 try/except：qfluentwidgets 容错（参考 prompt-enhancer 行 92）──
+# ── 模块级 try/except：宿主 UI SDK 容错（参考 prompt-enhancer 行 92）──
 try:
-    from qfluentwidgets import InfoBar, InfoBarPosition  # type: ignore
+    from app.plugins.sdk import InfoBar, InfoBarPosition  # type: ignore
 except Exception:  # noqa: BLE001
     InfoBar = None  # type: ignore
     InfoBarPosition = None  # type: ignore
@@ -580,12 +580,12 @@ class ChessCard(QWidget):
         """AI 解析失败错误红条（带重试按钮）。"""
         self._close_error_bar()
         if InfoBar is None:
-            # qfluentwidgets 不可用：只更新 hint_label
+            # 宿主 UI SDK 不可用：只更新 hint_label
             self._hint_label.setText(f"⚠️ AI 解析失败：{reason[:200]}")
             return
 
         try:
-            from qfluentwidgets import PushButton  # type: ignore
+            from app.plugins.sdk import PushButton  # type: ignore
 
             content = f"AI 解析/调用失败。原因：{reason[:200]}"
             bar = InfoBar.error(

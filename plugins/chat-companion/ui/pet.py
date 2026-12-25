@@ -571,15 +571,13 @@ class NullSignalWindow(QWidget):
             event.accept()
 
     def contextMenuEvent(self, event):
-        from qfluentwidgets import Action, CheckableMenu
+        from app.plugins.sdk import Action, CheckableMenu
 
         if self.menu is None:
-            # RoundMenu 的 item delegate 不画勾选，可勾选项看不出当前开关；
-            # CheckableMenu 才带 CHECK 指示器，状态一眼可见。
             menu = CheckableMenu(parent=self)
 
             def add(text, handler, checkable=False):
-                action = Action(text)
+                action = Action(text, menu)
                 action.setCheckable(checkable)
                 action.triggered.connect(handler)
                 menu.addAction(action)
@@ -606,7 +604,7 @@ class NullSignalWindow(QWidget):
 
         self.menu_notifications.setChecked(self.notifications)
         self.menu_top.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
-        self.menu.exec(event.globalPos())
+        self.menu.popup(event.globalPos())
 
 
 def current_window():

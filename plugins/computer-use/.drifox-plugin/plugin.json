@@ -4,7 +4,7 @@
     "zh": "电脑控制"
   },
   "description": "使用 CUA Driver 查看窗口、操作电脑并校验结果。支持窗口与整桌面截图范围、批量操作上限、操作小窗、最近截图预览和 AI 光标。",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": {
     "name": "DriFox Contributors"
   },

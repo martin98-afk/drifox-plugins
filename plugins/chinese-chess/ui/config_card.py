@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """中国象棋设置卡 — 我方控制方式 / 红黑方服务商与模型（两级下拉）
 
-对齐 voice-reply 自绘设置卡范式（qfluentwidgets 控件主题自适应）：
+对齐 voice-reply 自绘设置卡范式（宿主 UI SDK 控件主题自适应）：
 旧实现用原生 QLabel/QComboBox 且标签硬编码白色文字，浅色主题下标签不可见、
 下拉渲染成黑条；⚠️ hint 也是开发期遗留，一并移除。
 
@@ -19,14 +19,13 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List, Optional
 
 from loguru import logger
-from PyQt5.QtCore import QObject, pyqtProperty
 
-try:  # 宿主必然装有 qfluentwidgets；缺失时降级不注册卡
-    from qfluentwidgets import (
+try:  # 宿主提供 UI SDK；缺失时降级不注册卡
+    from app.plugins.sdk import (
         BodyLabel,
         ComboBox,
         ExpandSettingCard,
-        FluentIcon,
+        AppIcon,
         RadioButton,
     )
 except Exception:  # noqa: BLE001
@@ -140,45 +139,6 @@ def _field_row(label_text: str, control, parent=None):
 _CardBase = ExpandSettingCard if ExpandSettingCard is not None else object  # type: ignore
 
 
-class _CardHeightDriver(QObject):
-    """把动画值写成卡片 fixedHeight（QPropertyAnimation 不能直接驱动 setFixedHeight）。"""
-
-    def __init__(self, card):
-        super().__init__(card)
-        self._card = card
-        self._value = 0
-
-    def _get_value(self) -> int:
-        return self._value
-
-    def _set_value(self, value) -> None:
-        self._value = int(value)
-        try:
-            self._card.setFixedHeight(self._value)
-        except RuntimeError:  # 卡片已销毁（设置面板关闭）
-            pass
-
-    value = pyqtProperty(int, _get_value, _set_value)
-
-
-def _animate_card_height(card, target: int, duration: int = 180) -> None:
-    """展开/折叠高度动画：逐帧写 fixedHeight，避免高度瞬移。"""
-    from PyQt5.QtCore import QEasingCurve, QPropertyAnimation
-
-    ani = getattr(card, "_expand_height_ani", None)
-    if ani is None:
-        driver = _CardHeightDriver(card)
-        ani = QPropertyAnimation(driver, b"value", card)
-        ani.setDuration(duration)
-        ani.setEasingCurve(QEasingCurve.OutCubic)
-        card._expand_height_driver = driver
-        card._expand_height_ani = ani
-    ani.stop()
-    ani.setStartValue(int(card.height()))
-    ani.setEndValue(max(0, int(target)))
-    ani.start()
-
-
 class _ChessConfigCard(_CardBase):
     """中国象棋设置卡 — 我方控制方式 + 红方/对方模型选择
 
@@ -187,8 +147,8 @@ class _ChessConfigCard(_CardBase):
 
     def __init__(self, parent: Optional[Any] = None) -> None:
         if ExpandSettingCard is None:
-            raise RuntimeError("qfluentwidgets 不可用，无法构建中国象棋设置卡")
-        icon = FluentIcon.GAME if hasattr(FluentIcon, "GAME") else FluentIcon.SETTING
+            raise RuntimeError("宿主 UI SDK 不可用，无法构建中国象棋设置卡")
+        icon = AppIcon.TILES
         super().__init__(icon, "中国象棋", "控制方式 + 红黑方模型（立即生效）", parent)
 
         self.viewLayout.setContentsMargins(48, 8, 48, 8)
@@ -261,29 +221,7 @@ class _ChessConfigCard(_CardBase):
         # 回显当前生效配置
         self._echo()
 
-    # ── 折叠动画（对齐主程序 PluginConfigCard 的处理，防卡片关不上）──
 
-    def _target_height(self, is_expand: bool) -> int:
-        try:
-            self.spaceWidget.setFixedHeight(0)
-        except Exception:  # noqa: BLE001 — 旧版宿主无该成员时跳过
-            pass
-        return self.card.height() + (self.viewLayout.sizeHint().height() if is_expand else 0)
-
-    def _adjustViewSize(self):
-        """内容尺寸变化后直接定格（不动画，供基类调用）。"""
-        self.setFixedHeight(self._target_height(self.isExpand))
-
-    def setExpand(self, isExpand: bool):
-        if self.isExpand == isExpand:
-            return
-        from PyQt5.QtWidgets import QApplication
-
-        self.isExpand = isExpand
-        self.setProperty("isExpand", isExpand)
-        self.setStyle(QApplication.style())
-        self.card.expandButton.setExpand(isExpand)
-        _animate_card_height(self, self._target_height(isExpand))
 
     # ── 对外 ──
 

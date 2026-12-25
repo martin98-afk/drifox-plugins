@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import SwitchButton, isDarkTheme
+from app.plugins.sdk import SwitchButton, isDarkTheme
 from app.plugins.sdk import caps_for
 
 _NAME = "computer-use"
@@ -136,7 +136,7 @@ class _SettingsPage(QWidget):
 
         access = self._section("访问设置", bg, border, fg)
         self.enabled = SwitchButton("关闭", access)
-        self.enabled.setTextColor("#263852", "#E7EEFC")
+        self.enabled.setOnText("已启用")
         self.enabled.checkedChanged.connect(self._enabled_changed)
         self.scope = QComboBox(access)
         self.scope.addItem("指定应用窗口", "window")
@@ -161,7 +161,6 @@ class _SettingsPage(QWidget):
             switch = SwitchButton(feedback)
             switch.setOnText("开启")
             switch.setOffText("关闭")
-            switch.setTextColor("#263852", "#E7EEFC")
             self.feedback[key] = switch
             switch.checkedChanged.connect(lambda checked, k=key: self._save(k, bool(checked)))
             self._row(feedback, title, detail, switch)
@@ -231,7 +230,6 @@ class _SettingsPage(QWidget):
         enabled = bool(self._get("enabled", False))
         self.enabled.blockSignals(True)
         self.enabled.setChecked(enabled)
-        self.enabled.setText("已启用" if enabled else "关闭")
         self.enabled.blockSignals(False)
         self.scope.blockSignals(True)
         self.scope.setCurrentIndex(max(0, self.scope.findData(self._get("capture_scope", "window"))))
@@ -255,7 +253,6 @@ class _SettingsPage(QWidget):
         )
 
     def _enabled_changed(self, value):
-        self.enabled.setText("已启用" if value else "关闭")
         self._save("enabled", bool(value))
 
     def _permission_button_text(self):

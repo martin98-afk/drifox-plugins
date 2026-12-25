@@ -67,7 +67,7 @@ def _notify_copy_done(context: Dict[str, Any], pixmap) -> None:
     except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示，走兜底
         logger.debug(f"[quick-screenshot] ui.notify 不可用: {e}")
     try:
-        from qfluentwidgets import InfoBar, InfoBarPosition
+        from app.plugins.sdk import InfoBar, InfoBarPosition
 
         main_widget = ctx.get("main_widget")
         if main_widget is not None:
