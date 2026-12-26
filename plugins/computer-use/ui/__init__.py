@@ -19,8 +19,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import SwitchButton, isDarkTheme
-from app.plugins.sdk import caps_for
+from app.plugins.sdk import SwitchButton, caps_for, isDarkTheme
 
 _NAME = "computer-use"
 _progress = None
@@ -34,8 +33,7 @@ class _Probe(QThread):
             (
                 loaded
                 for name, loaded in tuple(sys.modules.items())
-                if name.startswith("_plugin_tool_computer-use_")
-                and callable(getattr(loaded, "check_runtime", None))
+                if name.startswith("_plugin_tool_computer-use_") and callable(getattr(loaded, "check_runtime", None))
             ),
             None,
         )
@@ -57,6 +55,46 @@ class _Probe(QThread):
         self.result_ready.emit(ok, text)
 
 
+def _tool_registered():
+    from app.tools.registry import ToolRegistry
+
+    entry = ToolRegistry.get_instance().get("computer_use")
+    return entry is not None and entry.source == f"plugin:{_NAME}"
+
+
+def _sync_tool(enabled):
+    """只在用户切换总开关时联动宿主，不在加载设置或启动时覆盖单独停用。"""
+    from app.core.services.plugin_host_service import PluginHostService
+    from app.plugins.managers.plugin_manager import PluginManager
+
+    pm = PluginManager.get_instance()
+    if not pm.is_initialized() or not pm.is_enabled(_NAME):
+        raise RuntimeError("插件尚未加载")
+    component = pm.is_component_enabled(_NAME, "tools")
+    item = "computer_use" not in pm.disabled_items(_NAME, "tools")
+    if component == enabled and (item or not enabled) and _tool_registered() == enabled:
+        return
+    service = PluginHostService.get_instance()
+    try:
+        pm.set_component_enabled(_NAME, "tools", enabled)
+        if enabled and not item:
+            pm.set_item_enabled(_NAME, "tools", "computer_use", True)
+        if (
+            pm.is_component_enabled(_NAME, "tools") != enabled
+            or pm.is_item_enabled(_NAME, "tools", "computer_use") != enabled
+        ):
+            raise RuntimeError("组件设置未保存")
+        service.on_plugin_component_toggled(_NAME, "tools", enabled)
+        if _tool_registered() != enabled:
+            raise RuntimeError("工具注册状态不一致")
+    except Exception:
+        if enabled:
+            pm.set_item_enabled(_NAME, "tools", "computer_use", item)
+            pm.set_component_enabled(_NAME, "tools", component)
+            service.on_plugin_component_toggled(_NAME, "tools", component)
+        raise
+
+
 class _SettingsPage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -76,11 +114,15 @@ class _SettingsPage(QWidget):
         try:
             from app.plugins.managers.plugin_config_store import PluginConfigStore
 
-            PluginConfigStore().set_values(_NAME, {key: value})
-        except Exception:  # noqa: BLE001 - 无 schema 时 write 能力拒写，直连存储
-            pass
+            if not PluginConfigStore().set_values(_NAME, {key: value}):
+                raise OSError
+        except Exception:
+            self._load()
+            self.status.setText("设置未能保存，已恢复原值")
+            return False
         if _progress and key in {"show_progress", "enabled", "show_preview", "capture_scope"}:
             _progress.configure(key, value)
+        return True
 
     def _build(self):
         dark = isDarkTheme()
@@ -138,6 +180,10 @@ class _SettingsPage(QWidget):
         self.enabled = SwitchButton("关闭", access)
         self.enabled.setOnText("已启用")
         self.enabled.checkedChanged.connect(self._enabled_changed)
+        self.background_only = SwitchButton(access)
+        self.background_only.setOnText("开启")
+        self.background_only.setOffText("关闭")
+        self.background_only.checkedChanged.connect(lambda checked: self._save("background_only", bool(checked)))
         self.scope = QComboBox(access)
         self.scope.addItem("指定应用窗口", "window")
         self.scope.addItem("整个桌面", "desktop")
@@ -146,7 +192,13 @@ class _SettingsPage(QWidget):
         self.steps.setRange(1, 30)
         self.steps.setSuffix(" 步")
         self.steps.valueChanged.connect(lambda value: self._save("max_steps", value))
-        self._row(access, "电脑控制", "关闭后工具不会读取屏幕或执行输入。", self.enabled)
+        self._row(access, "电脑控制", "开启时自动注册 computer_use 工具，关闭时移除。危险操作仍需授权。", self.enabled)
+        self._row(
+            access,
+            "仅后台操作",
+            "最小化时优先操作控件，画布拖拽可能需要前台。关闭后允许前台输入、剪贴板、启动应用及脚本。",
+            self.background_only,
+        )
         self._row(access, "访问范围", "整个桌面会允许读取桌面上的其他应用和通知。", self.scope)
         self._row(access, "批量操作上限", "限制一次执行中的连续动作数量。", self.steps)
         root.addWidget(access)
@@ -154,8 +206,12 @@ class _SettingsPage(QWidget):
         feedback = self._section("操作反馈", bg, border, fg)
         self.feedback = {}
         for key, title, detail in (
-            ("show_progress", "操作小窗", "每个会话独立显示。多个标签同时请求时，按次排队使用桌面。"),
-            ("show_preview", "显示最近截图", "仅复用指定应用窗口的截图，可能显示敏感信息。"),
+            ("show_progress", "操作小窗", "拖动小窗可记住位置。每个会话独立显示，不抢键盘焦点。"),
+            (
+                "show_preview",
+                "显示操作画面",
+                "仅限指定窗口。Windows 优先显示窗口实况，网页按步骤更新截图。注意屏幕隐私。",
+            ),
             ("show_cursor", "AI 光标", "驱动支持时，在下次操作时显示光标和会话标记。"),
         ):
             switch = SwitchButton(feedback)
@@ -228,9 +284,15 @@ class _SettingsPage(QWidget):
 
     def _load(self):
         enabled = bool(self._get("enabled", False))
+        if enabled and not _tool_registered():
+            enabled = False
+            self.status.setText("工具未注册，请打开电脑控制以恢复")
         self.enabled.blockSignals(True)
         self.enabled.setChecked(enabled)
         self.enabled.blockSignals(False)
+        self.background_only.blockSignals(True)
+        self.background_only.setChecked(self._get("background_only", True) is not False)
+        self.background_only.blockSignals(False)
         self.scope.blockSignals(True)
         self.scope.setCurrentIndex(max(0, self.scope.findData(self._get("capture_scope", "window"))))
         self.scope.blockSignals(False)
@@ -243,7 +305,7 @@ class _SettingsPage(QWidget):
         self.steps.blockSignals(False)
         for key, switch in self.feedback.items():
             switch.blockSignals(True)
-            switch.setChecked(bool(self._get(key, key != "show_preview")))
+            switch.setChecked(bool(self._get(key, key == "show_progress")))
             switch.blockSignals(False)
         self._sync_preview()
 
@@ -253,7 +315,18 @@ class _SettingsPage(QWidget):
         )
 
     def _enabled_changed(self, value):
-        self._save("enabled", bool(value))
+        value = bool(value)
+        if not self._save("enabled", value):
+            return
+        try:
+            _sync_tool(value)
+        except Exception:
+            if value:
+                self._save("enabled", False)
+            self._load()
+            self.status.setText("工具注册失败，请检查插件状态" if value else "已关闭控制，工具卸载失败")
+            return
+        self.status.setText("已注册 computer_use" if value else "已移除 computer_use")
 
     def _permission_button_text(self):
         if sys.platform == "darwin":
@@ -293,6 +366,16 @@ class _SettingsPage(QWidget):
         self.status.setStyleSheet(f"color:{'#3A9A68' if ok else '#D57B32'}; font-size:11px; background:transparent;")
 
 
+def _save_position(position):
+    try:
+        from app.plugins.managers.plugin_config_store import PluginConfigStore
+
+        PluginConfigStore().set_values(_NAME, {"preview_position": position})
+    except Exception:
+        # 无法持久化时本次运行仍保留拖放位置。
+        return
+
+
 def register_ui(registry):
     global _progress
     registry.register_settings_tab(
@@ -301,12 +384,17 @@ def register_ui(registry):
         "电脑控制",
         _SettingsPage,
         priority=40,
-        metadata={"description": "桌面访问范围、批量动作上限和驱动状态"},
+        metadata={"description": "后台操作、访问范围、批量动作上限和驱动状态"},
     )
     if isinstance(QApplication.instance(), QApplication) and hasattr(registry, "register_service"):
         from .progress import Progress
 
-        _progress = Progress(caps_for("session.read", plugin=_NAME, surface="ui"))
+        read = caps_for("plugin.config.read", plugin=_NAME, surface="ui")
+        try:
+            position = read("preview_position", None) if read else None
+        except Exception:
+            position = None
+        _progress = Progress(caps_for("session.read", plugin=_NAME, surface="ui"), position, _save_position)
         registry.register_service(_NAME + ".progress", _progress, plugin_name=_NAME)
 
 

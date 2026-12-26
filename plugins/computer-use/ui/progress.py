@@ -1,11 +1,13 @@
-"""临时桌面提示。每轮独立显示，窗口不参与鼠标命中或焦点切换。"""
+"""每轮独立的可拖动操作预览，展示画面但不转发输入。"""
 
 from time import monotonic
 
-from PyQt5.QtCore import QByteArray, QBuffer, QIODevice, QObject, QSize, Qt, QTimer, pyqtSignal, pyqtSlot
-from PyQt5.QtGui import QImageReader, QPixmap
-from PyQt5.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt5.QtCore import QByteArray, QBuffer, QIODevice, QObject, QPoint, QRect, QSize, Qt, QTimer, pyqtSignal, pyqtSlot
+from PyQt5.QtGui import QColor, QImageReader, QPainter, QPixmap
+from PyQt5.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 from app.plugins.sdk import isDarkTheme
+
+from .live import Thumbnail
 
 _ACTION = {
     "list_windows": "查找窗口",
@@ -32,6 +34,19 @@ _ACTION = {
     "run_script": "运行脚本",
     "run_steps": "批量操作",
     "get_guide": "查看说明",
+    "zoom": "放大局部",
+    "parse_visual_regions": "识别画面",
+    "get_browser_state": "读取网页",
+    "browser_prepare": "连接浏览器",
+    "browser_navigate": "打开网页",
+    "browser_click": "点击网页元素",
+    "browser_select": "选择网页选项",
+    "browser_type": "填写网页",
+    "browser_pointer": "操作网页元素",
+    "browser_dialog": "处理网页对话框",
+    "browser_set_input_files": "选择上传文件",
+    "browser_download": "下载文件",
+    "browser_motion_policy": "调整页面动效",
 }
 
 
@@ -43,74 +58,177 @@ def _thumbnail(frame):
     size = reader.size()
     if not size.isValid() or size.width() * size.height() > 32_000_000:
         return QPixmap()
-    reader.setScaledSize(size.scaled(QSize(192, 124), Qt.KeepAspectRatio))
+    if size.width() > 1440 or size.height() > 810:
+        reader.setScaledSize(size.scaled(QSize(1440, 810), Qt.KeepAspectRatio))
     pixmap = QPixmap.fromImage(reader.read())
-    pixmap.setDevicePixelRatio(2)
+    pixmap.setDevicePixelRatio(1)
     return pixmap
 
 
+def _bounded(point, size):
+    screen = QApplication.screenAt(point) or QApplication.primaryScreen()
+    area = screen.availableGeometry()
+    return QPoint(
+        max(area.left(), min(point.x(), area.right() - size.width() + 1)),
+        max(area.top(), min(point.y(), area.bottom() - size.height() + 1)),
+    )
+
+
+class _Grip(QWidget):
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor("#93A2BB" if isDarkTheme() else "#74839C"))
+        for x in (1, 6):
+            for y in (1, 6, 11):
+                painter.drawEllipse(x, y, 3, 3)
+
+
 class _Notice(QWidget):
+    dropped = pyqtSignal(object)
+    resized = pyqtSignal()
+
     def __init__(self, title):
-        flags = (
-            Qt.Tool
-            | Qt.FramelessWindowHint
-            | Qt.WindowStaysOnTopHint
-            | Qt.WindowDoesNotAcceptFocus
-            | Qt.WindowTransparentForInput
-        )
-        super().__init__(None, flags)
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_QuitOnClose, False)
         self.setAttribute(Qt.WA_MacAlwaysShowToolWindow)
         self.setWindowTitle("DriFox · 电脑控制")
-        self.setFixedSize(352, 104)
+        self.setCursor(Qt.OpenHandCursor)
         self.started = monotonic()
-        self.target = None
-        self.app = ""
+        self.target = self.anchor = self.offset = self.frame = self.frame_time = None
+        self._frame_size = None
+        self.live = Thumbnail()
+        self.preview = self.collapsed = self.large = self.minimized = False
+        self.app = self.phase = self.action = ""
         self.history = []
-        self.phase = ""
         self.steps = []
-        self.action = ""
         self.executed = None
         self.title = title
         self.panel = QFrame(self)
         self.panel.setObjectName("panel")
-        self.panel.setGeometry(self.rect())
-        body = QHBoxLayout(self.panel)
-        body.setContentsMargins(15, 10, 15, 10)
-        body.setSpacing(12)
-        copy = QVBoxLayout()
-        copy.setSpacing(4)
-        body.addLayout(copy, 1)
+        body = QVBoxLayout(self.panel)
+        body.setContentsMargins(12, 10, 12, 10)
+        body.setSpacing(6)
         header = QHBoxLayout()
-        header.setSpacing(8)
-        copy.addLayout(header)
+        header.setSpacing(6)
+        body.addLayout(header)
+        grip = _Grip()
+        grip.setFixedSize(10, 15)
+        grip.setToolTip("按住小窗拖动")
+        header.addWidget(grip)
         self.badge = QLabel()
         self.badge.setAlignment(Qt.AlignCenter)
-        self.badge.setFixedSize(84, 22)
+        self.badge.setFixedSize(80, 22)
         header.addWidget(self.badge)
         self.caption = QLabel()
         self.caption.setTextFormat(Qt.PlainText)
+        self.caption.setToolTip("按住拖动，可移至其他屏幕")
         header.addWidget(self.caption, 1)
         self.clock = QLabel()
         self.clock.setFixedWidth(43)
-        self.clock.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         header.addWidget(self.clock)
-        self.main = QLabel()
-        self.detail = QLabel()
-        for label in (self.main, self.detail):
-            label.setTextFormat(Qt.PlainText)
-            copy.addWidget(label)
+        self.enlarge = QPushButton("放大")
+        self.fold = QPushButton("收起")
+        for button in (self.enlarge, self.fold):
+            button.setFixedSize(42, 24)
+            button.setFocusPolicy(Qt.NoFocus)
+            button.setCursor(Qt.PointingHandCursor)
+            header.addWidget(button)
+        self.enlarge.clicked.connect(self.toggle_size)
+        self.fold.clicked.connect(self.toggle_fold)
         self.image = QLabel()
-        self.image.setFixedSize(96, 64)
         self.image.setAlignment(Qt.AlignCenter)
-        self.image.hide()
+        self.image.setTextFormat(Qt.PlainText)
         body.addWidget(self.image)
+        summary = QHBoxLayout()
+        self.main = QLabel()
+        self.main.setTextFormat(Qt.PlainText)
+        summary.addWidget(self.main, 1)
+        self.stamp = QLabel()
+        summary.addWidget(self.stamp)
+        body.addLayout(summary)
+        self.detail = QLabel()
+        self.detail.setTextFormat(Qt.PlainText)
+        body.addWidget(self.detail)
         self.dark = None
+        self.layout_preview()
         self.tick()
 
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.offset = event.globalPos() - self.pos()
+            self.setCursor(Qt.ClosedHandCursor)
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self.offset is not None and event.buttons() & Qt.LeftButton:
+            self.anchor = _bounded(event.globalPos() - self.offset, self.size())
+            self.move(self.anchor)
+
+    def mouseReleaseEvent(self, event):
+        if self.offset is not None and event.button() == Qt.LeftButton:
+            self.offset = None
+            self.setCursor(Qt.OpenHandCursor)
+            if self.anchor is not None:
+                self.dropped.emit(self.anchor)
+
+    def toggle_size(self):
+        self.large = not self.large
+        self.layout_preview()
+
+    def toggle_fold(self):
+        self.collapsed = not self.collapsed
+        self.layout_preview()
+
+    def layout_preview(self):
+        open_view = self.preview and not self.collapsed
+        self.enlarge.setVisible(open_view)
+        self.enlarge.setText("缩小" if self.large else "放大")
+        self.fold.setVisible(self.preview)
+        self.fold.setText("展开" if self.collapsed else "收起")
+        self.image.setVisible(open_view)
+        self.stamp.setVisible(open_view)
+        width = (720 if self.large else 464) if open_view else 352
+        area = (QApplication.screenAt(self.pos()) or QApplication.primaryScreen()).availableGeometry()
+        width = min(width, area.width(), max(300, (area.height() - 104) * 16 // 9 + 24))
+        height = (width - 24) * 9 // 16 if open_view else 0
+        self.image.setFixedSize(width - 24, height)
+        self.setFixedSize(width, 100 + height if open_view else 96)
+        self.panel.setGeometry(self.rect())
+        self.panel.layout().activate()
+        self.refresh_view()
+        self.render_copy()
+        self.resized.emit()
+
+    def refresh_view(self):
+        if not self.preview or self.collapsed or not self.isVisible():
+            self.live.close()
+            return
+        if len(self.target) == 2 and self.live.update(self, self.image, self.target):
+            self.image.clear()
+            self.minimized = False
+            self.stamp.setText("● 窗口实况")
+        elif self.live.minimized or self.minimized:
+            self.frame = self.frame_time = None
+            self.image.setText("窗口已最小化 · 可通过控件操作\n还原窗口后恢复实况")
+            self.stamp.setText("控件模式")
+        elif self.frame is not None:
+            if self.image.pixmap() is None or self._frame_size != self.image.size():
+                self._frame_size = self.image.size()
+                self.image.setPixmap(self.frame.scaled(self._frame_size, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            self.stamp.setText(f"截图 · {int(monotonic() - self.frame_time)} 秒前")
+        else:
+            self.image.setText("正在等待目标画面" if self.phase == "running" else "暂无画面 · 等待下一次读取")
+            self.stamp.clear()
+
+    def hideEvent(self, event):
+        self.live.close()
+        super().hideEvent(event)
+
     def tick(self):
+        self.refresh_view()
         seconds = int(monotonic() - self.started)
         self.clock.setText(f"{seconds // 60:02}:{seconds % 60:02}")
         if self.dark != isDarkTheme():
@@ -121,14 +239,17 @@ class _Notice(QWidget):
                 else ("#ffffff", "#cfd9eb", "#182740", "#536582")
             )
             self.panel.setStyleSheet(
-                f"#panel {{ background:{bg}; border:1px solid {border}; border-radius:16px; }}"
+                f"#panel {{ background:{bg}; border:1px solid {border}; border-radius:4px; }}"
+                f"QPushButton {{background:{border}; color:{fg}; border:none; border-radius:6px; font-size:12px;}}"
+                "QPushButton:hover { background:#315fe4; color:white; }"
                 f"QLabel {{ border:none; background:transparent; font-size:12px; color:{muted}; }}"
             )
             self.main.setStyleSheet(f"font-size:15px; font-weight:600; color:{fg}")
-            self.image.setStyleSheet(f"background:{border}; border-radius:6px")
+            self.image.setStyleSheet("background:#141923; color:#b5c3d5; border-radius:4px")
 
     def update_status(self, phase, data):
         self.phase = phase
+        self.minimized = bool(data.get("minimized"))
         if phase in ("queued", "running"):
             if self.target != data["target"]:
                 self.app = ""
@@ -142,10 +263,11 @@ class _Notice(QWidget):
                 self.app = data["app"]
             if not data.get("preview"):
                 self.clear_frame()
-            elif isinstance(data.get("frame"), str):
-                pixmap = _thumbnail(data["frame"])
-                self.image.setPixmap(pixmap)
-                self.image.setVisible(not pixmap.isNull())
+            else:
+                self.preview = True
+                if isinstance(data.get("frame"), str):
+                    self.set_frame(data["frame"])
+                self.layout_preview()
             self.executed = data.get("executed")
             self.history = (self.history + [self.action])[-3:]
         elif phase == "closed":
@@ -167,13 +289,26 @@ class _Notice(QWidget):
         self.badge.setStyleSheet(f"background:{color}; color:white; font-weight:600; border-radius:11px")
         self.render_copy()
 
+    def set_frame(self, data):
+        pixmap = _thumbnail(data)
+        if not pixmap.isNull():
+            self.frame = pixmap
+            self.frame_time = monotonic()
+            self.image.clear()
+
     def clear_frame(self):
+        self.live.close()
+        self.frame = self.frame_time = None
+        self.stamp.clear()
         self.image.clear()
-        self.image.hide()
+        if self.preview:
+            self.preview = False
+            self.layout_preview()
 
     def render_copy(self):
         executed = self.executed
-        space = self.width() - 34 - (0 if self.image.isHidden() else 108)
+        space = self.width() - 28
+        buttons = sum(48 for b in (self.fold, self.enlarge) if not b.isHidden())
         title = self.action
         if self.steps:
             count = f"{executed}/{len(self.steps)}" if isinstance(executed, int) else str(len(self.steps))
@@ -182,8 +317,8 @@ class _Notice(QWidget):
             title += "   " + self.app
         trail = "  →  ".join(self.steps or self.history)
         for label, value, width in (
-            (self.caption, self.title, space - 146),
-            (self.main, title, space),
+            (self.caption, self.title, space - 164 - buttons),
+            (self.main, title, space - (0 if self.stamp.isHidden() else 114)),
             (self.detail, trail if self.steps or len(self.history) > 1 else "DriFox  ·  电脑控制", space),
         ):
             label.setText(label.fontMetrics().elidedText(value, Qt.ElideRight, width))
@@ -192,9 +327,17 @@ class _Notice(QWidget):
 class Progress(QObject):
     updated = pyqtSignal(object, str, object)
 
-    def __init__(self, read_session):
+    def __init__(self, read_session, position=None, save_position=None):
         super().__init__()
         self.read_session = read_session
+        self.save_position = save_position
+        self.position = None
+        if (
+            isinstance(position, list)
+            and len(position) == 2
+            and all(type(v) is int and abs(v) < 100000 for v in position)
+        ):
+            self.position = QPoint(*position)
         self.notices = {}
         self.stopped = False
         self.config = {}
@@ -235,30 +378,59 @@ class Progress(QObject):
             if phase not in ("queued", "running"):
                 return
             notice = self.notices[key] = _Notice(self._title(key))
+            if len(self.notices) == 1:
+                notice.anchor = self.position
+            notice.dropped.connect(self._dropped)
+            notice.resized.connect(self.arrange)
             self.timer.start()
         if notice.phase == "closed":
             return
         if not self.config.get("show_preview", True) or self.config.get("capture_scope", "window") != "window":
             data = dict(data, preview=False, frame=None)
+        if phase == "frame":
+            if notice.target == data.get("target") and notice.preview and data.get("frame"):
+                notice.set_frame(data["frame"])
+                notice.refresh_view()
+            return
         notice.update_status(phase, data)
         self.arrange()
         if phase == "closed":
             QTimer.singleShot(1600, lambda: self.remove(key))
 
+    def _dropped(self, point):
+        self.position = point
+        if self.save_position:
+            self.save_position([point.x(), point.y()])
+        self.arrange()
+
     def arrange(self):
         screen = QApplication.primaryScreen()
         if screen is None:
             return
-        area = screen.availableGeometry()
-        ordered = sorted(self.notices.values(), key=lambda n: ("running", "queued", "waiting", "closed").index(n.phase))
-        for i, notice in enumerate(ordered):
-            y = area.bottom() - 20 - notice.height() - i * (notice.height() + 8)
-            if y < area.top():
-                notice.hide()
-                continue
-            notice.move(area.right() - notice.width() - 20, y)
+        area = screen.availableGeometry().adjusted(12, 12, -12, -12)
+        placed = []
+        ordered = sorted(
+            self.notices.values(),
+            key=lambda n: (n.anchor is None, ("running", "queued", "waiting", "closed").index(n.phase)),
+        )
+        for notice in ordered:
+            if notice.anchor is not None:
+                point = _bounded(notice.anchor, notice.size())
+            else:
+                rect = QRect(QPoint(), notice.size())
+                rect.moveBottomRight(area.bottomRight())
+                for other in sorted(placed, key=lambda r: -r.bottom()):
+                    if rect.intersects(other):
+                        rect.moveBottom(other.top() - 8)
+                if rect.top() < area.top() and placed:
+                    notice.hide()
+                    continue
+                point = _bounded(rect.topLeft(), notice.size())
+            notice.move(point)
+            placed.append(notice.geometry().adjusted(-4, -4, 4, 4))
             if not notice.isVisible():
                 notice.show()
+                notice.refresh_view()
 
     def tick(self):
         for notice in self.notices.values():

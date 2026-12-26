@@ -3,8 +3,8 @@
   "display_name": {
     "zh": "电脑控制"
   },
-  "description": "使用 CUA Driver 查看窗口、操作电脑并校验结果。支持窗口与整桌面截图范围、批量操作上限、操作小窗、最近截图预览和 AI 光标。",
-  "version": "0.1.3",
+  "description": "默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。",
+  "version": "0.2.1",
   "author": {
     "name": "DriFox Contributors"
   },
