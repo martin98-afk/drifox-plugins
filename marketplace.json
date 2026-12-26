@@ -9980,6 +9980,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.8.3/prompt-enhancer-0.8.3-all.tar.gz",
+                    "sha256": "517849d329ef4072c925409ab762e8db68afd3a7d664b4d0676ebb2929b00cba",
+                    "size": 100238
+                }
             }
         },
         {
