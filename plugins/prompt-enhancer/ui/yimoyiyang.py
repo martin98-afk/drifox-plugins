@@ -17,7 +17,7 @@ import gzip
 import json
 import os
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
@@ -32,39 +32,12 @@ def site_question_url(qid: str) -> str:
     return f"{SITE_BASE}#/{qid}" if qid else SITE_BASE
 
 
-def _app_data_dirs() -> List[str]:
-    out: List[str] = []
-    env = os.environ.get("DRIFOX_APP_DATA_DIR") or os.environ.get("DRIFOX_DATA_DIR")
-    if env:
-        out.append(env)
-    try:
-        from app.utils.app_paths import get_app_data_dir
-
-        p = get_app_data_dir()
-        out.append(str(p))
-    except Exception:
-        pass
-    home = os.path.expanduser("~")
-    out.append(os.path.join(home, ".drifox"))
-    out.append(os.path.join(home, "Library", "Application Support", "Drifox", ".drifox"))
-    if os.name == "nt" and os.environ.get("APPDATA"):
-        out.append(os.path.join(os.environ["APPDATA"], "Drifox", ".drifox"))
-    seen = set()
-    uniq = []
-    for x in out:
-        fx = os.path.normpath(x)
-        if fx not in seen:
-            seen.add(fx)
-            uniq.append(fx)
-    return uniq
-
-
 def detect_local_gzip_caches() -> List[str]:
-    candidates: List[str] = []
-    for root in _app_data_dirs():
-        candidates.append(os.path.join(root, "plugin_data", "yimoyiyang", "catalog.json.gz"))
-        candidates.append(os.path.join(root, "cache", "yimoyiyang", "catalog.json.gz"))
-    return candidates
+    """只在当前宿主授权的数据目录查找共享题库，避免跨用户配置读取。"""
+    from . import capability
+
+    root = capability("storage.data_dir")
+    return [os.path.join(root, sub, "yimoyiyang", "catalog.json.gz") for sub in ("plugin_data", "cache")] if root else []
 
 
 def normalize_catalog(raw: Dict[str, Any]) -> Dict[str, Any]:
@@ -113,45 +86,25 @@ class QuestionSource(QObject):
         self._data_dir = data_dir or self._default_data_dir()
         self._norm: Optional[Dict[str, Any]] = None
         self._fetching = False
-        self.hook_open_url: Optional[Callable[[str], None]] = None
 
     @staticmethod
     def _default_data_dir() -> str:
-        try:
-            from app.utils.app_paths import get_app_data_dir
+        from . import data_dir
 
-            p = os.path.join(str(get_app_data_dir()), "plugin_data", "prompt-enhancer")
-            os.makedirs(p, exist_ok=True)
-            return p
-        except Exception:
-            p = os.path.join(os.path.expanduser("~"), ".drifox", "plugin_data", "prompt-enhancer")
-            try:
-                os.makedirs(p, exist_ok=True)
-            except Exception:
-                pass
-            return p
+        return data_dir()
 
     def cache_path(self) -> str:
         return os.path.join(self._data_dir, CACHE_FILE_NAME)
 
-    def open_url(self, url: str) -> None:
-        if self.hook_open_url is not None:
-            try:
-                self.hook_open_url(url)
-                return
-            except Exception:
-                pass
-        try:
-            from PyQt5.QtGui import QDesktopServices
-            from PyQt5.QtCore import QUrl
-
-            QDesktopServices.openUrl(QUrl(url))
-        except Exception:
-            pass
+    def open_url(self, url: str) -> bool:
+        fn = self._caps("ui.url.open") if callable(self._caps) else (self._caps or {}).get("ui.url.open")
+        if not callable(fn) or not fn(url):
+            raise RuntimeError("未能打开网页，请检查链接及插件权限")
+        return True
 
     def _read_json_cache(self) -> Optional[Dict[str, Any]]:
         p = self.cache_path()
-        if not os.path.isfile(p):
+        if not self._data_dir or not os.path.isfile(p):
             return None
         try:
             with open(p, "r", encoding="utf-8") as f:
@@ -163,6 +116,8 @@ class QuestionSource(QObject):
         return None
 
     def _write_json_cache(self, norm: Dict[str, Any]) -> None:
+        if not self._data_dir:
+            return
         try:
             os.makedirs(self._data_dir, exist_ok=True)
             tmp = self.cache_path() + ".tmp"
@@ -181,56 +136,64 @@ class QuestionSource(QObject):
         except Exception:
             return None
 
+    @property
+    def loading(self) -> bool:
+        return self._fetching
+
     def ensure_loaded(self, force_refresh: bool = False) -> None:
-        """供 UI 调用（立即返回，不卡线程）。
-
-        逻辑：
-        - 内存里有且未强制刷新 → 直接命中回调；
-        - 本地缓存新鲜（<24h）且未强制刷新 → 立即载入缓存返回，并标记免联网；
-        - 强制刷新或无缓存 → 如果本地有 yimoyiyang 的目录缓存，优先秒载入减少白屏，同时后台走 net.http 拉最新覆盖。
-        """
-        if self._norm is not None and not force_refresh:
-            self.result_ready.emit(True, f"本地内存 {self._norm['question_count']} 题")
-            return
-        cached = self._read_json_cache()
-        now = time.time()
-        fresh = cached is not None and (now - float(cached.get("fetched_at") or 0)) < CACHE_TTL_SECONDS
-        if cached is not None and not force_refresh and fresh:
-            self._norm = cached
-            self.result_ready.emit(True, f"命中本插件缓存（{self._norm['question_count']} 题）")
-            return
-
-        # 保底立即用任何可用的本地缓存秒读（包括相邻插件 yimoyiyang 的已下载 gz）
-        fallback = cached
-        fallback_is_gz = False
-        if fallback is None or force_refresh:
-            for gz_path in detect_local_gzip_caches():
-                if os.path.isfile(gz_path):
-                    g = self._read_gz_cache(gz_path)
-                    if g and (fallback is None or len(g["questions"]) > int(fallback.get("question_count") or 0)):
-                        fallback = g
-                        fallback_is_gz = True
-        if fallback is not None and not force_refresh:
-            self._norm = fallback
-            source_line = "本地相邻插件缓存" if fallback_is_gz else "本插件旧缓存"
-            self.result_ready.emit(True, f"已读{source_line}（{self._norm['question_count']} 题），正在刷新…")
-
+        """只在用户打开题库时加载，包含磁盘读取的整个过程都放到后台。"""
         if self._fetching:
             return
+        if not force_refresh and self._norm and self._fresh(self._norm):
+            self.result_ready.emit(True, f"已加载 {self.count()} 道原题")
+            return
         self._fetching = True
-        self._start_fetch(force_refresh)
+        submit = self._caps("task.background") if callable(self._caps) else (self._caps or {}).get("task.background")
+        try:
+            if not callable(submit):
+                raise RuntimeError("未获得后台任务权限")
+            submit(lambda task: self._load(force_refresh, task), name="加载工坊原题")
+        except (RuntimeError, PermissionError) as exc:
+            self._fetching = False
+            self.result_ready.emit(False, str(exc))
 
-    def _start_fetch(self, force_refresh: bool) -> None:
-        import threading
+    @staticmethod
+    def _fresh(cache: Dict[str, Any]) -> bool:
+        try:
+            return time.time() - float(cache.get("fetched_at") or 0) < CACHE_TTL_SECONDS
+        except (TypeError, ValueError):
+            return False
 
-        thread = threading.Thread(target=self._do_fetch, args=(force_refresh,), daemon=True, name="pe-ymyy-fetch")
-        thread.start()
+    def _load(self, force_refresh: bool, task) -> None:
+        if not force_refresh:
+            cached = self._read_json_cache()
+            if cached and self._fresh(cached):
+                self._norm = cached
+                self._fetching = False
+                self.result_ready.emit(True, f"已加载 {self.count()} 道原题")
+                return
+            fallback = cached or self._norm
+            if not fallback:
+                for path in detect_local_gzip_caches():
+                    if os.path.isfile(path):
+                        fallback = self._read_gz_cache(path)
+                        if fallback:
+                            break
+            if fallback:
+                self._norm = fallback
+                self.result_ready.emit(True, "已显示本地题库，正在刷新…")
+        if task.cancelled():
+            self._fetching = False
+            return
+        self._do_fetch(force_refresh, task)
 
-    def _do_fetch(self, force_refresh: bool) -> None:
+    def _do_fetch(self, force_refresh: bool, task) -> None:
         msg = ""
         ok = False
         try:
             raw_text = self._http_get(CATALOG_API)
+            if task.cancelled():
+                return
             if not raw_text:
                 msg = "题库服务器未返回数据（或网络不可达）"
             else:
@@ -260,28 +223,13 @@ class QuestionSource(QObject):
         self.result_ready.emit(ok, msg)
 
     def _http_get(self, url: str) -> str:
-        import httpx
-
-        fn = None
-        if callable(self._caps):
-            getter = self._caps
-            fn = getter("net.http")
-        elif self._caps is not None:
-            try:
-                fn = self._caps["net.http"]
-            except Exception:
-                fn = getattr(self._caps, "net_http", None)
-
-        # 支持缓存路径：若通过 caps 调用 pymem 会返回明文字段
-        if callable(fn):
-            res = fn(url, method="GET", timeout=45.0)
-            if isinstance(res, dict) and res.get("ok") and res.get("text"):
-                return str(res["text"])
-        # 降级：仅在能力池不可用且非事件主线程（此方法由后台线程调用）时直接用 httpx
-        with httpx.Client(timeout=httpx.Timeout(45.0), follow_redirects=True) as client:
-            resp = client.get(url)
-            resp.raise_for_status()
-            return resp.text
+        fn = self._caps("net.http") if callable(self._caps) else (self._caps or {}).get("net.http")
+        if not callable(fn):
+            raise RuntimeError("未获得题库联网权限")
+        res = fn(url, method="GET", timeout=45.0)
+        if not res.get("ok") or res.get("truncated") or res.get("status", 200) != 200:
+            raise RuntimeError("题库暂不可用，请稍后刷新")
+        return str(res.get("text") or "")
 
     def search(
         self,
@@ -298,7 +246,7 @@ class QuestionSource(QObject):
             if category and it.get("category") != category:
                 continue
             if q_tokens:
-                hay = " ".join([it.get("title", ""), it.get("category", ""), " ".join(it.get("domains") or []), " ".join(it.get("tags") or []), it.get("prompt", "")[:800]]).lower()
+                hay = " ".join([it.get("title", ""), it.get("category", ""), " ".join(it.get("domains") or []), " ".join(it.get("tags") or []), it.get("prompt", "")]).lower()
                 if not all(tok in hay for tok in q_tokens):
                     continue
             out.append(it)

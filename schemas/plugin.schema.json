@@ -377,6 +377,12 @@
         }
       }
     },
+    "config_keys": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true,
+      "description": "自管配置键，允许 plugin.config.write 写入本插件的 config.json，不生成自动设置卡。"
+    },
     "config_schema": {
       "type": "object",
       "additionalProperties": false,

@@ -1,62 +1,29 @@
 # -*- coding: utf-8 -*-
-"""提示词优化工坊 · 设置页面（极简单栏左列表 + 右编辑 Script/WebView 形态）。
-
-- ``WorkshopSettingsPage``：挂在宿主独立一级设置标签 ``提示词工坊``（``register_settings_tab`` tab_id="workshop"）。
-  UI 直接用 ``WebView`` 渲染同目录 ``settings_page.html``（不再使用宿主原生 Qt 控件拼左列表，从根本上避开
-  宿主 ``apply_font_size_to_widget`` 强加字号和默认 ComboBox 推出的「黑块」样式冲突）。
-- ``CustomizeModelCard``：保留在「系统设置 → 插件」分区里的提示词工坊折叠卡（覆盖 E1 自动卡），
-  只放服务商/模型两级下拉选择与一键打开以上的入口，简洁明了。
-"""
+"""系统设置里的「提示词工坊」，统一管理模型、执行偏好与专业角度。"""
 from __future__ import annotations
 
 import json
 import os
-import threading
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from loguru import logger
-from PyQt5.QtCore import QObject, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
-from PyQt5.QtGui import QDesktopServices
+from PyQt5.QtCore import QObject, Qt, QUrl, pyqtSignal, pyqtSlot
 from PyQt5.QtWidgets import (
-    QComboBox,
-    QFileDialog,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-from app.plugins.managers.plugin_config_store import PluginConfigStore
-
 from .core import PLUGIN_NAME, AngleLibrary
-from .runner import build_enhance_model_config, clean_model_output
+from . import WORKSHOP_CARD_ID, WorkshopConfig, _model_choice, active_pool, capability, data_dir
 from .yimoyiyang import QuestionSource
-
-
-def _get_app_data_dir() -> str:
-    try:
-        from app.utils.app_paths import get_app_data_dir
-
-        return str(get_app_data_dir())
-    except Exception:
-        return os.path.expanduser("~/.drifox")
-
-
-def _expand_info_area():
-    """宿主 ExpandSettingCard 基类安全拿取（无则按 QWidget 兜底）。"""
-    try:
-        from app.plugins.sdk import ExpandSettingCard as Base
-
-        return Base
-    except Exception:
-        return None
 
 
 def _ui_scale_font_px(default_px: int = 13) -> int:
     """读取宿主当前 UI 缩放后的字号（px），让 WebView 与宿主全局字号体感一致且不调失控。"""
     try:
-        from app.utils.design_tokens import scale_font_size
+        from app.plugins.sdk import scale_font_size
 
         v = int(scale_font_size(13))
         return max(11, min(19, v))
@@ -64,35 +31,30 @@ def _ui_scale_font_px(default_px: int = 13) -> int:
         return default_px
 
 
-def open_workshop_settings_tab() -> bool:
-    """打开系统设置并切到「提示词工坊」大页（公开定位键 ``tab:prompt-enhancer:workshop``）。"""
-    tab_key = f"tab:{PLUGIN_NAME}:workshop"
-    try:
-        from app.widgets.cards.global_card_controller import get_global_card_controller
+def open_workshop_settings_tab(context=None) -> bool:
+    """宿主根据能力池中的插件身份解析实际的设置页。"""
+    open_page = capability("ui.settings.open", context)
+    return callable(open_page) and bool(open_page(tab="workshop"))
 
-        cc = get_global_card_controller()
-        if cc is not None:
-            cc.open_settings(tab_key)
-            return True
-    except Exception as e:  # noqa: BLE001
-        logger.debug(f"[PromptEnhancer] 打开指定设置页失败，尝试插件分区: {e}")
-    try:
-        from app.widgets.cards.global_card_controller import get_global_card_controller
 
-        cc = get_global_card_controller()
-        if cc is not None:
-            cc.open_settings("plugins")
-            return True
-    except Exception:
-        pass
-    return False
+def _show_workshop(angle_id: str = "") -> None:
+    pool = active_pool()
+    if pool is None:
+        raise RuntimeError("未找到可用对话窗口")
+    context = {"capabilities": pool}
+    show = capability("ui.card.show", context)
+    close_page = capability("ui.settings.close", context)
+    if not callable(show) or not callable(close_page):
+        raise RuntimeError("未获得返回工坊的权限，请检查主程序版本和插件权限")
+    if not show(WORKSHOP_CARD_ID, reveal=True, payload={"angle_id": angle_id}):
+        raise RuntimeError("未能打开工坊，请检查对话窗口及角度配置")
+    if not close_page():
+        raise RuntimeError("未能关闭当前工坊设置页")
 
 
 def _notify(title: str, msg: str, kind: str = "info") -> None:
     try:
-        from app.plugins.sdk import caps_for
-
-        fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
+        fn = capability("ui.notify")
         if callable(fn):
             fn(title, msg, kind=kind)
             return
@@ -107,6 +69,34 @@ def is_dark_active() -> bool:
         return bool(isDarkTheme())
     except Exception:
         return True
+
+
+def _settings_theme_css() -> str:
+    """沿用宿主的文字、边框和强调色，只有覆盖正文的浮层需要实底。"""
+    try:
+        from app.plugins.sdk import Colors, qcolor_from_token, readable_text_on
+    except ImportError:
+        return ""
+
+    def css_color(token: str) -> str:
+        color = qcolor_from_token(token)
+        if color.alpha() == 255:
+            return color.name()
+        return f"rgba({color.red()}, {color.green()}, {color.blue()}, {color.alphaF():.3f})"
+
+    colors = {
+        "tx": Colors.TEXT_PRIMARY,
+        "sub": Colors.TEXT_SECONDARY,
+        "mut": Colors.TEXT_MUTED,
+        "bd": Colors.BORDER,
+        "hover": Colors.HOVER_BG,
+        "sel": Colors.SELECTED_BG,
+        "ac": Colors.TEXT_ACCENT,
+        "onac": readable_text_on(Colors.TEXT_ACCENT, Colors.BUTTON_TEXT_ON_ACCENT, min_ratio=4.5),
+        "select-bg": qcolor_from_token(Colors.CONTENT_BG).name(),
+        "panel": qcolor_from_token(Colors.CARD_BG_SOLID).name(),
+    }
+    return ";".join(f"--{name}:{css_color(value)}" for name, value in colors.items())
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -139,30 +129,41 @@ class WorkshopSettingsPage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._store = PluginConfigStore()
-        self._data_dir = _get_app_data_dir()
-        self._lib = AngleLibrary(self._store, backup_dir=os.path.join(self._data_dir, "plugin_data", PLUGIN_NAME))
+        self._store = WorkshopConfig()
+        self._data_dir = data_dir()
+        self._lib = AngleLibrary(self._store, backup_dir=self._data_dir)
         self._view: Any = None
         self._channel: Any = None
         self._bridge: Optional[_SettingsBridge] = None
+        self._ready = False
         self._placeholder = QLabel("正在加载角度管理…", self)
         self._placeholder.setAlignment(Qt.AlignCenter)
+        self._placeholder.setWordWrap(True)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        self.model_selector = ModelSelector(self)
+        lay.addWidget(self.model_selector)
         lay.addWidget(self._placeholder, 1)
-        self._ai_busy_flag = False
-        self._last_ai_text = ""
-        self._last_ai_err = ""
+        self._material_status = ""
+        self._material_rev = 0
         self._build_web_view()
 
-    def _caps(self, name: str):
-        try:
-            from app.plugins.sdk import caps_for
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.setMinimumHeight(360 + self.model_selector.sizeHint().height())
+        self.refresh_style()
 
-            return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
-        except Exception:
-            return None
+    def refresh_style(self) -> None:
+        # 同为深色或浅色的主题互切时，Qt 不会通知顶部选择器刷新配色。
+        try:
+            from app.plugins.sdk import refresh_field_styles
+        except ImportError:
+            pass
+        else:
+            refresh_field_styles(self.model_selector)
+        if self._ready:
+            self._push_state()
 
     def _build_web_view(self) -> None:
         try:
@@ -178,30 +179,31 @@ class WorkshopSettingsPage(QWidget):
             self._bridge = bridge
             self._channel = channel
 
-            # 同步主题切换时刷新网页色板（若桥接 SDK 有 on_theme_changed 公开事件，安全订阅）
             view.loadFinished.connect(self._on_load_finished)
 
-            lay = self.layout()
-            if lay is not None and self._placeholder is not None:
-                lay.replaceWidget(self._placeholder, view)
-                self._placeholder.hide()
-                self._placeholder.deleteLater()
+            self.layout().addWidget(view, 1)
+            self._placeholder.hide()
 
             hpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings_page.html")
             with open(hpath, "r", encoding="utf-8") as f:
                 html_text = f.read()
+            # 首帧和切换主题时使用同一份配色，避免等待 WebChannel 时闪出默认色。
+            mode = "dark" if is_dark_active() else ""
+            html_text = html_text.replace("<body>", f'<body class="{mode}" style="{_settings_theme_css()}">', 1)
             view.setHtml(html_text, QUrl("https://workshop.local-settings/"))
+            if hasattr(view, "setSelectPopupStyle"):
+                view.setSelectPopupStyle(self.model_selector._pcombo)
         except Exception as e:  # noqa: BLE001
-            logger.warning(f"[PromptEnhancer] 设置页 WebView 建立失败，降级为外跳说明页: {e}")
-            self._placeholder.setText(
-                f"角度管理需要在支持 WebView 的宿主运行：{e}\n可在输入框打开提示词优化工坊，点击右上角「管理角度」重试。"
-            )
+            logger.warning(f"[PromptEnhancer] 设置页 WebView 建立失败: {e}")
+            self._on_load_finished(False)
 
     def _on_load_finished(self, ok: bool) -> None:
-        if not ok:
+        if ok:
             return
-        # 若网页首屏 JS 就调了 ready 还没送达 DOM，双保险 0.3s 后再推一次全新状态
-        QTimer.singleShot(300, self._push_state)
+        if self._view is not None:
+            self._view.hide()
+        self._placeholder.setText("角度管理页加载失败，请检查宿主的 WebView 运行环境并重新加载插件。")
+        self._placeholder.show()
 
     def push_state(self) -> None:
         self._push_state()
@@ -219,33 +221,24 @@ class WorkshopSettingsPage(QWidget):
         prefs = lib.prefs()
         cats = lib.categories()
         all_angles = lib.all_angles(include_disabled=True)
-        # 角字段返回给前端统一驼峰友好键（也兼容原 snake 默认 selected）
-        mapped_angles = []
-        for a in all_angles:
-            mapped_angles.append({
-                "id": a["id"],
-                "name": a.get("name") or "",
-                "tagline": a.get("tagline") or "",
-                "category": a.get("category") or "custom",
-                "prompt": a.get("prompt") or "",
-                "enabled": bool(a.get("enabled", True)),
-                "builtin": bool(a.get("builtin", False)),
-                "defaultSelected": bool(a.get("default_selected", False)),
-                "default_selected": bool(a.get("default_selected", False)),
-                "source": a.get("source") if isinstance(a.get("source"), dict) else {},
-            })
+        mapped_angles = [self._map_one(a) for a in all_angles]
         cats_out = [
             {"id": c["id"], "name": c["name"], "color": c.get("color") or "#f59e0b", "builtin": bool(c.get("builtin", False))}
             for c in cats
         ]
         return {
             "isDark": is_dark_active(),
+            "themeStyle": _settings_theme_css(),
             "fontScalePx": _ui_scale_font_px(13),
             "angles": mapped_angles,
             "categories": cats_out,
             "maxSel": int(prefs["max_selection"]),
             "execMode": prefs["exec_mode"],
+            "outputTokens": prefs["output_tokens"],
+            "rulesEnabled": prefs["global_rules_enabled"],
             "rulesText": lib.get_global_rules(),
+            "materialRev": self._material_rev,
+            "materialStatus": self._material_status,
         }
 
     def _snapshot_bundle(self) -> Dict[str, Any]:
@@ -255,10 +248,9 @@ class WorkshopSettingsPage(QWidget):
     def handle_rpc(self, method: str, args: Dict[str, Any]) -> Any:
         lib = self._lib
         if method in ("settings_ready", "page_ready"):
+            self._ready = True
             self._push_state()
-            d = self._snapshot_bundle()
-            # front rpc('settings_ready') 收到即时解析才渲染
-            return {k: d[k] for k in ("angles", "categories", "isDark", "fontScalePx", "maxSel", "execMode", "rulesText")}
+            return self._snapshot_bundle()
         if method == "request_setting_full":
             self._push_state()
             return self._full_payload_dict()
@@ -284,17 +276,26 @@ class WorkshopSettingsPage(QWidget):
                 "default_selected": args.get("default_selected"),
             }
             patch = {k: v for k, v in patch.items() if v is not None}
-            ok = lib.update_angle(aid, patch)
+            for key, label in (("name", "名称"), ("prompt", "优化指令")):
+                if key in patch and not str(patch[key]).strip():
+                    raise ValueError(f"{label}不能为空")
+            if not lib.update_angle(aid, patch):
+                raise ValueError("保存失败，请检查角度是否存在及配置目录是否可写")
             self._push_state()
-            return {"saved": ok}
+            return {"saved": True}
 
         if method == "save_setting_prefs" or method == "save_prefs":
-            mx = max(1, min(12, int(args.get("maxSel") or 3)))
-            mode = str(args.get("mode") or args.get("execMode") or "merge")
-            pkw: Dict[str, Any] = {"max_selection": mx, "exec_mode": mode}
+            pkw: Dict[str, Any] = {}
+            if "maxSel" in args:
+                pkw["max_selection"] = int(args["maxSel"])
+            if "mode" in args or "execMode" in args:
+                pkw["exec_mode"] = str(args.get("mode") or args.get("execMode") or "merge")
             if "outputTokens" in args:
                 pkw["output_tokens"] = int(args.get("outputTokens") or 16384)
-            lib.update_prefs(**pkw)
+            if "rulesEnabled" in args:
+                pkw["global_rules_enabled"] = bool(args["rulesEnabled"])
+            if not lib.update_prefs(**pkw):
+                raise OSError("保存工坊设置失败")
             self._push_state()
             return {}
 
@@ -302,7 +303,7 @@ class WorkshopSettingsPage(QWidget):
             name = str(args.get("name") or "我的新角度").strip() or "我的新角度"
             cat = str(args.get("cat") or args.get("category") or "custom")
             ptext = str(args.get("prompt") or self._default_new_prompt()).strip()
-            obj = lib.create_angle(name=name, prompt=ptext, category=cat, tagline="自定义改写方向，右侧框里直接改说明")
+            obj = lib.create_angle(name=name, prompt=ptext, category=cat, tagline="")
             self._push_state()
             return {"id": obj["id"], "angle": self._map_one(obj)}
 
@@ -311,13 +312,20 @@ class WorkshopSettingsPage(QWidget):
             self._push_state()
             return {"id": co["id"], "categories": self._full_payload_dict()["categories"]}
 
-        if method in ("delete_setting_angle", "delete_custom"):
-            aid = str(args.get("id") or "")
-            a = lib.get_angle(aid)
-            if a and a.get("builtin"):
-                lib.update_angle(aid, {"enabled": False})
+        if method in ("rename_category", "delete_category"):
+            cid = str(args.get("id") or "")
+            if method == "delete_category":
+                ok = lib.delete_category(cid)
             else:
-                lib.delete_angle(aid)
+                ok = lib.update_category(cid, str(args.get("name") or "").strip())
+            if not ok:
+                raise ValueError("分类修改失败")
+            self._push_state()
+            return {}
+
+        if method in ("delete_setting_angle", "delete_custom"):
+            if not lib.delete_angle(str(args.get("id") or "")):
+                raise ValueError("删除失败")
             self._push_state()
             return {}
 
@@ -327,16 +335,18 @@ class WorkshopSettingsPage(QWidget):
             return {"id": a["id"] if a else ""}
 
         if method in ("reset_setting_angle", "reset_angle"):
-            lib.reset_angle(str(args.get("id") or ""))
+            if not lib.reset_angle(str(args.get("id") or "")):
+                raise OSError("恢复失败，请检查配置目录是否可写")
             self._push_state()
             return {}
 
         # 借原题快速搜索与生成自定义角度（只要求取原始题本身作为原材料存入 user 面板）
         if method in ("quick_material_search",):
             qs = self._get_questions_source()
-            items = qs.search(str(args.get("query") or ""), "", limit=50)
+            items = qs.search(str(args.get("query") or ""), "", limit=qs.count() or 1)
             return {
-                "items": [{"id": it["id"], "title": it["title"], "category": it.get("category", ""), "prompt": it["prompt"]} for it in items],
+                "items": [{"id": it["id"], "title": it["title"], "category": it.get("category", "")} for it in items],
+                "loading": qs.loading, "status": self._material_status,
             }
 
         if method in ("material_save_angle",):
@@ -358,31 +368,17 @@ class WorkshopSettingsPage(QWidget):
             self._push_state()
             return {"id": obj["id"]}
 
+        if method == "open_workshop":
+            _show_workshop()
+            return {}
+
         # 打开悬浮工坊测试选中的角度
         if method == "open_workshop_with_angle":
             aid = str(args.get("id") or "")
-            lib.save_last_selected([aid])
-            try:
-                from app.widgets.cards.global_card_controller import get_global_card_controller
-
-                # 关闭系统设置覆盖层回到对话视图（用公开 controller.close_settings 若支持，否则安全 hide_card）
-                cc = get_global_card_controller()
-                close_fn = getattr(cc, "close_settings", None)
-                if callable(close_fn):
-                    close_fn()
-                else:
-                    popup = getattr(cc, "_settings_popup", None)
-                    if popup is not None and hasattr(popup, "hide"):
-                        popup.hide()
-            except Exception:
-                pass
-            try:
-                from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-                reg = UIPluginRegistry.get_instance()
-                reg.reveal_floating_card("prompt-enhancer-workshop", main_widget=None)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"[PromptEnhancer] 从设置页打开悬浮工坊失败: {e}")
+            angle = lib.get_angle(aid)
+            if not angle or not angle.get("enabled", True):
+                raise ValueError("请先在工坊中显示这个角度")
+            _show_workshop(aid)
             return {}
 
         # 导入与导出 JSON
@@ -393,8 +389,9 @@ class WorkshopSettingsPage(QWidget):
 
         if method == "open_url":
             url = str(args.get("url") or "").strip()
-            if url.startswith("http"):
-                QDesktopServices.openUrl(QUrl(url))
+            open_url = capability("ui.url.open")
+            if not callable(open_url) or not open_url(url):
+                raise RuntimeError("未能打开网页，请检查链接及插件权限")
             return {}
 
         return {}
@@ -439,16 +436,23 @@ class WorkshopSettingsPage(QWidget):
     def _get_questions_source(self) -> QuestionSource:
         qs = getattr(self, "_qs", None)
         if qs is None:
-            qs_dir = os.path.join(self._data_dir, "plugin_data", PLUGIN_NAME)
-            os.makedirs(qs_dir, exist_ok=True)
-            qs = QuestionSource(data_dir=qs_dir)
+            qs = QuestionSource(data_dir=self._data_dir, caps=capability)
+            qs.result_ready.connect(self._material_ready)
             self._qs = qs
             qs.ensure_loaded(force_refresh=False)
         return qs
 
+    def _material_ready(self, ok: bool, msg: str) -> None:
+        self._material_rev += 1
+        self._material_status = msg
+        self._push_state()
+
     def _run_json_dialog(self, importing: bool = False) -> None:
+        dialogs = capability("ui.dialog")
+        if not callable(dialogs):
+            raise RuntimeError("未获得选择备份文件的权限")
         if importing:
-            path, _ = QFileDialog.getOpenFileName(self._widget_parent_target(), "导入工坊角度备份", "", "JSON (*.json)")
+            path = dialogs()["pick_file"]("导入工坊角度备份", "", "JSON (*.json)")
             if not path:
                 return
             try:
@@ -460,8 +464,8 @@ class WorkshopSettingsPage(QWidget):
             ok, msg = self._lib.import_bundle(data)
             _notify("导入成功" if ok else "导入未完成", msg, "success" if ok else "warning")
         else:
-            path, _ = QFileDialog.getSaveFileName(
-                self._widget_parent_target(), "导出自定义与角度配置备份", "prompt-workshop-backup.json", "JSON (*.json)"
+            path = dialogs()["save_file"](
+                "导出自定义与角度配置备份", "prompt-workshop-backup.json", "JSON (*.json)"
             )
             if not path:
                 return
@@ -473,160 +477,105 @@ class WorkshopSettingsPage(QWidget):
             except Exception as e:  # noqa: BLE001
                 _notify("导出失败", str(e), "error")
 
-    @staticmethod
-    def _widget_parent_target() -> Optional[QWidget]:
-        try:
-            from app.plugins.sdk import TabManagerWindow
-
-            tm = TabManagerWindow.get_instance()
-            if tm is not None:
-                return tm
-        except Exception:
-            pass
-        return None
-
 
 # ═══════════════════════════════════════════════════════════════════
-# 2. 插件分区「提示词工坊」折叠卡（仅保模型两级选择与跳转入口）
+# 2. 设置页顶部的模型选择器
 # ═══════════════════════════════════════════════════════════════════
 
-_BaseExp = _expand_info_area()
 
-
-class CustomizeModelCard(_BaseExp if _BaseExp is not None else QWidget):
-    """简洁紧凑的模型选择入口，不添加复杂长指令文本饿了信箱。"""
+class ModelSelector(QWidget):
+    """显示服务商名称，保存真实 ID。用户切换服务商时只清除旧模型。"""
 
     def __init__(self, parent=None):
-        if _BaseExp is not None:
-            icon_obj = None
-            try:
-                from app.plugins.sdk import AppIcon
+        from app.plugins.sdk import BodyLabel, ComboBox
 
-                icon_obj = AppIcon.EDIT
-            except Exception:
-                icon_obj = None
-            try:
-                super().__init__(icon_obj, "提示词优化工坊", "轻点输入区「✦ 优化提示词」打开选角度悬浮卡", parent)
-            except TypeError:
-                super().__init__(parent)
-        else:
-            super().__init__(parent)
-        if not hasattr(self, "view") or self.view is None:
-            self.view = self
-        if not hasattr(self, "viewLayout") or self.viewLayout is None:
-            self.viewLayout = QVBoxLayout(self)
-        self.viewLayout.setContentsMargins(16, 10, 16, 10)
-        self.viewLayout.setSpacing(8)
-
+        super().__init__(parent)
         self._echo = False
-        row = QHBoxLayout()
-        lbl = QLabel("增强模型：")
-        row.addWidget(lbl)
-        self._pcombo = QComboBox()
-        self._mcombo = QComboBox()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 6, 12, 10)
+        layout.setSpacing(8)
+        label = BodyLabel("优化模型", self)
+        label.setMinimumWidth(120)
+        layout.addWidget(label)
+        self._pcombo = ComboBox(self)
+        self._pcombo.setAccessibleName("服务商")
+        self._pcombo.setToolTip("服务商")
+        layout.addWidget(self._pcombo, 1)
+        self._mcombo = ComboBox(self)
+        self._mcombo.setAccessibleName("模型")
+        self._mcombo.setToolTip("模型")
+        layout.addWidget(self._mcombo, 1)
         self._pcombo.currentIndexChanged.connect(self._on_p)
         self._mcombo.currentIndexChanged.connect(self._on_m)
-        row.addWidget(self._pcombo, 1)
-        row.addWidget(self._mcombo, 1)
-        self.viewLayout.addLayout(row)
 
-        btn_wr = QHBoxLayout()
-        b1 = self._mk_btn("管理角度与提示词 ›", "pr", open_workshop_settings_tab)
-        b2 = self._mk_btn("打开工坊悬浮面板", "btn", self._open_door_floating)
-        btn_wr.addWidget(b1)
-        btn_wr.addWidget(b2)
-        self.viewLayout.addLayout(btn_wr)
-
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
         self._echo_now()
 
-    @staticmethod
-    def _mk_btn(text: str, cls: str, fn) -> QPushButton:
-        b = QPushButton(text)
-        b.setFixedHeight(28)
-        b.setCursor(Qt.PointingHandCursor)
-        b.clicked.connect(lambda _=False: fn() if callable(fn) else None)
-        return b
-
-    def _store(self) -> PluginConfigStore:
-        return PluginConfigStore()
+    def _store(self) -> WorkshopConfig:
+        return WorkshopConfig()
 
     def _echo_now(self) -> None:
         self._echo = True
         try:
             self._pcombo.clear()
-            self._pcombo.addItem("跟随当前会话模型", userData="")
+            self._pcombo.addItem("跟随当前会话", userData="")
             try:
-                from app.plugins.sdk import caps_for
-
-                lst_fn = caps_for("provider.list", plugin=PLUGIN_NAME, surface="ui")
+                lst_fn = capability("provider.list")
                 if callable(lst_fn):
                     for p in lst_fn() or []:
-                        if isinstance(p, dict) and p.get("id"):
+                        if isinstance(p, dict) and p.get("id") and p.get("capability_type", "chat") == "chat":
                             pid = str(p["id"])
                             label = str(p.get("display_name") or pid)
                             self._pcombo.addItem(label, userData=pid)
             except Exception:
                 pass
-            cur_p = str(self._store().get(PLUGIN_NAME, "enhance_provider") or "")
+            cur_p, saved_m = _model_choice(self._store())
             idx = self._pcombo.findData(cur_p)
-            self._pcombo.setCurrentIndex(max(0, idx))
-            self._fill_m(self._pcombo.currentData() if self._pcombo.count() > 2 else "")
+            if idx < 0:
+                self._pcombo.addItem(cur_p, userData=cur_p)
+                idx = self._pcombo.count() - 1
+            self._pcombo.setCurrentIndex(idx)
+            self._fill_m(cur_p, saved_m)
         finally:
             self._echo = False
 
-    def _fill_m(self, pid: str) -> None:
-        saved_m = str(self._store().get(PLUGIN_NAME, "enhance_model") or "")
-        if ":" in saved_m:
-            saved_m = saved_m.split(":", 1)[1]
+    def _fill_m(self, pid: str, saved_m: str = "") -> None:
         self._mcombo.blockSignals(True)
-        self._mcombo.clear()
-        if not pid:
-            self._mcombo.addItem("跟随当前会话", userData="")
-            self._mcombo.setEnabled(False)
-            self._mcombo.blockSignals(False)
-            return
-        self._mcombo.setEnabled(True)
-        chosen = 0
         try:
-            from app.plugins.sdk import caps_for
-
-            fn = caps_for("model.enumerate", plugin=PLUGIN_NAME, surface="ui")
-            models = fn(pid) if callable(fn) else []
-        except Exception:
-            models = []
-        for i, m in enumerate(models or []):
-            if isinstance(m, dict) and m.get("name"):
-                mn = str(m["name"])
-                self._mcombo.addItem(mn, userData=mn)
-                if mn == saved_m:
-                    chosen = i
-        if saved_m and (self._mcombo.count() == 0 or (self._mcombo.currentData() is not None and chosen == 0)):
-            if not any(self._mcombo.itemData(i) == saved_m for i in range(self._mcombo.count())):
-                self._mcombo.addItem(saved_m, userData=saved_m)
-                chosen = self._mcombo.count() - 1
-        self._mcombo.setCurrentIndex(max(0, chosen))
-        self._mcombo.blockSignals(False)
+            self._mcombo.clear()
+            self._mcombo.setEnabled(bool(pid or saved_m))
+            self._mcombo.addItem("服务商默认模型" if pid else "使用会话模型", userData="")
+            if pid or saved_m:
+                try:
+                    fn = capability("model.enumerate")
+                    models = fn(pid) if callable(fn) else []
+                except Exception:
+                    models = []
+                for item in models or []:
+                    if isinstance(item, dict) and item.get("name"):
+                        name = str(item["name"])
+                        self._mcombo.addItem(name, userData=name)
+                if self._mcombo.findData(saved_m) < 0:
+                    self._mcombo.addItem(saved_m, userData=saved_m)
+                self._mcombo.setCurrentIndex(self._mcombo.findData(saved_m))
+        finally:
+            self._mcombo.blockSignals(False)
 
     def _on_p(self, _idx: int) -> None:
-        if self._echo:
-            return
-        pid = str(self._pcombo.currentData() or "")
-        vals = {"enhance_provider": pid, "enhance_model": ""}
-        if not pid:
-            vals.pop("enhance_model")
-        self._store().set_values(PLUGIN_NAME, vals)
-        self._fill_m(pid)
+        if not self._echo:
+            pid = str(self._pcombo.currentData() or "")
+            if self._store().set_values(PLUGIN_NAME, {"enhance_provider": pid, "enhance_model": ""}):
+                self._fill_m(pid)
+            else:
+                self._echo_now()
+                _notify("保存失败", "未能保存增强服务商", "warning")
 
     def _on_m(self, _idx: int) -> None:
-        if self._echo or not self._pcombo.currentData():
-            return
-        m = str(self._mcombo.currentData() or self._mcombo.currentText() or "")
-        self._store().set_values(PLUGIN_NAME, {"enhance_model": m})
-
-    def _open_door_floating(self) -> None:
-        try:
-            from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-            UIPluginRegistry.get_instance().reveal_floating_card("prompt-enhancer-workshop", main_widget=None)
-        except Exception as e:  # noqa: BLE001
-            _notify("进入工坊失败", str(e), "warning")
+        if not self._echo:
+            model = str(self._mcombo.currentData() or "")
+            if not self._store().set_values(PLUGIN_NAME, {"enhance_model": model}):
+                self._echo_now()
+                _notify("保存失败", "未能保存增强模型", "warning")
+            elif not model and not self._pcombo.currentData():
+                self._mcombo.setEnabled(False)

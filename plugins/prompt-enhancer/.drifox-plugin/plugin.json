@@ -3,8 +3,8 @@
     "display_name": {
         "zh": "提示词优化工坊"
     },
-    "version": "0.7.1",
-    "description": "点击输入框按钮在悬浮补全插槽弹出精简的提示词优化工坊（WebView）：26 个亿模亿样高分方法论角度可勾选用，原题库现点现有借题，极简配置页随手改角度与提示词。",
+    "version": "0.8.3",
+    "description": "在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -12,8 +12,19 @@
     "type": "user",
     "api_version": 2,
     "min_host_version": "0.8.0",
+    "config_keys": ["enhance_provider", "enhance_model", "workshop_state"],
     "capabilities": [
+        "plugin.config.read",
+        "plugin.config.write",
+        "ui.settings.open",
+        "ui.settings.close",
+        "ui.card.show",
+        "ui.dialog",
+        "ui.clipboard.write",
+        "ui.url.open",
+        "input.subscribe",
         "engine.session",
+        "task.background",
         "model.config",
         "model.config_for",
         "provider.list",
@@ -41,26 +52,5 @@
     ],
     "components": {
         "ui": true
-    },
-    "config_schema": {
-        "title": "提示词优化工坊",
-        "fields": [
-            {
-                "key": "enhance_provider",
-                "label": "增强服务商",
-                "type": "text",
-                "default": "",
-                "placeholder": "留空则跟随当前窗口服务商",
-                "description": "优化提示词用的服务商（config_id / 显示名均可）。留空表示跟随当前窗口，模型也留空时完全沿用当前会话模型。"
-            },
-            {
-                "key": "enhance_model",
-                "label": "增强模型",
-                "type": "text",
-                "default": "",
-                "placeholder": "留空使用当前会话模型",
-                "description": "执行优化使用的具体模型名称（留空跟随当前会话模型）。兼容旧版「服务商:模型名」格式。推荐在折叠配置卡里用两级下拉选择。"
-            }
-        ]
     }
 }

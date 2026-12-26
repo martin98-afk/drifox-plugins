@@ -3,9 +3,9 @@
 
 跑法（在插件仓库根目录）：
     QT_QPA_PLATFORM=offscreen python -m pytest plugins/prompt-enhancer/tests -q
-（需要 PYTHONPATH 指向宿主根目录以 import app.plugins.*）
+（需要 PYTHONPATH 指向宿主根目录以导入公开 SDK）
 
-安全纪律：本文件所有测试一律用 MonkeStorage 替身替换掉 PluginConfigStore / 文件缓存，
+安全纪律：配置读写使用内存替身，文件缓存使用隔离目录，
 绝不读、绝不写用户系统真实运行的 config.json 或 plugin_data！
 """
 from __future__ import annotations
@@ -66,7 +66,7 @@ def pkg(qapp):
 
 
 class MemoryStore:
-    """模拟 PluginConfigStore：对 schema fields str() 强转，未声明键原封不动，写空串视为删除。"""
+    """模拟配置存储：对 schema fields str() 强转，未声明键原封不动，写空串视为删除。"""
 
     def __init__(self, initial=None, schema_fields=None):
         self.raw = dict(initial or {})
@@ -189,10 +189,8 @@ def test_import_export_and_categories(pkg):
     st = MemoryStore()
     lib = core.AngleLibrary(st)
     lib.create_category("公文汇报")
-    a = None
     cat_obj = lib.create_category("公文格式参考")
-    obj = core.load_builtin_library()  # safe
-    c_obj = lib.create_angle("公文精修术", "不要带可爱语气", category=cat_obj["id"])
+    lib.create_angle("公文精修术", "不要带可爱语气", category=cat_obj["id"])
     bundle = lib.export_bundle()
 
     st2 = MemoryStore()
@@ -242,8 +240,6 @@ class _FakeChatResult:
 
 
 def test_runner_merge_serial_parallel_and_cancel(qapp, pkg):
-    from PyQt5.QtCore import QEventLoop
-
     runner = sys.modules[_PKG_NAME + ".runner"]
     calls = []
 
@@ -399,19 +395,25 @@ class _SimpleSess:
 
 @pytest.fixture
 def isolated_utils(monkeypatch, tmp_path):
-    """严格隔离所有相关模块里绑定的 PluginConfigStore 符号，每次测试新建独立空 store，绝不碰用户真配置。"""
-    import app.plugins.managers.plugin_config_store as pcs
+    """从 SDK 入口模拟当前插件自己的配置能力。"""
+    import app.plugins.sdk as sdk
 
+    monkeypatch.setenv("DRIFOX_DATA_DIR", str(tmp_path))
     store = MemoryStore({})
-    factory = lambda: store
-    monkeypatch.setattr(pcs, "PluginConfigStore", factory)
-    wk = sys.modules[_PKG_NAME + ".workshop"]
-    stui = sys.modules[_PKG_NAME + ".settings_ui"]
-    entry = sys.modules[_PKG_NAME]
-    monkeypatch.setattr(wk, "PluginConfigStore", factory)
-    monkeypatch.setattr(stui, "PluginConfigStore", factory)
-    monkeypatch.setattr(entry, "PluginConfigStore", factory)
+    store.caps = {
+        "plugin.config.read": lambda key, default=None: store.get("prompt-enhancer", key, default),
+        "plugin.config.write": lambda values: store.set_values("prompt-enhancer", values),
+        "storage.data_dir": tmp_path,
+    }
+    monkeypatch.setattr(sdk, "caps_for", lambda name, **kw: store.caps.get(name))
     return store, tmp_path
+
+
+def _input_caps(window):
+    from app.plugins.sdk import pool_for
+
+    pool = pool_for(plugin="prompt-enhancer", surface="ui", host=window)
+    return {name: pool[name] for name in ("input.read", "input.write", "input.subscribe", "ui.clipboard.write")}
 
 
 def test_workshop_card_construction_and_writeback(qapp, pkg, isolated_utils, monkeypatch, tmp_path):
@@ -446,22 +448,22 @@ def test_workshop_card_construction_and_writeback(qapp, pkg, isolated_utils, mon
     area = QTextEdit(host)
     host.input_area = area
     area.setPlainText("我喜欢这张[[photo.png]]")
-    card._ctx = {"main_widget": host}
+    card.set_context({"capabilities": _input_caps(host)})
 
     # 触发 ready RPC —— 验证 state JSON stringify 可解析
-    res_ready = card.handle_rpc("ready", {})
+    card.handle_rpc("ready", {})
     assert _box["last_json"], "ready 后必须推送状态"
     st_json = json.loads(_box["last_json"])
     assert len(st_json["angles"]) == 26
 
     # 编辑器内存角的搜索过滤与 double-checkbox:
-    st1 = card.handle_rpc("save_selected", {"ids":["scene-composition"]})
+    card.handle_rpc("save_selected", {"ids": ["scene-composition"]})
     assert card._selected_ids == ["scene-composition"]
     card.handle_rpc("save_selected", {"ids": ["scene-composition", "spatial-physical-chain"]})
     assert len(card._selected_ids) == 2
 
     # 切到原题库页面并验证切换与原文占位保护
-    sl_tab = card.handle_rpc("switch_tab", {"tab": "ymyy"})
+    card.handle_rpc("switch_tab", {"tab": "ymyy"})
     assert card._tab == "ymyy"
     sr = card.handle_rpc("ymyy_search", {"query": "告白"})
     assert sr["items"] and sr["items"][0]["url"] == "https://gallery.arenaofbias.icu/#/q-hello"
@@ -480,9 +482,6 @@ def test_workshop_card_construction_and_writeback(qapp, pkg, isolated_utils, mon
     card._yield_for_composer()
     assert card.isVisible() is False and closed_hits == [1]
     card.close()
-
-
-import json, tempfile
 
 
 def test_settings_page_real_offscreen(qapp, pkg, isolated_utils, monkeypatch, tmp_path):
@@ -521,10 +520,10 @@ def test_settings_page_real_offscreen(qapp, pkg, isolated_utils, monkeypatch, tm
 
     page.close()
 
-    # 折叠卡默认「跟随当前会话」填模型下拉时无害（无 provider.list 返回也不崩）
-    card = stui.CustomizeModelCard(None)
-    card.show()
-    card.hide()
+    # 无 provider.list 时，统一设置页仍能跟随当前会话。
+    page.show()
+    assert page.model_selector._pcombo.currentData() == ""
+    page.hide()
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -555,40 +554,15 @@ def test_button_state_never_changes_on_click(qapp, pkg, monkeypatch):
     fake_btn = FakeButton()
     orig_icon = fake_btn.icon()
 
-    class FakeCM:
-        def __init__(self):
-            self.vis = False
+    toggles = []
 
-        def show_card(self, cid, wid):
-            self.vis = True
+    def toggle(cid):
+        toggles.append(cid)
+        return True
 
-        def hide_card(self, cid, wid):
-            self.vis = False
-
-    class FakeReg:
-        def __init__(self):
-            self.shown = False
-
-        def reveal_floating_card(self, cid, main_widget=None):
-            self.shown = True
-
-        def hide_floating_card_globally(self, cid, main_widget=None):
-            self.shown = False
-
-    class FakeMain:
-        _card_manager = FakeCM()
-        _window_id = "win-test"
-        _plugin_input_buttons = [fake_btn]
-        input_area = None
-
-    mw = FakeMain()
-    reg = FakeReg()
-    monkeypatch.setattr(entry.UIPluginRegistry, "get_instance", staticmethod(lambda: reg))
-
-    # 连点三次（开/关/开）
-    entry._on_button_clicked({"main_widget": mw, "window_id": "win-test"})
-    entry._on_button_clicked({"main_widget": mw, "window_id": "win-test"})
-    entry._on_button_clicked({"main_widget": mw, "window_id": "win-test"})
+    for _ in range(3):
+        entry._on_button_clicked({"capabilities": {"ui.card.show": toggle}})
+    assert toggles == [entry.WORKSHOP_CARD_ID] * 3
 
     assert fake_btn.icon() is orig_icon, "按钮图标对象被改写"
     assert fake_btn.icon() is not None
@@ -597,8 +571,6 @@ def test_button_state_never_changes_on_click(qapp, pkg, monkeypatch):
 
 def test_runner_recovers_partial_text_on_length_truncation(pkg):
     """模拟上游返回 finish_reason=length 且 result.text 为空但 messages 里存有已生成正文的场景：必须捞起恢复而不是报 0 字。"""
-    from PyQt5.QtCore import QEventLoop
-
     runner = sys.modules[_PKG_NAME + ".runner"]
 
     class TruncatedResult:
@@ -630,3 +602,497 @@ def test_runner_recovers_partial_text_on_length_truncation(pkg):
     assert got_res, "截断时生成的部分正文被丢弃了，没有 emit partial 信号！"
     assert "已经写出来的半截提示词正文" in got_res[0][1]
     assert fin and fin[0][1] == ""  # 截断分出在已拿到可用正文时应视为可用结果而非致命失败卡死用户
+
+
+def test_empty_selection_and_backup_rotation(pkg, tmp_path):
+    store = MemoryStore()
+    lib = pkg.core.AngleLibrary(store, str(tmp_path))
+    assert lib.last_selected_ids() == []
+    assert lib.resolve_angles([], "general")[0]["name"] == "通用优化"
+    assert "微缩" not in lib.resolve_angles([], "general")[0]["prompt"]
+    lib.update_angle("scene-composition", {"default_selected": True})
+    assert lib.last_selected_ids() == ["scene-composition"]
+    lib.save_last_selected([], "concise")
+    restored = pkg.core.AngleLibrary(store)
+    assert restored.last_selected_ids() == []
+    assert restored.prefs()["quick_style"] == "concise"
+    lib.update_prefs(output_tokens=32768)
+    revisions = [
+        json.loads((tmp_path / ("workshop_state_backup.json" + suffix)).read_text())["revision"]
+        for suffix in ("", ".1", ".2")
+    ]
+    latest = store.raw["workshop_state"]["revision"]
+    assert revisions == [latest, latest - 1, latest - 2]
+
+
+@pytest.fixture
+def editor(pkg, isolated_utils, monkeypatch):
+    from PyQt5.QtWidgets import QWidget, QTextEdit
+
+    window = QWidget()
+    window.input_area = QTextEdit(window)
+    window.input_area.setPlainText("输入框原稿")
+    window._attachments = []
+    jobs = []
+    monkeypatch.setattr(pkg, "_start_job", lambda run, ctx: jobs.append(run))
+    card = pkg.workshop.WorkshopCard()
+    card.set_context({"capabilities": {
+        **_input_caps(window),
+        "model.config": lambda: {"模型名称": "会话模型"},
+        "model.config_for": lambda q: {"模型名称": q},
+        "ui.notify": lambda *a, **kw: None,
+    }})
+    card.show_card()
+    yield card, window, jobs
+    card.close()
+    window.close()
+
+
+def test_preview_retry_and_write_conflict(editor, isolated_utils):
+    card, window, jobs = editor
+    store, _ = isolated_utils
+    store.set_values("prompt-enhancer", {"enhance_provider": "provider", "enhance_model": "chosen"})
+    card.library().update_prefs(output_tokens=32768)
+    area = window.input_area
+    body = "长" * 120000 + "末尾也必须保留"
+    card.handle_rpc("run_selected", {"draft": body, "extra": "更短"})
+    state = card._build_state()
+    assert state["running"] and state["modelLabel"] == "provider:chosen"
+    assert jobs[0].model_cfg["最大输出"] == 32768
+    assert jobs[0].draft_text == body
+    assert jobs[0].angles[0]["name"] == "通用优化"
+    assert area.toPlainText() == "输入框原稿"
+    args = {"action": "replace", "text": "优化结果"}
+    with pytest.raises(ValueError):
+        card.handle_rpc("apply_result", args)
+    card.handle_rpc("on_esc", {})
+    assert jobs[0].controller.cancelled and card._build_state()["cancelling"]
+    card._on_done({}, "", True, 50)
+    area.setPlainText("改过的原文")
+    card.handle_rpc("retry", {})
+    assert jobs[1].draft_text == body and jobs[1].extra_requirement == "更短"
+    card._on_done({"slot": {"text": "优化结果"}}, "", False, 120)
+    assert not card._build_state()["running"]
+    card.handle_rpc("switch_tab", {"tab": "angles"})
+    card.handle_rpc("view_result", {})
+    assert card.handle_rpc("apply_result", args)["conflictPrompt"]
+    area.setPlainText("二次修改")
+    args["confirmedConflict"] = True
+    assert card.handle_rpc("apply_result", args)["conflictPrompt"]
+    assert area.toPlainText() == "二次修改"
+    assert card.handle_rpc("apply_result", args)["applied"]
+    assert area.toPlainText() == "优化结果"
+    assert card._build_state()["viewMode"] == "choose"
+    area.undo()
+    assert area.toPlainText() == "二次修改"
+
+
+def test_catalog_paging_and_separate_draft(pkg, editor):
+    card, window, jobs = editor
+    questions = [
+        {"id": f"q-{i}", "category": "文学", "prompt": "甲" * 801 + f"稿件{i}"}
+        for i in range(135)
+    ]
+    card._qstore._norm = pkg.yimoyiyang.normalize_catalog({"questions": questions})
+    card.handle_rpc("switch_tab", {"tab": "ymyy"})
+    data = card.handle_rpc("ymyy_search", {"offset": 120})
+    assert data["total"] == 135 and data["items"][-1]["id"] == "q-134"
+    assert card.handle_rpc("ymyy_search", {"query": "稿件134"})["total"] == 1
+    card.handle_rpc("take_ymyy_draft", {"text": "借题精修", "category": "文学", "runAfter": True})
+    assert jobs[0].draft_text == "借题精修"
+    assert jobs[0].angles[0]["category"] == "writing"
+    assert window.input_area.toPlainText() == "输入框原稿"
+    assert card.library().last_selected_ids() == []
+
+
+def test_selection_limit_hidden_and_empty_draft(editor):
+    card, window, jobs = editor
+    ids = ["scene-composition", "art-direction"]
+    card.handle_rpc("set_max_sel", {"max": 1})
+    card.handle_rpc("save_selected", {"ids": ids[:1]})
+    with pytest.raises(ValueError):
+        card.handle_rpc("save_selected", {"ids": ids})
+    assert card._build_state()["selectedIds"] == ids[:1]
+    card.library().update_angle(ids[0], {"enabled": False})
+    with pytest.raises(ValueError):
+        card.handle_rpc("run_selected", {"ids": ids[:1]})
+    with pytest.raises(ValueError):
+        card.handle_rpc("run_selected", {"draft": " "})
+    assert card._tab == "angles" and not jobs
+
+
+def test_partial_results_keep_notice_in_all_modes(pkg, editor):
+    card, _, _ = editor
+    angles = card.library().enabled_angles()[:2]
+    calls = []
+
+    class Session(_SimpleSess):
+        def turn(self, **kw):
+            calls.append(kw)
+            return _FakeChatResult("只生成一部分", error="finish_reason=length")
+
+    for mode in ("serial", "merge", "parallel"):
+        calls.clear()
+        job = pkg.runner.WorkshopRun(mode, angles, "原文", {}, lambda cfg: Session())
+        job.run()
+        assert len(calls) == (2 if mode == "parallel" else 1)
+        for k, item in job.results.items():
+            card._on_partial(k, item["angle_names"], item["text"], 5)
+        card._on_done(job.results, "", False, 10)
+        state = card._build_state()
+        assert state["bannerKind"] == "warn"
+        assert all("上限" in item["notice"] for item in state["results"].values())
+
+
+def test_settings_single_provider_and_saved_model(pkg, isolated_utils, monkeypatch):
+    store, _ = isolated_utils
+    store.set_values("prompt-enhancer", {"enhance_provider": "one", "enhance_model": "model:tag"})
+    caps = {
+        "provider.list": lambda: [{"id": "one", "display_name": "唯一服务商"}],
+        "model.enumerate": lambda pid: [{"name": "first"}, {"name": "model:tag"}],
+    }
+    store.caps.update(caps)
+    widget = pkg.settings_ui.ModelSelector()
+    widget.show()
+    assert widget._pcombo.currentData() == "one"
+    assert widget._mcombo.currentData() == "model:tag"
+    widget._pcombo.setCurrentIndex(0)
+    assert not widget._mcombo.isEnabled()
+    assert pkg._model_choice(store) == ("", "")
+    widget._pcombo.setCurrentIndex(1)
+    widget._mcombo.setCurrentIndex(1)
+    assert pkg._model_choice(store) == ("one", "first")
+    widget.hide()
+    store.caps["provider.list"] = lambda: [{"id": "one"}, {"id": "two"}]
+    store.caps["model.enumerate"] = lambda pid: [{"name": "new"}]
+    widget.show()
+    assert widget._pcombo.findData("two") >= 0
+    assert widget._mcombo.findData("new") >= 0
+    assert widget._mcombo.currentData() == "first"
+    assert pkg._model_choice(store) == ("one", "first")
+    widget.close()
+
+
+def test_settings_invalid_value_does_not_replace_prompt(pkg, isolated_utils, monkeypatch):
+    cls = pkg.settings_ui.WorkshopSettingsPage
+    monkeypatch.setattr(cls, "_build_web_view", lambda self: None)
+    page = cls()
+    key = "scene-composition"
+    old = page._lib.get_angle(key)["prompt"]
+    with pytest.raises(ValueError):
+        page.handle_rpc("save_setting_angle", {"id": key, "prompt": " "})
+    assert page._lib.get_angle(key)["prompt"] == old
+    page.handle_rpc("save_setting_prefs", {"maxSel": 4, "outputTokens": 32768, "rulesEnabled": False})
+    state = page.handle_rpc("settings_ready", {})
+    assert (state["maxSel"], state["outputTokens"], state["rulesText"]) == (4, 32768, "")
+    page.close()
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_settings_injected_into_model_request(pkg, editor, monkeypatch, enabled):
+    """从设置页保存指令及偏好，核对实际传入会话的系统消息和模型参数。"""
+    card, _, jobs = editor
+    monkeypatch.setattr(pkg.settings_ui.WorkshopSettingsPage, "_build_web_view", lambda self: None)
+    page = pkg.settings_ui.WorkshopSettingsPage()
+    first, second = [a["id"] for a in page._lib.enabled_angles()[:2]]
+    page.handle_rpc("save_setting_angle", {"id": first, "patch": {"prompt": "保留测试编号"}})
+    page.handle_rpc("save_setting_prefs", {"maxSel": 5, "mode": "merge", "outputTokens": 32768})
+    page.handle_rpc("save_setting_prefs", {"rulesEnabled": enabled})
+    assert page._lib.prefs()["max_selection"] == 5
+    rules = page._lib.prefs()["global_rules_default"]
+    calls = []
+
+    def create(name, model_config_override, hook_policy_id):
+        assert name == "prompt-enhancer" and hook_policy_id == "none"
+        assert model_config_override["最大输出"] == 32768
+
+        def turn(**kwargs):
+            calls.append(kwargs)
+            return _FakeChatResult("已优化")
+
+        return types.SimpleNamespace(turn=turn, cleanup=lambda: None)
+
+    card._ctx["capabilities"]["engine.session"] = create
+    card.handle_rpc("run_selected", {"ids": [first, second], "draft": "测试草稿", "extra": "限制为三段"})
+    jobs[0].run()
+    assert len(calls) == 1
+    request = calls[0]
+    assert request["user"] == "测试草稿" and request["tools"] == []
+    assert "保留测试编号" in request["system"] and "限制为三段" in request["system"]
+    assert (rules in request["system"]) is enabled
+    assert ("通用底线" in request["system"]) is enabled
+    page.close()
+
+
+def test_write_preserves_current_attachments_only(editor):
+    card, window, _ = editor
+    window._attachments = ["/a/old.txt"]
+    card.show_card()
+    window._attachments = [r"C:\new\图.png"]
+    assert card._write_text_to_input_safely("新稿", append_txt=True)
+    assert window.input_area.toPlainText() == "输入框原稿\n\n新稿\n[[图.png]]"
+    window.input_area.undo()
+    assert window.input_area.toPlainText() == "输入框原稿"
+
+
+def test_direct_path_honors_model_style_and_output_limit(pkg, editor, isolated_utils, monkeypatch):
+    from PyQt5.QtWidgets import QApplication
+    card, window, jobs = editor
+    store, _ = isolated_utils
+    store.set_values("prompt-enhancer", {"enhance_provider": "one", "enhance_model": "chosen"})
+    card.library().save_last_selected([], "structure")
+    card.library().update_prefs(output_tokens=32768)
+    monkeypatch.setattr(pkg, "_notify", lambda *args: None)
+    copied = []
+    monkeypatch.setattr(QApplication, "clipboard", lambda: types.SimpleNamespace(setText=copied.append))
+    pkg._run_direct_enhance(card._ctx)
+    job = jobs[0]
+    assert job.model_cfg["模型名称"] == "one:chosen"
+    assert job.model_cfg["最大输出"] == 32768
+    assert job.angles[0]["id"] == "quick-structure"
+    job.bridge.finished.emit({"x": {"text": "半份结果", "notice": "截断"}}, "", False, 50)
+    QApplication.processEvents()
+    assert copied == ["半份结果"]
+    assert window.input_area.toPlainText() == "输入框原稿"
+    assert not pkg._direct_jobs
+
+
+def _servo_checks(view):
+    from PyQt5.QtTest import QTest
+
+    def evaluate(script):
+        out = []
+        view.page().runJavaScript(script, out.append)
+        for _ in range(150):
+            if out:
+                return out[0]
+            QTest.qWait(10)
+        pytest.fail("Servo 求值超时")
+
+    def wait_for(script):
+        for _ in range(100):
+            if evaluate(script):
+                return
+            QTest.qWait(25)
+        pytest.fail(f"等待网页状态超时 {script}")
+
+    return evaluate, wait_for
+
+
+@pytest.mark.skipif(os.environ.get("DRIFOX_TEST_SERVO") != "1", reason="需本机安装 Servo 运行时")
+def test_servo_workshop_interactions(editor, qapp):
+    """真实异步桥和 Servo 布局，模型以手动完成信号替代。"""
+    from PyQt5.QtTest import QTest
+
+    card, window, jobs = editor
+    card.resize(880, 486)
+    card.show()
+    evaluate, wait_for = _servo_checks(card._web_view)
+    wait_for("typeof host !== 'undefined' && !!host && $('draft').value === '输入框原稿'")
+    card.resize(320, 200)
+    wait_for("window.innerWidth === 320 && $('extra').getBoundingClientRect().bottom <= 163")
+    card.resize(880, 486)
+    wait_for("window.innerWidth === 880")
+    evaluate("$('more').click()")
+    wait_for("$('angles').scrollHeight > $('angles').clientHeight && document.querySelectorAll('.pick').length === 26")
+    evaluate("document.querySelector('.pick').click(); document.querySelectorAll('.pick')[1].click()")
+    wait_for("!$('mode').hidden && $('meta').textContent.includes('2 / 3')")
+    evaluate("$('mode').value = 'parallel'; $('mode').onchange()")
+    wait_for("S.execMode === 'parallel'")
+    evaluate("$('start').click()")
+    wait_for("!$('stop').hidden && $('replace').hidden")
+    assert jobs[0].mode == "parallel"
+    results = {"slot_" + a["id"]: {"text": a["name"], "angle_names": [a["name"]]} for a in jobs[0].angles}
+    card._on_done(results, "", False, 100)
+    wait_for("!$('versions').hidden && !$('replace').hidden")
+    evaluate("$('reply').value='第一版编辑'; $('reply').oninput(); $('versions').lastChild.click()")
+    evaluate("$('reply').value='第二版编辑'; $('reply').oninput(); $('versions').firstChild.click()")
+    assert evaluate("$('reply').value") == "第一版编辑"
+    window.input_area.setPlainText("新原稿")
+    evaluate("$('replace').click()")
+    wait_for("!$('confirm').hidden")
+    assert window.input_area.toPlainText() == "新原稿"
+    evaluate("$('accept').click()")
+    for _ in range(60):
+        if not card.isVisible():
+            break
+        QTest.qWait(25)
+    assert window.input_area.toPlainText() == "第一版编辑"
+    window.input_area.undo()
+    assert window.input_area.toPlainText() == "新原稿"
+
+
+def test_conversion_failure_keeps_complete_text_and_single_undo(pkg, qapp):
+    from PyQt5.QtWidgets import QTextEdit
+
+    area = QTextEdit()
+    area.setPlainText("原文[[图.png]]")
+
+    def failed_conversion(paths):
+        raise RuntimeError("模拟宿主恢复胶囊失败")
+
+    area.convert_placeholders_to_mentions = failed_conversion
+    host = types.SimpleNamespace(input_area=area, _attachments=["/a/图.png"])
+    _input_caps(host)["input.write"]("结果🌟", preserve_mentions=True)
+    assert area.toPlainText() == "结果🌟\n[[图.png]]"
+    area.undo()
+    assert area.toPlainText() == "原文[[图.png]]"
+    area.close()
+
+
+def test_settings_return_to_workshop(pkg, editor, isolated_utils, monkeypatch):
+    """两个返回按钮都通知宿主关闭设置，找不到对话时保留设置页和旧选择。"""
+    card, _, _ = editor
+    calls = []
+    caps = isolated_utils[0].caps
+    import app.plugins.sdk as sdk
+
+    def current_pool(*, plugin, surface, active):
+        assert (plugin, surface, active) == ("prompt-enhancer", "ui", True)
+        return caps
+
+    monkeypatch.setattr(sdk, "pool_for", current_pool)
+    caps["ui.settings.close"] = lambda: calls.append("closed") or True
+    caps["ui.card.show"] = lambda key, **kw: calls.append(key) or False
+    monkeypatch.setattr(pkg.settings_ui.WorkshopSettingsPage, "_build_web_view", lambda self: None)
+    page = pkg.settings_ui.WorkshopSettingsPage()
+    args = {"id": "scene-composition"}
+    with pytest.raises(RuntimeError, match="对话窗口"):
+        page.handle_rpc("open_workshop_with_angle", args)
+    assert calls == [pkg.WORKSHOP_CARD_ID] and not card.library().last_selected_ids()
+    def reveal(key, *, payload, reveal):
+        assert reveal
+        calls.append(key)
+        return card.on_card_revealed(payload)
+
+    caps["ui.card.show"] = reveal
+    page.handle_rpc("open_workshop_with_angle", args)
+    assert card._selected_ids == [args["id"]]
+    assert calls[-2:] == [pkg.WORKSHOP_CARD_ID, "closed"]
+    page.handle_rpc("open_workshop", {})
+    assert calls[-4:] == [pkg.WORKSHOP_CARD_ID, "closed"] * 2
+    page.close()
+
+
+def test_runtime_only_uses_sdk_and_declared_capabilities():
+    """阻止宿主内部导入、私有控件定位和未声明能力回流。"""
+    import ast
+
+    manifest = json.loads((PLUGIN_ROOT / ".drifox-plugin/plugin.json").read_text(encoding="utf-8"))
+    used = set()
+    for path in (PLUGIN_ROOT / "ui").rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "app":
+                assert node.module == "app.plugins.sdk", path
+            if isinstance(node, ast.Import):
+                assert all(alias.name.split(".")[0] != "app" for alias in node.names), path
+            if isinstance(node, ast.Attribute):
+                assert node.attr not in {"clipboard", "openUrl", "findChild", "findChildren", "parentWidget"}, path
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                assert node.value not in {"main_widget", "_card_manager", "_settings_popup", "servoSelectDialog", "services"}
+            if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+                func = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+                if func in {"caps_for", "capability", "_caps"}:
+                    used.add(node.args[0].value)
+    assert used <= set(manifest["capabilities"])
+    assert {"ui.settings.open", "ui.settings.close", "plugin.config.write", "input.subscribe"} <= used
+
+
+def test_right_click_and_popup_use_same_link(editor, pkg, monkeypatch):
+    from PyQt5.QtWidgets import QMenu
+
+    card, _, _ = editor
+    calls = []
+    card._ctx["capabilities"]["ui.settings.open"] = lambda *, tab: calls.append(tab) or True
+    monkeypatch.setattr(QMenu, "exec_", lambda menu, pos: menu.actions()[-1])
+    pkg._on_button_right_clicked(card._ctx)
+    card.handle_rpc("open_settings", {})
+    assert calls == ["workshop", "workshop"]
+
+
+def test_denied_link_keeps_workshop_and_does_not_fall_back(editor, isolated_utils):
+    card, _, _ = editor
+    isolated_utils[0].caps["ui.settings.open"] = lambda **kwargs: pytest.fail("不应越过注入池")
+    closed = []
+    card.closed.connect(lambda: closed.append(True))
+    with pytest.raises(RuntimeError, match="设置页"):
+        card.handle_rpc("open_settings", {})
+    assert not closed
+
+
+def test_async_direct_append_never_writes_to_another_session(pkg, editor, qapp, monkeypatch):
+    from PyQt5.QtWidgets import QApplication
+
+    card, window, jobs = editor
+    copied = []
+    monkeypatch.setattr(pkg, "_notify", lambda *a, **kw: None)
+    monkeypatch.setattr(QApplication, "clipboard", lambda: types.SimpleNamespace(setText=copied.append))
+    window._current_session_id = "original"
+    pkg._run_direct_enhance(card._ctx, append_mode=True)
+    pkg._run_direct_enhance(card._ctx, append_mode=True)
+    assert len(jobs) == 1
+    window._current_session_id = "next"
+    window.input_area.setPlainText("另一会话")
+    jobs[0].bridge.finished.emit({"x": {"text": "旧结果"}}, "", False, 50)
+    qapp.processEvents()
+    assert window.input_area.toPlainText() == "另一会话"
+    assert copied == ["旧结果"]
+    assert not pkg._direct_jobs
+
+
+def test_copy_and_external_links_require_capabilities(editor):
+    card, _, _ = editor
+    caps = card._ctx["capabilities"]
+    messages = []
+    caps.pop("ui.clipboard.write")
+    with pytest.raises(RuntimeError, match="剪贴板权限"):
+        card._rpc_apply_result("copy", "正文", {})
+    with pytest.raises(RuntimeError, match="插件权限"):
+        card.handle_rpc("open_external_url", {"url": "https://example.org/"})
+    caps["ui.clipboard.write"] = lambda value: messages.append(value) or True
+    caps["ui.url.open"] = lambda url: messages.append(url) or True
+    assert card._rpc_apply_result("copy", "正文", {}) == {"copied": True}
+    card.handle_rpc("open_external_url", {"url": "https://example.org/"})
+    assert messages == ["正文", "https://example.org/"]
+
+
+def test_background_pool_runs_model_and_catalog(pkg, isolated_utils, qapp):
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QTextEdit
+    from app.plugins.sdk import pool_for
+
+    area = QTextEdit()
+    host = types.SimpleNamespace(input_area=area, _attachments=[])
+    pool = pool_for(plugin="prompt-enhancer", surface="ui", host=host)
+    caps = {
+        **_input_caps(host),
+        "task.background": pool["task.background"],
+        "model.config": lambda: {"模型名称": "测试模型"},
+        "engine.session": lambda *args, **kwargs: _SimpleSess(),
+        "net.http": lambda *args, **kwargs: {"ok": True, "text": json.dumps({
+            "questions": [{"id": "q-1", "prompt": "示例题面"}]
+        })},
+    }
+    card = pkg.workshop.WorkshopCard()
+    card.set_context({"capabilities": caps})
+    try:
+        card.handle_rpc("run_selected", {"draft": "新原稿"})
+        card._qstore.ensure_loaded(force_refresh=True)
+        for _ in range(100):
+            QTest.qWait(20)
+            if card._run is None and not card._qstore.loading:
+                break
+        assert card._run is None
+        assert "新原稿" in card._results[card._active_slot]["text"]
+        assert card._qstore.count() == 1
+        assert not area.toPlainText()
+        caps.pop("task.background")
+        card.handle_rpc("run_selected", {"draft": "无权限"})
+        card._qstore.ensure_loaded(force_refresh=True)
+        qapp.processEvents()
+        assert card._run is None and "后台任务权限" in card._banner_text
+        assert not card._qstore.loading
+    finally:
+        card.close()
+        area.close()

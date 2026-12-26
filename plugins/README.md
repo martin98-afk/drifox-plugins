@@ -65,7 +65,7 @@
 | [notch-chat](notch-chat/) | macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。 | ui |
 | [pixel-team-studio](pixel-team-studio/) | 像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切窗口/右键直接给成员发消息 | ui |
 | [project-dashboard](project-dashboard/) | 项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示 | ui |
-| [prompt-enhancer](prompt-enhancer/) | 输入框按钮：一键用 LLM 优化当前输入框的提示词，增强指令可在系统配置中多行编辑。优化中按钮圆环转圈动画，复用主程序模型配置，「提示词增强模型」选择可持久化（关闭再打开保留），闭包实现（不修改主程序）。 | ui |
+| [prompt-enhancer](prompt-enhancer/) | 在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。 | ui |
 | [quick-screenshot](quick-screenshot/) | 输入框工具栏一键选区截图：左键点按钮拖框选取屏幕区域，松手自动复制到系统剪贴板，Ctrl+V 进输入框即可作为附件发送；右键按钮先隐藏 DriFox 主窗再截图，可截身后的画面 | commands, ui |
 | [session-tree](session-tree/) | 会话树 — 左侧停靠面板，按时间分组展示当前项目的会话列表（类 Codex 桌面版） | ui |
 | [sky-glide](sky-glide/) | 欢迎卡片里的小游戏：按空格扇翅膀，从管道缝里挤过去，无限刷分。跟随深浅主题配色。 | ui |

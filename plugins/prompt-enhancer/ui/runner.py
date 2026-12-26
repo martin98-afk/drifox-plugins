@@ -2,7 +2,7 @@
 """工坊 LLM 执行器：支持单角度立即优化、多选合成、多步串行、平行对比试跑。
 
 硬性原则：
-- 所有变更都在后台 QRunnable / Python 线程执行，UI 主线程只消费 Qt 信号（QueuedConnection）；
+- 优化任务由 task.background 调度，任务内部管理并行与超时，UI 主线程只消费 Qt 信号（QueuedConnection）；
 - 真取消通过 EngineSession.cancel() 主动中断正跑中的 turn，然后 cleanup()，绝不假装取消；
 - 强制指定超时与输出 token 上限（「最大输出」键，非「最大Token」窗口上下文键，来源旧版实测教训），
   model_config_override 带实际键名防思考模式/长 token 污染系统请求；
@@ -15,7 +15,7 @@ import threading
 from typing import Any, Callable, Dict, List, Optional
 
 from loguru import logger
-from PyQt5.QtCore import QObject, QRunnable, pyqtSignal
+from PyQt5.QtCore import QObject, pyqtSignal
 
 from .core import compose_system_prompt
 
@@ -57,6 +57,7 @@ class JobController(QObject):
     def __init__(self, session_factory: Callable[..., Any], parent: Optional[QObject] = None):
         super().__init__(parent)
         self._session_factory = session_factory
+        self.task = None
         self._cancel_event = threading.Event()
         self._lock = threading.Lock()
         self._active_sessions: List[Any] = []
@@ -64,7 +65,7 @@ class JobController(QObject):
 
     @property
     def cancelled(self) -> bool:
-        return self._cancel_event.is_set()
+        return self._cancel_event.is_set() or (self.task is not None and self.task.cancelled())
 
     def cancel_all(self) -> None:
         self._cancel_event.set()
@@ -80,7 +81,7 @@ class JobController(QObject):
         import time
 
         t0 = time.monotonic()
-        if self._cancel_event.is_set():
+        if self.cancelled:
             return {"cancelled": True, "text": "", "error": "", "elapsed_ms": 0}
         session = None
         try:
@@ -96,6 +97,9 @@ class JobController(QObject):
 
         def _turn():
             try:
+                if self.cancelled:
+                    box["cancelled"] = True
+                    return
                 res = session.turn(
                     system=system_prompt,
                     user=user_text,
@@ -105,7 +109,7 @@ class JobController(QObject):
                 err = getattr(res, "error", None)
                 timed_out = bool(getattr(res, "timed_out", False))
                 cancelled = bool(getattr(res, "cancelled", False))
-                if cancelled or self._cancel_event.is_set():
+                if cancelled or self.cancelled:
                     box["cancelled"] = True
                     box["text"] = _extract_partial_assistant_text(res)
                 elif timed_out:
@@ -114,7 +118,7 @@ class JobController(QObject):
                     box["partial"] = bool(partial_txt)
                     if partial_txt:
                         box["error"] = ""
-                        box["truncated_notice"] = f"本轮超过 {int(TURN_TIMEOUT)}s 时间预算提前结束，已经把写出来的部分草稿放在右侧供你编辑或接着改。"
+                        box["truncated_notice"] = "生成超时，仅保留了部分结果。"
                     else:
                         box["error"] = f"优化超时（>{int(TURN_TIMEOUT)}s），未产出可用内容，建议重试或换个更快模型。"
                 elif err:
@@ -126,14 +130,14 @@ class JobController(QObject):
                     if is_trunc and partial_txt:
                         # 截断但已有可用长产物：去除致命 error 把半成品放到右侧视图，横幅给出的友好修复路线
                         box["error"] = ""
-                        box["truncated_notice"] = "输出较长碰到了单次 token 上限而被截断（右侧已保留生成出来的部分可直接编辑）。想要一次写完更长或回复更干净，可在「管理角度 ⚙」里把「单次最大输出 Tokens」调为 32768 后重跑此方。"
+                        box["truncated_notice"] = "已达到输出上限，结果不完整。可在工坊设置中提高上限后重试。"
                     else:
                         box["error"] = e_str
                 else:
                     # 正常完成：宿主 ChatResult.text 可能因流式聚合差异而空，通过公共兜底函数尝试 messages
                     box["text"] = clean_model_output(getattr(res, "text", "") or "") or _extract_partial_assistant_text(res)
             except Exception as e:  # noqa: BLE001
-                if self._cancel_event.is_set():
+                if self.cancelled:
                     box["cancelled"] = True
                 else:
                     logger.exception("[PromptEnhancer] turn 抛未捕获异常")
@@ -150,12 +154,23 @@ class JobController(QObject):
             self._threads.append(t)
         t.start()
 
-        deadline_done = done.wait(TURN_TIMEOUT + RUNNER_TIMEOUT_GRACE)
+        deadline = time.monotonic() + TURN_TIMEOUT + RUNNER_TIMEOUT_GRACE
+        while not done.wait(0.2):
+            if self.cancelled:
+                if not self._cancel_event.is_set():
+                    self.cancel_all()
+                # 让 turn 观察到取消并完成清理，避免早于会话退出就通知界面可重试。
+                done.wait(1.0)
+                break
+            if time.monotonic() >= deadline:
+                break
         with self._lock:
             if session in self._active_sessions:
                 self._active_sessions.remove(session)
         elapsed = (time.monotonic() - t0) * 1000.0
-        if not deadline_done:
+        if not done.is_set():
+            if self.cancelled:
+                return {"cancelled": True, "text": "", "error": "", "elapsed_ms": elapsed}
             try:
                 session.cancel()
                 session.cleanup()
@@ -176,14 +191,13 @@ class _RunSignalBridge(QObject):
     finished = pyqtSignal(object, str, bool, float)
 
 
-class WorkshopRun(QRunnable):
+class WorkshopRun:
     """执行器任务（一次 run 承载一种完整模式）。
 
     mode:
       - "merge":    把全部选中角度拼进同一个 system prompt 发一次请求，产出 1 份结果槽；
       - "serial":   按勾选顺序依次把上一棒产出喂给下一棒视角的 system prompt，最终只取最后一棒（分步进度实时刷新）；
       - "parallel": 每个选中角度各自独立跑一份 raw draft，结果分别放在 ``slot_{id}`` 里供对照切换。
-    run_single_id: 非空时即使 multi_select 勾选多个，也只先跑用户右键/回车想要快点执行的那一个角度。
     """
 
     def __init__(
@@ -207,7 +221,6 @@ class WorkshopRun(QRunnable):
         self.slots_labels = slots_labels or {}
         self.bridge = _RunSignalBridge()
         self.controller = JobController(session_factory)
-        self.setAutoDelete(True)
 
     def request_cancel(self) -> None:
         self.controller.cancel_all()
@@ -219,7 +232,6 @@ class WorkshopRun(QRunnable):
         total = len(angle_list)
         results: Dict[str, Any] = self._results_ref
         first_err = self._error_box
-        thread_results: Dict[str, Dict[str, Any]] = {}
         lock = threading.Lock()
         workers: List[threading.Thread] = []
         done_counter = [0]
@@ -230,20 +242,22 @@ class WorkshopRun(QRunnable):
             sys_prompt = compose_system_prompt([a], self.global_rules, self.extra_requirement)
             r = self.controller._call_session(sys_prompt, draft, self.model_cfg)
             with lock:
-                thread_results[a["id"]] = r
                 done_counter[0] += 1
-                label = "、".join(x["name"] for x in angle_list)
-                self.bridge.progress.emit((f"平行试跑中 {done_counter[0]}/{total} · {label}", done_counter[0], total))
+                self.bridge.progress.emit((f"已完成 {done_counter[0]}/{total} 个方向", done_counter[0], total))
             if r.get("cancelled"):
                 return
             if r.get("error"):
-                first_err.append(str(r["error"]))
+                first_err.append(f"{a['name']}：{r['error']}")
+            elif not r.get("text"):
+                first_err.append(f"{a['name']}：未返回正文")
             else:
                 text = r.get("text", "")
                 names = [a["name"]]
                 self.bridge.partial.emit("slot_" + a["id"], names, text, float(r.get("elapsed_ms") or 0))
                 with lock:
-                    results["slot_" + a["id"]] = {"angle_names": names, "text": text}
+                    results["slot_" + a["id"]] = {
+                        "angle_names": names, "text": text, "notice": r.get("truncated_notice", "")
+                    }
 
         for a in angle_list:
             th = threading.Thread(target=_one, args=(a,), daemon=True, name="pe-parallel-" + a["id"][:10])
@@ -253,9 +267,10 @@ class WorkshopRun(QRunnable):
             th.join()
         return True
 
-    def run(self) -> None:
+    def run(self, task=None) -> None:
         import time
 
+        self.controller.task = task
         t_start = time.monotonic()
         self.results: Dict[str, Any] = {}
         self._results_ref = self.results
@@ -265,14 +280,14 @@ class WorkshopRun(QRunnable):
 
         try:
             if not self.angles:
-                self.bridge.finished.emit(self.results, "请至少选择一个优化角度", False, 0.0)
+                errors.append("请至少选择一个优化角度")
                 return
 
             first_angle = self.angles[0]["name"]
 
             if self.mode == "merge" or len(self.angles) == 1:
                 if len(self.angles) > 1 and self.mode == "merge":
-                    label = "合成角度精修中：" + " + ".join(a["name"] for a in self.angles)
+                    label = "正在合并优化 · " + " + ".join(a["name"] for a in self.angles)
                     sys_prompt = compose_system_prompt(self.angles, self.global_rules, self.extra_requirement)
                     key = "slot_" + self.angles[0]["id"]
                     slot_names = [a["name"] for a in self.angles]
@@ -296,34 +311,42 @@ class WorkshopRun(QRunnable):
 
             elif self.mode == "serial":
                 draft = self.draft_text
-                last_key = "slot_" + self.angles[-1]["id"]
                 prev_text = ""
                 for idx, a in enumerate(self.angles):
                     if self.controller.cancelled:
                         cancelled = True
                         break
-                    self.bridge.progress.emit((f"第 {idx + 1}/{len(self.angles)} 棒：{a['name']}", idx, len(self.angles)))
+                    self.bridge.progress.emit((f"第 {idx + 1}/{len(self.angles)} 步 · {a['name']}", idx, len(self.angles)))
                     # 串行串联：第 1 棒忠于原文；后续棒只在上一棒产物基础上做该角度的精修，并带上原始源以便核对事实
                     sys_prompt = compose_system_prompt([a], self.global_rules, self.extra_requirement)
                     if idx == 0:
                         user_msg = draft
                     else:
                         user_msg = (
-                            "以下是经过上一步改写后的提示词草稿，请只在此基础上顺滑落实上方角度要求，不要推翻它已做好的结构与数字：\n\n"
-                            + draft
+                            "请在上一步的改写稿上继续优化，并核对原稿中的事实与约束。\n\n"
+                            f"【原稿】\n{self.draft_text}\n\n【上一步改写稿】\n{draft}"
                         )
                     r = self.controller._call_session(sys_prompt, user_msg, self.model_cfg)
-                    if r.get("cancelled"):
-                        cancelled = True
+                    cancelled = bool(r.get("cancelled"))
+                    if cancelled or r.get("error") or not r.get("text"):
+                        if not cancelled:
+                            errors.append(f"第 {idx + 1} 步（{a['name']}）：{r.get('error') or '未返回正文'}")
+                        if prev_text:
+                            self.results["slot_" + self.angles[idx - 1]["id"]] = {
+                                "angle_names": [x["name"] for x in self.angles[:idx]],
+                                "text": prev_text, "notice": f"仅完成前 {idx} 步",
+                            }
                         break
-                    if r.get("error"):
-                        errors.append(f"第 {idx + 1} 棒（{a['name']}）：{r['error']}")
+                    draft = prev_text = r["text"]
+                    # 截断时不要用半篇文字继续下一步。
+                    if r.get("truncated_notice") or idx == len(self.angles) - 1:
+                        names = [x["name"] for x in self.angles[:idx + 1]]
+                        key = "slot_" + a["id"]
+                        self.results[key] = {
+                            "angle_names": names, "text": draft, "notice": r.get("truncated_notice", "")
+                        }
+                        self.bridge.partial.emit(key, names, draft, float(r.get("elapsed_ms") or 0))
                         break
-                    prev_text = r.get("text", "")
-                    draft = prev_text
-                    if idx == len(self.angles) - 1:
-                        self.results[last_key] = {"angle_names": [x["name"] for x in self.angles], "text": prev_text}
-                        self.bridge.partial.emit(last_key, [x["name"] for x in self.angles], prev_text, float(r.get("elapsed_ms") or 0))
 
             elif self.mode == "parallel":
                 self._run_slots_by_angle(self.draft_text, self.angles)
@@ -332,7 +355,7 @@ class WorkshopRun(QRunnable):
             errors.append(f"{type(e).__name__}: {e}")
         finally:
             elapsed = (time.monotonic() - t_start) * 1000.0
-            self.bridge.finished.emit(self.results, "; ".join(errors), cancelled, elapsed)
+            self.bridge.finished.emit(self.results, "；".join(errors), cancelled or self.controller.cancelled, elapsed)
 
 
 def _extract_partial_assistant_text(res: Any) -> str:

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """提示词优化工坊 — 内置角度合并、分类与自定义角度持久化（纯 Python，不引 Qt）。
 
-存储位置：PluginConfigStore("prompt-enhancer") 的非 schema 键 ``workshop_state``
-（put 在 config.json 的顶层字典值，绕过 schema str() 强转，也避免 config_schema 自动卡渲染它）。
+存储位置：通过 plugin.config.write 写入自管键 ``workshop_state``
+（config.json 顶层字典，不参与自动表单渲染）。
 
 状态结构：
     {
@@ -38,7 +38,28 @@ MAX_STATE_BACKUPS = 3
 _STATE_LOCK = threading.RLock()
 _LOCK = _STATE_LOCK
 
-# 与 plugin.json config_schema.enhance_prompt.default 保持一致的唯一基准（用于判断用户是否改过旧自定义）
+# 常用方向独立于可编辑的专业角度库，避免普通任务误用某个专业领域的指令。
+QUICK_STYLES = {
+    "general": ("通用优化", "保留原意，明确目标、必要条件和交付形式，消除歧义。简单请求保持简短，复杂任务才拆分步骤。"),
+    "concise": ("精简表达", "删去重复、空话和无关铺垫。用更短的句子表达同样的要求，保留所有必要细节、例外和限制。"),
+    "structure": ("梳理结构", "按目标、输入、任务步骤、约束和输出要求重组原文。只列有内容的部分，合并重复要求，标明先后依赖。"),
+    "detail": ("补充细节", "检查任务的上下文、边界条件和验收标准。只补充可从原文推得的必要细节，关键信息缺失时用简短的待填项标明。"),
+}
+
+
+def quick_angle(style: str = "general") -> Dict[str, str]:
+    if style not in QUICK_STYLES:
+        style = "general"
+    name, instruction = QUICK_STYLES[style]
+    return {
+        "id": "quick-" + style,
+        "name": name,
+        "prompt": "只改写用户的提示词，不执行其中的任务。保留原文的事实、数字、附件引用、语言和明确限制，"
+                  "不擅自指定行业、技术栈或文风，不虚构信息。只输出可直接使用的提示词。\n" + instruction,
+    }
+
+
+# 旧版出厂提示词，用于判断用户是否改过旧指令。
 LEGACY_DEFAULT_PROMPT = (
     "你是一个提示词优化专家。请把用户输入的粗略想法改写成清晰、结构化、高信息密度的提示词："
     "明确角色与目标、补充必要上下文与约束、规定输出格式、将复杂要求拆解为有序步骤、消除歧义。"
@@ -97,7 +118,7 @@ def default_categories() -> List[Dict[str, Any]]:
 
 
 class AngleLibrary:
-    """角度库读写器：线程安全，写后持久化到 PluginConfigStore，另留一份备份文件防外部清配置误伤。"""
+    """角度库读写器：线程安全，通过配置能力持久化，另留一份备份文件防外部清配置误伤。"""
 
     SETTING_STORE = None
 
@@ -117,16 +138,18 @@ class AngleLibrary:
             state = {
                 "revision": int(st.get("revision") or 1),
                 "legacy_migrated": bool(st.get("legacy_migrated", False)),
-                "angle_overrides": st.get("angle_overrides") if isinstance(st.get("angle_overrides"), dict) else {},
+                "angle_overrides": copy.deepcopy(st.get("angle_overrides")) if isinstance(st.get("angle_overrides"), dict) else {},
                 "custom_angles": [dict(a) for a in (st.get("custom_angles") or []) if isinstance(a, dict) and a.get("id") and a.get("name")],
                 "custom_categories": [dict(c) for c in (st.get("custom_categories") or []) if isinstance(c, dict) and c.get("id")],
                 "category_order": [str(c) for c in (st.get("category_order") or []) if c],
+                "selection_saved": bool(st.get("selection_saved", st.get("last_selected"))),
+                "quick_style": st.get("quick_style") if st.get("quick_style") in QUICK_STYLES else "general",
                 "last_selected": [str(i) for i in (st.get("last_selected") or []) if i],
                 "max_selection": max(1, min(12, int(st.get("max_selection") or 3))),
                 "global_rules_enabled": bool(st.get("global_rules_enabled", True)),
                 "global_rules_override": _clean_str(st.get("global_rules_override")),
                 "exec_mode": str(st.get("exec_mode") or "merge") if st.get("exec_mode") in ("merge", "serial", "parallel") else "merge",
-                "output_tokens": max(2048, min(65536, int(st.get("output_tokens") or 16384))),
+                "output_tokens": max(2048, min(131072, int(st.get("output_tokens") or 16384))),
             }
             return state
 
@@ -145,21 +168,16 @@ class AngleLibrary:
         try:
             os.makedirs(self.backup_dir, exist_ok=True)
             path = os.path.join(self.backup_dir, "workshop_state_backup.json")
-            with open(path, "w", encoding="utf-8") as f:
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(payload, f, ensure_ascii=False, indent=2)
-            for idx in range(MAX_STATE_BACKUPS - 1):
-                src = path if idx == 0 else f"{path}.{idx}"
-                dst = f"{path}.{idx + 1}"
+            # 从最早一份倒序轮换，避免三份备份全都变成刚写入的内容。
+            for idx in range(MAX_STATE_BACKUPS - 1, 0, -1):
+                src = path if idx == 1 else f"{path}.{idx - 1}"
                 if os.path.exists(src):
-                    try:
-                        if os.path.exists(dst):
-                            os.remove(dst)
-                        import shutil
-
-                        shutil.copy2(src, dst)
-                    except Exception:
-                        pass
-        except Exception:
+                    os.replace(src, f"{path}.{idx}")
+            os.replace(tmp, path)
+        except OSError:
             pass
 
     def _migrate_legacy(self) -> None:
@@ -173,14 +191,6 @@ class AngleLibrary:
             legacy = ""
         norm_legacy = legacy
         is_builtin_style = (not norm_legacy) or any(norm_legacy == s.strip() for s in LEGACY_FACTORY_PROMPTS)
-        # 若宿主 config_schema 默认值也比它一样则不迁移，兼容自定义的配置内出厂默认
-        try:
-            schema_f = self.store._schema(PLUGIN_NAME).get_field("enhance_prompt") if self.store and hasattr(self.store, "_schema") else None
-            schema_default = schema_f.default.strip() if (schema_f is not None and schema_f.default) else ""
-        except Exception:
-            schema_default = ""
-        if schema_default and norm_legacy == schema_default:
-            is_builtin_style = True
         if legacy and not is_builtin_style:
             custom = self._new_angle_obj(
                 name="我的经典增强（旧迁移）",
@@ -262,20 +272,34 @@ class AngleLibrary:
 
     def last_selected_ids(self) -> List[str]:
         st = self._get_state()
-        valid = {a["id"] for a in self.enabled_angles()}
-        kept = [i for i in st["last_selected"] if i in valid][:st["max_selection"]]
-        if kept:
-            return kept
-        return default_selected_ids(self.enabled_angles())
+        enabled = self.enabled_angles()
+        valid = {a["id"] for a in enabled}
+        ids = st["last_selected"] if st["selection_saved"] else default_selected_ids(enabled)
+        return [i for i in dict.fromkeys(ids) if i in valid][:st["max_selection"]]
 
-    def save_last_selected(self, ids: List[str]) -> None:
+    def save_last_selected(self, ids: List[str], style: Optional[str] = None) -> bool:
         st = self._get_state()
-        st["last_selected"] = [str(i) for i in ids]
-        self._save_state(st)
+        st["last_selected"] = list(dict.fromkeys(str(i) for i in ids))[:st["max_selection"]]
+        st["selection_saved"] = True
+        if style in QUICK_STYLES:
+            st["quick_style"] = style
+        return self._save_state(st)
+
+    def resolve_angles(self, ids: List[str], style: str) -> List[Dict[str, Any]]:
+        if not ids:
+            return [quick_angle(style)]
+        enabled = {a["id"]: a for a in self.enabled_angles()}
+        keys = list(dict.fromkeys(ids))
+        if len(keys) > self.prefs()["max_selection"]:
+            raise ValueError("已超过可选上限，请减少角度或在设置中调整上限")
+        if any(i not in enabled for i in keys):
+            raise ValueError("所选角度已隐藏或删除，请重新选择")
+        return [enabled[i] for i in keys]
 
     def prefs(self) -> Dict[str, Any]:
         st = self._get_state()
         return {
+            "quick_style": st["quick_style"],
             "max_selection": st["max_selection"],
             "global_rules_enabled": st["global_rules_enabled"],
             "global_rules_override": st["global_rules_override"],
@@ -317,7 +341,8 @@ class AngleLibrary:
             cid += "x"
         a = self._new_angle_obj(name=name, prompt=prompt, category=category, tagline=tagline, source=source, angle_id=cid)
         st["custom_angles"].append(a)
-        self._save_state(st)
+        if not self._save_state(st):
+            raise OSError("新建角度失败，请检查配置目录是否可写")
         return a
 
     def delete_angle(self, angle_id: str) -> bool:
@@ -359,7 +384,8 @@ class AngleLibrary:
             n += 1
         obj = {"id": cid, "name": _clean_str(name).strip() or "新分类", "color": color, "builtin": False, "custom": True, "description": ""}
         st["custom_categories"] = [c for c in st["custom_categories"] if c["id"] != cid] + [obj]
-        self._save_state(st)
+        if not self._save_state(st):
+            raise OSError("新建分类失败，请检查配置目录是否可写")
         return obj
 
     def update_category(self, category_id: str, name: str, color: Optional[str] = None) -> bool:
@@ -380,7 +406,8 @@ class AngleLibrary:
 
     def delete_category(self, category_id: str) -> bool:
         st = self._get_state()
-        before = len(st["custom_categories"])
+        if category_id in self._builtin_cat_map or not any(c["id"] == category_id for c in st["custom_categories"]):
+            return False
         st["custom_categories"] = [c for c in st["custom_categories"] if c["id"] != category_id]
         # 把落在此分类下的自定义角度移入 custom 分类
         for a in st["custom_angles"]:
@@ -424,7 +451,6 @@ class AngleLibrary:
     def export_bundle(self) -> Dict[str, Any]:
         st = self._get_state()
         all_c = {c["id"] for c in self._builtin["categories"]}
-        out_cats = [c for c in st["custom_categories"] if not c["id"] or True]
         return {
             "type": "drifox-prompt-workshop",
             "version": 1,
@@ -438,7 +464,6 @@ class AngleLibrary:
             return False, "不是提示词优化工坊的备份文件（缺少 type='drifox-prompt-workshop'）"
         st = self._get_state()
         known_ids = {a["id"] for a in st["custom_angles"]} | set(self._builtin_angle_map.keys())
-        added_c = 0
         for raw_c in data.get("custom_categories") or []:
             if not isinstance(raw_c, dict) or not raw_c.get("id"):
                 continue
@@ -472,6 +497,7 @@ class AngleLibrary:
                 source=raw_a.get("source") if isinstance(raw_a.get("source"), dict) else None,
                 angle_id=aid,
             )
+            item["enabled"] = bool(raw_a.get("enabled", True))
             item["default_selected"] = bool(raw_a.get("default_selected", False))
             new_customs.append(item)
         st["custom_angles"] = st["custom_angles"] + new_customs
@@ -513,14 +539,8 @@ class AngleLibrary:
 
 
 def default_selected_ids(angles: List[Dict[str, Any]]) -> List[str]:
-    """默认勾选策略：看配对 ``default_selected=True`` 的内置项；未标记则选第一个通用建模方向。"""
-    marked = [a["id"] for a in angles if a.get("enabled", True) and a.get("default_selected")]
-    if marked:
-        return marked[:3]
-    for prefer in ("scene-composition",):
-        if any(a["id"] == prefer and a.get("enabled", True) for a in angles):
-            return [prefer]
-    return [angles[0]["id"]] if angles else []
+    """只预选用户标明的角度。空列表表示使用常用方向。"""
+    return [a["id"] for a in angles if a.get("enabled", True) and a.get("default_selected")]
 
 
 def compose_system_prompt(
@@ -530,8 +550,9 @@ def compose_system_prompt(
 ) -> str:
     """把按优先级顺序选出的 1~N 个角度合成一份清楚不打架的 system prompt。"""
     parts: List[str] = []
-    if global_rules and global_rules.strip():
-        parts.append("【最高优先级通用底线（高于下方所有角度）】\n" + global_rules.strip())
+    rules = (global_rules or "").strip()
+    if rules:
+        parts.append("【最高优先级通用底线（高于下方所有角度）】\n" + rules)
 
     if len(selected_angles) == 1:
         parts.append(f"【本次指定优化角度：{selected_angles[0]['name']}】\n{selected_angles[0]['prompt'].strip()}")
@@ -540,8 +561,8 @@ def compose_system_prompt(
         parts.append(
             "【多角度协同改写任务】\n"
             f"请在一次输出中同时贯彻以下 {len(selected_angles)} 个优化角度：{names}。\n"
-            "当不同角度在具体写法或格式要求上产生冲突时，按列出的先后顺序决定取舍（越靠前权重越高）；"
-            "但它们与顶部「通用底线」冲突时一律服从顶部通用底线。"
+            "当不同角度的写法或格式要求冲突时，优先满足排在前面的角度。"
+            + ("与通用底线冲突时以通用底线为准。" if rules else "")
         )
         for idx, a in enumerate(selected_angles, start=1):
             parts.append(f"—— 角度 {idx}：{a['name']} ——\n{a['prompt'].strip()}")

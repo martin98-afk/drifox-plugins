@@ -5,27 +5,105 @@
   **按钮本身的 icon、高亮、颜色、启用态完全不变（用户明确要求：按钮状态不需要变化）。**
 - 关闭工坊的路径：Esc / 面板右上角 ✕ / 再次点击按钮 / 输入 ``/`` 或 ``@`` 时自动互斥让位。
 - 右键按钮弹出小菜单：极速按上次配方直接写回、追加、开选角度面板、进角度管理页。
-- 设置页：
-  1. 独立一级 Tab ``提示词工坊``（经 register_settings_tab 挂载）：完整的角度与分类管理页；
-  2. 系统设置 → 插件 分区原折叠卡 ``prompt-enhancer-config``（priority=1 覆盖 E1 自动卡）：快捷模型选择与工坊入口。
+- 系统设置 → 提示词工坊：模型、执行偏好和角度管理共用一个独立设置页。
 """
 from __future__ import annotations
 
 from typing import Any, Dict
+from weakref import WeakSet
 
 from loguru import logger
-
-from app.plugins.managers.plugin_config_store import PluginConfigStore
-from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
 
 PLUGIN_NAME = "prompt-enhancer"
 BUTTON_ID = "enhance"
 WORKSHOP_CARD_ID = "prompt-enhancer-workshop"
-OLD_CONFIG_CARD_ID = f"{PLUGIN_NAME}-config"
-BUTTON_TOOLTIP = "提示词优化工坊（左键选角度，右键极速优化）"
+BUTTON_TOOLTIP = "提示词优化工坊（左键预览优化，右键直接写回）"
 
-# 上次生成成功的提示文本（按 mw 实例 id 暂存，用于模型回包后主线程取词）
-_LAST_REFINED_TEXT: Dict[str, str] = {}
+
+_cards = WeakSet()
+_direct_jobs = {}
+
+
+def capability(name, context=None):
+    """已有上下文时严格按它的授权取值，不从其他窗口补能力。"""
+    pool = (context or {}).get("capabilities")
+    if pool is not None:
+        try:
+            return pool[name]
+        except (KeyError, PermissionError):
+            return None
+    if context and context.get("window_id"):
+        return None
+    from app.plugins.sdk import caps_for
+
+    return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
+
+
+class WorkshopConfig:
+    """沿用角度库的存储接口，仅通过当前插件的配置能力读写。"""
+
+    def get(self, plugin, key, default=None):
+        read = capability("plugin.config.read")
+        if plugin != PLUGIN_NAME or not callable(read):
+            return default
+        return read(key, default)
+
+    def set_values(self, plugin, values):
+        write = capability("plugin.config.write")
+        if plugin != PLUGIN_NAME or not callable(write) or not callable(capability("plugin.config.read")):
+            return False
+        try:
+            return bool(write(values))
+        except (PermissionError, TypeError):
+            return False
+
+
+def data_dir():
+    import os
+
+    root = capability("storage.data_dir")
+    return os.path.join(str(root), "plugin_data", PLUGIN_NAME) if root else ""
+
+
+def _start_job(run, context):
+    """提交给插件自己的任务队列，拒绝或队列已满时也结束界面等待状态。"""
+    submit = capability("task.background", context)
+    try:
+        if not callable(submit):
+            raise RuntimeError("未获得后台任务权限")
+        submit(run.run, name="提示词优化")
+    except (RuntimeError, PermissionError) as exc:
+        run.bridge.finished.emit({}, str(exc), False, 0.0)
+
+
+def _model_choice(store):
+    provider = str(store.get(PLUGIN_NAME, "enhance_provider") or "").strip()
+    model = str(store.get(PLUGIN_NAME, "enhance_model") or "").strip()
+    if not provider and ":" in model:
+        provider, model = model.split(":", 1)
+    elif provider and model.startswith(provider + ":"):
+        model = model[len(provider) + 1:]
+    return provider, model
+
+
+def _get_llm_config(provider="", model="", caps=None):
+    """两个入口共用宿主内存配置。显式选择解析失败时不切换服务商。"""
+    query = f"{provider}:{model}" if provider and model else provider or model
+    name = "model.config_for" if query else "model.config"
+    try:
+        if caps is None:
+            from app.plugins.sdk import pool_for
+
+            fn = pool_for(plugin=PLUGIN_NAME, surface="ui")[name]
+        else:
+            fn = caps(name)
+        if callable(fn):
+            config = fn(query) if query else fn()
+            if isinstance(config, dict) and config:
+                return dict(config)
+    except Exception:
+        logger.debug("[PromptEnhancer] 宿主暂时无法解析增强模型")
+    return None
 
 
 def _plugin_root() -> str:
@@ -34,28 +112,8 @@ def _plugin_root() -> str:
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _get_main_widget(ctx: Dict[str, Any]):
-    mw = (ctx or {}).get("main_widget")
-    if mw is not None and not hasattr(mw, "input_area"):
-        try:
-            getter = getattr(mw, "get_current_window", None)
-            if callable(getter):
-                w = getter()
-                if w is not None and hasattr(w, "input_area"):
-                    return w
-        except Exception:
-            pass
-    if mw is None:
-        try:
-            reg = UIPluginRegistry.get_instance()
-            mw = getattr(reg, "_active_host_window", lambda: None)() or getattr(reg, "_main_widget", None)
-        except Exception:
-            mw = None
-    return mw
-
-
-def register_ui(registry: "UIPluginRegistry") -> None:
-    """入口注册（全部使用公开 registry 契约面，0.8.0+ 与当前 SDK 可用）。"""
+def register_ui(registry) -> None:
+    """仅使用宿主传入的注册扩展点。"""
     import os
 
     icon_path = os.path.join(_plugin_root(), "ui", "icons", "enhance.svg")
@@ -103,84 +161,31 @@ def register_ui(registry: "UIPluginRegistry") -> None:
     _register_settings_ui(registry)
 
 
-def unload_ui(registry: "UIPluginRegistry") -> None:
-    """卸载清残：关闭所有窗口工坊悬浮卡、停掉正在跑的模型请求（防后台资源泄漏）。"""
-    try:
-        for win_items in list((getattr(registry, "_card_widget_instances", None) or {}).values()):
-            for cid, widget in list((win_items or {}).items()):
-                if cid == WORKSHOP_CARD_ID and widget is not None:
-                    try:
-                        run = getattr(widget, "_run", None)
-                        if run is not None:
-                            run.request_cancel()
-                        widget.setVisible(False)
-                    except Exception:
-                        pass
-    except Exception:
-        pass
+def unload_ui(registry) -> None:
+    """插件只维护自己创建的任务与面板，卡片挂载由宿主负责。"""
+    for run in list(_direct_jobs.values()):
+        run.request_cancel()
+    _direct_jobs.clear()
+    for card in list(_cards):
+        card.dispose()
+    _cards.clear()
 
 
 def _notify(title: str, content: str, kind: str = "info") -> None:
     try:
-        from app.plugins.sdk import caps_for
-
-        fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
+        fn = capability("ui.notify")
         if callable(fn):
             fn(title, content, kind=kind)
             return
     except Exception:
         pass
-    try:
-        from app.plugins.sdk import InfoBar, InfoBarPosition
-
-        fname = kind if kind in ("info", "success", "warning", "error") else "info"
-        getattr(InfoBar, fname)(title, content, position=InfoBarPosition.BOTTOM)
-    except Exception:
-        logger.info(f"[PromptEnhancer] {title}: {content}")
+    logger.info(f"[PromptEnhancer] {title}: {content}")
 
 
 def _on_button_clicked(context: Dict[str, Any]) -> None:
-    """左键：切换显示工坊悬浮卡；不修改按钮 icon、颜色、尺寸或 enabled 状态。"""
-    mw = _get_main_widget(context)
-    reg = UIPluginRegistry.get_instance()
-    if mw is None:
-        return
-
-    cm = getattr(mw, "_card_manager", None)
-    wid = getattr(mw, "_window_id", None)
-    already_open = False
-    if cm is not None and wid:
-        try:
-            already_open = bool(cm.is_card_visible(WORKSHOP_CARD_ID, wid))
-        except Exception:
-            already_open = False
-
-    if already_open:
-        hidden = False
-        hmi = getattr(reg, "hide_floating_card_globally", None)
-        if callable(hmi):
-            try:
-                # main_widget 显式传入防止多 Tab 下 float_card_hosts 只认 list item
-                hidden = bool(hmi(WORKSHOP_CARD_ID))
-            except Exception:
-                hidden = False
-        if not hidden and cm is not None and wid is not None:
-            try:
-                cm.hide_card(WORKSHOP_CARD_ID, wid)
-            except Exception:
-                pass
-        ia = getattr(mw, "input_area", None)
-        if ia is not None and hasattr(ia, "setFocus"):
-            try:
-                ia.setFocus()
-            except Exception:
-                pass
-    else:
-        fn_show = getattr(reg, "reveal_floating_card", None)
-        if callable(fn_show):
-            fn_show(WORKSHOP_CARD_ID, main_widget=mw)
-        elif cm is not None and wid is not None:
-            cm.show_card(WORKSHOP_CARD_ID, wid)
+    show = capability("ui.card.show", context)
+    if not callable(show) or not show(WORKSHOP_CARD_ID):
+        _notify("提示词工坊", "未能打开工坊，请检查主程序和插件权限", "warning")
 
 
 def _on_button_right_clicked(context: Dict[str, Any]) -> None:
@@ -188,98 +193,83 @@ def _on_button_right_clicked(context: Dict[str, Any]) -> None:
     from PyQt5.QtGui import QCursor
     from PyQt5.QtWidgets import QMenu
 
-    mw = _get_main_widget(context)
-    if mw is None:
-        return
-
-    menu = QMenu(mw)
-    act_now = menu.addAction("极速优化（按上次配方直接替换，可撤销）")
-    act_append = menu.addAction("极速优化（保留原文，追加到末尾）")
+    menu = QMenu()
+    act_now = menu.addAction("直接优化并替换（可撤销）")
+    act_append = menu.addAction("优化并追加到末尾")
     menu.addSeparator()
-    act_workshop = menu.addAction("打开提示词优化工坊（选角度）")
-    act_cfg = menu.addAction("管理角度与对应提示词…")
+    act_workshop = menu.addAction("打开提示词工坊")
+    act_cfg = menu.addAction("工坊设置…")
 
     chosen = menu.exec_(QCursor.pos())
     if chosen is act_now:
-        _run_direct_enhance(mw, append_mode=False)
+        _run_direct_enhance(context, append_mode=False)
     elif chosen is act_append:
-        _run_direct_enhance(mw, append_mode=True)
+        _run_direct_enhance(context, append_mode=True)
     elif chosen is act_workshop:
-        _on_button_clicked(context)
+        show = capability("ui.card.show", context)
+        if callable(show):
+            show(WORKSHOP_CARD_ID, reveal=True)
     elif chosen is act_cfg:
         from .settings_ui import open_workshop_settings_tab
 
-        open_workshop_settings_tab()
+        if not open_workshop_settings_tab(context):
+            _notify("工坊设置", "未能打开设置页，请检查宿主是否支持独立设置页", "warning")
+
+
+def active_pool():
+    from app.plugins.sdk import pool_for
+
+    try:
+        return pool_for(plugin=PLUGIN_NAME, surface="ui", active=True)
+    except TypeError:
+        return None
 
 
 def _on_slash_enhance_now(args: Any = "") -> None:
-    mw = _get_main_widget({})
-    if mw is None:
+    pool = active_pool()
+    if pool is None:
         _notify("提示词增强", "未找到可用对话窗口", "warning")
         return
+    context = {"capabilities": pool}
     append = bool(args and str(args).strip().lower() in ("append", "add", "a"))
-    _run_direct_enhance(mw, append_mode=append)
+    _run_direct_enhance(context, append_mode=append)
 
 
-def _run_direct_enhance(mw: Any, append_mode: bool = False) -> None:
+def _run_direct_enhance(context: dict, append_mode: bool = False) -> None:
     """极速通道：后台按用户上次勾选的配方跑一轮合成增强，不使用按钮旋转/变色等视觉变化。"""
-    from PyQt5.QtCore import Qt as _Qt, QThreadPool
+    from PyQt5.QtCore import Qt as _Qt
 
-    ia = getattr(mw, "input_area", None)
-    if ia is None or not ia.toPlainText().strip():
+    read = capability("input.read", context)
+    write = capability("input.write", context)
+    snapshot = read(with_scope=True) if callable(read) else {}
+    if not snapshot.get("available") or not callable(write):
+        _notify("提示词增强", "当前输入框不可用", "warning")
+        return
+    draft_snap = snapshot["text"]
+    if not draft_snap.strip():
         _notify("提示词增强", "输入框为空，无可优化内容", "warning")
         return
-    if getattr(mw, "_pe_direct_enhance_running", False):
-        _notify("提示词增强", "上一次极速优化还在运行中，请稍候（或先按 Esc 试试）", "info")
+    job_key = snapshot["window_id"], snapshot["session_id"]
+    if job_key in _direct_jobs:
+        _notify("提示词增强", "上一次极速优化还在运行中，请稍候", "info")
         return
 
-    from .core import AngleLibrary, compose_system_prompt, default_selected_ids
+    from .core import AngleLibrary
     from .runner import WorkshopRun, build_enhance_model_config
 
-    st = PluginConfigStore()
+    st = WorkshopConfig()
     lib = AngleLibrary(st)
     prefs = lib.prefs()
-    st_sel = lib._get_state()
-    valid = [a["id"] for a in lib.enabled_angles()]
-    selected = [i for i in (st_sel.get("last_selected") or []) if i in valid][:int(prefs["max_selection"])]
-    if not selected:
-        selected = default_selected_ids(lib.enabled_angles())
-    id_map = {a["id"]: a for a in lib.all_angles()}
-    angles = [id_map[i] for i in selected if i in id_map]
-    if not angles:
-        _notify("提示词增强", "请先在管理页至少启用一个优化角度", "warning")
-        return
-
-    _provider = str(st.get(PLUGIN_NAME, "enhance_provider") or "").strip()
-    resolve = None
-    cur_fn = None
-    try:
-        from app.plugins.sdk import caps_for
-
-        resolve = caps_for("model.config_for", plugin=PLUGIN_NAME, surface="ui")
-        cur_fn = caps_for("model.config", plugin=PLUGIN_NAME, surface="ui")
-    except Exception:
-        pass
-    base_cfg = None
-    try:
-        if _provider and callable(resolve):
-            base_cfg = resolve(_provider)
-        elif callable(cur_fn):
-            base_cfg = cur_fn()
-    except Exception:
-        base_cfg = None
+    angles = lib.resolve_angles(lib.last_selected_ids(), prefs["quick_style"])
+    base_cfg = _get_llm_config(*_model_choice(st), caps=lambda name: capability(name, context))
     if not isinstance(base_cfg, dict) or not base_cfg:
         _notify("提示词增强", "未找到模型配置，请先在设置里配置模型与服务商", "warning")
         return
-    model_cfg = build_enhance_model_config(base_cfg)
+    model_cfg = build_enhance_model_config(base_cfg, prefs["output_tokens"])
 
-    draft_snap = ia.toPlainText()
-    sys_prompt = compose_system_prompt(angles, lib.get_global_rules())
+    create = capability("engine.session", context)
 
     def _factory(cfg):
-        from app.plugins.sdk import caps_for
-
-        create = caps_for("engine.session", plugin=PLUGIN_NAME, surface="ui")
         if not callable(create):
             raise RuntimeError("宿主未开放 engine.session 能力")
         return create(PLUGIN_NAME, model_config_override=cfg, hook_policy_id="none")
@@ -292,33 +282,17 @@ def _run_direct_enhance(mw: Any, append_mode: bool = False) -> None:
         session_factory=_factory,
         global_rules=lib.get_global_rules(),
     )
-    mw._pe_direct_job_keep = (run, ia, draft_snap)
-    setattr(mw, "_pe_direct_enhance_running", True)
+    _direct_jobs[job_key] = run
 
     names_short = " + ".join(a["name"] for a in angles[:3])
     _notify("极速优化提示词", f"正在按「{names_short}」改写…（完成后直接写入输入框）", "info")
 
-    first_piece: Dict[str, str] = {"text": ""}
-
-    def on_partial(_key: str, _names: Any, text: str, _ms: float) -> None:
-        first_piece["text"] = text
-
     def on_fin(results: Any, err: str, cancelled: bool, _ms: float) -> None:
-        setattr(mw, "_pe_direct_enhance_running", False)
-        mw.__dict__.pop("_pe_direct_job_keep", None)
-        try:
-            from PyQt5 import sip
-
-            if sip.isdeleted(ia) or sip.isdeleted(mw):
-                return
-        except Exception:
-            pass
-        txt = first_piece["text"].strip()
-        if not txt and isinstance(results, dict):
-            for v in results.values():
-                if isinstance(v, dict) and v.get("text"):
-                    txt = str(v["text"]).strip()
-                    break
+        if _direct_jobs.get(job_key) is not run:
+            return
+        del _direct_jobs[job_key]
+        result = next(iter(results.values()), {}) if isinstance(results, dict) else {}
+        txt = (result.get("text") or "").strip()
         if cancelled:
             _notify("提示词增强", "极速优化已取消", "info")
             return
@@ -329,63 +303,38 @@ def _run_direct_enhance(mw: Any, append_mode: bool = False) -> None:
             _notify("极速增强", "模型返回为空，未改动输入框", "warning")
             return
 
-        from PyQt5.QtWidgets import QApplication
-
-        def _to_clip() -> None:
+        def copy_result(reason: str, kind: str) -> None:
+            copy = capability("ui.clipboard.write", context)
             try:
-                QApplication.clipboard().setText(txt)
-            except Exception:
-                pass
+                copied = callable(copy) and copy(txt)
+            except (RuntimeError, PermissionError):
+                copied = False
+            detail = "结果已复制到剪贴板" if copied else "未能复制结果，请检查剪贴板权限"
+            _notify("提示词增强", f"{reason}，{detail}", kind if copied else "warning")
 
-        def _attachments_now() -> list:
-            try:
-                from app.plugins.sdk import caps_for
-
-                r = caps_for("input.read", plugin=PLUGIN_NAME, surface="ui")
-                if callable(r):
-                    d = r() or {}
-                    return list(d.get("attachments") or [])
-            except Exception:
-                pass
-            return list(getattr(mw, "_attachments", None) or [])
-
-        # 若等待期间用户已再改原稿，拒绝覆盖并改为复制进剪贴板告知用户
-        if not append_mode and ia.toPlainText() != draft_snap:
-            _to_clip()
-            _notify("提示词增强", "等待期间你改动了原稿，未覆盖；优化结果已复制到剪贴板", "info")
+        if result.get("notice"):
+            copy_result("优化未完成，输入框未改动，仅生成部分内容", "warning")
+            return
+        try:
+            current = read(with_scope=True)
+        except (RuntimeError, PermissionError):
+            current = {}
+        if not current.get("available") or (current["window_id"], current["session_id"]) != job_key:
+            copy_result("原对话已切换", "info")
+            return
+        if not append_mode and current["text"] != draft_snap:
+            copy_result("原稿已修改", "info")
             return
 
-        from .workshop import WorkshopCard
-
-        # 由一个轻量 helper 直接借用 WorkshopCard._write_text_to_input_safely 在输入框实例上安全写回
-        helper = WorkshopCard.__new__(WorkshopCard)
-        helper._draft_snapshot = draft_snap
-        helper._attachments_snapshot = _attachments_now()
-        helper._ctx = {"main_widget": mw}
-        helper._input_area = lambda: ia  # type: ignore[method-assign]
-        helper._main_widget = lambda: mw  # type: ignore[method-assign]
-
-        def _caps(name: str):
-            try:
-                from app.plugins.sdk import caps_for
-
-                return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
-            except Exception:
-                return None
-
-        helper._caps = _caps  # type: ignore[method-assign]
-        ok = helper._write_text_to_input_safely(txt, append_txt=append_mode, focus=False)
-        if ok:
-            _notify("提示词增强", "已写回输入框" + ("（追加到原文后）" if append_mode else "（替换，可 Ctrl/⌘+Z 撤销）") + "，附件胶囊已保留", "success")
+        try:
+            write(txt, append=append_mode, preserve_mentions=True)
+        except (RuntimeError, PermissionError):
+            copy_result("写回未完成", "warning")
         else:
-            _to_clip()
-            _notify("提示词增强", "写回未完成，优化结果已复制到剪贴板", "warning")
+            _notify("提示词增强", "已写回输入框" + ("（追加到原文后）" if append_mode else "（替换，可 Ctrl/⌘+Z 撤销）") + "，附件胶囊已保留", "success")
 
-    run.bridge.partial.connect(on_partial, _Qt.QueuedConnection)
     run.bridge.finished.connect(on_fin, _Qt.QueuedConnection)
-
-    pool = getattr(mw, "_gen_thread_pool", None) or QThreadPool.globalInstance()
-    pool.start(run)
+    _start_job(run, context)
 
 
 def _app_icon_edit():
@@ -397,31 +346,18 @@ def _app_icon_edit():
         return None
 
 
-def _register_settings_ui(registry: "UIPluginRegistry") -> None:
+def _register_settings_ui(registry) -> None:
     try:
         from .settings_ui import WorkshopSettingsPage
 
-        if hasattr(registry, "register_settings_tab"):
-            registry.register_settings_tab(
-                PLUGIN_NAME,
-                "workshop",
-                "提示词工坊",
-                WorkshopSettingsPage,
-                icon=_app_icon_edit(),
-                priority=10,
-            )
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"[PromptEnhancer] 注册工坊设置独立页失败（将回退折叠卡）: {e}")
-
-    try:
-        from .settings_ui import CustomizeModelCard
-
-        registry.register_settings_card(
+        registry.register_settings_tab(
             PLUGIN_NAME,
-            OLD_CONFIG_CARD_ID,
-            "提示词优化工坊",
-            CustomizeModelCard,
-            priority=1,
+            "workshop",
+            "提示词工坊",
+            WorkshopSettingsPage,
+            icon=_app_icon_edit(),
+            priority=10,
+            metadata={"fill_height": True},
         )
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"[PromptEnhancer] 折叠设置卡注册失败，降级 E1 自动卡: {e}")
+    except Exception as e:
+        logger.warning(f"[PromptEnhancer] 注册工坊设置页失败: {e}")

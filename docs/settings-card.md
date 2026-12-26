@@ -29,6 +29,22 @@ registry.register_settings_card(
 
 > **覆盖即接管**：`priority > 0` 的自绘卡会盖掉 `config_schema` 渲染的自动卡，其中的 `link` / `action` 字段随之消失。自绘卡必须自己把这些入口补回来，否则用户会丢功能（voice-reply 1.5.0 丢过「获取 API Key」链接）。
 
+### 从按钮或浮动卡跳转到自己的设置
+
+在 `plugin.json` 的 `capabilities` 中声明 `ui.settings.open`。通过回调中的 `ctx["capabilities"]` 取能力。没有上下文时从 `app.plugins.sdk` 导入 `caps_for`，用 `caps_for("ui.settings.open", plugin=PLUGIN_NAME, surface="ui")` 获取，使用前确认可调用。按需选一个目标。
+
+| 调用 | 目标 |
+|---|---|
+| `jump = ctx["capabilities"]["ui.settings.open"]` 后调用 `jump()` | 本插件优先级最高的独立页，没有独立页则打开本插件详情 |
+| `jump(tab="workshop")` | `register_settings_tab` 注册的本地 `tab_id` |
+| `jump(section="config")` | 「插件设置」中的本插件配置 |
+| `jump(section="perms")` 或 `jump(section="about")` | 本插件的权限或关于 |
+| `jump(section="auto")` | 本插件详情首个可用页签，按配置、权限、关于排序 |
+
+调用方不能指定其他插件，不能同时传 `tab` 和 `section`。明确指定的目标不存在时返回 `False`，原面板应保持可用。返回浮动卡时可单独声明 `ui.card.show` 与 `ui.settings.close`，先用 `show(card_id, reveal=True)` 展开本插件的卡，成功后再调用 `close()` 关闭当前属于本插件的设置页。
+
+只在独立页管理的配置可用清单顶层 `"config_keys": ["provider", "state"]` 声明。通过 `plugin.config.read` 和 `plugin.config.write` 读写，无需为持久化再创建一张自动卡。`write({"provider": "one", "state": {}})` 会校验全部键，再合并保存。编辑器类页面可在 `register_settings_tab` 时传入 `metadata={"fill_height": True}`，由宿主分配可用高度。示例见[提示词工坊](../plugins/prompt-enhancer/ui/settings_ui.py)。
+
 ## 3. 布局口径（表单型）
 
 - 卡片内边距 `setContentsMargins(48, 8, 48, 8)`，行间距 `setSpacing(4)`
