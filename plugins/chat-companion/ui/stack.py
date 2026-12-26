@@ -507,6 +507,8 @@ class NotificationStack(QFrame):
         focus = capability("session.focus")
         if not focus or not focus(*key, reopen=True):
             self.action_feedback("找不到该会话或可恢复的历史记录")
+        elif self.pet.activity.is_completed(self.pet.activity.sessions.get(key)):
+            self.pet.activity.dismiss(key)
 
     def stop_session(self, key):
         stop = capability("session.interrupt")

@@ -244,7 +244,9 @@ class Activity(QObject):
                 row.outcome = "已完成"
             row.state = "idle"
         changed = row.state != previous
-        if key not in self.muted and not row.closed and (changed or notify):
+        if row.state == "idle" and changed and previous in ("running", "review") and key == self.active_key():
+            self.clear_card(key)
+        elif key not in self.muted and not row.closed and (changed or notify):
             if row.state in ("running", "review"):
                 self.cards[key] = row.entries[-1] if row.entries else "正在回复"
                 self.cards.move_to_end(key)
@@ -303,9 +305,12 @@ class Activity(QObject):
                         previous.pending.clear()
                         self.cards.pop(other, None)
             row.closed = False
-            row.tools.clear()
-            row.state = "idle"
-            row.outcome = ""
+            if not replay and kind == "changed" and self.is_completed(row):
+                self.clear_card(key)
+            if not self.table or kind == "created":
+                row.tools.clear()
+                row.state = "idle"
+                row.outcome = ""
         elif kind == "closed":
             row.closed = True
             row.pending.clear()
@@ -330,7 +335,9 @@ class Activity(QObject):
         if summary:
             row.entries.append(summary)
         # 启动回放只还原历史；建页、换页和关闭标签也只更新会话列表。
-        if (not replay and not row.closed and key not in self.muted
+        if not replay and kind == "finished" and key == self.active_key():
+            self.clear_card(key)
+        elif (not replay and not row.closed and key not in self.muted
                 and kind in {"started", "finished", "failed", "stopped", "tool_started",
                              "tool_finished", "permission", "question"}):
             self.cards[key] = summary
@@ -371,9 +378,16 @@ class Activity(QObject):
             self.cards.pop(key, None)
             self.stamps.pop(key, None)
 
-    def dismiss(self, key):
+    @staticmethod
+    def is_completed(row):
+        return row is not None and row.state == "idle" and row.outcome == "已完成"
+
+    def clear_card(self, key):
         self.cards.pop(key, None)
         self.stamps.pop(key, None)
+
+    def dismiss(self, key):
+        self.clear_card(key)
         self.changed.emit()
 
     def active_key(self):

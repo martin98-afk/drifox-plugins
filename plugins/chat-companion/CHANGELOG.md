@@ -2,6 +2,10 @@
 本文件记录 chat-companion 插件的变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)，
 版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.5.17] - 2026-12-27
+### 修复
+- 当前会话完成后不再保留悬浮通知；后台会话完成后保留到打开会话，已读通知不会再次出现。
+
 ## [0.5.14] - 2026-12-21
 ### 变更
 - 适配单窗口并发会话架构：活动表的 `states`/`subscribe_states` 补齐切走后仍在后台输出的会话，`session.list` 补全标题并判断会话是否仍打开；同窗口切换会话不再把其他会话标成可恢复。

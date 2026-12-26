@@ -209,8 +209,52 @@ def test_clicks_focus_main_restore_and_stop_only_the_clicked_bubble(pet, monkeyp
     assert bubble.widgets[b].stop.isHidden()
     bubble.widgets[b].body.click()
     restore.assert_called_once_with("wb", "b", reopen=True)
+    assert b not in pet.activity.cards and b not in bubble.widgets
+    assert a in pet.activity.cards
     deliver(pet, "closed", key=b)
     assert b not in pet.activity.cards and b not in bubble.widgets
+
+
+@pytest.mark.parametrize("via_state", [False, True])
+def test_completed_bubble_disappears_when_session_is_read(pet, monkeypatch, via_state):
+    module = importlib.import_module("chat-companion.ui.activity")
+    activity = pet.activity
+    activity.table = True
+    key, other = ("w1", "s1"), ("w1", "s2")
+    current = key
+
+    def snapshot():
+        return dict(window_id=current[0], session_id=current[1])
+
+    monkeypatch.setattr(module, "capability", {"window.current": snapshot}.get)
+
+    def finish():
+        if via_state:
+            activity.receive_state({"session_id": key[1], "state": ""})
+        else:
+            deliver(pet, "finished", key=key)
+
+    deliver(pet, "started", key=key)
+    assert key in pet.bubble.widgets
+    finish()
+    assert key not in activity.cards and key not in activity.stamps
+    assert not pet.bubble.isVisible()
+
+    current = other
+    deliver(pet, "changed", key=other)
+    deliver(pet, "started", key=key)
+    finish()
+    assert activity.sessions[key].outcome == "已完成"
+    assert key in pet.bubble.widgets
+    current = key
+    deliver(pet, "changed", key=key)
+    assert key not in activity.cards and key not in activity.stamps
+    assert not pet.bubble.isVisible()
+    current = other
+    deliver(pet, "changed", key=other)
+    assert not pet.bubble.isVisible()
+    deliver(pet, "started", key=key)
+    assert key in pet.bubble.widgets
 
 
 def test_inactive_bubble_swaps_stop_for_close(pet):
