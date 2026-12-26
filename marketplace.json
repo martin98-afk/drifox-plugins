@@ -882,7 +882,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 57,
+            "downloads": 58,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -1328,7 +1328,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 42,
+            "downloads": 43,
             "keywords": [
                 "companion",
                 "mascot",
@@ -1404,7 +1404,7 @@
             "display_name": {
                 "zh": "中国象棋"
             },
-            "downloads": 17,
+            "downloads": 18,
             "keywords": [
                 "chinese",
                 "evolved",
@@ -2596,7 +2596,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 73,
+            "downloads": 74,
             "keywords": [
                 "cron",
                 "schedule",
@@ -2894,7 +2894,7 @@
             "display_name": {
                 "zh": "诊断包"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "diagnostics",
                 "crash",
@@ -4600,7 +4600,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 39,
+            "downloads": 40,
             "keywords": [
                 "document",
                 "docx",
@@ -4933,7 +4933,7 @@
             "display_name": {
                 "zh": "钉钉网关"
             },
-            "downloads": 14,
+            "downloads": 15,
             "platforms": [
                 "windows",
                 "linux",
@@ -5083,7 +5083,7 @@
             "display_name": {
                 "zh": "飞书网关"
             },
-            "downloads": 78,
+            "downloads": 79,
             "platforms": [
                 "windows",
                 "linux",
@@ -5338,7 +5338,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 45,
+            "downloads": 46,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -5456,7 +5456,7 @@
             "display_name": {
                 "zh": "Git 仪表盘"
             },
-            "downloads": 22,
+            "downloads": 23,
             "keywords": [
                 "git",
                 "dashboard",
@@ -5499,7 +5499,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 169,
+            "downloads": 170,
             "keywords": [
                 "git",
                 "source-control",
@@ -7643,7 +7643,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 28,
+            "downloads": 29,
             "keywords": [
                 "magpie",
                 "网关",
@@ -7891,7 +7891,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 42,
+            "downloads": 43,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -8240,7 +8240,7 @@
                 "zh": "手机远程对话",
                 "en": "Mobile Remote Chat"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "mobile",
                 "remote",
@@ -8860,7 +8860,7 @@
             "display_name": {
                 "zh": "顶边快捷对话"
             },
-            "downloads": 1,
+            "downloads": 2,
             "platforms": [
                 "macos"
             ],
@@ -9598,7 +9598,7 @@
             "display_name": {
                 "zh": "像素团队工作室"
             },
-            "downloads": 31,
+            "downloads": 32,
             "min_host_version": "0.8.0",
             "api_version": 2,
             "capabilities": [
@@ -10118,7 +10118,7 @@
             "display_name": {
                 "zh": "快速截图"
             },
-            "downloads": 54,
+            "downloads": 55,
             "keywords": [
                 "screenshot",
                 "clipboard",
@@ -12803,7 +12803,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 57,
+            "downloads": 58,
             "keywords": [
                 "voice",
                 "dictation",
@@ -12874,7 +12874,7 @@
             "display_name": {
                 "zh": "语音朗读"
             },
-            "downloads": 35,
+            "downloads": 36,
             "keywords": [
                 "voice",
                 "tts",
@@ -13104,7 +13104,7 @@
             "display_name": {
                 "zh": "WebDAV 备份"
             },
-            "downloads": 24,
+            "downloads": 25,
             "keywords": [
                 "webdav",
                 "backup",
