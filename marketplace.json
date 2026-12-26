@@ -882,7 +882,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 55,
+            "downloads": 57,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -1077,7 +1077,7 @@
             "display_name": {
                 "zh": "打砖块游戏"
             },
-            "downloads": 10,
+            "downloads": 12,
             "min_host_version": "0.8.0",
             "capabilities": null,
             "icon": {
@@ -1328,7 +1328,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 40,
+            "downloads": 42,
             "keywords": [
                 "companion",
                 "mascot",
@@ -2198,7 +2198,7 @@
             "display_name": {
                 "zh": "电脑控制"
             },
-            "downloads": 4,
+            "downloads": 6,
             "keywords": [
                 "computer-use",
                 "desktop-automation",
@@ -2273,7 +2273,7 @@
             "display_name": {
                 "zh": "上下文洞察"
             },
-            "downloads": 11,
+            "downloads": 13,
             "keywords": [
                 "context",
                 "token",
@@ -2596,7 +2596,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 71,
+            "downloads": 73,
             "keywords": [
                 "cron",
                 "schedule",
@@ -4600,7 +4600,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 37,
+            "downloads": 39,
             "keywords": [
                 "document",
                 "docx",
@@ -4896,7 +4896,7 @@
             "display_name": {
                 "zh": "2048 游戏"
             },
-            "downloads": 13,
+            "downloads": 15,
             "min_host_version": "0.8.0",
             "capabilities": null,
             "icon": {
@@ -5083,7 +5083,7 @@
             "display_name": {
                 "zh": "飞书网关"
             },
-            "downloads": 76,
+            "downloads": 78,
             "platforms": [
                 "windows",
                 "linux",
@@ -5338,7 +5338,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 43,
+            "downloads": 45,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -5499,7 +5499,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 166,
+            "downloads": 169,
             "keywords": [
                 "git",
                 "source-control",
@@ -7643,7 +7643,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 26,
+            "downloads": 28,
             "keywords": [
                 "magpie",
                 "网关",
@@ -7891,7 +7891,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 40,
+            "downloads": 42,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -9941,7 +9941,7 @@
             "display_name": {
                 "zh": "提示词优化工坊"
             },
-            "downloads": 98,
+            "downloads": 100,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -10118,7 +10118,7 @@
             "display_name": {
                 "zh": "快速截图"
             },
-            "downloads": 53,
+            "downloads": 54,
             "keywords": [
                 "screenshot",
                 "clipboard",
@@ -11379,7 +11379,7 @@
             "display_name": {
                 "zh": "SSH 远程工具包"
             },
-            "downloads": 42,
+            "downloads": 43,
             "platforms": [
                 "windows",
                 "linux",
@@ -12692,7 +12692,7 @@
             "display_name": {
                 "zh": "视觉代理"
             },
-            "downloads": 6,
+            "downloads": 7,
             "keywords": [
                 "vision",
                 "multimodal",
@@ -12803,7 +12803,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 56,
+            "downloads": 57,
             "keywords": [
                 "voice",
                 "dictation",
