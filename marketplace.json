@@ -2231,6 +2231,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.1/computer-use-0.2.1-darwin.tar.gz",
+                    "sha256": "4c32d6304d3a25c98cf697098582ac4b3b51882f17da01bf634a95c9317cdf6a",
+                    "size": 42864840
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.1/computer-use-0.2.1-linux.tar.gz",
+                    "sha256": "2859eb0167537f65637b61d7a5bccd82f2fabd4263a7e93b8daf8a19f2c3d2e6",
+                    "size": 29668584
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.1/computer-use-0.2.1-win32.tar.gz",
+                    "sha256": "8ce9d019bb16873cd6aee701a8a901f84445624e95c72a0f4c8d903d0030442f",
+                    "size": 32211968
+                }
             }
         },
         {
