@@ -9922,8 +9922,8 @@
         },
         {
             "name": "prompt-enhancer",
-            "description": "点击输入框按钮在悬浮补全插槽弹出精简的提示词优化工坊（WebView）：26 个亿模亿样高分方法论角度可勾选用，原题库现点现有借题，极简配置页随手改角度与提示词。",
-            "version": "0.7.1",
+            "description": "在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。",
+            "version": "0.8.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9956,7 +9956,17 @@
             "min_host_version": "0.8.0",
             "api_version": 2,
             "capabilities": [
+                "plugin.config.read",
+                "plugin.config.write",
+                "ui.settings.open",
+                "ui.settings.close",
+                "ui.card.show",
+                "ui.dialog",
+                "ui.clipboard.write",
+                "ui.url.open",
+                "input.subscribe",
                 "engine.session",
+                "task.background",
                 "model.config",
                 "model.config_for",
                 "provider.list",
@@ -9970,13 +9980,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.7.1/prompt-enhancer-0.7.1-all.tar.gz",
-                    "sha256": "66762e672c40381c24349ca4b0a3ae201848230ccff1a1eb970527a237acb304",
-                    "size": 104675
-                }
             }
         },
         {
