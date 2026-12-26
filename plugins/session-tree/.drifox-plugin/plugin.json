@@ -8,7 +8,7 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "0.1.1",
+    "version": "0.1.2",
     "min_host_version": "0.8.0",
     "author": {
         "name": "Martin"

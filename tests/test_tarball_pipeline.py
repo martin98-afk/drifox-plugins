@@ -386,3 +386,142 @@ def test_marketplace_detects_install_metadata_drift():
     diffs = generator.check_consistency({"plugins": [entry]}, {"plugins": [old, old]})
     assert any("platforms" in diff for diff in diffs)
     assert any("重复" in diff for diff in diffs)
+
+
+class TestPublishIsolationAndPrune:
+    """发布脚本单点失败不能阻断其它包，也不能把未上传/冲突资产留在索引里"""
+
+    def test_conflict_does_not_block_other_plugins(self, tmp_path, monkeypatch):
+        pub = _load_tool("publish_plugin_tarballs")
+        # 构造两个插件各两个平台：alpha 平台冲突+上传异常，beta 正常上传
+        idx = {
+            "generated_at": "t",
+            "repo": "owner/repo",
+            "plugins": {
+                "alpha": {
+                    "version": "1.0.1",
+                    "tarball": {
+                        "win32": {"url": "https://github.com/o/r/releases/download/plugin-alpha-v1.0.1/alpha-1.0.1-win32.tar.gz", "sha256": "local", "size": 1},
+                        "darwin": {"url": "https://github.com/o/r/releases/download/plugin-alpha-v1.0.1/alpha-1.0.1-darwin.tar.gz", "sha256": "local2", "size": 1},
+                    },
+                },
+                "beta": {
+                    "version": "2.0.1",
+                    "tarball": {
+                        "default": {"url": "https://github.com/o/r/releases/download/plugin-beta-v2.0.1/beta-2.0.1-all.tar.gz", "sha256": "beta-local", "size": 1},
+                    },
+                },
+            },
+        }
+        monkeypatch.setattr(pub, "DIST_DIR", tmp_path / "dist")
+        monkeypatch.setattr(pub, "INDEX_PATH", tmp_path / "dist" / "tarball_index.json")
+        monkeypatch.setattr(pub, "parse_remote", lambda: ("o", "r", "tok"))
+        (tmp_path / "dist" / "alpha").mkdir(parents=True)
+        (tmp_path / "dist" / "beta").mkdir(parents=True)
+        for fn in ("alpha-1.0.1-win32.tar.gz", "alpha-1.0.1-darwin.tar.gz", "beta-2.0.1-all.tar.gz"):
+            (tmp_path / "dist" / fn.split("/", 1)[0]).mkdir(parents=True, exist_ok=True)
+        (tmp_path / "dist" / "alpha" / "alpha-1.0.1-win32.tar.gz").write_bytes(b"win-local")
+        (tmp_path / "dist" / "alpha" / "alpha-1.0.1-darwin.tar.gz").write_bytes(b"mac-local")
+        (tmp_path / "dist" / "beta" / "beta-2.0.1-all.tar.gz").write_bytes(b"beta-local")
+        pub.INDEX_PATH.write_text(__import__("json").dumps(idx), encoding="utf-8")
+
+        def fake_release(owner, repo, tag, name, version, token):
+            return {"upload_url": f"https://uploads.example/{tag}", "assets": [
+                {"name": "alpha-1.0.1-win32.tar.gz", "digest": "sha256:" + "0" * 64},
+            ] if name == "alpha" else []}
+
+        uploaded = []
+
+        def fake_upload(upload_url, file_path, token):
+            if file_path.name == "alpha-1.0.1-darwin.tar.gz":
+                raise RuntimeError("network boom")
+            uploaded.append((upload_url, file_path.name))
+
+        monkeypatch.setattr(pub, "ensure_release", fake_release)
+        monkeypatch.setattr(pub, "upload_asset", fake_upload)
+        monkeypatch.setattr("sys.argv", ["publish_plugin_tarballs.py"])
+
+        rc = pub.main()
+        assert rc == 1, "存在冲突/异常时发布脚本仍须标红返回 1（不能假绿灯）"
+        # beta 未受 alpha 冲突与网络异常影响而正常上传；冲突项与异常项均未上报为成功
+        assert uploaded == [
+            ("https://uploads.example/plugin-beta-v2.0.1", "beta-2.0.1-all.tar.gz")
+        ]
+
+        pruned = __import__("json").loads(pub.INDEX_PATH.read_text(encoding="utf-8"))
+        assert pruned["repo"] == "owner/repo", "回写索引须保留顶层元信息"
+        # alpha 两个平台都失败：从索引中彻底移除（留给 generate 保留旧值或回落源码）
+        assert "alpha" not in pruned["plugins"]
+        assert set(pruned["plugins"]["beta"]["tarball"]) == {"default"}
+
+
+    def test_partial_platform_keeps_only_verified_platforms(self, tmp_path, monkeypatch):
+        pub = _load_tool("publish_plugin_tarballs")
+        idx = {"generated_at": "t", "plugins": {
+            "multi": {"version": "0.2.0", "tarball": {
+                "win32": {"url": r"https://github.com/o/r/releases/download/plugin-multi-v0.2.0/multi-0.2.0-win32.tar.gz", "sha256": "w"},
+                "darwin": {"url": r"https://github.com/o/r/releases/download/plugin-multi-v0.2.0/multi-0.2.0-darwin.tar.gz", "sha256": "d"},
+            }}
+        }}
+        monkeypatch.setattr(pub, "DIST_DIR", tmp_path / "dist")
+        monkeypatch.setattr(pub, "INDEX_PATH", tmp_path / "dist" / "tarball_index.json")
+        monkeypatch.setattr(pub, "parse_remote", lambda: ("o", "r", "tok"))
+        (tmp_path / "dist" / "multi").mkdir(parents=True)
+        # win32 文件缺失（例如该平台 build job 失败），只有 darwin 存在
+        (tmp_path / "dist" / "multi" / "multi-0.2.0-darwin.tar.gz").write_bytes(b"mac")
+        pub.INDEX_PATH.write_text(__import__("json").dumps(idx), encoding="utf-8")
+        monkeypatch.setattr(pub, "ensure_release", lambda *a: {"upload_url": "https://up/x", "assets": []})
+        monkeypatch.setattr(pub, "upload_asset", lambda *a: None)
+        monkeypatch.setattr("sys.argv", ["publish_plugin_tarballs.py"])
+
+        assert pub.main() == 1
+        pruned = __import__("json").loads(pub.INDEX_PATH.read_text(encoding="utf-8"))
+        assert set(pruned["plugins"]["multi"]["tarball"]) == {"darwin"}
+
+
+class TestGenerateWithoutStaleTarball:
+    """plugin.json 升版但 tarball 未发布成功时：不挂旧 URL、不写混合清单、不卡后续校验"""
+
+    def _entry_env(self, tmp_path, monkeypatch, mp_version, tb_ver):
+        generator = _load_tool("generate_marketplace")
+        pdir = tmp_path / "plugins" / "demo"
+        (pdir / ".drifox-plugin").mkdir(parents=True)
+        (pdir / ".drifox-plugin" / "plugin.json").write_text(
+            '{"name": "demo", "version": "%s", "description": "d"}' % mp_version,
+            encoding="utf-8",
+        )
+        mp_file = tmp_path / "marketplace.json"
+        mp_file.write_text(__import__("json").dumps({
+            "name": "drifox-official", "plugins": [{
+                "name": "demo", "version": mp_version, "description": "d",
+                "tarball": {"darwin": {
+                    "url": f"https://github.com/o/r/releases/download/plugin-demo-v{tb_ver}/demo-{tb_ver}-darwin.tar.gz",
+                    "sha256": "ab" * 32, "size": 10,
+                }},
+            }]
+        }, indent=4) + "\n", encoding="utf-8")
+
+        # 指向临时目录，无本地 dist 索引
+        monkeypatch.setattr(generator, "PLUGINS_DIR", tmp_path / "plugins")
+        monkeypatch.setattr(generator, "REPO_ROOT", tmp_path)
+        monkeypatch.setattr(generator, "MARKETPLACE_PATH", mp_file)
+        monkeypatch.setattr(generator, "TARBALL_INDEX_PATH", tmp_path / "dist" / "tarball_index.json")
+        monkeypatch.setattr(generator, "DOWNLOADS_CACHE_PATH", tmp_path / "empty_dl.json")
+        monkeypatch.setattr(generator, "load_existing_tarballs", generator.load_existing_tarballs)
+        return generator, mp_file
+
+    def test_stale_tarball_omitted_and_check_passes(self, tmp_path, monkeypatch):
+        generator, mp_file = self._entry_env(tmp_path, monkeypatch, "0.1.3", "0.1.1")
+        assert generator.main([]) == 0, "升版暂未回填 tarball 时 main 不得拒绝写出"
+        written = __import__("json").loads(mp_file.read_text(encoding="utf-8"))["plugins"][0]
+        assert written["version"] == "0.1.3"
+        assert "tarball" not in written, "旧版本 tarball URL 绝不能挂在新版本清单条目上"
+        assert generator.main(["--check"]) == 0, "写出后 --check（validate.yml 门禁）必须一致通过"
+
+    def test_matching_tarball_is_kept(self, tmp_path, monkeypatch):
+        """正向对照：版本一致时不误删 tarball"""
+        generator, mp_file = self._entry_env(tmp_path, monkeypatch, "0.1.3", "0.1.3")
+        assert generator.main([]) == 0
+        written = __import__("json").loads(mp_file.read_text(encoding="utf-8"))["plugins"][0]
+        assert "darwin" in (written.get("tarball") or {}), "同版本 tarball 必须保留"
+

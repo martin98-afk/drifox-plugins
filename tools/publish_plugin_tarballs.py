@@ -154,7 +154,8 @@ def main() -> int:
     if not INDEX_PATH.is_file():
         print(f"缺少构建索引：{INDEX_PATH}\n先运行 tools/build_plugin_tarballs.py")
         return 2
-    index = json.loads(INDEX_PATH.read_text(encoding="utf-8")).get("plugins") or {}
+    raw_index = json.loads(INDEX_PATH.read_text(encoding="utf-8"))
+    index = raw_index.get("plugins") or {}
     only = {s.strip() for s in args.only.split(",") if s.strip()}
 
     owner, repo, token = parse_remote()
@@ -165,6 +166,12 @@ def main() -> int:
 
     planned = 0
     conflicts: list[str] = []
+    failed: list[str] = []
+    # 记录真正在远端存在的资产（同名同 sha 已存在，或本次上传成功），
+    # 供结束时回写裁剪后的 tarball_index.json。
+    # 若索引原样交给 generate_marketplace.py，冲突/缺文件的平台也会被写成
+    # 带本地 sha 的 URL，客户端下载后 sha 校验必败或 404。
+    confirmed: dict[str, dict] = {}
     for name, entry in sorted(index.items()):
         if only and name not in only:
             continue
@@ -175,55 +182,100 @@ def main() -> int:
         for plat, meta in assets.items():
             url = str(meta.get("url") or "")
             fname = url.rsplit("/", 1)[-1]
+            if not fname or fname == url:
+                fname = f"{name}-{version}-{plat}.tar.gz"
             fpath = DIST_DIR / name / fname
             if not fpath.is_file():
                 print(f"  [skip] 缺文件: {fpath}")
+                failed.append(f"{name}/{plat}（缺本地文件 {fname}）")
                 continue
-            files.append(fpath)
+            files.append((plat, meta, fpath))
         if not files:
+            failed.append(f"{name}（无可用本地产物）")
             continue
         print(f"\n{name} v{version} → tag {tag}（{len(files)} 个包）")
-        for f in files:
+        for _plat, _meta, f in files:
             print(f"    {f.name}  {f.stat().st_size/1048576:.2f} MB")
         planned += len(files)
         if args.dry_run:
+            for plat, meta, _f in files:
+                confirmed.setdefault(name, {})[plat] = meta
             continue
-        rel = ensure_release(owner, repo, tag, name, version, token)
+        try:
+            rel = ensure_release(owner, repo, tag, name, version, token)
+        except Exception as e:
+            print(f"  [失败] 创建/获取 release {tag} 失败: {e}", file=sys.stderr)
+            failed.append(f"{name}（release {tag} 异常: {e}）")
+            continue
         upload_url = rel.get("upload_url") or ""
         if not upload_url:
             print("  [skip] 未取得 upload_url（release 可能已存在但无权限）")
+            failed.append(f"{name}（未取得 upload_url）")
             continue
         existing = {a.get("name"): a for a in (rel.get("assets") or [])}
-        for f in files:
-            old = existing.get(f.name)
-            if old is not None:
-                # 产物不可变：同一 tag 下的 asset 一旦发布就不再改写。
-                # 客户端按 marketplace.json 里记录的 sha256 校验下载结果，覆盖同名
-                # asset 会让「已下载过旧包的客户端」校验失败、缓存与新清单互相矛盾。
-                # 构建已做可复现（gzip mtime 归零），所以同源码重建的 sha 一致，
-                # 内容相同直接视为已发布；内容不同说明源码或依赖变了，必须升版本。
-                local_sha = _sha256_file(f)
-                remote_sha = _sha256_of_asset(old, token)
-                if remote_sha is not None and remote_sha == local_sha:
-                    print(f"    [跳过] 已发布且内容一致: {f.name}")
+        for plat, meta, f in files:
+            key = f"{tag}/{f.name}"
+            try:
+                old = existing.get(f.name)
+                if old is not None:
+                    # 产物不可变：同一 tag 下的 asset 一旦发布就不再改写。
+                    # 客户端按 marketplace.json 里记录的 sha256 校验下载结果，覆盖同名
+                    # asset 会让「已下载过旧包的客户端」校验失败、缓存与新清单互相矛盾。
+                    local_sha = _sha256_file(f)
+                    remote_sha = _sha256_of_asset(old, token)
+                    if remote_sha is not None and remote_sha == local_sha:
+                        print(f"    [跳过] 已发布且内容一致: {f.name}")
+                        # 已存在且 sha 相同：远端实际 sha256 就是本地 sha
+                        confirmed.setdefault(name, {})[plat] = meta
+                        continue
+                    print(
+                        f"    [冲突] {f.name} 已存在且内容不同"
+                        f"（远端 {str(remote_sha)[:12]} / 本地 {local_sha[:12]}）",
+                        file=sys.stderr,
+                    )
+                    conflicts.append(key)
                     continue
-                print(
-                    f"    [冲突] {f.name} 已存在且内容不同"
-                    f"（远端 {str(remote_sha)[:12]} / 本地 {local_sha[:12]}）",
-                    file=sys.stderr,
-                )
-                conflicts.append(f"{tag}/{f.name}")
-                continue
-            upload_asset(upload_url, f, token)
-            print(f"    [上传] {f.name}")
+                upload_asset(upload_url, f, token)
+                print(f"    [上传] {f.name}")
+                confirmed.setdefault(name, {})[plat] = meta
+            except Exception as e:
+                print(f"    [失败] 上传 {key} 异常: {e}", file=sys.stderr)
+                failed.append(f"{key}（上传异常: {e}）")
 
-    if conflicts:
-        print(
-            f"\n✗ {len(conflicts)} 个 asset 与已发布内容冲突，拒绝覆盖：\n  "
-            + "\n  ".join(conflicts)
-            + "\n\n产物不可变：请升插件版本号后重新构建发布。",
-            file=sys.stderr,
+    # 回写裁剪后的索引（只保留远端确认存在的资产），供紧接的
+    # generate_marketplace.py 读取：它只应收录真正发布成功的 tarball。
+    # dry-run 不改索引；若某插件全军覆没则从索引移除，让 generate 保留旧清单值。
+    if not args.dry_run:
+        pruned = {}
+        for name, entry in index.items():
+            if only and name not in only:
+                pruned[name] = entry
+                continue
+            tb = confirmed.get(name)
+            if tb:
+                pruned[name] = {**entry, "tarball": tb}
+        payload = {k: v for k, v in raw_index.items() if k != "plugins"}
+        payload["plugins"] = pruned
+        INDEX_PATH.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
         )
+
+    if conflicts or failed:
+        if conflicts:
+            print(
+                f"\n✗ {len(conflicts)} 个 asset 与已发布内容冲突，已拒绝覆盖并从本次索引剔除：\n  "
+                + "\n  ".join(conflicts)
+                + "\n\n产物不可变：请升插件版本号后重新构建发布。"
+                "（其余未冲突插件已正常发布并将回填清单）",
+                file=sys.stderr,
+            )
+        if failed:
+            print(
+                f"\n✗ {len(failed)} 个资产/插件发布失败，已从本次索引剔除：\n  "
+                + "\n  ".join(failed),
+                file=sys.stderr,
+            )
         return 1
     print(f"\n完成：{planned} 个包{'(dry-run)' if args.dry_run else '已处理'}")
     return 0

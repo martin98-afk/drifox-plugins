@@ -4,7 +4,7 @@
         "zh": "UI/UX Pro Max 设计智能"
     },
     "description": "本地可搜索的 UI/UX 设计智能：80 种风格、194 套产品配色、74 组字体搭配、141 条 UX 准则、25 类图表、23 个技术栈，7 个子技能一条命令出整套设计体系。源自 nextlevelbuilder/ui-ux-pro-max-skill（154k★，MIT）。",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "type": "user",
     "license": "MIT",
     "author": {

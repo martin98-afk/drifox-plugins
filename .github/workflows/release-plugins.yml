@@ -18,7 +18,8 @@ name: Release Plugin Tarballs
 # 安全策略：
 #   1. --strict-deps：任一插件缺依赖即构建失败，不发残缺包
 #   2. concurrency 串行且不取消：发布中途取消会留下半上传的 release
-#   3. 提交 marketplace.json 带 [skip ci]：避免自触发循环
+#   3. 提交 marketplace.json 带 [skip ci]：避免自触发循环；冲突/部分平台失败只剔除
+#      对应资产并回填已确认产物（回退源码安装），清单提交后再统一按 exit 1 标红
 #   4. 提交前 pull --rebase + 重试：与 validate.yml 的 auto-fix 并发写清单时防冲突
 on:
   push:
@@ -179,7 +180,9 @@ jobs:
   publish:
     name: 发布全部平台产物
     needs: [detect, build]
-    if: needs.detect.outputs.list != ''
+    # 部分平台构建失败也把其余平台已产出的包发出去并回填清单；
+    # 缺产物的平台不会被写进 tarball，客户端按其平台自动回落 git-subdir。
+    if: ${{ needs.detect.outputs.list != '' && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -232,36 +235,45 @@ jobs:
           PY
 
       - name: 发布已构建的包
+        id: publish_pkgs
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # 不传 --only：tarball_index.json 里只有本次构建成功的插件
-          # 不传 --replace（该选项已移除）：已发布的同名 asset 若内容一致则跳过，
-          # 内容不同则直接失败。同版本重打包会让客户端 sha 校验与缓存互相矛盾，
-          # 正确做法是升版本号后重新发布。
+          # 冲突/仅部分平台缺失不再阻断其它包发布：脚本只把远端确认存在的
+          # 产物写回 dist/tarball_index.json，并返回 1 供下方汇总报错。
           python tools/publish_plugin_tarballs.py
 
       - name: 更新 marketplace.json
         run: python tools/generate_marketplace.py
 
-      - name: 提交清单（带重试，容忍并发写入）
+      - name: 提交清单（带重试，基于远端最新幂等重生成以容忍并发写入）
         run: |
           git config user.name "drifox-bot"
           git config user.email "drifox-bot@users.noreply.github.com"
-          git add marketplace.json
-          if git diff --cached --quiet; then
-            echo "marketplace.json 无变化，跳过提交"
-            exit 0
-          fi
-          git commit -m "chore(marketplace): tarball 自动发布 ${{ needs.detect.outputs.list }} [skip ci]"
           for i in 1 2 3; do
-            if git pull --rebase origin main && git push origin HEAD:main; then
+            git fetch origin main
+            git reset --hard origin/main
+            python tools/generate_marketplace.py
+            git add marketplace.json
+            if git diff --cached --quiet; then
+              echo "marketplace.json 无变化，跳过提交"
+              exit 0
+            fi
+            git commit -m "chore(marketplace): tarball 自动发布 ${{ needs.detect.outputs.list }} [skip ci]"
+            if git push origin HEAD:main; then
               echo "清单已推送"
               exit 0
             fi
             echo "push 冲突，重试 $i/3"
-            git rebase --abort 2>/dev/null || true
             sleep 5
           done
           echo "连续 3 次推送失败，请检查分支保护或并发写入" >&2
+          exit 1
+
+      - name: 汇总失败状态（已成功发布的包与清单不受阻断，但 Run 标红提醒）
+        if: always() && (steps.publish_pkgs.outcome == 'failure' || needs.build.result != 'success' || needs.detect.result != 'success')
+        run: |
+          echo "::error::本次存在未成功发布的产物/平台：build=${{ needs.build.result }} publish=${{ steps.publish_pkgs.outcome }}。已成功上传且未冲突的 tarball 已回填 marketplace.json，请升版本重跑补齐其余。" >&2
           exit 1

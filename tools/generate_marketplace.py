@@ -422,6 +422,23 @@ def generate_marketplace() -> dict:
                 tb_entry = None
         if not tb_entry and existing_tarballs.get(name):
             tb_entry = {"tarball": existing_tarballs[name]}
+        # 不挂「旧版本 URL」的 tarball：plugin.json 升版但本插件 tarball 尚未回填
+        # 成功时，保留旧 tarball 会让客户端优先下载旧包（点新版本装回旧代码），
+        # 还会触发 _tarball_version_mismatch 导致整条 marketplace 拒绝生成、
+        # 使 validate.yml 自动修复与其它无关插件的下载量回写一并卡死。
+        # 去掉该字段后，客户端 _preferred_sources 自动回落 git-subdir 从 main
+        # 拉取当前版本源码（并补装 pip 依赖），待 tarball 发布回填后再走 tarball。
+        if tb_entry:
+            ver_mismatch = _tarball_version_mismatch(
+                str(manifest.get("version") or ""), tb_entry.get("tarball")
+            )
+            if ver_mismatch:
+                print(
+                    f"  {_yellow('NO-TARBALL')} {name} — tarball 版本与清单 "
+                    f"v{manifest.get('version')} 不匹配，暂不挂 tarball（客户端回落源码）："
+                    f"{ver_mismatch[0]}"
+                )
+                tb_entry = None
         entries.append(build_plugin_entry(plugin_dir, manifest, tb_entry))
 
     return {
