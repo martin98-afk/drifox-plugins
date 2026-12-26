@@ -178,7 +178,10 @@ def test_compose_prompt_and_clean_output(pkg):
     assert not cleaned.startswith("```")
     assert "你是一个角色" in cleaned and "```python" in cleaned  # 内部围栏必须留住
 
-    assert runner.build_enhance_model_config({"最大Token": 2048, "最大输出": 2048})["最大输出"] == 6000
+    assert runner.build_enhance_model_config({"最大Token": 2048, "最大输出": 2048})["最大输出"] == 16384
+    assert runner.build_enhance_model_config({}, output_tokens=32768)["最大输出"] == 32768
+    # 不带残英文 max_tokens 混发脏参数：
+    assert "max_tokens" not in runner.build_enhance_model_config({"max_tokens": 999, "最大输出": 2048})
 
 
 def test_import_export_and_categories(pkg):
@@ -484,37 +487,41 @@ import json, tempfile
 
 def test_settings_page_real_offscreen(qapp, pkg, isolated_utils, monkeypatch, tmp_path):
     store, _ = isolated_utils
-    # 让自定义新角度路径使用临时 backup_dir 不碰真实文件
     stui = sys.modules[_PKG_NAME + ".settings_ui"]
-    import tempfile
-
-    monkeypatch.setattr(stui, "_get_app_data_dir", lambda: tempfile.mkdtemp(prefix="pe-test-"))
-
+    # 静态单测不让插件在后台起真实浏览器进程；只要跳过它懒 _build_web_view 即可测全量 RPC 逻辑
+    monkeypatch.setattr(stui.WorkshopSettingsPage, "_build_web_view", lambda self: None)
     page = stui.WorkshopSettingsPage(None)
-    assert page._list.count() == 26
-    # 点新建角度按钮回调（纯函数调用，不需要 QMessageBox 模态挡事件循环）
-    made = page.create_new_angle()
-    assert made is not None and not made.get("builtin")
-    assert any("我的自定义角度" in page._list.item(i).text() for i in range(page._list.count()))
+    assert len(page._lib.all_angles()) == 26
 
-    # 选中新建角度后改名写 prompt 再 flush 看落库丢没丢并立即出现在 enabled_angles 里
-    aid = made["id"]
-    for i in range(page._list.count()):
-        if str(page._list.item(i).data(256)) == aid:  # Note Qt.UserRole == 0x0100
-            page._list.setCurrentRow(i)
-            break
-    page._in_name.setText("测试改名角度X")
-    stui._set_text(page._in_prompt, "测试用的具体提示词内容")
-    page._mark_dirty()
-    page._flush_now()
-    lib = stui.AngleLibrary(store, backup_dir=tempfile.mkdtemp(prefix="pe-test2-"))
-    updated = lib.get_angle(aid)
-    assert updated and updated["name"] == "测试改名角度X" and updated["prompt"] == "测试用的具体提示词内容"
+    rd = page.handle_rpc("settings_ready", {})
+    assert len(rd["angles"]) == 26 and rd["rulesText"]
 
-    page.hide()  # 触发 hideEvent flush（无脏内容安全空跑）
+    new_id = page.handle_rpc("create_setting_angle", {"name": "XYY新角度", "cat": "custom"})["id"]
+    ok = page.handle_rpc("save_setting_angle", {
+        "id": new_id, "name": "保存下的名字", "tagline": "一句话", "prompt": "改写规则甲、乙、丙",
+        "cat": "custom", "enabled": True, "default_selected": True,
+    })["saved"]
+    assert ok is True
+    got = stui.AngleLibrary(store, backup_dir=str(tmp_path)).get_angle(new_id)
+    assert got and got["name"] == "保存下的名字"
+
+    orig_p = page.handle_rpc("get_angle_detail", {"id": "scene-composition"})["angle"]["prompt"]
+    page.handle_rpc("save_setting_angle", {
+        "id": "scene-composition", "name": "被改内置", "prompt": "临时覆盖值", "cat": "model3d",
+        "enabled": True, "default_selected": False, "tagline": "",
+    })
+    assert page.handle_rpc("get_angle_detail", {"id": "scene-composition"})["angle"]["prompt"] == "临时覆盖值"
+    page.handle_rpc("reset_setting_angle", {"id": "scene-composition"})
+    assert page.handle_rpc("get_angle_detail", {"id": "scene-composition"})["angle"]["prompt"] == orig_p
+
+    dup_id = page.handle_rpc("duplicate_setting_angle", {"id": new_id})["id"]
+    assert dup_id and dup_id != new_id
+    page.handle_rpc("delete_setting_angle", {"id": new_id})
+    assert page.handle_rpc("get_angle_detail", {"id": new_id}) == {}
+
     page.close()
 
-    # 折叠卡构造测试：Mock provider.list（测试环境没有可信宿主 provider.list 可用就空列表保不崩）
+    # 折叠卡默认「跟随当前会话」填模型下拉时无害（无 provider.list 返回也不崩）
     card = stui.CustomizeModelCard(None)
     card.show()
     card.hide()
@@ -586,3 +593,40 @@ def test_button_state_never_changes_on_click(qapp, pkg, monkeypatch):
     assert fake_btn.icon() is orig_icon, "按钮图标对象被改写"
     assert fake_btn.icon() is not None
     assert fake_btn.isEnabled() is True
+
+
+def test_runner_recovers_partial_text_on_length_truncation(pkg):
+    """模拟上游返回 finish_reason=length 且 result.text 为空但 messages 里存有已生成正文的场景：必须捞起恢复而不是报 0 字。"""
+    from PyQt5.QtCore import QEventLoop
+
+    runner = sys.modules[_PKG_NAME + ".runner"]
+
+    class TruncatedResult:
+        text = ""  # 模拟 EngineSession 遇到 err 时 text 置空
+        error = "[输出截断] 模型回复被 max_tokens 上限截断（finish_reason=length），请提高最大输出"
+        cancelled = False
+        timed_out = False
+        messages = [
+            {"role": "system", "content": "system prompt"},
+            {"role": "user", "content": "原稿"},
+            {"role": "assistant", "content": "【任务】\n请帮我写一个已经写出来的半截提示词正文，细节很丰富。"},
+        ]
+
+    def factory(cfg):
+        class SessTrunc:
+            def turn(self, **kw):
+                return TruncatedResult()
+            def cancel(self): pass
+            def cleanup(self): pass
+        return SessTrunc()
+
+    job = runner.WorkshopRun("merge", [{"id": "x", "name": "测试截断", "prompt": "p"}], "draft 原文", {}, factory)
+    got_res = []
+    job.bridge.partial.connect(lambda k, n, t, ms: got_res.append((k, t)))
+    fin = []
+    job.bridge.finished.connect(lambda r, e, c, ms: fin.append((r, e, c)))
+    job.run()
+    # partial 直接连在同一个线程测 run() 内，没有跨线程信号队列延迟直接已收：
+    assert got_res, "截断时生成的部分正文被丢弃了，没有 emit partial 信号！"
+    assert "已经写出来的半截提示词正文" in got_res[0][1]
+    assert fin and fin[0][1] == ""  # 截断分出在已拿到可用正文时应视为可用结果而非致命失败卡死用户

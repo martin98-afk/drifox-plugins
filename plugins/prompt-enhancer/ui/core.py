@@ -126,6 +126,7 @@ class AngleLibrary:
                 "global_rules_enabled": bool(st.get("global_rules_enabled", True)),
                 "global_rules_override": _clean_str(st.get("global_rules_override")),
                 "exec_mode": str(st.get("exec_mode") or "merge") if st.get("exec_mode") in ("merge", "serial", "parallel") else "merge",
+                "output_tokens": max(2048, min(65536, int(st.get("output_tokens") or 16384))),
             }
             return state
 
@@ -280,6 +281,7 @@ class AngleLibrary:
             "global_rules_override": st["global_rules_override"],
             "global_rules_default": self._builtin["global_rules"],
             "exec_mode": st["exec_mode"],
+            "output_tokens": st["output_tokens"],
         }
 
     # ── 写入操作 ──
@@ -400,6 +402,8 @@ class AngleLibrary:
             st["global_rules_override"] = _clean_str(kw["global_rules_override"])
         if "exec_mode" in kw and kw["exec_mode"] in ("merge", "serial", "parallel"):
             st["exec_mode"] = kw["exec_mode"]
+        if "output_tokens" in kw:
+            st["output_tokens"] = max(2048, min(131072, int(kw["output_tokens"])))
         return self._save_state(st)
 
     def get_global_rules(self) -> str:

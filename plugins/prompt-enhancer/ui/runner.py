@@ -107,12 +107,31 @@ class JobController(QObject):
                 cancelled = bool(getattr(res, "cancelled", False))
                 if cancelled or self._cancel_event.is_set():
                     box["cancelled"] = True
+                    box["text"] = _extract_partial_assistant_text(res)
                 elif timed_out:
-                    box["error"] = f"优化超时（>{int(TURN_TIMEOUT)}s）"
+                    partial_txt = _extract_partial_assistant_text(res)
+                    box["text"] = partial_txt
+                    box["partial"] = bool(partial_txt)
+                    if partial_txt:
+                        box["error"] = ""
+                        box["truncated_notice"] = f"本轮超过 {int(TURN_TIMEOUT)}s 时间预算提前结束，已经把写出来的部分草稿放在右侧供你编辑或接着改。"
+                    else:
+                        box["error"] = f"优化超时（>{int(TURN_TIMEOUT)}s），未产出可用内容，建议重试或换个更快模型。"
                 elif err:
-                    box["error"] = str(err)
+                    partial_txt = _extract_partial_assistant_text(res)
+                    box["text"] = partial_txt
+                    box["partial"] = bool(partial_txt)
+                    e_str = str(err)
+                    is_trunc = ("截断" in e_str) or ("finish_reason=length" in e_str)
+                    if is_trunc and partial_txt:
+                        # 截断但已有可用长产物：去除致命 error 把半成品放到右侧视图，横幅给出的友好修复路线
+                        box["error"] = ""
+                        box["truncated_notice"] = "输出较长碰到了单次 token 上限而被截断（右侧已保留生成出来的部分可直接编辑）。想要一次写完更长或回复更干净，可在「管理角度 ⚙」里把「单次最大输出 Tokens」调为 32768 后重跑此方。"
+                    else:
+                        box["error"] = e_str
                 else:
-                    box["text"] = clean_model_output(getattr(res, "text", "") or "")
+                    # 正常完成：宿主 ChatResult.text 可能因流式聚合差异而空，通过公共兜底函数尝试 messages
+                    box["text"] = clean_model_output(getattr(res, "text", "") or "") or _extract_partial_assistant_text(res)
             except Exception as e:  # noqa: BLE001
                 if self._cancel_event.is_set():
                     box["cancelled"] = True
@@ -271,7 +290,7 @@ class WorkshopRun(QRunnable):
                     errors.append(str(r["error"]))
                 else:
                     text = r.get("text", "")
-                    results = {"angle_names": slot_names, "text": text}
+                    results = {"angle_names": slot_names, "text": text, "notice": r.get("truncated_notice") or ""}
                     self.results[key] = results
                     self.bridge.partial.emit(key, slot_names, text, float(r.get("elapsed_ms") or 0))
 
@@ -316,12 +335,47 @@ class WorkshopRun(QRunnable):
             self.bridge.finished.emit(self.results, "; ".join(errors), cancelled, elapsed)
 
 
-def build_enhance_model_config(base_cfg: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """将模型来源配置合并工坊专属生成参数。最大输出给足 6000（长提示词与收窄设置防被截断）。"""
+def _extract_partial_assistant_text(res: Any) -> str:
+    """模型流式到达 finish_reason=length 或 error 时，EngineSession 返回的 ChatResult.text 可能为空，
+    但已产生的 delta 正文会保留在 `result.messages` 的最后几条 assistant content 中。尽量把该部分文本捞回来用。"""
+    direct = (getattr(res, "text", "") or "").strip()
+    if direct:
+        return clean_model_output(direct)
+    msgs = getattr(res, "messages", None) or []
+    for m in reversed(msgs):
+        if not isinstance(m, dict) or m.get("role") != "assistant":
+            continue
+        content = m.get("content", "")
+        if isinstance(content, list):
+            parts = []
+            for blk in content:
+                if isinstance(blk, dict) and blk.get("type") in ("text",):
+                    t = str(blk.get("text") or "").strip()
+                    if t:
+                        parts.append(t)
+            text = "\n".join(parts).strip()
+            if text:
+                return clean_model_output(text)
+        elif isinstance(content, str) and content.strip():
+            return clean_model_output(content.strip())
+    return ""
+
+
+def build_enhance_model_config(base_cfg: Optional[Dict[str, Any]], output_tokens: int = 16384) -> Dict[str, Any]:
+    """模型采样参数覆盖：最大输出统一提升到 output_tokens（默认 16384，思考模型也能写完推理+正文）
+    
+    并用平行英文别名 + 口味采样参数确保主程序顶层浅 merge 后不再被会话默认的低 4096 截断；
+    思考默认关闭避免思考预算吃掉正文输出 tokens。
+    """
     cfg = dict(base_cfg or {})
-    # 防止「当前窗口 max_tokens=2048 把 input budget 推到负数」：
-    # 清理模型上下文窗口键里漏过来的 token 上限，统一只注入「最大输出」
-    for k in ("最大Token", "最大token", "max_tokens"):
+    # 不轻易覆盖「最大Token」（它是上下文窗口语义），只删残留的英文 max_tokens 防止伪造字段进 extra_body 导致非预期
+    try:
+        out_cap = max(2048, min(131072, int(output_tokens or 16384)))
+    except Exception:
+        out_cap = 16384
+    for k in ("max_tokens", "max_output_tokens", "最大新Token"):
         cfg.pop(k, None)
-    cfg.update({"温度": 0.35, "最大输出": 6000, "思考模式": False})
+    # 保留原窗口「最大输出」特值若比 out_cap 更大？不，增强单次上限由工坊配置决定，限制在合理区间避免烧爆上下文
+    cfg.update({"温度": 0.35, "最大输出": out_cap, "思考模式": False})
     return cfg
+

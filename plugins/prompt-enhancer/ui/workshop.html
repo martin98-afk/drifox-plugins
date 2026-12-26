@@ -4,985 +4,778 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg: #222328; --panel: #1e1f24; --field: #2b2d35; --hover: rgba(255,255,255,0.06);
-  --tx: #f3f4f7; --sub: #a6adbb; --mut: #7e8797; --border: rgba(140,146,160,0.26);
-  --accent: #f59e0b; --accent-soft: rgba(245,158,11,0.13); --accent-strong: rgba(245,158,11,0.30);
-  --on-ac: #1a1f2b; --radius: 16px;
+  --bg: #222328; --fld: #2d2e36; --tx: #f2f4f7; --sub: #b1b8c6; --mut: #8b95a6;
+  --bd: rgba(150, 160, 185, 0.2); --ac: #f59e0b; --ac-soft: rgba(245, 158, 11, 0.13); --ac-bd: rgba(245, 158, 11, 0.38);
+  --onac: #1a1f2b;
 }
 body.light {
-  --bg: #ffffff; --panel: #ffffff; --field: #f2f5fa; --hover: rgba(16,24,40,0.05);
-  --tx: #131e33; --sub: #4e5d76; --mut: #738198; --border: rgba(50,70,100,0.16);
-  --accent: #d97706; --accent-soft: rgba(217,119,6,0.10); --accent-strong: rgba(217,119,6,0.26);
-  --on-ac: #ffffff;
+  --bg: #ffffff; --fld: #f3f5f9; --tx: #161f33; --sub: #4e5c73; --mut: #808c9f;
+  --bd: rgba(40, 65, 100, 0.15); --ac: #d97706; --ac-soft: rgba(217, 119, 6, 0.1); --ac-bd: rgba(217, 119, 6, 0.35);
+  --onac: #ffffff;
 }
-html, body { background: var(--bg); color: var(--tx); overflow: hidden; width: 100%; height: 100%; }
-body {
-  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-  font-size: 13px; -webkit-font-smoothing: antialiased; user-select: none;
-}
-* { scrollbar-width: thin; scrollbar-color: rgba(128,128,128,0.35) transparent; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--tx);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+body { font-size: 12.5px; }
+* { scrollbar-width: thin; scrollbar-color: rgba(128,128,128,0.32) transparent; }
 
-.wcard { display: flex; flex-direction: column; width: 100%; height: 100%; background: var(--bg);
-  border-radius: 16px; overflow: hidden; border: 1px solid var(--border); }
+.outer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: var(--bg);
+  border: 1px solid var(--bd); border-radius: 14px; overflow: hidden; }
 
-/* ── 顶栏 ── */
-.hd { min-height: 44px; height: 44px; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 14px; border-bottom: 1px solid var(--border); gap: 8px; flex-shrink: 0; }
+/* 顶栏 + 底部栏（定高绝对定位，不依赖 flex 高度伸缩计算） */
+.hd { position: absolute; left: 0; right: 0; top: 0; height: 40px; display: flex; align-items: center;
+  justify-content: space-between; padding: 0 12px; border-bottom: 1px solid var(--bd); gap: 8px; }
 .hd-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.title { font-weight: 700; font-size: 14px; white-space: nowrap; }
-.title i { font-style: normal; color: var(--accent); margin-right: 4px; }
-.badge { font-size: 11px; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
-.badge.ok { color: #22c55e; background: rgba(34,197,94,0.12); }
-.badge.busy { color: var(--accent); background: var(--accent-soft); }
-
+.ttl { font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+.ttl i { font-style: normal; color: var(--ac); margin-right: 3px; }
+.sub-note { font-size: 11px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
 .hd-r { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 28px; padding: 0 10px;
-  border-radius: 7px; border: 1px solid var(--border); background: transparent; color: var(--sub);
-  font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s; }
-.btn:hover { color: var(--tx); background: var(--hover); border-color: rgba(245,158,11,0.38); }
-.btn.accent { color: var(--accent); border-color: var(--accent-strong); background: var(--accent-soft); }
-.btn.danger { color: #f87171; border-color: rgba(248,113,113,0.35); background: rgba(248,113,113,0.08); }
-.btn.primary { background: var(--accent); color: var(--on-ac); border: none; font-weight: 600; font-size: 12.5px; height: 31px; padding: 0 14px; }
-.btn.primary:hover { filter: brightness(1.07); }
-.btn.primary:disabled { opacity: 0.4; cursor: default; filter: none; }
-.btn.x { width: 26px; padding: 0; font-size: 14px; border-color: transparent; }
-.tabs { display: flex; background: var(--field); border-radius: 8px; padding: 2px; gap: 2px; }
-.tab { height: 24px; padding: 0 11px; border: none; background: transparent; color: var(--sub); border-radius: 6px;
-  font: inherit; font-size: 12px; cursor: pointer; }
-.tab.on { background: var(--bg); color: var(--tx); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.18); }
 
-/* ── 原稿摘要条 ── */
-.draft-bar { display: flex; align-items: center; gap: 10px; height: 32px; min-height: 32px; padding: 0 14px;
-  border-bottom: 1px solid var(--border); font-size: 11.5px; color: var(--sub); flex-shrink: 0; }
-.draft-txt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1; color: var(--tx); opacity: 0.88; }
-.chip-file { display: inline-block; background: rgba(102,198,255,0.12); color: #56b6f7; border-radius: 4px; padding: 0 5px; font-size: 11px; margin: 0 1px; }
-.tag-safe { font-size: 10.5px; color: var(--accent); background: var(--accent-soft); padding: 2px 6px; border-radius: 4px; white-space: nowrap; flex-shrink: 0; }
+.btn { height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--bd); background: transparent;
+  color: var(--sub); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; display: inline-flex;
+  align-items: center; justify-content: center; gap: 4px; }
+.btn:hover { background: rgba(128,128,128,0.1); color: var(--tx); }
+.btn.acc { background: var(--ac-soft); color: var(--ac); border-color: var(--ac-bd); font-weight: 600; }
+.btn.pr { background: var(--ac); color: var(--onac); border-color: var(--ac); font-weight: 600; font-size: 12.5px; height: 30px; padding: 0 13px; }
+.btn.dan { color: #ef4444; border-color: rgba(239,68,68,0.3); }
+.btn.x { width: 26px; height: 26px; padding: 0; font-size: 14px; border-color: transparent; }
 
-/* 内容体 */
-.main { flex: 1; min-height: 0; position: relative; }
-.view { position: absolute; inset: 0; display: none; }
-.view.on { display: flex; }
-
-/* ── A视角：选角度（左分类，右列表）── */
-.cat-rail { width: 152px; flex-shrink: 0; border-right: 1px solid var(--border); padding: 8px 8px; overflow-y: auto; }
-.cat-item { display: flex; align-items: center; justify-content: space-between; height: 31px; padding: 0 9px;
-  border-radius: 7px; cursor: pointer; margin-bottom: 2px; color: var(--sub); font-size: 12px; }
-.cat-item:hover { background: var(--hover); }
-.cat-item.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.cat-item .cl { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; }
-.dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.cat-item .cn { font-size: 10.5px; opacity: 0.75; flex-shrink: 0; }
-
-.ang-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px 6px; flex-shrink: 0; }
-.search { flex: 1; height: 29px; border-radius: 7px; border: 1px solid var(--border); background: var(--field);
-  color: var(--tx); font: inherit; font-size: 12.5px; padding: 0 10px; outline: none; min-width: 0; }
-.search:focus { border-color: var(--accent); }
-.max-note { font-size: 11px; color: var(--mut); white-space: nowrap; }
-.max-note b { color: var(--accent); font-weight: 600; cursor: pointer; }
-
-.recipe-bar { margin: 0 12px 7px; padding: 5px 9px; border: 1px dashed var(--accent-strong); background: var(--accent-soft);
-  border-radius: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
-.recipe-bar .rcount { font-size: 11.5px; font-weight: 600; color: var(--txt); margin-right: 2px; }
-.chip-sel { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 5px;
-  font-size: 11px; font-weight: 600; background: var(--accent); color: var(--on-ac); cursor: pointer; }
-.chip-sel:hover span.x { opacity: 1; }
-.chip-sel span.x { opacity: .65; margin-left: 2px; }
-.rarrow { font-size: 11px; color: var(--mut); }
-.r-clear { margin-left: auto; font-size: 11px; color: var(--mut); cursor: pointer; text-decoration: underline; }
-
-.ang-list { flex: 1; overflow-y: auto; padding: 0 12px 8px; }
-.ang-card { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px;
-  border: 1.5px solid transparent; background: var(--field); margin-bottom: 5px; cursor: pointer; }
-.ang-card:hover { border-color: rgba(128,128,128,0.4); }
-.ang-card.sel { background: var(--accent-soft); border-color: var(--accent-strong); }
-.ac-chk { width: 17px; height: 17px; border-radius: 4px; border: 1.5px solid rgba(140,148,164,0.6); flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center; font-size: 11px; }
-.ang-card.sel .ac-chk { background: var(--accent); border-color: var(--accent); color: var(--on-ac); font-weight: 700; }
-.ac-c { flex: 1; min-width: 0; }
-.ac-r1 { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
-.ac-name { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ang-card.sel .ac-name { color: var(--accent); }
-.ac-cat { font-size: 10.5px; padding: 0 6px; border-radius: 4px; color: var(--sub); background: rgba(128,128,128,0.10); flex-shrink: 0; }
-.ac-tag { font-size: 11px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-r { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
-.ac-src { font-size: 10.5px; color: var(--accent); opacity: 0.85; max-width: 132px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ord { width: 19px; height: 19px; border-radius: 50%; background: var(--accent); color: var(--on-ac); font-size: 11px; font-weight: 700;
-  display: flex; align-items: center; justify-content: center; }
-.ord.dim { width: auto; height: auto; border-radius: 0; background: transparent; color: var(--mut); font-size: 10px; font-weight: normal; }
-
-/* ── B视角：亿模亿样原题库 ── */
-.ym-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 8px 12px; gap: 7px; }
-.ym-bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.ym-select { height: 29px; background: var(--field); color: var(--tx); border: 1px solid var(--border); border-radius: 7px; padding: 0 8px; font: inherit; font-size: 12px; outline: none; }
-.ym-status { font-size: 11px; color: var(--mut); flex-shrink: 0; }
-.ym-body { flex: 1; min-height: 0; display: flex; gap: 10px; }
-.ym-list { width: 275px; flex-shrink: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-.ym-row { padding: 7px 9px; border-radius: 8px; background: var(--field); cursor: pointer; border: 1px solid transparent; }
-.ym-row:hover { background: var(--hover); }
-.ym-row.on { background: var(--accent-soft); border-color: var(--accent-strong); }
-.ym-row .t { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ym-row .m { font-size: 11px; color: var(--mut); margin-top: 3px; }
-.ym-detail { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.ym-dh { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.ym-dt { font-weight: 700; font-size: 13px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ym-variants { display: flex; flex-wrap: wrap; gap: 5px; flex-shrink: 0; }
-.v-chip { font-size: 11px; padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border); color: var(--sub); cursor: pointer; }
-.v-chip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-strong); font-weight: 600; }
-.ym-full { flex: 1; overflow-y: auto; border: 1px solid var(--border); background: var(--field); border-radius: 9px; padding: 10px 12px;
-  font-size: 12.5px; line-height: 1.7; white-space: pre-wrap; user-select: text; outline: none; color: var(--tx); font-family: inherit; }
-.ym-acts { display: flex; justify-content: flex-end; align-items: center; gap: 7px; flex-shrink: 0; }
-.ym-hint { margin-right: auto; font-size: 11px; color: var(--mut); }
-
-/* ── C视角：结果对照 ── */
-.res-wrap { flex: 1; display: flex; flex-direction: column; padding: 8px 12px 6px; min-width: 0; }
-.res-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; flex-shrink: 0; min-height: 24px; }
-.recipe-pills { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--sub); flex-wrap: wrap; }
-.recipe-pills .rp { padding: 1px 7px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 11px; }
-.view-tabs { display: flex; background: var(--field); padding: 2px; border-radius: 7px; gap: 2px; flex-shrink: 0; }
-
-.banner { font-size: 11.5px; padding: 5px 9px; border-radius: 7px; background: var(--field); color: var(--sub); margin-bottom: 7px; flex-shrink: 0; }
-.banner.ok { color: #34d399; background: rgba(52,211,153,0.10); }
-.banner.err { color: #f87171; background: rgba(248,113,113,0.10); }
-
-.multi-slots { display: none; gap: 6px; margin-bottom: 7px; flex-shrink: 0; flex-wrap: wrap; }
-.multi-slots.on { display: flex; }
-
-.res-cols { flex: 1; min-height: 0; display: flex; gap: 10px; }
-.orig-col { width: 250px; flex-shrink: 0; display: flex; flex-direction: column; gap: 7px; }
-.res-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.col-title { font-size: 11.5px; font-weight: 600; color: var(--sub); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; margin-bottom: 4px; }
-.col-title.em { color: var(--accent); }
-.r-text { flex: 1; min-height: 0; width: 100%; resize: none; border-radius: 9px; border: 1px solid var(--border); background: var(--field);
-  color: var(--tx); font-family: inherit; font-size: 12px; line-height: 1.68; padding: 9px 11px; outline: none; user-select: text; box-sizing: border-box; }
-#origText { color: var(--sub); }
-#resText { font-size: 12.5px; }
-
-.bundle-msg { font-size: 11px; color: var(--accent); background: var(--accent-soft); padding: 7px 9px; border-radius: 7px; line-height: 1.55; }
-.quick-title { font-size: 11px; color: var(--mut); margin-top: 2px; }
-.quick-list { display: flex; flex-direction: column; gap: 4px; }
-.q-btn { font-size: 11px; height: 24px; text-align: left; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--sub); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.q-btn:hover { border-color: var(--accent); color: var(--accent); }
-.extra-note { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-
-.footer { min-height: 50px; height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 0 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
-.ft-l { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--mut); min-width: 0; }
-.ft-l select { font-size: 11.5px; height: 25px; }
+.ft { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; padding: 0 12px;
+  border-top: 1px solid var(--bd); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--bg); }
+.ft-l { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--mut); min-width: 0; overflow: hidden; }
 .ft-r { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.kbd-txt { font-size: 11px; color: var(--mut); font-family: Menlo, monospace; }
+select { height: 27px; background: var(--fld); color: var(--tx); border: 1px solid var(--bd); border-radius: 6px; padding: 0 5px; font: inherit; font-size: 11.5px; outline: none; }
 
-.skeleton-hide { opacity: .85; }
-.shim { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
-.shim-i { height: 11px; border-radius: 5px; background: var(--border); animation: pulse 1.3s ease-in-out infinite; }
-.shim-i:nth-child(2) { width: 86%; animation-delay: .15s; }
-.shim-i:nth-child(3) { width: 64%; animation-delay: .3s; }
-@keyframes pulse { 0%, 100% { opacity: .4; } 50% { opacity: .9; } }
+/* 中间主体由 JS 显式赋 px 高度 */
+.stage { position: absolute; left: 0; right: 0; top: 41px; overflow: hidden; }
+.pane { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: none; }
+.pane.on { display: block; }
+
+/* ── 1) 选角度 ── */
+.rail { position: absolute; left: 0; top: 0; bottom: 0; width: 132px; border-right: 1px solid var(--bd); overflow-y: auto; padding: 6px; }
+.cat { height: 28px; line-height: 26px; padding: 0 8px; border-radius: 6px; font-size: 12px; color: var(--sub);
+  cursor: pointer; margin-bottom: 1px; display: flex; align-items: center; justify-content: space-between; white-space: nowrap; overflow: hidden; }
+.cat:hover { background: rgba(128,128,128,0.08); }
+.cat.on { background: var(--ac-soft); color: var(--ac); font-weight: 600; }
+.cat span:first-child { overflow: hidden; text-overflow: ellipsis; }
+
+.list-col { position: absolute; left: 132px; right: 0; top: 0; bottom: 0; padding: 6px 10px; overflow: hidden; }
+.ang-search { width: 100%; height: 28px; border: 1px solid var(--bd); background: var(--fld); color: var(--tx); padding: 0 10px; border-radius: 7px; font-size: 12px; outline: none; margin-bottom: 6px; box-sizing: border-box; }
+.ang-items { overflow-y: auto; }
+.ang-row { border: 1px solid transparent; background: var(--fld); border-radius: 8px; padding: 6px 9px; margin-bottom: 4px; cursor: pointer; }
+.ang-row:hover { border-color: rgba(128,128,128,0.35); }
+.ang-row.sel { background: var(--ac-soft); border-color: var(--ac-bd); }
+.ar-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.chk-box { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid rgba(140,148,165,0.55); flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; color: var(--onac); }
+.ang-row.sel .chk-box { background: var(--ac); border-color: var(--ac); }
+.a-ord { font-size: 11px; font-weight: 700; color: var(--ac); width: 14px; text-align: center; flex-shrink: 0; }
+.a-name { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ang-row.sel .a-name { color: var(--ac); }
+.a-tag { font-size: 11px; color: var(--mut); margin-top: 2px; margin-left: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 2) 原题库（拉准确像素高度）── */
+.ym-top { display: flex; align-items: center; gap: 6px; padding: 7px 10px 5px; height: 40px; box-sizing: border-box; }
+.ym-in { flex: 1; min-width: 0; height: 29px; border: 1px solid var(--bd); background: var(--fld); color: var(--tx); border-radius: 6px; padding: 0 9px; font: inherit; font-size: 12px; outline: none; }
+.ym-lb { position: absolute; left: 10px; width: 250px; overflow-y: auto; background: var(--fld); border-radius: 8px; border: 1px solid var(--bd); padding: 4px; }
+.ym-it { padding: 6px 8px; border-radius: 6px; cursor: pointer; margin-bottom: 2px; }
+.ym-it:hover { background: rgba(128,128,128,0.1); }
+.ym-it.on { background: var(--ac-soft); }
+.ym-it .t { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ym-it .m { font-size: 10.5px; color: var(--mut); margin-top: 2px; }
+.ym-right { position: absolute; right: 10px; overflow: hidden; }
+
+/* 左右组合覆盖层（同样 absolute 定位不留 flex 推导歧义） */
+.left-pane { position: absolute; left: 10px; top: 0; bottom: 0; width: 235px; display: flex; flex-direction: column; }
+.r-pane { position: absolute; left: 255px; right: 10px; top: 0; bottom: 0; display: flex; flex-direction: column; }
+
+/* ── 3) 结果对照 ── */
+.banner-line { height: 24px; line-height: 24px; padding: 0 10px; font-size: 11.5px; color: var(--sub); border-bottom: 1px solid var(--bd); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner-line.ok { color: #21a367; }
+.banner-line.err { color: #dc2626; }
+.banner-line.warn { color: var(--ac); }
+.rc-w { position: absolute; left: 10px; top: 6px; bottom: 6px; width: 240px; display: flex; flex-direction: column; }
+.rc-r { position: absolute; left: 260px; right: 10px; top: 6px; bottom: 6px; display: flex; flex-direction: column; }
+.lbl { font-size: 11px; color: var(--sub); margin-bottom: 4px; flex-shrink: 0; }
+.ta { width: 100%; flex: 1; min-height: 40px; resize: none; background: var(--fld); color: var(--tx); border: 1px solid var(--bd); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 12px; line-height: 1.62; outline: none; box-sizing: border-box; }
+.ta-ro { color: var(--sub); }
+.slot-strip { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 4px; flex-shrink: 0; }
 </style>
 </head>
 <body>
-<div class="wcard">
-  <!-- 顶栏 -->
-  <div class="hd">
+<div class="outer">
+  <div class="hd" id="topHd">
     <div class="hd-l">
-      <span class="title"><i>✦</i>提示词优化工坊</span>
-      <span class="badge" id="topBadge">亿模亿样灵感</span>
+      <span class="ttl"><i>✦</i><span id="topTitleText">提示词优化工坊</span></span>
+      <span class="sub-note" id="topSubNote">可多选角度后出现序号表示先后顺序</span>
     </div>
-    <div class="hd-r" id="hdRight">
-      <button class="btn accent" id="btnBorrow" onclick="wsOnBorrowBtn()">☆ 从亿模亿样借题</button>
-      <div class="tabs" id="hdTabs" style="display:none;">
-        <button class="tab" id="tabAng" onclick="wsSwitchTab('angles')">角度优化</button>
-        <button class="tab" id="tabYm" onclick="wsSwitchTab('ymyy')">原题库</button>
-      </div>
-      <button class="btn" id="btnManage" onclick="wsRpc('open_settings', {})">⚙ 管理角度</button>
-      <button class="btn x" onclick="wsRpc('close_card', {})" title="关闭（Esc）">✕</button>
-    </div>
+    <div class="hd-r" id="topBtns"></div>
   </div>
 
-  <!-- 原稿摘要 -->
-  <div class="draft-bar" id="draftBar">
-    <span id="draftCnt">原稿</span>
-    <div class="draft-txt" id="draftPreview">（读取输入框中…）</div>
-    <span class="tag-safe" id="safeTag" style="display:none;">胶囊受保护</span>
-  </div>
-
-  <div class="main">
-    <!-- choose 双 tab 容器 -->
-    <div class="view on" id="viewChoose" style="display:flex; flex-direction:column;">
-      <!-- 角度子页 -->
-      <div id="subAngles" style="flex:1; min-height:0; display:flex;">
-        <div class="cat-rail" id="catRail"></div>
-        <div class="ang-main">
-          <div class="toolbar">
-            <input class="search" id="angSearch" placeholder="搜角度，如「禁词」「构图」「橘子」「单文件」…" oninput="wsOnAngFilter()" onkeydown="wsAngSearchKey(event)">
-            <div class="max-note">最多叠加 <b id="maxSelNum" onclick="wsCycleMax()" title="点击切换多选上限">3</b> 项</div>
-          </div>
-          <div class="recipe-bar" id="recipeBar">
-            <span class="rcount" id="recipeCount">已选 0 项</span>
-            <span id="recipeChips" style="display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;"></span>
-            <span class="r-clear" onclick="wsClearSel()">清空</span>
-          </div>
-          <div class="ang-list" id="angList"></div>
-        </div>
+  <div class="stage" id="stage">
+    <!-- 选角度页 -->
+    <div class="pane on" id="pAngles">
+      <div class="rail" id="catRail"></div>
+      <div class="list-col">
+        <input class="ang-search" id="angSearch" placeholder="搜角度，如：禁词 / 构图 / 橘子…">
+        <div class="ang-items" id="angItems"></div>
       </div>
+    </div>
 
-      <!-- 亿模亿样原题子页 -->
-      <div id="subYm" style="flex:1; min-height:0; display:none;">
-        <div class="ym-wrap" style="padding:0;">
-          <div class="toolbar" style="padding-top:4px;">
-            <input class="search" id="ymSearch" placeholder="搜亿模亿样高分原题，如：微缩 / 禁词 / 橘子 / 曲 / 物理…" oninput="wsImgYmyyOnChange()" onkeydown="if(event.key==='Enter'){wsRpc('ym06_choose_first',{},wsYmyySearchReload)}">
-            <select class="ym-select" id="ymCatSel" onchange="wsImgYmyyOnChange()"></select>
-            <button class="btn" onclick="wsRpc('ymyy_refresh', {}, wsYmyyRefreshReply)" style="height:29px;">刷新题库</button>
-          </div>
-          <div class="ym-status" id="ymStatus">正在准备题库…</div>
-          <div class="ym-body">
-            <div class="ym-list" id="ymList"></div>
-            <div class="ym-detail">
-              <div class="ym-dh">
-                <div class="ym-dt" id="ymDt">未选择原题</div>
-                <div class="tabs" style="background:transparent;"><span style="font-size:11px; color:var(--mut); cursor:pointer;" onclick="wsYmyyOpenSite()" title="在系统浏览器打开亿模亿样官网，查看各家模型在这道题下的作品">在官网查看 ↗</span></div>
-              </div>
-              <div class="ym-variants" id="ymVariants"></div>
-              <textarea class="ym-full" id="ymFull" oninput="wsYmyyEdit()"></textarea>
-              <div class="ym-acts">
-                <span class="ym-hint">定稿框可自行删改后拿走</span>
-                <button class="btn" onclick="wsYmyyTake(false)">仅写进输入框（手工改）</button>
-                <button class="btn primary" onclick="wsYmyyTake(true)">拿它当底稿去优化 ›</button>
-              </div>
-            </div>
-          </div>
+    <!-- 原题库页：子元素按像素定位 -->
+    <div class="pane" id="pYm">
+      <div class="ym-top">
+        <input class="ym-in" id="ymSearch" placeholder="搜索亿模亿样原题，如：微缩 / 禁词 / 橘子 / 数学…">
+        <select id="ymCat"><option value="">全分类</option></select>
+        <button class="btn" id="ymRefBtn">刷新</button>
+      </div>
+      <div class="ym-lb" id="ymList"></div>
+      <div class="ym-right" id="ymRight">
+        <div style="display:flex; align-items:center; height:26px; margin-bottom:4px; gap:6px;">
+          <span id="ymPickedTitle" style="font-weight:600;font-size:12px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">未选出</span>
+          <span id="ymOpenSite" style="font-size:11px;color:var(--ac);cursor:pointer;white-space:nowrap;">官网 ↗</span>
+        </div>
+        <div id="ymVarBtns" style="display:flex;gap:4px;flex-wrap:wrap;height:23px;margin-bottom:4px;overflow:hidden;align-items:center;"></div>
+        <textarea class="ta" id="ymFullTa" style="height:calc(100% - 99px); flex:none;"></textarea>
+        <div style="display:flex; justify-content:flex-end; gap:7px; margin-top:8px; height:32px; align-items:center;">
+          <span style="margin-right:auto; font-size:11px; color:var(--mut);">右侧原文也可在这里删改后再拿</span>
+          <button class="btn" id="ymOnlyFill">只写进输入框</button>
+          <button class="btn pr" id="ymTakeRun">借来并去优化 ›</button>
         </div>
       </div>
     </div>
 
-    <!-- 结果视图 -->
-    <div class="view" id="viewResult" style="display:none;">
-      <div class="res-wrap" style="padding:8px 12px 6px; width:100%; height:100%; min-width:0; min-height:0; display:flex; flex-direction:column;">
-        <div class="res-top" style="display:flex; align-items:center; justify-content:space-between;">
-          <div class="recipe-pills" id="resPills"></div>
-          <div class="view-tabs">
-            <button class="tab on" id="btnViewSide" onclick="wsToggleSideView(true)">左右对照</button>
-            <button class="tab" id="btnViewOnly" onclick="wsToggleSideView(false)">仅看成品</button>
-          </div>
+    <!-- 结果对照页：子元素绝对固定宽度，液顶底留出像素 -->
+    <div class="pane" id="pResult">
+      <div class="banner-line" id="stateLine" style="position:absolute;left:0;right:0;top:0;">准备中…</div>
+      <div class="rc-w" id="resLeftCol">
+        <div class="lbl" id="origLbl">原稿（输入框未改动）· 0 字</div>
+        <textarea class="ta ta-ro" id="origTa" readonly></textarea>
+        <div style="margin-top:6px; flex-shrink:0;">
+          <input class="ym-in" id="extraIn" style="width:100%;height:27px;" placeholder="补一句意见回车重跑（加「小一点」等）">
         </div>
-        <div class="multi-slots" id="multiSlots"></div>
-        <div class="banner" id="bannerTxt">正在准备…</div>
-        <div class="res-cols">
-          <div class="orig-col" id="origCol">
-            <div class="col-title"><span>原稿（输入框暂未改动）</span><span id="origCount">0 字</span></div>
-            <textarea class="r-text" id="origText" readonly></textarea>
-            <div class="bundle-msg" id="protectTip">输入框保持原样，点击下方确认按钮后才写入（附件胶囊自动保护）。</div>
-            <div class="quick-title">点一下追加进这轮组合，再跑一遍：</div>
-            <div class="quick-list" id="quickAdd"></div>
-            <div class="extra-note" style="flex-shrink:0;">
-              <input class="search" id="extraAsk" placeholder="补充意见（如：再暖点）↵" style="height:28px; font-size:11.5px;" onkeydown="if(event.key==='Enter')wsExtraRerun()">
-            </div>
-          </div>
-          <div class="res-col">
-            <div class="col-title em" style="margin-bottom:6px;">
-              <span id="resMeta" style="flex:1">精修成果（可直接编辑后写回）</span>
-              <span class="btn" style="height:23px; font-size:11px; padding:0 8px; cursor:pointer;" onclick="wsIterBase()">以此版为新稿再改</span>
-            </div>
-            <textarea class="r-text" id="resText" placeholder="模型精修结果会显示在这里，你可以直接改再写回。" oninput="wsResEdited(this.value)"></textarea>
-          </div>
+        <div id="quickBtns" style="display:flex; flex-direction:column; gap:4px; margin-top:6px; flex-shrink:0;"></div>
+      </div>
+      <div class="rc-r" id="resRightCol">
+        <div class="slot-strip" id="slotStrip" style="display:none;"></div>
+        <div class="lbl" style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="resLenLbl">精修成果</span>
+          <span style="cursor:pointer;color:var(--ac);font-weight:normal;" id="useAsNextBase" title="把右侧目前成品设成下一轮的改写起点">以此版为新底稿 ↻</span>
         </div>
+        <textarea class="ta ed" id="resTa" placeholder="精修后的提示词会排在这里（未确认前不会动你的输入框）。"></textarea>
       </div>
     </div>
   </div>
 
-  <!-- 底部操作条 -->
-  <div class="footer" id="footRand">
-    <div class="ft-l">
-      <select class="ym-select" id="modeSel" style="height:26px;" onchange="wsRpc('set_mode', {mode: this.value})">
-        <option value="merge">多选合成（一次跑）</option>
-        <option value="serial">分步串行（逐棒磨）</option>
-        <option value="parallel">平行试跑（多版挑）</option>
-      </select>
-      <span id="ftModelInfo" style="max-width:220px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;">增强模型：跟随会话</span>
-    </div>
-    <div class="ft-r" id="ftChooseBtns">
-      <span class="kbd-txt">Esc 关</span>
-      <button class="btn" onclick="wsRpc('run_one', {id: S.activeRowId || undefined, overrideAngles: S.activeRowId ? [S.activeRowId] : undefined})" style="height:30px;">单跑高亮 ↵</button>
-      <button class="btn primary" onclick="wsRpc('run_selected', {})">优化选中 (<span id="btnSelCount">0</span>) ⌘↵</button>
-    </div>
-    <div class="ft-r" id="ftResultBtns" style="display:none;">
-      <button class="btn danger" id="btnCancel" onclick="wsRpc('cancel_run', {})" style="display:none; height:30px;">取消</button>
-      <button class="btn" onclick="wsResAction('copy')" style="height:30px;">仅复制</button>
-      <button class="btn" onclick="wsResAction('append')" style="height:30px;">追加原文后</button>
-      <button class="btn" onclick="wsResAction('write_edit')" style="height:30px;">写入再改</button>
-      <button class="btn primary" onclick="wsResAction('replace')" style="height:30px;">✓ 替换到输入框</button>
-    </div>
-    <div class="ft-r" id="ftYmBtns" style="display:none;">
-      <span class="kbd-txt">Esc 收起 · 点「拿它当底稿去优化」回主页面板</span>
-    </div>
+  <div class="ft" id="ftBar">
+    <div class="ft-l" id="ftLeftInfo"></div>
+    <div class="ft-r" id="ftRightBtns"></div>
   </div>
 </div>
 
 <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
 <script>
-/* Python ↔ JS 桥：与宿主 notes 插件同构——slot 同步返回 JSON，推送走 pyqtSignal stateChanged。 */
-var _qchannelObj = null;
-window.__wsReady = false;
-
-(function connectBridge() {
-  function tryConnect() {
-    if (window.qt && window.qt.webChannelTransport && window.QWebChannel) {
-      try {
-        new QWebChannel(window.qt.webChannelTransport, function(ch) {
-          var obj = ch.objects.workshopHost;
-          if (!obj) { setTimeout(tryConnect, 300); return; }
-          _qchannelObj = obj;
-          if (obj.stateChanged && typeof obj.stateChanged.connect === 'function') {
-            obj.stateChanged.connect(function(raw) {
-              try { wsPushState(raw); } catch (e) { console.error('[prompt-enhancer push]', e); }
-            });
-          }
-          window.__wsReady = true;
-          rpc('ready', {});
-        });
-      } catch (err) {
-        setTimeout(tryConnect, 300);
-      }
-    } else {
-      setTimeout(tryConnect, 120);
-    }
-  }
-  setTimeout(tryConnect, 50);
-})();
-
-function rpc(method, payload, onReply) {
-  if (!_qchannelObj || typeof _qchannelObj.call !== 'function') return { ok: false };
-  var replyText = _qchannelObj.call(String(method), JSON.stringify(payload || {}));
-  var parsed = {};
-  try { parsed = replyText ? JSON.parse(replyText) : {}; } catch (e) { parsed = { error: String(e) }; }
-  // Python call 若返回了合并状态字段（state)，就地合并并刷新视图（对同步动作像勾分类最跟手）
-  if (parsed && parsed.data) {
-    applyImmediateReplyState(parsed.data);
-  }
-  if (typeof onReply === 'function') {
-    try { onReply(parsed); } catch (e) {}
-  }
-  return parsed;
-}
-
-function applyImmediateReplyState(d) {
-  if (!d || typeof d !== 'object') return;
-  // 非原始题列表原始数据直接更新的可用 key：
-  if (d.selectedIds && Array.isArray(d.selectedIds)) { S.selectedIds = d.selectedIds.slice(); }
-  if (d.maxSel) S.maxSel = d.maxSel;
-  if (d.tab) { S.tab = d.tab; }
-  if (d.viewMode) { S.viewMode = d.viewMode; }
-  if (d.execMode) S.execMode = d.execMode;
-  if (typeof d.draft === 'string') S.draft = d.draft;
-  if (typeof d.attachCount === 'number') S.attachCount = d.attachCount;
-  if (Array.isArray(d.items) && (d.items.length || (d.categories && d.categories.length))) {
-    S.ymyyItems = d.items;
-    if (Array.isArray(d.categories)) S.ymyyCats = d.categories;
-    if (S.ymyyPickedIdx < 0 || S.ymyyPickedIdx >= S.ymyyItems.length) {
-      S.ymyyPickedIdx = S.ymyyItems.length ? 0 : -1;
-    }
-    S.ymyyVariant = -1;
-  }
-  renderAll();
-}
-
-var S = {
-  viewMode: 'choose',     // choose | result
-  tab: 'angles',          // angles | ymyy
-  angles: [],
-  categories: [],
-  selectedIds: [],
-  maxSel: 3,
-  execMode: 'merge',
-  activeCat: 'all',
-  query: '',
-  hoverIndex: 0,
-  activeRowId: '',
-  ymyyCats: [],
-  ymyyItems: [],
-  ymyyCat: '',
-  ymyyQuery: '',
-  ymyyPickedIdx: -1,
-  ymyyVariant: -1,
-  ymyyEditedText: '',
-  ymyyStatus: '本地题库初见加载…',
-  draft: '',
-  attachCount: 0,
-  results: {},
-  slotOrder: [],
-  activeSlot: '',
-  slotEdited: {},
-  running: false,
-  banner: '',
-  bannerKind: '',
-  lastAngles: [],
-  composedDraft: '',
-  runErrorMsg: '',
-  needsConfirmOverwrite: false
+let host = null;
+let S = {
+  viewMode: 'choose', tab: 'angles',
+  categories: [], angles: [], selectedIds: [], maxSel: 3, execMode: 'merge',
+  draft: '', attachCount: 0, baseDraftText: '', modelLabel: '',
+  results: {}, slotOrder: [], activeSlot: '', lastRunNames: [], lastRunIds: [],
+  banner: '', bannerKind: '', isDark: true, running: false
 };
 
-function _randAndEscape(s) {
-  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function esc(s) { return _randAndEscape(s); }
-
-/* Python 主动 push JSON 字符串：统一入口 */
-function wsPushState(stateJson) {
-  var next = {};
-  try { next = typeof stateJson === 'string' ? JSON.parse(stateJson) : stateJson; } catch (e) { return; }
-  if (!next || typeof next !== 'object') return;
-  Object.assign(S, next);
-  renderAll();
-}
+let Y = { cats: [], items: [], query: '', catId: '', idx: -1, varIdx: -1, editing: false, editedText: '', status: '点「刷新」可拉取亿模亿样最新题库' };
+let activeCat = 'all', activeHoverId = '';
 
 function rpc(method, payload, cb) {
-  var body = JSON.stringify(payload || {});
-  // 通过 QWebChannel slot 异步调用（使用回调回传 str）；若连尚未就绪直接重发静默一次
-  if (_qchannelObj && typeof _qchannelObj.call === 'function') {
-    _qchannelObj.call(method, body, function(resText) {
-      if (!cb) return;
-      var ok = [];
-      try { ok = resText ? JSON.parse(resText) : {}; } catch(e) { ok = {error: String(e)}; }
-      cb(ok);
-    });
-  } else {
-    // 桥未连接则重试直至 ready（初始化正常 <1s）
-    setTimeout(function() {
-      if (window.__wsReady) rpc(method, payload, cb);
-    }, 150);
-  }
-}
-window.wsCallRpc = rpc;
-
-function renderDraftBar() {
-  var db = document.getElementById('draftBar');
-  var showDb = (S.tab !== 'ymyy' || S.viewMode === 'result');
-  db.style.display = (S.viewMode === 'choose' && S.tab === 'ymyy') ? 'none' : 'flex';
-  var d = S.draft || '';
-  var highlightDraft = esc(d.slice(0, 62)).replace(/\[\[([^\[\]]+)\]\]/g, '<span class="chip-file">[[$1]]</span>') + (d.length > 62 ? '…' : '');
-  document.getElementById('draftPreview').innerHTML = highlightDraft || '输入框目前是空的，可以点右侧「原题库」借一道高分题开始。';
-  document.getElementById('draftCnt').textContent = '输入框原稿 ' + d.length + '字';
-  document.getElementById('safeTag').style.display = (S.attachCount > 0) ? '' : 'none';
-  if (S.attachCount > 0) document.getElementById('safeTag').textContent = S.attachCount + ' 个附件胶囊保护';
+  if (!host) return;
+  try {
+    const raw = host.call(method, JSON.stringify(payload || {}));
+    const parsed = JSON.parse(raw || '{}');
+    if (parsed && parsed.data) handleInlineData(method, parsed.data);
+    if (typeof cb === 'function') cb(parsed);
+    return parsed;
+  } catch (e) { return null; }
 }
 
-function renderHeadAndFoot() {
-  document.body.classList.toggle('light', !S.isDark);
-  
-  var badge = document.getElementById('topBadge');
-  if (S.running) {
-    badge.className = 'badge busy'; badge.textContent = '优化运行中…';
-  } else if (S.viewMode === 'result' && (S.bannerKind === 'ok' || S.timedOutNotice === false) && S.banner) {
-    badge.className = 'badge ok';
-    badge.textContent = '已生成';
-  } else {
-    badge.className = 'badge'; badge.textContent = (S.catCountLabel || '亿模亿样灵感');
+function handleInlineData(method, d) {
+  if (d.selectedIds && Array.isArray(d.selectedIds)) S.selectedIds = d.selectedIds.slice();
+  if (typeof d.maxSel === 'number') S.maxSel = d.maxSel;
+  if (d.tab) S.tab = d.tab;
+  if (d.viewMode) S.viewMode = d.viewMode;
+  if (d.execMode) S.execMode = d.execMode;
+  if (method === 'ymyy_search') {
+    Y.items = d.items || [];
+    Y.cats = d.categories || [];
+    Y.status = d.status || '';
+    if (typeof d.idx === 'number') Y.idx = d.idx;
   }
-
-  var viewCh = (S.viewMode === 'choose');
-  document.getElementById('viewChoose').style.display = viewCh ? 'flex' : 'none';
-  var vr = document.getElementById('viewResult');
-  vr.style.position = 'absolute';
-  vr.style.left = '0'; vr.style.right = '0'; vr.style.top = '0'; vr.style.bottom = '0';
-  vr.style.display = viewCh ? 'none' : 'flex';
-  vr.style.alignItems = 'stretch'; vr.style.flexDirection = 'column';
-
-  document.getElementById('subAngles').style.display = (S.tab !== 'ymyy') ? 'flex' : 'none';
-  document.getElementById('subYm').style.display = (S.tab === 'ymyy') ? 'block' : 'none';
-
-  var isYm = viewCh && S.tab === 'ymyy';
-  document.getElementById('hdTabs').style.display = viewCh ? 'flex' : 'none';
-  document.getElementById('tabAng').className = (S.tab !== 'ymyy') ? 'tab on' : 'tab';
-  document.getElementById('tabYm').className = (S.tab === 'ymyy') ? 'tab on' : 'tab';
-  var bb = document.getElementById('btnBorrow');
-  bb.style.display = (!viewCh || isYm) ? 'inline-flex' : 'none';
-  bb.textContent = viewCh ? '‹ 返回角度' : '☆ 从亿模亿样借题';
-
-  document.getElementById('ftChooseBtns').style.display = (!viewCh || isYm) ? 'none' : 'flex';
-  document.getElementById('ftResultBtns').style.display = (viewCh) ? 'none' : 'flex';
-  document.getElementById('ftYmBtns').style.display = isYm ? 'flex' : 'none';
-  document.getElementById('footRand').firstElementChild.style.display = isYm ? 'none' : 'flex';
-
-  document.getElementById('maxSelNum').textContent = String(S.maxSel || 3);
-  document.getElementById('modeSel').value = S.execMode || 'merge';
-
-  var canc = document.getElementById('btnCancel');
-  canc.style.display = S.running ? 'inline-flex' : 'none';
-  document.getElementById('btnSelCount').textContent = String(S.selectedIds.length);
-
-  var mInfo = (S.execMode === 'parallel' && S.selectedIds.length > 1)
-    ? ('平行试跑 · 将发出 ' + S.selectedIds.length + ' 个请求')
-    : ('增强模型：' + (S.modelLabel || '跟随当前会话'));
-  document.getElementById('ftModelInfo').textContent = mInfo;
 }
 
-/* ── 角度侧栏与列表渲染 ── */
-var _angListDomKey = '';
-function renderCatsAndAngles(force) {
-  var keyParts = [S.activeCat, S.query, S.maxSel, S.selectedIds.join('|')];
-  // 分类列表部份每次重画量极小(8 项)
-  var catHtml = [];
-  var totals = {all: S.angles.length};
-  var catListObj = [];
-  for (var i = 0; i < S.categories.length; i++) {
-    var c = S.categories[i];
-    var cArr = S.angles.filter(function(a){ return a.category === c.id; });
-    totals[c.id] = cArr.length;
-  }
-  var catsOrder = [{id:'all', name:'全部'}];
-  for (var j = 0; j < S.categories.length; j++) {
-    var cc = S.categories[j];
-    if (totals[cc.id] > 0 || cc.id === 'custom') catsOrder.push(cc);
-  }
-  for (var k = 0; k < catsOrder.length; k++) {
-    var catO = catsOrder[k];
-    var n = catO.id === 'all' ? (S.angles.length) : ((totals[catO.id]||0));
-    var on = S.activeCat === catO.id ? ' on' : '';
-    var dotColor = catO.color || 'var(--accent)';
-    catHtml.push('<div class="cat-item' + on + '" onclick="wsPickCat(\'' + catO.id + '\')">' +
-      '<span class="cl"><span class="dot" style="background:' + dotColor + '"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(catO.name) + '</span></span>' +
-      '<span class="cn">' + n + '</span></div>');
-  }
-  document.getElementById('catRail').innerHTML = catHtml.join('');
-
-  // 列表
-  var qkeys = (S.query || '').toLowerCase().split(/\s+/).filter(Boolean);
-  var filtered = S.angles.filter(function(a) {
-    if (S.activeCat !== 'all' && a.category !== S.activeCat) return false;
-    if (!qkeys.length) return true;
-    var hay = (a.name + ' ' + (a.tagline||'') + ' ' + (a.categoryName||'') + ' ' + (a.prompt||'')).toLowerCase();
-    for (var t = 0; t < qkeys.length; t++) { if (hay.indexOf(qkeys[t]) < 0) return false; }
-    return true;
-  });
-  if (S.activeRowId && !filtered.some(function(x){ return x.id === S.activeRowId; })) S.activeRowId = (filtered[0] && filtered[0].id) || '';
-  else if (!S.activeRowId && filtered.length) S.activeRowId = filtered[0].id;
-
-  var listKey = JSON.stringify([S.activeCat, S.query, S.selectedIds, S.angles ? S.angles.length : 0]);
-  var lDom = document.getElementById('angList');
-  var needRebuild = lDom.dataset.key !== listKey;
-  if (needRebuild) {
-    var html = [];
-    for (var m = 0; m < filtered.length; m++) {
-      var a = filtered[m];
-      var selIdx = S.selectedIds.indexOf(a.id);
-      var isSel = selIdx >= 0;
-      var srcTitle = (a.source && a.source.title) ? String(a.source.title).split('/')[0].trim() : '';
-      if (srcTitle.length > 12) srcTitle = srcTitle.slice(0, 12) + '…';
-      html.push('<div class="ang-card' + (isSel ? ' sel' : '') + '" data-aid="' + esc(a.id) + '" onclick="wsToggleChoose(\'' + a.id + '\', false)">' +
-        '<div class="ac-chk">' + (isSel ? '✓' : '') + '</div>' +
-        (isSel ? '<div class="ord">' + (selIdx + 1) + '</div>' : '') +
-        '<div class="ac-c"><div class="ac-r1"><span class="ac-name">' + esc(a.name) + '</span>' +
-        '<span class="ac-cat">' + esc(a.categoryName || '') + '</span></div>' +
-        '<div class="ac-tag">' + esc(a.tagline || '') + '</div></div>' +
-        '<div class="ac-r"><span class="ac-src">' + (srcTitle ? '灵感·' + esc(srcTitle) : '') + '</span></div>' +
-      '</div>');
-    }
-    lDom.innerHTML = html.join('');
-    lDom.dataset.key = listKey;
-  }
-  // 高亮聚焦样式（不重新建 DOM 保位置稳定）
-  var cards = lDom.children;
-  for (var r = 0; r < cards.length; r++) {
-    var aid = cards[r].getAttribute('data-aid');
-    var outline = (aid === S.activeRowId) && S.activeCat !== '_never_';
-    if (aid === S.activeRowId) {
-   cards[r].style.boxShadow = 'inset 0 0 0 1.5px rgba(245,158,11,0.65)';
-    } else {
-     cards[r].style.boxShadow = '';
-    }
-    cards[r].style.borderLeft = (aid === S.activeRowId) ? '3px solid var(--accent)' : '';
-  }
-
-  // 配方条
-  document.getElementById('recipeCount').textContent = '配方 ' + S.selectedIds.length + '/' + S.maxSel;
-  var chips = [];
-  for (var ci = 0; ci < S.selectedIds.length; ci++) {
-    var idc = S.selectedIds[ci];
-    var angO = S.angles.filter(function(x){ return x.id === idc; })[0] || {name: idc};
-    var nm = angO.name;
-    chips.push('<span class="chip-sel" data-id="' + esc(idc) + '" onclick="wsToggleChoose(\'' + idc + '\', true)">' + (ci+1) + '·' + esc(nm.slice(0,7)) + '<span class="x">×</span></span>');
-    if (ci < S.selectedIds.length - 1) chips.push('<span class="rarrow">→</span>');
-  }
-  document.getElementById('recipeChips').innerHTML = chips.join('');
-  document.getElementById('btnSelCount').textContent = String(S.selectedIds.length);
-
-  // 搜索框外部同步（仅当焦点不在搜索框时，避免打字焦点被覆盖）
-  var se = document.getElementById('angSearch');
-  if (document.activeElement !== se && se.value !== (S.query || '')) se.value = S.query || '';
-}
-
-function renderAll() {
-  renderHeadAndFoot();
-  renderDraftBar();
-  if (S.tab === 'angles' || !S.selectedIds) {
-    if (S.tab === 'angles') renderCatsAndAngles();
-  }
-  if (S.tab === 'ymyy' && S.viewMode === 'choose') {
-    // Python 端题库更新后推送 ymyySuggestionList 时自动同步列表显示一次
-    renderYmyy();
-  }
-  if (S.viewMode === 'result') renderResult();
-}
-
-function wsSwitchTab(tab) {
-  S.tab = tab;
-  if (tab === 'ymyy') { rpc('switch_tab', {tab: 'ymyy'}); loadYmyyList(); }
-  else rpc('switch_tab', {tab: 'angles'});
+function wsPushState(raw) {
+  let d = {};
+  try { d = typeof raw === 'string' ? JSON.parse(raw) : (raw || {}); } catch(e) { return; }
+  // 避免太频繁重建输入框里正在手改的内容：
+  const focusedId = document.activeElement ? document.activeElement.id : '';
+  arrMerge(d, focusedId);
   renderAll();
 }
-function wsToggleYmyy() { wsSwitchTab(S.tab === 'ymyy' ? 'angles' : 'ymyy'); }
-
-function wsOnAngFilter() {
-  S.query = document.getElementById('angSearch').value || '';
-  renderCatsAndAngles();
-}
-function wsAngSearchKey(ev) {
-  if (ev.key === 'Enter') { ev.preventDefault(); singleRunHoverActive(); }
-  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-    ev.preventDefault(); wsMoveHover(ev.key === 'ArrowDown' ? 1 : -1);
+function arrMerge(d, focusedId) {
+  for (const k in d) {
+    if (k === 'results' && focusedId === 'resTa' && S.activeSlot && S.results && S.results[S.activeSlot]) {
+      // 用户在编辑结果框时，新推的状态里这个槽的其它字段不覆盖自己手头正 residing 的文本
+      const posText = S.results[S.activeSlot].text;
+      const inText = document.getElementById('resTa').value;
+      const incoming = (d.results && d.results[S.activeSlot]) ? d.results[S.activeSlot] : {};
+      const mergedRes = Object.assign({}, d.results || {});
+      if (inText && posText !== undefined) {
+        mergedRes[S.activeSlot] = Object.assign({}, incoming, {text: inText});
+      }
+      S.results = mergedRes;
+    } else {
+      S[k] = d[k];
+    }
   }
 }
-function wsPickCat(cid) { S.activeCat = cid; S.activeRowId = ''; renderCatsAndAngles(true); }
-function wsClearSel() {
-  S.selectedIds = [];
-  rpc('save_selected', {ids: S.selectedIds});
-  renderCatsAndAngles();
+
+function applyTheme() { document.body.classList.toggle('light', S.isDark === false); }
+
+function el(tag, cls, txt) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (txt !== undefined) n.textContent = txt == null ? '' : String(txt);
+  return n;
 }
-function wsCycleMax() {
-  var order = [1, 3, 6, 10];
-  var idx = order.indexOf(S.maxSel);
-  S.maxSel = order[(idx + 1) % order.length];
+function btn(label, cls, onclickFn) {
+  const b = el('button', 'btn' + (cls ? ' ' + cls : ''));
+  b.textContent = label; b.onclick = onclickFn;
+  return b;
+}
+
+function layoutStageHeight() {
+  const vh = window.innerHeight || 440;
+  // 矮屏自适应：高度小于 370 时顶栏/底栏压小（通过改 top 计算），其余均稳定
+  const hdH = vh < 340 ? 34 : 40;
+  const ftH = vh < 340 ? 38 : 44;
+  const hd = document.getElementById('topHd');
+  hd.style.height = hdH + 'px';
+  document.getElementById('stage').style.top = (hdH + 1) + 'px';
+  const stH = Math.max(120, vh - hdH - ftH - 2);
+  document.getElementById('stage').style.height = stH + 'px';
+  document.getElementById('ftBar').style.height = ftH + 'px';
+
+  // 原题库左右区域明确像素定位（完全脱离 CSS flex 动态计算）
+  const tm = document.getElementById('ymList');
+  const bodyH = Math.max(90, stH - 40); // ym-top 高 40px
+  tm.style.top = '40px';
+  tm.style.height = bodyH + 'px';
+  const rEl = document.getElementById('ymRight');
+  rEl.style.left = '268px';
+  rEl.style.top = '41px';
+  rEl.style.width = (rEl.parentElement.clientWidth - 278 || 600) + 'px';
+  rEl.style.height = (bodyH - 1) + 'px';
+
+  // 结果对照区高度精确分配
+  const bannerH = 24;
+  const rcTop = bannerH + 4;
+  const rcH = Math.max(80, stH - rcTop - 6);
+  const lw = document.getElementById('resLeftCol');
+  lw.style.top = rcTop + 'px'; lw.style.height = rcH + 'px';
+  const rw = document.getElementById('resRightCol');
+  rw.style.top = rcTop + 'px'; rw.style.height = rcH + 'px';
+}
+
+function renderHead() {
+  const btns = document.getElementById('topBtns');
+  btns.textContent = '';
+  const title = document.getElementById('topSubNote');
+  const runningHint = S.running ? '正在优化中（Esc 取消）' : '';
+
+  if (S.viewMode === 'result') {
+    btns.appendChild(btn('‹ 再换角度', 'acc', () => {
+      S.viewMode = 'choose'; S.tab = 'angles';
+      rpc('switch_tab', {tab: 'angles'}); renderAll();
+    }));
+  } else if (S.tab === 'ymyy') {
+    btns.appendChild(btn('‹ 返回选角度', 'acc', () => {
+      S.tab = 'angles'; rpc('switch_tab', {tab: 'angles'}); renderAll();
+    }));
+  } else {
+    btns.appendChild(btn('借原题 ›', '', switchToYm));
+  }
+  btns.appendChild(btn('管理角度', '', () => rpc('open_settings', {})));
+  btns.appendChild(btn('✕', 'x', () => { rpc('close_card', {}); }));
+
+  document.getElementById('topTitleText').textContent = S.viewMode === 'result' ? '优化工坊 · 结果对照' : '提示词优化工坊';
+  // 副注：只在极少数信息需要时展示，避免与任何按钮重叠
+  title.textContent = '';
+  title.textContent = runningHint || (S.selectedIds.length ? ('已选 ' + S.selectedIds.length + ' 项（数字为优先级顺序）') : '点击选择角度，再点右侧优化');
+}
+
+function switchToYm() {
+  S.tab = 'ymyy';
+  renderAll();
+  rpc('switch_tab', {tab: 'ymyy'}, (res) => {
+    // 后端首条返回 data 可能带 items（已在 handleInlineData 合并）
+    renderYmyyPane();
+    // 也不重复 req：进 tab 自动让后端拉缓存，过 500ms 再刷一次内存搜索确保拿到结果
+    setTimeout(refreshYmSearch, 300);
+  });
+}
+
+function renderFoot() {
+  const li = document.getElementById('ftLeftInfo');
+  li.textContent = '';
+  const rb = document.getElementById('ftRightBtns');
+  rb.textContent = '';
+
+  if (S.viewMode === 'result') {
+    // 结果页底部不塞模式 select，留给 4 个结果按钮充足空间（窄屏也绝不被挤扁！）
+    li.appendChild(el('span', null, S.running ? '生成中…' : (S.attachCount ? S.attachCount + ' 个文件胶囊受保护' : '')));
+    if (S.running) rb.appendChild(btn('停止', 'dan', cancelRun));
+    const bCopy = btn('仅复制', '', () => resAct('copy'));
+    const bApp  = btn('追加原文后', '', () => resAct('append'));
+    const bEd   = btn('写入再改', '', () => resAct('write_edit'));
+    const bRep  = btn('✓ 替换到输入框', 'pr', () => resAct('replace'));
+    rb.appendChild(bCopy); rb.appendChild(bApp); rb.appendChild(bEd); rb.appendChild(bRep);
+    return;
+  }
+
+  if (S.tab === 'ymyy') {
+    li.appendChild(el('span', null, Y.status || '点击左侧选择高分题面'));
+    return;
+  }
+
+  // 选角度页 footer：简洁 1 个 select + 文字提示 + 1 个主按钮
+  const sel = document.createElement('select');
+  [['merge', '合成跑（省）'], ['serial', '接力跑'], ['parallel', '各出一份挑']].forEach(p => {
+    const o = document.createElement('option'); o.value = p[0]; o.textContent = p[1]; sel.appendChild(o);
+  });
+  sel.value = S.execMode || 'merge';
+  sel.onchange = () => { S.execMode = sel.value; rpc('set_mode', {mode: S.execMode}); };
+  li.appendChild(sel);
+  const maxSp = el('span', null, '（最多叠 ');
+  const bMax = el('b', null, String(S.maxSel || 3));
+  bMax.style.color = 'var(--ac)'; bMax.style.cursor = 'pointer';
+  bMax.onclick = cycleMax;
+  maxSp.appendChild(bMax); maxSp.appendChild(document.createTextNode(' 个）'));
+  li.appendChild(maxSp);
+
+  // 主按钮：有勾选跑勾选；没有勾选直接跑高亮的第一项（没有「请先勾选」死按钮！）
+  const count = S.selectedIds.length;
+  const txt = count > 0 ? ('✦ 优化已选 (' + count + ') ›') : '✦ 优化高亮角度 ›';
+  const mainB = btn(txt, 'pr', () => startRunFromSelection());
+  mainB.style.height = '29px';
+  rb.appendChild(mainB);
+}
+
+function cycleMax() {
+  const seq = [1, 3, 5];
+  const idx = seq.indexOf(S.maxSel);
+  S.maxSel = seq[(idx + 1) % seq.length];
   if (S.selectedIds.length > S.maxSel) S.selectedIds = S.selectedIds.slice(0, S.maxSel);
   rpc('set_max_sel', {max: S.maxSel});
-  renderCatsAndAngles();
+  renderAll();
 }
-function wsToggleChoose(id, alreadyFromChip) {
-  if (!alreadyFromChip) {
-    S.activeRowId = id;
-  }
-  var p = S.selectedIds.indexOf(id);
-  if (p >= 0) {
-    S.selectedIds.splice(p, 1);
-  } else {
-    if (S.selectedIds.length >= S.maxSel) {
-      flashBar('最多同时勾选 ' + S.maxSel + ' 个角度叠加（点「最多' + S.maxSel + '项」数字可调）', 'warn');
-      renderAll();
-      return;
+
+function startRunFromSelection() {
+  if (S.running) { toastLine('还在运行中，可点 Esc 先取消', ''); return; }
+  const ids = S.selectedIds.slice();
+  const payload = {singleOnly: ids.length ? null : (activeHoverId || (visibleAngles()[0] && visibleAngles()[0].id) || null)};
+  rpc('run_selected', payload);
+}
+
+function cancelRun() {
+  rpc('cancel_run', {});
+  toastLine('取消请求已发出…', '');
+}
+
+function visibleAngles() {
+  const q = (document.getElementById('angSearch').value || '').trim().toLowerCase();
+  const qTokens = q ? q.split(/\s+/) : [];
+  return (S.angles || []).filter(a => {
+    if (activeCat !== 'all' && a.category !== activeCat) return false;
+    if (qTokens.length) {
+      const hay = ((a.name || '') + ' ' + (a.tagline || '') + ' ' + (a.prompt || '')).toLowerCase();
+      for (const t of qTokens) if (hay.indexOf(t) < 0) return false;
+    }
+    return true;
+  });
+}
+
+function renderAnglesPane() {
+  const rail = document.getElementById('catRail');
+  rail.textContent = '';
+  // 统计能看到角度所在的分类（不显示数量为 0 的空 custom 项）
+  const counts = {all: S.angles.length};
+  S.categories.forEach(c => { counts[c.id] = (S.angles || []).filter(a => a.category === c.id).length; });
+  // 散落其他分类归到自定义
+  const orderedCats = [{id: 'all', name: '全部'}];
+  const seen = {'all': true};
+  S.categories.forEach(c => {
+    if (!seen[c.id] && (counts[c.id] || 0) > 0) { orderedCats.push(c); seen[c.id] = true; }
+  });
+
+  orderedCats.forEach(c => {
+    const cnt = c.id === 'all' ? S.angles.length : (counts[c.id] || 0);
+    const row = el('div', 'cat' + (activeCat === c.id ? ' on' : ''));
+    row.appendChild(el('span', null, String(c.name).replace(/^3D \/ /, '3D / ')));
+    row.appendChild(el('span', null, String(cnt))).style.fontSize = '10.5px';
+    row.onclick = () => { activeCat = c.id; renderAnglesPane(); };
+    rail.appendChild(row);
+  });
+
+  const box = document.getElementById('angItems');
+  const items = visibleAngles();
+  // 同步搜索框值（不在焦点时防引用换）
+  const inp = document.getElementById('angSearch');
+  if (document.activeElement !== inp && inp.value !== S._searchMirror) { /* user input authoritative, do not override */ }
+
+  const idsList = items.map(a => a.id);
+  if (!activeHoverId || idsList.indexOf(activeHoverId) < 0) activeHoverId = idsList[0] || '';
+  S.selectedIds = S.selectedIds || [];
+
+  box.textContent = '';
+  items.forEach(a => {
+    const idx = S.selectedIds.indexOf(a.id);
+    const sel = idx >= 0;
+    const row = el('div', 'ang-row' + (sel ? ' sel' : ''));
+    // 悬停轻微提色高亮当前点：
+    if (a.id === activeHoverId) row.style.outline = 'none';
+    row.onclick = (ev) => { activeHoverId = a.id; togglePick(a.id); };
+
+    const top = el('div', 'ar-top');
+    top.appendChild(el('span', 'chk-box', sel ? '✓' : ''));
+    if (sel) {
+      const ord = el('span', 'a-ord', String(idx + 1));
+      top.appendChild(ord);
+    }
+    top.appendChild(el('span', 'a-name', a.name || ''));
+
+    // 右侧细分小标签
+    top.appendChild(el('span', null)).style.cssText = 'margin-left:auto;font-size:10px;color:var(--mut);white-space:nowrap;flex-shrink:0;';
+    const tagcat = S.categories.find(c => c.id === a.category);
+    const catL = el('span');
+    catL.textContent = tagcat ? tagcat.name : '';
+    catL.style.cssText = 'margin-left:auto;font-size:10.5px;color:var(--mut);white-space:nowrap;flex-shrink:0;';
+    top.appendChild(catL);
+
+    row.appendChild(top);
+    if (a.tagline) row.appendChild(el('div', 'a-tag', a.tagline));
+    // 双击打开灵感原题官网
+    row.ondblclick = () => { rpc('open_angle_source', {id: a.id}); };
+    box.appendChild(row);
+  });
+}
+
+function togglePick(id) {
+  const p = S.selectedIds.indexOf(id);
+  if (p >= 0) S.selectedIds.splice(p, 1);
+  else {
+    const maxS = S.maxSel || 3;
+    if (S.selectedIds.length >= maxS) {
+      S.selectedIds.shift(); // 顶格后队列前递补最新勾选（简单又顺手，不弹阻塞提示拦手！）
     }
     S.selectedIds.push(id);
   }
   rpc('save_selected', {ids: S.selectedIds});
-  renderCatsAndAngles();
+  renderAnglesPane();
 }
 
-/* ── 亿模亿样原题搜索与选择 ── */
-function loadYmyyList(keepIdx) {
-  var q = document.getElementById('ymSearch').value || '';
-  S.ymyyQuery = q;
-  var cat = (Array.isArray(S.ymyyCats) ? '' : '');
-  var selEl = document.getElementById('ymCatSel');
-  var catVal = selEl ? (selEl.value || '') : (S.ymyyCat || '');
-  S.ymyyCat = catVal;
-  rpc('ymyy_search', {query: q, category: catVal}, function(res) {
-    if (!res || res.error) return;
-    var d = res.data || {};
-    S.ymyyItems = d.items || [];
-    S.ymyyCats = d.categories || [];
-    S.ymyyStatus = d.status || '';
-    // 填分类 opt
-    if (_lastCatKey !== JSON.stringify(S.ymyyCats)) {
-      _lastCatKey = JSON.stringify(S.ymyyCats);
-      var old = catVal;
-      var opts = ['<option value="">全部分类</option>'];
-      for (var i = 0; i < S.ymyyCats.length; i++) {
-        var c = S.ymyyCats[i];
-        opts.push('<option value="' + esc(c) + '"' + (c === old ? ' selected' : '') + '>' + esc(c) + '</option>');
-      }
-      selEl.innerHTML = opts.join('');
+/* ── 原题库操作 ── */
+function refreshYmSearch() {
+  if (S.tab !== 'ymyy') return;
+  const q = document.getElementById('ymSearch').value || '';
+  const cat = document.getElementById('ymCat').value || '';
+  Y.query = q; Y.catId = cat;
+  rpc('ymyy_search', {query: q, category: cat}, (r) => {
+    if (r && r.data) {
+      Y.items = r.data.items || []; Y.cats = r.data.categories || []; Y.status = r.data.status || '';
     }
-    document.getElementById('ymStatus').textContent = S.ymyyStatus || '';
-    if (!S.ymyyItems.length) {
-      S.ymyyPickedIdx = -1;
-      document.getElementById('ymDt').textContent = '暂无匹配题面';
-      document.getElementById('ymFull').value = '';
-      document.getElementById('ymList').innerHTML = '';
-      document.getElementById('ymVariants').innerHTML = '';
-      document.getElementById('ymStatus').textContent = (S.ymyyStatus || '未找到匹配题') + (S.ymyyItems.length ? '' : '（可点刷新题库）');
-      return;
-    }
-    S.ymyyPickedIdx = typeof keepIdx === 'number' && keepIdx < S.ymyyItems.length ? keepIdx : 0;
-    S.ymyyVariant = -1;
-    renderYmyy();
+    fillYmCatOptions();
+    if (!Y.items.length) { Y.idx = -1; }
+    else if (Y.idx < 0 || Y.idx >= Y.items.length) Y.idx = 0;
+    fillYmCatOptions();
+    renderYmyyPane();
   });
 }
-var _lastCatKey = '';
-function wsImgYmyyOnChange() { loadYmyyList(0); }
-function wsYmyySearchReload(res) {
-  // LoadState callback
-  if (res && res.data && res.data.selectedAngleSeeded && S.viewMode === 'choose') renderAll();
+function fillYmCatOptions() {
+  const sel = document.getElementById('ymCat');
+  const oldV = Y.catId || sel.value || '';
+  sel.textContent = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '全分类'; sel.appendChild(o0);
+  Y.cats.forEach(c => {
+    const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o);
+  });
+  if ([...sel.options].some(o => o.value === oldV)) sel.value = oldV;
+  else sel.value = '';
 }
-function wsYmyyRefreshReply() {
-  document.getElementById('ymStatus').textContent = '正在后台拉取最新高分题库（首次约数秒）…';
-  rpc('ymyy_refresh', {force: true});
-}
+function renderYmyyPane() {
+  const lb = document.getElementById('ymList');
+  lb.textContent = '';
+  const items = Y.items || [];
+  items.slice(0, 90).forEach((it, i) => {
+    const row = el('div', 'ym-it' + (i === Y.idx ? ' on' : ''));
+    row.onclick = () => { Y.idx = i; Y.varIdx = -1; renderYmyyPane(); };
+    row.ondblclick = () => takeYmyy(false);
+    row.appendChild(el('div', 't', it.title));
+    row.appendChild(el('div', 'm', (it.category || '') + '  ·  ' + (it.prompt || '').length + ' 字'));
+    lb.appendChild(row);
+  });
 
-function renderYmyy() {
-  if (S.ymyyStatus) { var ys = document.getElementById('ymStatus'); if (ys && ys.textContent !== S.ymyyStatus) ys.textContent = S.ymyyStatus; }
-  var items = S.ymyyItems || [];
-  var html = [];
-  for (var i = 0; i < items.length && i < 120; i++) {
-    var it = items[i];
-    var on = (i === S.ymyyPickedIdx) ? ' on' : '';
-    html.push('<div class="ym-row' + on + '" onclick="wsPickYmyy(' + i + ')">' +
-      '<div class="t">' + esc(it.title) + '</div>' +
-      '<div class="m">' + esc(it.category) + ' · ' + (it.prompt ? it.prompt.length : 0) + ' 字 · 作品模型库精选</div></div>');
+  // 顶栏 status 提示保持在左下 footer 或 title；不建站面板以免挡测试：
+  const chosen = (Y.idx >= 0 && items[Y.idx]) ? items[Y.idx] : null;
+  const titleEl = document.getElementById('ymPickedTitle');
+  titleEl.textContent = chosen ? chosen.title : ((Y.items.length || Y.cats.length) ? '没有匹配题目（可刷新）' : (Y.status || '正在加载题库…'));
+  const vars = chosen ? (chosen.variants || []) : [];
+  const vb = document.getElementById('ymVarBtns');
+  vb.textContent = '';
+  if (vars.length) {
+    const mkV = (label, indexVal) => {
+      const b = el('span', null, label);
+      const on = (Y.varIdx === indexVal) || (Y.varIdx < 0 && indexVal < 0);
+      b.style.cssText = 'font-size:10.5px;padding:1px 7px;border-radius:4px;cursor:pointer;' + (on ? 'background:var(--ac-soft);color:var(--ac);font-weight:600;' : 'color:var(--sub);border:1px solid var(--bd);');
+      b.onclick = () => { Y.varIdx = indexVal; updateYmFullText(); renderYmyyPane(); };
+      vb.appendChild(b);
+    };
+    mkV('默认', -1);
+    vars.forEach((v, i) => mkV(v.label || '变体', i));
   }
-  document.getElementById('ymList').innerHTML = html.join('');
-  var picked = (S.ymyyPickedIdx >= 0 && items[S.ymyyPickedIdx]) ? items[S.ymyyPickedIdx] : null;
-  if (!picked) return;
-  document.getElementById('ymDt').textContent = picked.title + ' · ' + picked.category;
-
-  // 短长变体 tabs（默认 + variants）
-  var vh = [];
-  var vs = picked.variants || [];
-  vh.push('<span class="v-chip' + (S.ymyyVariant < 0 ? ' on' : '') + '" onclick="wsPickYmyyVar(-1)">默认原题</span>');
-  for (var v = 0; v < vs.length; v++) {
-    vh.push('<span class="v-chip' + (S.ymyyVariant === v ? ' on' : '') + '" onclick="wsPickYmyyVar(' + v + ')">' + esc((vs[v].label || '变体')) + '</span>');
-  }
-  document.getElementById('ymVariants').innerHTML = vs.length ? vh.join('') : '';
-  var curText = (S.ymyyVariant >= 0 && vs[S.ymyyVariant]) ? vs[S.ymyyVariant].prompt : picked.prompt;
-  var ta = document.getElementById('ymFull');
-  if (document.activeElement !== ta || S._justChangedYmyy) {
-    ta.value = curText;
-    S.ymyyEditedText = curText;
-    S._justChangedYmyy = false;
+  updateYmFullText();
+}
+function updateYmFullText() {
+  const it = (Y.idx >= 0 && Y.items[Y.idx]) ? Y.items[Y.idx] : null;
+  if (!it) { ['ymFullTa'].forEach(id => document.getElementById(id).value = ''); return; }
+  const ta = document.getElementById('ymFullTa');
+  const vars = it.variants || [];
+  const text = (Y.varIdx >= 0 && vars[Y.varIdx]) ? vars[Y.varIdx].prompt : it.prompt;
+  if (!Y._justEditedSameKey) {
+    ta.value = text || '';
+    Y.editedText = ta.value;
   }
 }
-function wsPickYmyy(idx) { S.ymyyPickedIdx = idx; S.ymyyVariant = -1; S._justChangedYmyy = true; renderYmyy(); }
-function wsPickYmyyVar(idx) { S.ymyyVariant = idx; S._justChangedYmyy = true; renderYmyy(); }
-function wsYmyyEdit() { S.ymyyEditedText = document.getElementById('ymFull').value; }
-function wsYmyyOpenSite() {
-  var it = S.ymyyItems[S.ymyyPickedIdx];
-  if (it) rpc('open_external_url', {url: it.url || ''});
-}
-function wsYmyyTake(runAfter) {
-  var text = document.getElementById('ymFull').value || '';
-  if (!text.trim()) return;
-  var it = S.ymyyItems[S.ymyyPickedIdx];
-  rpc('take_ymyy_draft', {text: text, category: (it && it.category) || '', runAfter: !!runAfter});
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('ymSearch').oninput = () => refreshYmSearch();
+  document.getElementById('ymCat').onchange = () => refreshYmSearch();
+  document.getElementById('ymRefBtn').onclick = () => {
+    document.getElementById('ymRefBtn').textContent = '拉取中…';
+    rpc('ymyy_refresh', {force: true});
+    setTimeout(() => { if (document.getElementById('ymRefBtn')) document.getElementById('ymRefBtn').textContent = '刷新'; refreshYmSearch(); }, 1800);
+    setTimeout(() => { if (document.getElementById('ymRefBtn')) document.getElementById('ymRefBtn').textContent = '刷新'; refreshYmSearch(); }, 5000);
+  };
+  document.getElementById('ymOnlyFill').onclick = () => takeYmyy(false);
+  document.getElementById('ymTakeRun').onclick = () => takeYmyy(true);
+  document.getElementById('ymOpenSite').onclick = () => {
+    const it = Y.items[Y.idx]; if (it && it.url) rpc('open_external_url', {url: it.url});
+  };
+  document.getElementById('ymFullTa').oninput = function() { Y._justEditedSameKey = true; };
+  document.getElementById('ymFullTa').onblur = function() { Y._justEditedSameKey = false; };
+  document.getElementById('angSearch').oninput = () => renderAnglesPane();
+  document.getElementById('extraIn').onkeydown = (ev) => {
+    if (ev.key === 'Enter') {
+      const ex = document.getElementById('extraIn').value.trim();
+      document.getElementById('extraIn').value = '';
+      rpc('run_selected', {extra: ex});
+    }
+  };
+  document.getElementById('useAsNextBase').onclick = () => {
+    const t = document.getElementById('resTa').value || '';
+    if (t.trim()) rpc('chain_new_base', {text: t});
+  };
+  document.getElementById('resTa').oninput = function() {
+    S._manualResValue = this.value;
+  };
+});
+
+function takeYmyy(runAfter) {
+  const ta = document.getElementById('ymFullTa');
+  const text = (ta ? ta.value : '') || Y.editedText || '';
+  Y._justEditedSameKey = false;
+  if (!text.trim()) { toastLine('当前还没有选到题面文本（若刚打开请先等 1~2 秒刷新）', 'warn'); return; }
+  const catObj = Y.items[Y.idx] || {};
+  rpc('take_ymyy_draft', {text: text, category: catObj.category || '', runAfter: !!runAfter});
 }
 
-/* ── 结果对照 ── */
-var S_onlyResult = false;
-function renderResult() {
-  document.getElementById('origText').value = S.composedDraft || S.draft || '';
-  document.getElementById('origCount').textContent = ((S.composedDraft || S.draft || '').length) + ' 字';
-  document.getElementById('btnViewSide').className = (S_onlyResult) ? 'tab' : 'tab on';
-  document.getElementById('btnViewOnly').className = S_onlyResult ? 'tab on' : 'tab';
-  document.getElementById('origCol').style.display = S_onlyResult ? 'none' : 'flex';
-  renderResultBannerAndPills();
-  renderMultiSlots();
-  renderQuickAdd();
-}
-
-function renderResultBannerAndPills() {
-  var b = document.getElementById('bannerTxt');
-  b.textContent = S.banner || '';
-  b.className = 'banner ' + (S.bannerKind === 'ok' ? 'ok' : (S.bannerKind === 'err' ? 'err' : ''));
-  b.style.display = S.banner ? 'block' : 'none';
-
-  var usedNames = S.lastAngles && S.lastAngles.length ? S.lastAngles.map(function(a){ return a.name || a; }) : (S.lastRunNames || []);
-  var ph = '<span style="font-size:11px; color:var(--mut);">本轮配方：</span>';
-  for (var i = 0; i < usedNames.length; i++) {
-    ph += '<span class="rp">' + esc(String(usedNames[i]).slice(0, 12)) + '</span>';
-    if (i < usedNames.length - 1) ph += '<span style="color:var(--mut)">›</span>';
+/* ── 结果对照渲染 ── */
+function renderResultPane() {
+  const banner = document.getElementById('stateLine');
+  banner.textContent = S.running ? (S.banner || '正在生成…') : (S.banner || '');
+  banner.className = 'banner-line ' + (S.bannerKind || '');
+  banner.style.display = (S.banner || S.running) ? 'block' : 'none';
+  // 如果 banner 是 none，左右列 top 位置往上补偿（防矮屏浪费 24px）：
+  const stTop = parseInt(document.getElementById('resLeftCol').style.top || '30', 10);
+  if (!S.banner && !S.running) {
+    document.getElementById('resLeftCol').style.top = '6px';
+    document.getElementById('resRightCol').style.top = '6px';
   }
-  document.getElementById('resPills').innerHTML = ph;
 
-  var ta = document.getElementById('resText');
-  var info = S.activeSlot && S.results && S.results[S.activeSlot] ? S.results[S.activeSlot] : null;
-  var txt = (info ? info.text || '' : '');
-  // 用户正在右侧编辑时弹窗不刷覆盖其手改内容！仅在上方结果流更新且 C 无 handEditDirty 时回写
-  var editedMapKey = S.activeSlot || '_';
-  var slotCurVal = S.results && S.activeSlot ? (S.results[S.activeSlot].userEdited || '') : '';
-  if (slotCurVal !== undefined && slotCurVal !== '') txt = slotCurVal;
-  if (document.activeElement !== ta || txt !== ta.value) {
-    if (txt && ta.value !== txt && document.activeElement !== ta) ta.value = txt;
-    else if (!txt && !S.running && S.bannerKind === 'err') ta.placeholder = '本轮未拿到结果（请看上方错误说明）';
+  const baseD = S.baseDraftText || S.composedDraft || S.draft || '';
+  const ot = document.getElementById('origTa');
+  ot.value = baseD;
+  document.getElementById('origLbl').textContent = '原稿（输入框未动）· ' + baseD.length + ' 字';
+
+  // 页签（平行试跑多槽时）
+  const strip = document.getElementById('slotStrip');
+  strip.textContent = '';
+  const slist = S.slotOrder || [];
+  strip.style.display = slist.length > 1 ? 'flex' : 'none';
+  slist.forEach(k => {
+    const info = S.results[k] || {};
+    const names = info.angle_names || [k];
+    const b = btn(String(names).slice(0, 8), (k === S.activeSlot ? 'acc' : ''), () => {
+      S.activeSlot = k; S._manualResValue = null; renderResultPane();
+    });
+    b.style.height = '23px'; b.style.fontSize = '11px'; b.style.padding = '0 8px';
+    strip.appendChild(b);
+  });
+
+  const slotObj = (S.results && S.activeSlot) ? S.results[S.activeSlot] : null;
+  const slotText = slotObj ? (slotObj.text || '') : '';
+  const ta = document.getElementById('resTa');
+  // 主动新链：若用户正在 textarea 里手改（且值与 slot.bindValue 冲突，不重覆；否则写入槽文本以响应新槽切换或 real-time 流
+  const slotChanged = (ta.dataset.slotKey !== String(S.activeSlot || ''));
+  const newOutputArrived = (slotText !== S._lastRenderedText);
+  if (slotChanged || newOutputArrived) {
+    ta.value = slotText || '';
+    ta.dataset.slotKey = String(S.activeSlot || '');
+    S._lastRenderedText = slotText || '';
   }
-  var charCnt = txt.length;
-  var timing = info && info.elapsedMs ? ' · ' + (info.elapsedMs/1000).toFixed(1) + 's' : '';
-  document.getElementById('resMeta').textContent = '精修成果 · ' + charCnt + ' 字' + timing + '（可直接改）';
+  if (!slotObj && !S.running && !ta.value) {
+    ta.placeholder = S.bannerKind === 'err' ? ('本次没拿到完整结果：详见上方横幅，可直接重跑。') : '在此直接编辑或点上方「借原题」选取草稿后点运行。';
+  }
+  const chars = (ta.value || '').length;
+  document.getElementById('resLenLbl').textContent = '精修成品 · ' + chars + ' 字';
+
+  // 左下评论区极简建议快捷弧度按钮 3 颗（独立短名不挤文本框）：
+  const qb = document.getElementById('quickBtns');
+  qb.textContent = '';
+  const usedIds = S.lastRunIds || [];
+  (S.angles || []).filter(a => usedIds.indexOf(a.id) < 0).slice(0, 2).forEach(a => {
+    const b = btn('＋ 加「' + a.name.slice(0, 10) + '」续改', '', () => {
+      const curTxt = ta.value || '';
+      rpc('chain_new_base_only', {text: curTxt});
+      const ids2 = usedIds.slice();
+      if (ids2.indexOf(a.id) < 0) ids2.push(a.id);
+      const maxLimit = S.maxSel || 3;
+      S.selectedIds = ids2.slice(0, maxLimit);
+      if (S.selectedIds.indexOf(a.id) < 0) S.selectedIds[S.selectedIds.length - 1] = a.id;
+      rpc('save_selected', {ids: S.selectedIds});
+      S._manualResValue = null;
+      rpc('run_selected', {});
+    });
+    b.style.height = '25px'; b.style.fontSize = '11px'; b.style.justifyContent = 'flex-start';
+    qb.appendChild(b);
+  });
 }
 
-function renderMultiSlots() {
-  var ids = S.slotOrder || [];
-  var wrap = document.getElementById('multiSlots');
-  if (ids.length <= 1) { wrap.className = 'multi-slots'; wrap.innerHTML = ''; return; }
-  wrap.className = 'multi-slots on';
-  var parts = [];
-  for (var i = 0; i < ids.length; i++) {
-    var k = ids[i];
-    var inf = S.results[k] || {};
-    var names = inf.angleNames || inf.angle_names || [k];
-    var stxt = names.join(' · ');
-    if (stxt.length > 16) stxt = stxt.slice(0, 18) + '…';
-    var on = (k === S.activeSlot) ? ' accent' : '';
-    parts.push('<button class="btn' + on + '" style="height:25px;font-size:11px;" onclick="wsChooseSlot(\'' + esc(k) + '\')">方案 ' + (i+1) + '：' + esc(stxt.slice(0, 10)) + '</button>');
-  }
-  wrap.innerHTML = parts.join('');
-}
-function wsChooseSlot(k) { S.activeSlot = k; renderResult(); }
-
-function renderQuickAdd() {
-  var used = [];
-  (S.lastAngles || []).forEach(function(a) { used.push(a.id); });
-  var picks = S.angles.filter(function(a) { return used.indexOf(a.id) < 0; }).slice(0, 3);
-  var h = [];
-  for (var i = 0; i < picks.length; i++) {
-    h.push('<button class="q-btn" onclick="wsQuickCombine(\'' + picks[i].id + '\')" title="把精修结果中已有的编辑作为底稿，加上「' + esc(picks[i].name) + '」再跑一次">' + '+ ' + esc(picks[i].name) + '</button>');
-  }
-  document.getElementById('quickAdd').innerHTML = h.join('');
-}
-function wsToggleSideView(showSide) { S_onlyResult = !showSide; renderResult(); }
-function wsResEdited(val) {
-  if (S.activeSlot && S.results && S.results[S.activeSlot]) S.results[S.activeSlot].userEdited = val;
-}
-function wsExtraRerun() {
-  var extra = document.getElementById('extraAsk').value || '';
-  document.getElementById('extraAsk').value = '';
-  rpc('run_selected', {extra: extra});
-}
-function wsIterBase() {
-  var txt = (document.getElementById('resText').value || '');
-  if (txt.trim()) rpc('chain_new_base', {text: txt});
-}
-function wsResAction(action) {
-  var txt = document.getElementById('resText').value || '';
-  if (!txt.trim()) { flashBar('结果内容为空，尚无可写回的文字', 'err'); return; }
-  // replace 与同字重替之外处理原稿被改过：调用 Python 端，若不是冲突就直接替换
-  rpc('apply_result', {action: action, text: txt}, function(res) {
-    if (!res) return;
-    if (res.data && res.data.conflictPrompt) {
-      var ok = confirm('注意：你在等待或查看结果期间改动了输入框里的原稿。\n\n点击「确定」会用当前精修稿替换输入框现有全文（可用 Ctrl/⌘+Z 撤回）。\n点击「取消」则只把精修稿复制到剪贴板，保留你的当前草稿。');
-      rpc('apply_result', {action: action, text: txt, confirmedConflict: ok}, null);
-    } else if (res.data && res.data.unsavedCopyMessage) {
-      alert(res.data.unsavedCopyMessage);
+function resAct(action) {
+  const txt = document.getElementById('resTa').value || '';
+  if (!txt.trim()) { toastLine('当前还没有生成出的结果文字可写入或复制', 'warn'); return; }
+  rpc('apply_result', {action: action, text: txt}, (r) => {
+    if (r && r.data && r.data.conflictPrompt) {
+      const yes = confirm('你在等待优化期间修改了输入框里的原稿。\n\n点「确定」仍要替换成当前结果（可 Ctrl/⌘+Z 撤回）；点「取消」则只复制结果到剪贴板。');
+      if (yes) rpc('apply_result', {action: action, text: txt, confirmedConflict: true});
+      else rpc('apply_result_copy_only', {text: txt});
     }
   });
 }
-function flashBar(msg, kind) {
-  S.banner = msg; S.bannerKind = kind || 'warn';
-  var b = document.getElementById('bannerTxt');
-  if (b && S.viewMode === 'result') { b.textContent = msg; b.className = 'banner ' + (kind==='err'?'err':''); }
+function toastLine(msg, kind) {
+  S.banner = msg; S.bannerKind = kind || '';
+  if (S.viewMode === 'result') {
+    const b = document.getElementById('stateLine');
+    b.style.display = 'block'; b.textContent = msg; b.className = 'banner-line';
+  } else {
+    document.getElementById('topSubNote').textContent = msg.slice(0, 40);
+  }
 }
 
-/* ── 全局键盘（网页内焦点，Esc 分派：关弹窗/关工坊） ── */
-window.addEventListener('keydown', function(ev) {
-  var tag = (ev.target && ev.target.tagName || '').toLowerCase();
-  var isInput = tag === 'input' || tag === 'textarea' || tag === 'select';
+function renderAll() {
+  applyTheme();
+  layoutStageHeight();
+  renderHead();
+  renderFoot();
+  document.getElementById('pAngles').className = (S.viewMode === 'choose' && S.tab === 'angles') ? 'pane on' : 'pane';
+  document.getElementById('pYm').className = (S.viewMode === 'choose' && S.tab === 'ymyy') ? 'pane on' : 'pane';
+  document.getElementById('pResult').className = (S.viewMode === 'result') ? 'pane on' : 'pane';
+
+  if (S.viewMode === 'choose' && S.tab === 'angles') renderAnglesPane();
+  else if (S.viewMode === 'choose' && S.tab === 'ymyy') {
+    // 正在拖输入字时不重建列表焦点，只渲染一次安全
+    renderYmyyPaneSafe();
+  } else renderResultPane();
+}
+function renderYmyyPaneSafe() {
+  const st = document.getElementById('ymStatusInlineText');
+  renderYmyyPane();
+}
+
+// 全局键盘：↑↓ 切行、Space 勾、Enter 跑该角度、Esc 关/取消、Ctrl+Enter 直接执行
+window.addEventListener('keydown', (ev) => {
+  const tag = (ev.target && ev.target.tagName || '').toLowerCase();
+  const inField = tag === 'input' || tag === 'textarea' || tag === 'select';
   if (ev.key === 'Escape') {
     ev.preventDefault();
-    // 正在跑着 -> 取消；选中页弹删除确认 -> app 管；这里统一通知 Python 按策略处理
-    rpc('on_esc', {inInput: isInput});
+    rpc('on_esc', {});
     return;
   }
-  // Ctrl+Cmd+Enter 全局加速：选角度页跑配方、结果页视为替换输入框
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
     ev.preventDefault();
-    if (S.viewMode === 'result') wsResAction('replace');
-    else wsRpc('run_selected', {});
+    if (S.viewMode === 'result') resAct('replace');
+    else startRunFromSelection();
     return;
   }
-  if (!isInput && S.viewMode === 'choose' && S.tab === 'angles') {
-    if (ev.key === 'ArrowDown') { ev.preventDefault(); wsMoveHover(1); }
-    else if (ev.key === 'ArrowUp') { ev.preventDefault(); wsMoveHover(-1); }
-    else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
-      // 切分类
-      ev.preventDefault(); wsStepCat(ev.key === 'ArrowRight' ? 1 : -1);
-    }
-    else if (ev.key === ' ') {
-      ev.preventDefault(); if (S.activeRowId) wsToggleChoose(S.activeRowId, false);
+  if (S.viewMode === 'choose' && S.tab === 'angles' && !inField) {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault(); moveHover(ev.key === 'ArrowDown' ? 1 : -1);
+    } else if (ev.key === ' ') {
+      ev.preventDefault(); if (activeHoverId) togglePick(activeHoverId);
     } else if (ev.key === 'Enter') {
-      ev.preventDefault(); singleRunHoverActive();
-    } else if (parseInt(ev.key, 10) >= 1 && parseInt(ev.key, 10) <= 9) {
-      var idx = parseInt(ev.key, 10) - 1;
-      var listClone = document.getElementById('angList').children;
-      if (idx < listClone.length) {
-        var aid9 = listClone[idx].getAttribute('data-aid');
-        if (aid9) wsToggleChoose(aid9, false);
-      }
+      ev.preventDefault();
+      if (activeHoverId) rpc('run_one', {id: activeHoverId});
     }
   }
 });
-
-function singleRunHoverActive() {
-  rpc('run_selected', {singleOnly: S.activeRowId || null});
-}
-function wsMoveHover(delta) {
-  var listEl = document.getElementById('angList');
-  var n = listEl.children.length;
-  if (!n) { S.activeRowId = ''; return; }
-  var cur = 0;
-  for (var i = 0; i < n; i++) {
-    if (listEl.children[i].getAttribute('data-aid') === S.activeRowId) { cur = i; break; }
-  }
-  cur = Math.max(0, Math.min(n - 1, cur + delta));
-  S.activeRowId = listEl.children[cur].getAttribute('data-aid') || '';
-  renderCatsAndAngles();
-  if (listEl.children[cur] && listEl.children[cur].scrollIntoView) listEl.children[cur].scrollIntoView({block: 'nearest'});
-}
-function wsStepCat(dir) {
-  var items = document.querySelectorAll('#catRail .cat-item');
+function moveHover(d) {
+  const items = visibleAngles();
   if (!items.length) return;
-  var cur = 0;
-  for (var i = 0; i < items.length; i++) { if (items[i].classList.contains('on')) cur = i; }
-  cur = Math.max(0, Math.min(items.length - 1, cur + dir));
-  items[cur].click();
-}
-function wsRpc(method, payload, cb) { rpc(method, payload, cb); }
-function wsYmyyRefreshImme() { rpc('ymyy_refresh', {}); loadYmyyList(0); }
-
-// 点击「灵感·xxxxx」字样跳转官网人设页：绑一个事件委托！
-document.addEventListener('click', function(ev) {
-  var srcEl = ev.target && ev.target.closest ? ev.target.closest('.ac-src') : null;
-  if (srcEl) {
-    ev.stopPropagation();
-    ev.preventDefault();
-    var card = srcEl.closest('.ang-card');
-    if (card) rpc('open_angle_source', {id: card.getAttribute('data-aid') || ''});
-  }
-}, true);
-
-function wsOnBorrowBtn() {
-  if (S.viewMode !== 'choose') {
-    S.viewMode = 'choose';
-    rpc('switch_tab', {tab: 'angles'}, null);
-    renderAll();
-  } else {
-    wsSwitchTab(S.tab === 'ymyy' ? 'angles' : 'ymyy');
+  let idx = items.findIndex(a => a.id === activeHoverId);
+  idx = Math.max(0, Math.min(items.length - 1, (idx < 0 ? 0 : idx) + d));
+  activeHoverId = items[idx].id;
+  renderAnglesPane();
+  const nodes = document.getElementById('angItems').children;
+  for (let i = 0; i < nodes.length; i++) {
+    if (i === idx && nodes[i]) { nodes[i].style.borderColor = 'rgba(245,158,11,0.38)'; nodes[i].scrollIntoView({block:'nearest'}); }
   }
 }
 
-function wsQuickCombine(newAngleId) {
-  if (!newAngleId) return;
-  var curText = document.getElementById('resText').value || '';
-  if (curText.trim()) rpc('chain_new_base_only', {text: curText});
-  // 已有上轮运行角度的去重叠加新角度（如果超上限截取最先勾的）
-  var baseIds = (S.lastRunIds && S.lastRunIds.length) ? S.lastRunIds.slice() : [];
-  if (!baseIds.length) baseIds = S.selectedIds ? S.selectedIds.slice() : [];
-  if (baseIds.indexOf(newAngleId) < 0) baseIds.push(newAngleId);
-  var limit = S.maxSel || 3;
-  var taken = baseIds.slice(0, Math.max(limit, 1));
-  // 若被 topLimit 裁掉了刚加的，让新加这个进第一位置
-  if (taken.indexOf(newAngleId) < 0) taken = [newAngleId].concat(taken.slice(0, limit-1));
-  S.selectedIds = taken;
-  rpc('save_selected', {ids: S.selectedIds});
-  rpc('run_selected', {extra: ''});
-}
+window.addEventListener('resize', layoutStageHeight);
 
+// Python ↔ JS 桥连接（连接后由 stateChanged 推完整初始状态）
+(function connectHost() {
+  function tryC() {
+    if (window.qt && window.qt.webChannelTransport && window.QWebChannel) {
+      new QWebChannel(window.qt.webChannelTransport, function(ch) {
+        const obj = ch.objects.workshopHost;
+        if (!obj) { setTimeout(tryC, 200); return; }
+        host = obj;
+        if (host.stateChanged) {
+          host.stateChanged.connect(function(raw) {
+            try {
+              if (false && S.angles.length > 0 && S.viewMode === 'choose' && !S.results) return;
+              wsPushState(raw);
+            } catch (e) { console.error('state merge fail', e); }
+          });
+        }
+        rpc('ready', {});
+        setTimeout(() => { applyTheme(); layoutStageHeight(); }, 150);
+      });
+    } else setTimeout(tryC, 120);
+  }
+  layoutStageHeight();
+  setTimeout(tryC, 30);
+})();
 renderAll();
 </script>
 </body>

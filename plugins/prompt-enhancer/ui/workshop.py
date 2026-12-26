@@ -255,27 +255,44 @@ class WorkshopCard(QWidget):
     def sizeHint(self):
         from PyQt5.QtCore import QSize
 
-        return QSize(890, 512)
+        return QSize(880, 486)
 
     def set_completion_budget(self, budget: Optional[int]) -> None:
-        """补全容器在首页会传预算高度进来，保障不与上方聊天区重叠。"""
+        """宿主在首页给的最大可用高度（像素）：矮屏空间不够时按预算压卡片高度，绝不压死顶底栏。"""
         self._completion_budget = budget
+        self._adjust_height_for_budget()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+
+    def _adjust_height_for_budget(self) -> None:
+        budget = getattr(self, "_completion_budget", None)
+        try:
+            if isinstance(budget, (int, float)) and int(budget) > 0:
+                h = max(200, min(520, int(budget)))
+            else:
+                h = 486
+        except Exception:
+            h = 486
+        self.setMinimumHeight(0)
+        self.setMaximumHeight(h)
+        if self.height() != h:
+            self.resize(max(320, self.width() or 880), h)
+
+    def sizeHint(self):
+        from PyQt5.QtCore import QSize
+
+        return QSize(880, 486)
 
     def _ensure_web_env(self) -> None:
-        """构造只摆占位（避免 offscreen/无 WebChannel 环境爆炸）；真实 showEvent 中懒建 SDK WebView。"""
         lay = self.layout()
         if lay is not None and self._web_view is None and self._placeholder is None:
-            self._placeholder = QLabel("正在加载提示词优化工坊界面…", self)
+            self._placeholder = QLabel("正在加载提示词优化工坊…", self)
             self._placeholder.setAlignment(Qt.AlignCenter)
-            self._placeholder.setStyleSheet("color:#9aa0ab; font-size:12px; padding:20px;")
+            self._placeholder.setStyleSheet("color:#9aa0ab; font-size: 13px; background: transparent; padding: 20px;")
             lay.addWidget(self._placeholder, 1)
-        self._apply_record_height_constraints()
-
-    def _apply_record_height_constraints(self) -> None:
-        # completion 容器按 max(minimumHeight, sizeHint.height()) 扩张；
-        # 选角页想要 8 行 öz 核心 不易出框 → 固定紧凑 height国家战略稳住 510（无框、禁终态移动端）
         self.setMinimumHeight(0)
-        self.setMaximumHeight(540)
+        self.setMaximumHeight(486)
 
     def _load_html_source(self) -> str:
         hpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workshop.html")
@@ -568,15 +585,21 @@ class WorkshopCard(QWidget):
             self._view_mode = "choose"
             self._tab = want
             if want == "ymyy":
-                self._ymyy_status_cache = "正在检查本地缓存并联网同步亿模亿样公开题库…"
-                self._qstore.ensure_loaded(force_refresh=False)
+                self._ymyy_status_cache = f"正在连接本地缓存与亿模亿样公开源…"
+                self._pre_nocredit_load_yappy()
             else:
                 self._sync_draft_bar_snapshot()
-            self._push_state_now()
             if want == "ymyy":
-                # ymyySearch 直接返列表
                 data_ym = self._rpc_ymyy_search("", "")
-                return {"tab": self._tab, "visible": True, **data_ym}
+                st_payload = self._build_state()
+                st_payload.update({"tab": "ymyy", "items": data_ym["items"], "categoriesInline": data_ym["categories"]})
+                if self._bridge is not None:
+                    try:
+                        self._bridge.stateChanged.emit(json.dumps(st_payload, ensure_ascii=False, default=str))
+                    except Exception:
+                        self._push_state_now()
+                return {"tab": self._tab, "items": data_ym["items"], "categories": data_ym["categories"], "status": self._ymyy_status_cache}
+            self._push_state_now()
             return {"tab": self._tab}
 
         if method == "save_selected":
@@ -685,6 +708,16 @@ class WorkshopCard(QWidget):
         if method == "apply_result":
             return self._rpc_apply_result(str(args.get("action") or "replace"), str(args.get("text") or ""), bool(args.get("confirmedConflict")), args.keys().__contains__("confirmedConflict"))
 
+        if method == "apply_result_copy_only":
+            from PyQt5.QtWidgets import QApplication
+            txt_cop = str(args.get("text") or "")
+            if txt_cop:
+                QApplication.clipboard().setText(txt_cop)
+                self._notify_toast("已复制到剪贴板（输入框保持现状）", "success")
+                self._banner_text = "已保留你的当前原稿，精修结果复制到了剪贴板"
+                self.push_state(immediate=True)
+            return {}
+
         if method == "chain_new_base_only":
             # 只记新连续底稿（供左栏「再叠一个角度」用，不把卡片切回选择页打断用户视线）
             txt_c = str(args.get("text") or "").strip()
@@ -710,6 +743,41 @@ class WorkshopCard(QWidget):
         return {}
 
     # ───────────────────────────────── 亿模亿样题操作 ──
+
+
+    def _pre_nocredit_load_yappy(self) -> None:
+        """原地读已缓存的目录（24h 内直接用缓存秒显示前 100 条，免首次等 5 秒空态）。"""
+        if getattr(self._qstore, "_norm", None):
+            # 已经有加载好的目录，绝不在切 tab 时返回假 loading 空列表：
+            return
+        try:
+            cached = self._qstore._read_json_cache()
+            if cached:
+                self._qstore._norm = cached
+        except Exception:
+            pass
+        # 本地没有本插件 json 缓存时再从本地相邻 yimoyiyang gz 立刻秒读一份显示（不阻塞 UI）
+        if not getattr(self._qstore, "_norm", None):
+            try:
+                from .yimoyiyang import detect_local_gzip_caches
+                for gz_p in detect_local_gzip_caches():
+                    if os.path.isfile(gz_p):
+                        g = self._qstore._read_gz_cache(gz_p)
+                        if g and g.get("questions"):
+                            self._qstore._norm = g
+                            break
+            except Exception:
+                pass
+        # 确保后台至少拉或用缓存刷新（有缓存秒开，外网络刷新不为这一幕所阻）
+        schedule_bg = None
+        import threading
+
+        def _kick():
+            try:
+                self._qstore.ensure_loaded(force_refresh=False)
+            except Exception as e:
+                logger.debug(f"[PromptEnhancer] load ymyy bg: {e}")
+        threading.Thread(target=_kick, daemon=True, name="pe-ymyy-init").start()
 
     def _sync_ypl_std_on_call(self, d: Any) -> None:
         pass

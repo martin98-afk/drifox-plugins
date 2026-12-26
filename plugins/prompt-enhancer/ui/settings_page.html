@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+:root {
+  --font-base: 13px;
+  --bg: #ffffff; --sbg: #f6f7fa; --fld: #f2f4f8; --tx: #172033; --sub: #5a667b; --mut: #8792a4; --bd: rgba(40, 65, 100, 0.13);
+  --hover: rgba(15, 23, 42, 0.05); --sel: rgba(37, 99, 235, 0.1); --ac: #2563eb; --onac: #ffffff;
+}
+body.dark {
+  --bg: #212228; --sbg: #26272f; --fld: #2d2f39; --tx: #eff2f8; --sub: #bdc4d2; --mut: #8a95a7; --bd: rgba(150, 160, 185, 0.16);
+  --hover: rgba(255, 255, 255, 0.05); --sel: rgba(245, 158, 11, 0.14); --ac: #f59e0b; --onac: #1a1f2b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--tx); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; -webkit-font-smoothing: antialiased; }
+#root { display: flex; flex-direction: column; width: 100%; height: 100%; font-size: var(--font-base); }
+.top { height: 46px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--bd); }
+.top b { font-size: calc(1em + 1.5px); font-weight: 700; }
+.link { background: none; border: none; color: var(--sub); font: inherit; cursor: pointer; padding: 4px 8px; border-radius: 5px; }
+.link:hover { background: var(--hover); color: var(--tx); }
+main { flex: 1; min-height: 0; display: flex; }
+.side { width: 230px; flex-shrink: 0; background: var(--sbg); border-right: 1px solid var(--bd); display: flex; flex-direction: column; }
+.tools { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; gap: 6px; }
+select, input, textarea { font: inherit; color: var(--tx); background: var(--fld); border: 1px solid var(--bd); border-radius: 6px; outline: none; }
+select { height: 28px; padding: 0 6px; cursor: pointer; }
+input { height: 29px; padding: 0 9px; font-size: calc(var(--font-base) - 0.5px); }
+input.name { width: 100%; height: 34px; font-size: calc(var(--font-base) + 1px); font-weight: 600; margin-bottom: 9px; }
+select:focus, input:focus, textarea:focus { border-color: var(--ac); }
+input[type=checkbox] { width: auto; height: auto; accent-color: var(--ac); margin: 0; cursor: pointer; }
+.plist { flex: 1; overflow-y: auto; padding: 2px 8px 8px; min-height: 0; }
+.item { padding: 7px 9px; border-radius: 6px; cursor: pointer; margin-bottom: 2px; }
+.item:hover { background: var(--hover); }
+.item.on { background: var(--sel); }
+.item.italic .pname { color: var(--mut); text-decoration: line-through; }
+.pname { font-size: calc(var(--font-base) - 0.5px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psub { font-size: calc(var(--font-base) - 1.5px); color: var(--mut); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bottom { padding: 9px 10px; border-top: 1px solid var(--bd); display: flex; gap: 6px; }
+.btn { height: 29px; padding: 0 11px; border-radius: 6px; border: 1px solid var(--bd); background: transparent; color: var(--tx); font: inherit; font-size: calc(var(--font-base) - 1px); cursor: pointer; }
+.btn:hover { background: var(--hover); }
+.btn.pr { background: var(--ac); color: var(--onac); border-color: transparent; font-weight: 600; }
+.btn.dg { color: #dc2626; }
+body.dark .btn.dg { color: #f87171; }
+
+.editor { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 15px 18px 11px; overflow: hidden; }
+.meta { display: flex; align-items: center; gap: 16px; font-size: calc(var(--font-base) - 0.5px); color: var(--sub); margin-bottom: 9px; flex-wrap: wrap; }
+.chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+.tagin { width: 100%; font-weight: normal; margin-bottom: 8px; font-size: calc(var(--font-base) - 0.5px); color: var(--sub); }
+.lrow { display: flex; justify-content: space-between; color: var(--sub); font-size: calc(var(--font-base) - 1px); margin-bottom: 4px; }
+.edp { flex: 1; min-height: 120px; width: 100%; padding: 10px 12px; line-height: 1.7; resize: none; }
+.pwrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.bbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-top: 10px; gap: 6px; flex-shrink: 0; }
+.bgrp { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.ok-text { font-size: 11px; color: #16a34a; }
+body.dark .ok-text { color: #34d399; }
+footer { height: 38px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-top: 1px solid var(--bd); background: var(--sbg); font-size: calc(var(--font-base) - 1px); color: var(--mut); flex-wrap: nowrap; }
+footer select { height: 24px; font-size: calc(var(--font-base) - 1px); }
+.empty { flex: 1; display: none; align-items: center; justify-content: center; color: var(--mut); }
+
+/* 小模态，只弹单一行输入或确认问话 */
+.mask { position: fixed; inset: 0; background: rgba(0,0,0,0.3); display: none; align-items: center; justify-content: center; z-index: 50; }
+.mask.show { display: flex; }
+.modal { width: 360px; max-width: 92%; background: var(--bg); border: 1px solid var(--bd); border-radius: 10px; padding: 14px; }
+.mt { font-size: calc(var(--font-base) + 1px); font-weight: 700; margin-bottom: 8px; }
+.msub { color: var(--sub); font-size: calc(var(--font-base) - 0.5px); line-height: 1.6; margin-bottom: 10px; white-space: pre-wrap; }
+.mbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.toast { position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%); background: var(--sbg); color: var(--tx); border: 1px solid var(--ac); padding: 5px 14px; border-radius: 6px; font-size: 12px; display: none; z-index: 70; }
+</style></head>
+<body>
+<div id="root"></div>
+
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script>
+/* 极简双栏界面：DOM createElement/textContent 构建，零拼接字符串污染。 */
+let bridgeObj = null;
+const S = {
+  isDark: false, fontScale: 13,
+  angles: [], categories: [], maxSel: 3, execMode: 'merge', rulesText: ''
+};
+let curId = null, formId = null, saveTimer = null;
+
+function el(tag, attrs, text) {
+  const n = document.createElement(tag);
+  if (attrs) {
+    for (const k in attrs) {
+      if (k === 'cls') n.className = attrs[k];
+      else if (k === 'on') (attrs[k])(n);
+    }
+  }
+  if (text !== undefined) n.textContent = text == null ? '' : String(text);
+  return n;
+}
+
+/* 骨架一次性挂树 */
+const DOM = {};
+function buildLayout() {
+  const root = document.getElementById('root');
+  root.textContent = '';
+
+  const topbar = el('div', {cls: 'top'});
+  topbar.appendChild(el('b', null, '提示词工坊 · 角度管理'));
+  const tl = el('div');
+  const bImp = el('button', {cls: 'link', on(n){ n.onclick = doImport; }}, '导入备份');
+  const bExp = el('button', {cls: 'link', on(n){ n.onclick = doExport; }}, '导出备份');
+  tl.appendChild(bImp); tl.appendChild(bExp);
+  topbar.appendChild(tl);
+  root.appendChild(topbar);
+
+  const main = el('main');
+  // 左栏
+  const side = el('div', {cls: 'side'});
+  const tools = el('div', {cls: 'tools'});
+  const r1 = el('div', {cls: 'row'});
+  DOM.catSel = el('select');
+  DOM.catSel.style.flex = '1';
+  DOM.catSel.style.minWidth = '0';
+  DOM.catSel.onchange = function() { saveForm(false); renderList(); };
+  r1.appendChild(DOM.catSel);
+  const bNewCat = el('button', {cls: 'btn', on(n){ n.textContent = '＋'; n.title = '新建分类'; n.onclick = askNewCategory; }});
+  r1.appendChild(bNewCat);
+  tools.appendChild(r1);
+  DOM.kw = el('input', {cls: 'search'});
+  DOM.kw.placeholder = '搜索角度…';
+  DOM.kw.oninput = function() { renderList(); };
+  tools.appendChild(DOM.kw);
+  side.appendChild(tools);
+  DOM.list = el('div', {cls: 'plist'});
+  side.appendChild(DOM.list);
+
+  const sbot = el('div', {cls: 'bottom'});
+  const bNewA = el('button', {cls: 'btn pr', on(n){ n.style.flex = '1'; n.onclick = askNewAngle; }}, '＋ 新建角度');
+  const bMat = el('button', {cls: 'btn', on(n){ n.title = '从亿模亿样一条高分原题直接继承当自定义角度'; n.onclick = askFromMaterial; }}, '借原题');
+  sbot.appendChild(bNewA); sbot.appendChild(bMat);
+  side.appendChild(sbot);
+  main.appendChild(side);
+
+  // 右栏
+  const editor = el('div', {cls: 'editor'});
+  const erow = el('div');
+  erow.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;';
+  DOM.kindLbl = el('span', {on(n){ n.style.cssText = 'font-size:calc(var(--font-base) - 1px); color:var(--sub);'; }});
+  DOM.okTip = el('span', {cls: 'ok-text'}, '自动保存');
+  erow.appendChild(DOM.kindLbl); erow.appendChild(DOM.okTip);
+  editor.appendChild(erow);
+
+  DOM.fContainer = el('div');
+  DOM.fContainer.style.cssText = 'flex:1;display:flex;flex-direction:column;min-height:0;';
+  DOM.fName = el('input', {cls: 'name'});
+  DOM.fName.placeholder = '角度名称';
+  DOM.fName.oninput = onFormInput;
+  DOM.fName.onblur = function() { saveForm(false); };
+  DOM.fContainer.appendChild(DOM.fName);
+
+  const meta = el('div', {cls: 'meta'});
+  DOM.cEn = addCheck(meta, '在工坊显示');
+  DOM.cDef = addCheck(meta, '默认预选');
+  const lblCat = el('span', null, '分类');
+  meta.appendChild(lblCat);
+  DOM.fCat = el('select');
+  DOM.fCat.onchange = function() { saveForm(false); };
+  meta.appendChild(DOM.fCat);
+  DOM.fContainer.appendChild(meta);
+
+  DOM.fTag = el('input', {cls: 'tagin'});
+  DOM.fTag.placeholder = '一句话简介（在工坊列表中显示）';
+  DOM.fTag.oninput = onFormInput;
+  DOM.fTag.onblur = function() { saveForm(false); };
+  DOM.fContainer.appendChild(DOM.fTag);
+
+  const pw = el('div', {cls: 'pwrap'});
+  const lrow = el('div', {cls: 'lrow'});
+  lrow.appendChild(el('span', null, '优化提示词（发给模型的 System 指令）'));
+  DOM.charCnt = el('span', null, '0 字');
+  lrow.appendChild(DOM.charCnt);
+  pw.appendChild(lrow);
+  DOM.fP = el('textarea', {cls: 'edp'});
+  DOM.fP.placeholder = '把用户给的原稿朝这个方向改写的要求写在这里…';
+  DOM.fP.oninput = function() { DOM.charCnt.textContent = DOM.fP.value.length + ' 字'; onFormInput(); };
+  DOM.fP.onblur = function() { saveForm(false); };
+  pw.appendChild(DOM.fP);
+  DOM.fContainer.appendChild(pw);
+
+  const bb = el('div', {cls: 'bbar'});
+  const gl = el('div', {cls: 'bgrp'});
+  DOM.bTry = makeBtn('在工坊试试 ›', 'pr', onTryInWorkshop);
+  DOM.bCopy = makeBtn('复制一份', '', doCopyAngle);
+  DOM.bReset = makeBtn('恢复默认', '', doResetAngle);
+  gl.appendChild(DOM.bTry); gl.appendChild(DOM.bCopy); gl.appendChild(DOM.bReset);
+  DOM.bDelete = makeBtn('删除', 'dg', askDeleteCurrent);
+  bb.appendChild(gl); bb.appendChild(DOM.bDelete);
+  DOM.fContainer.appendChild(bb);
+
+  editor.appendChild(DOM.fContainer);
+  DOM.empty = el('div', {cls: 'empty'}, '左上角「＋ 新建角度」，或左侧选一条');
+  editor.appendChild(DOM.empty);
+  main.appendChild(editor);
+  root.appendChild(main);
+
+  // 底栏：只保留 2 个有用的运行时参数（多跑方式和叠加最多），其它精简走
+  const foot = el('footer');
+  foot.appendChild(el('span', null, '多选执行方式：'));
+  DOM.gMode = el('select');
+  fillOpts(DOM.gMode, [['merge', '合成一次跑（省）'], ['serial', '按顺序接力改'], ['parallel', '各角度平行跑几版']]);
+  DOM.gMode.onchange = savePrefs;
+  foot.appendChild(DOM.gMode);
+  foot.appendChild(el('span', null, '叠加上限：'));
+  DOM.gMax = el('select');
+  fillOpts(DOM.gMax, [[1, '1'] , [2, '2'], [3, '3'], [5, '5']]);
+  DOM.gMax.onchange = savePrefs;
+  foot.appendChild(DOM.gMax);
+  root.appendChild(foot);
+
+  // 模态小窗
+  DOM.mask = el('div', {cls: 'mask'});
+  const mo = el('div', {cls: 'modal'});
+  DOM.mTitle = el('div', {cls: 'mt'});
+  DOM.mSub = el('div', {cls: 'msub'});
+  DOM.mInput = el('input');
+  DOM.mInput.style.width = '100%';
+  DOM.mInput.style.boxSizing = 'border-box';
+  DOM.mInput.style.marginTop = '4px';
+  DOM.mInput.style.display = 'none';
+  mo.appendChild(DOM.mTitle); mo.appendChild(DOM.mSub); mo.appendChild(DOM.mInput);
+  DOM.mArea = el('textarea');
+  DOM.mArea.style.cssText = 'width:100%;height:150px;padding:9px;line-height:1.6;resize:none;display:none;';
+  mo.appendChild(DOM.mArea);
+  const mb = el('div', {cls: 'mbtns'});
+  DOM.mCancel = makeBtn('取消、返回', '', closeModal);
+  DOM.mOk = makeBtn('确定', 'pr', function() {
+    const modeIn = DOM.mInput.style.display !== 'none' ? DOM.mInput.value : (DOM.mArea.style.display !== 'none' ? DOM.mArea.value : '');
+    const fn = modalCb; closeModal();
+    if (typeof fn === 'function') fn(modeIn);
+  });
+  mb.appendChild(DOM.mCancel); mb.appendChild(DOM.mOk);
+  mo.appendChild(mb);
+  DOM.mask.appendChild(mo);
+  root.appendChild(DOM.mask);
+  DOM.toast = el('div', {cls: 'toast'});
+  root.appendChild(DOM.toast);
+}
+
+function addCheck(parent, labelText) {
+  const wrap = el('span', {cls: 'chk'});
+  const c = document.createElement('input'); c.type = 'checkbox';
+  c.onchange = function() { saveForm(false); };
+  wrap.appendChild(c); wrap.appendChild(el('span', null, labelText));
+  parent.appendChild(wrap);
+  return c;
+}
+function makeBtn(txt, cls, fn) {
+  return el('button', {cls: 'btn ' + cls, on(b){ b.onclick = fn; }}, txt);
+}
+function fillOpts(sel, pairs) {
+  sel.textContent = '';
+  pairs.forEach(p => { const o = document.createElement('option'); o.value = String(p[0]); o.textContent = String(p[1]); sel.appendChild(o); });
+}
+
+let modalCb = null;
+function openInputModal(title, msg, placeholder, cb, defVal) {
+  closeModal();
+  DOM.mTitle.textContent = title;
+  DOM.mSub.textContent = msg || '';
+  DOM.mInput.style.display = 'block';
+  DOM.mArea.style.display = 'none';
+  DOM.mInput.placeholder = placeholder || '';
+  DOM.mInput.value = defVal || '';
+  modalCb = cb;
+  DOM.mask.classList.add('show');
+  setTimeout(() => { DOM.mInput.focus(); DOM.mInput.select(); }, 40);
+}
+function openConfirmModal(title, msg, cb) {
+  closeModal();
+  DOM.mTitle.textContent = title; DOM.mSub.textContent = msg;
+  DOM.mInput.style.display = 'none'; DOM.mArea.style.display = 'none';
+  modalCb = cb;
+  DOM.mask.classList.add('show');
+}
+function closeModal() { DOM.mask.classList.remove('show'); modalCb = null; }
+
+function toast(text) {
+  DOM.toast.textContent = text; DOM.toast.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => { DOM.toast.style.display = 'none'; }, 2400);
+}
+
+function rpc(method, obj) {
+  if (!bridgeObj) return {};
+  try {
+    const raw = bridgeObj.call(method, JSON.stringify(obj || {}));
+    const parsed = JSON.parse(raw || '{}');
+    if (parsed && parsed.ok && parsed.data) {
+      applyState(parsed.data);
+      refreshVariantSafe();
+      if (parsed.data.__toast) toast(parsed.data.__toast);
+    }
+    return parsed || {};
+  } catch (e) { return {}; }
+}
+
+function applyState(d) {
+  if (!d || typeof d !== 'object') return;
+  if (Array.isArray(d.angles)) S.angles = d.angles;
+  if (Array.isArray(d.categories)) S.categories = d.categories;
+  if (typeof d.isDark === 'boolean') S.isDark = d.isDark;
+  if (typeof d.fontScalePx === 'number' && d.fontScalePx >= 11 && d.fontScalePx <= 20) S.fontScale = d.fontScalePx;
+  if (typeof d.maxSel === 'number') S.maxSel = d.maxSel;
+  if (typeof d.execMode === 'string') S.execMode = d.execMode;
+  if (typeof d.rulesText === 'string') S.rulesText = d.rulesText;
+}
+
+function receiveEvent(raw) {
+  try { applyState(JSON.parse(raw)); } catch (e) { return; }
+  applyTheme();
+  fillCats();
+  renderList();
+  // 如果当前没有选中的条目或是新载入，默认选列表第一条作为兜底（对加入/重置过的场景只在没有 formId 时填表单）
+  if (!formId && S.angles.length) {
+    curId = S.angles[0].id; loadForm(curId);
+  }
+}
+function refreshVariantSafe() {
+  applyTheme(); fillCats(); renderList();
+}
+function applyTheme() {
+  document.body.classList.toggle('dark', !!S.isDark);
+  document.documentElement.style.setProperty('--font-base', S.fontScale + 'px');
+  DOM.gMax.value = String(S.maxSel === 4 ? 5 : S.maxSel || 3);
+  DOM.gMode.value = S.execMode || 'merge';
+}
+
+function activeCatId() { return DOM.catSel.value || 'all'; }
+
+function fillCats() {
+  const keep = activeCatId();
+  DOM.catSel.textContent = '';
+  const oAll = document.createElement('option'); oAll.value = 'all'; oAll.textContent = '全部分类 (' + S.angles.length + ')';
+  DOM.catSel.appendChild(oAll);
+  S.categories.forEach(c => {
+    const count = S.angles.filter(a => (a.category || 'custom') === c.id).length;
+    if (count > 0 || c.id === 'custom' || !c.builtin) {
+      const o = document.createElement('option');
+      o.value = c.id; o.textContent = c.name + ' (' + count + ')';
+      DOM.catSel.appendChild(o);
+    }
+  });
+  if ([...DOM.catSel.options].some(o => o.value === keep)) DOM.catSel.value = keep;
+
+  const keepF = DOM.fCat.value;
+  fillOpts(DOM.fCat, S.categories.map(c => [c.id, c.name]));
+  if (keepF && [...DOM.fCat.options].some(o => o.value === keepF)) DOM.fCat.value = keepF;
+}
+
+function renderList() {
+  const cid = activeCatId();
+  const kw = (DOM.kw.value || '').trim().toLowerCase();
+  const catMap = {};
+  S.categories.forEach(c => { catMap[c.id] = c.name; });
+  const shown = S.angles.filter(a => {
+    if (cid !== 'all' && (a.category || 'custom') !== cid) return false;
+    if (kw && !((a.name || '') + ' ' + (a.tagline || '') + ' ' + (a.prompt || '')).toLowerCase().includes(kw)) return false;
+    return true;
+  });
+  DOM.list.textContent = '';
+  shown.forEach(a => {
+    const isOn = (a.id === curId);
+    const row = el('div', {cls: 'item' + (isOn ? ' on' : '') + (a.enabled === false ? ' italic' : '')});
+    row.onclick = function() { if (a.id !== curId) { saveForm(false); loadForm(a.id); } };
+    row.appendChild(el('div', {cls: 'pname'}, a.name));
+    const tag = catMap[a.category || 'custom'] || '';
+    row.appendChild(el('div', {cls: 'psub'}, tag));
+    DOM.list.appendChild(row);
+  });
+}
+
+function fetchOne(id) {
+  const r = rpc('get_angle_detail', {id: id});
+  if (r && r.ak && r.ak === 'unused') return {};
+  if (r && r.data && r.data.angle) return r.data.angle;
+  return S.angles.find(x => x.id === id);
+}
+
+function loadForm(id) {
+  const a = fetchOne(id);
+  if (!a) return;
+  curId = a.id; formId = a.id;
+  DOM.fContainer.style.display = 'flex';
+  DOM.empty.style.display = 'none';
+  DOM.kindLbl.textContent = a.builtin ? ('内置角度：' + a.id) : '我定义的专属角度';
+  DOM.fName.value = a.name || '';
+  DOM.fTag.value = a.tagline || '';
+  DOM.fP.value = a.prompt || '';
+  if ([...DOM.fCat.options].some(o => o.value === (a.category || 'custom'))) DOM.fCat.value = a.category || 'custom';
+  DOM.cEn.checked = a.enabled !== false;
+  DOM.cDef.checked = !!a.defaultSelected;
+  DOM.charCnt.textContent = (a.prompt || '').length + ' 字';
+  DOM.bReset.disabled = !a.builtin;
+  DOM.bReset.style.opacity = a.builtin ? '1' : '0.42';
+  DOM.bDelete.textContent = a.builtin ? '隐藏此角度' : '删除角度';
+  DOM.okTip.textContent = '已加载 · 自动保存开启';
+  renderList();
+}
+
+let formDirty = false;
+function onFormInput() {
+  formDirty = true;
+  DOM.okTip.textContent = '正在输入…（停顿自动保存）';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function() { saveForm(false); }, 350);
+}
+
+function saveForm(forceOnlyIfDirty) {
+  if (formId !== curId && !formId) return;
+  if (!formId) return;
+  if (forceOnlyIfDirty && !formDirty) return;
+  const name = (DOM.fName.value || '').trim();
+  if (!name) { DOM.okTip.textContent = '⚠ 名称不能为空'; return; }
+  rpc('save_setting_angle', {
+    id: formId,
+    name: name, tagline: DOM.fTag.value || '', prompt: DOM.fP.value || '',
+    cat: DOM.fCat.value || 'custom',
+    enabled: DOM.cEn.checked ? true : false,
+    default_selected: DOM.cDef.checked ? true : false
+  });
+  formDirty = false;
+  clearTimeout(saveTimer);
+  DOM.okTip.textContent = '已自动保存 ✓';
+}
+
+function savePrefs() {
+  rpc('save_setting_prefs', {maxSel: Number(DOM.gMax.value) || 3, mode: DOM.gMode.value || 'merge'});
+}
+
+function askNewAngle() {
+  usernameClean();
+  openInputModal('新建优化角度', '给这个方向起个名字，保存后立即进入右侧编辑它的提示词：', '例如：微信推文开头大师 / 公文语气精简', function(name) {
+    const r = rpc('create_setting_angle', {name: (name || '').trim() || '我的新角度', cat: activeCatId() === 'all' ? 'custom' : activeCatId()});
+    const newId = r && r.data && r.data.id;
+    if (newId) { formId = null; refreshFromDisk(newId); toast('已新建！右边现在可以直接写提示词'); }
+  });
+}
+function usernameClean() { DOM.mArea.value = ''; }
+
+function askNewCategory() {
+  openInputModal('新建角度分类', '给左侧分类列表加一个新分类（管理可在角度分类下拉选中后使用）：', '例如：公文汇报', function(name) {
+    const t = (name || '').trim(); if (!t) return;
+    const r = rpc('create_setting_category', {name: t});
+    refreshFromDisk(null);
+    toast('新分类已新增');
+  });
+}
+
+
+function askFromMaterial() {
+  saveForm(false);
+  const r1 = rpc('quick_material_search', {query: ''});
+  const listIt = (r1 && r1.data && r1.data.items) || [];
+  if (!listIt.length) { toast('亿模亿样题库余绪尚未就绪，稍等几秒再点此按钮'); return; }
+  closeModal();
+  const sBox = document.createElement('select');
+  sBox.id = 'mMatSelect'; sBox.style.cssText = 'width:100%;height:31px;margin-bottom:6px;';
+  listIt.slice(0, 60).forEach(it => {
+    const o = document.createElement('option'); o.value = it.id;
+    o.textContent = '[' + (it.category || '') + '] ' + it.title.slice(0, 28) + ' (' + it.prompt.length + '字)';
+    sBox.appendChild(o);
+  });
+  DOM.mTitle.textContent = '从亿模亿样原题导入成角度'; DOM.mSub.textContent = '';
+  DOM.mInput.style.display = 'none'; DOM.mArea.style.display = 'none';
+  DOM.mInput.parentNode.insertBefore(sBox, DOM.mInput);
+  DOM.mask.classList.add('show');
+  // 绑定确认按钮临时一次性保存：
+  const handler = function() {
+    const chosenId = sBox.value;
+    sBox.remove();
+    DOM.mOk.removeEventListener('click', handler);
+    // 还原默认 ok click（已经绑在 DOM.convert 内动态，只需重开免外绑定惯用方式）：
+    closeModal();
+    const rs = rpc('material_save_angle', {id: chosenId});
+    if (rs && rs.data && rs.data.id) { refreshFromDisk(rs.data.id); toast('已拷入右侧为你所用，可直接改提示词'); }
+  };
+  DOM.mOk.addEventListener('click', handler);
+};
+
+function refreshFromDisk(keepId) {
+  saveForm(true);
+  formDirty = false; formId = null;
+  const r = rpc('request_setting_full', {});
+  applyTheme(); fillCats();
+  if (keepId) { formId = null; loadForm(keepId); }
+  else if (S.angles.length) { loadForm(S.angles[0].id); }
+  else { formId = null; DOM.fContainer.style.display = 'none'; DOM.empty.style.display = 'flex'; }
+  renderList();
+}
+
+function doCopyAngle() {
+  saveForm(false);
+  if (!curId) return;
+  const r = rpc('duplicate_setting_angle', {id: curId});
+  const id = r && r.data && r.data.id;
+  if (id) { refreshFromDisk(id); toast('复制了一份自定义角度'); }
+}
+
+function doResetAngle() {
+  openConfirmModal('恢复内置默认', '确定把这条内置角度恢复成首次打包的提示词和名称吗？', function(_m) {
+    rpc('reset_setting_angle', {id: curId});
+    refreshFromDisk(curId); toast('已恢复内置默认');
+  });
+}
+
+function askDeleteCurrent() {
+  const a = S.angles.find(x => x.id === curId);
+  if (!a) return;
+  const text = a.builtin ? ('隐藏内置角度「' + a.name + '」？隐藏后在列表左栏点击（勾选 都不会丢）可重新开启。') : ('确定删除自定义角度「' + a.name + '」吗？不可恢复。');
+  openConfirmModal(a.builtin ? '确认隐藏' : '确认删除', text, function() {
+    if (a.builtin) {
+      rpc('save_setting_angle', {id: curId, name: a.name, tagline: a.tagline || '', prompt: a.prompt || '', cat: a.category || 'custom', enabled: false, default_selected: !!a.defaultSelected});
+      // 若不想让用户迷失，将角度在左列表显示为划掉态并自动重选第一条不净：保留当前页显示已隐藏可顺道取消钩即可，现状右侧 checkbox 取消：
+      renderList(); loadForm(curId); toast('已隐藏（已在工坊显示勾选框已取消，可立即勾回来）');
+    } else {
+      rpc('delete_setting_angle', {id: curId});
+      refreshFromDisk(null); toast('已删除');
+    }
+  });
+}
+
+function onTryInWorkshop() {
+  saveForm(false);
+  if (curId) rpc('open_workshop_with_angle', {id: curId});
+}
+
+function doImport() { saveForm(false); rpc('material_import_json', {}); }
+function doExport() { saveForm(false); rpc('save_setting_export', {}); }
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') closeModal();
+  if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S')) { ev.preventDefault(); saveForm(true); toast('已保存'); }
+});
+
+(function initBridge() {
+  function go() {
+    if (window.qt && window.qt.webChannelTransport && window.QWebChannel) {
+      new QWebChannel(window.qt.webChannelTransport, (ch) => {
+        bridgeObj = ch.objects.settingsHost;
+        bridgeObj.stateChanged.connect(receiveEvent);
+        rpc('settings_ready', {});
+      });
+    } else setTimeout(go, 100);
+  }
+  buildLayout();
+  setTimeout(go, 40);
+})();
+</script></body></html>
