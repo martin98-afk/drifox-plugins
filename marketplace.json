@@ -9922,8 +9922,8 @@
         },
         {
             "name": "prompt-enhancer",
-            "description": "输入框按钮：一键用 LLM 优化当前输入框的提示词，增强指令可在系统配置中多行编辑。优化中按钮圆环转圈动画，复用主程序模型配置，「提示词增强模型」选择可持久化（关闭再打开保留），闭包实现（不修改主程序）。",
-            "version": "0.6.4",
+            "description": "点击输入框「优化提示词」在 @/ 悬浮补全插槽弹出提示词优化工坊：内置 26 个从亿模亿样题库提炼的优化角度（可自由多选组合），支持原题库浏览借题、结果对照与词元精修；角度含对应提示词支持在独立配置页增删改与导入导出。",
+            "version": "0.7.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9939,36 +9939,37 @@
                 "ui": true
             },
             "display_name": {
-                "zh": "提示词增强"
+                "zh": "提示词优化工坊"
             },
             "downloads": 98,
             "keywords": [
                 "prompt",
                 "enhance",
+                "workshop",
+                "optimize",
                 "llm",
-                "input",
                 "提示词",
-                "优化"
+                "优化",
+                "工坊",
+                "亿模亿样"
             ],
             "min_host_version": "0.8.0",
+            "api_version": 2,
             "capabilities": [
                 "engine.session",
                 "model.config",
                 "model.config_for",
                 "provider.list",
                 "model.enumerate",
-                "ui.notify"
+                "ui.notify",
+                "input.read",
+                "input.write",
+                "net.http",
+                "storage.data_dir"
             ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.6.4/prompt-enhancer-0.6.4-all.tar.gz",
-                    "sha256": "a6cbebd13513b805559711c44b3ac8606591317e25f369eb264fdc4bdd0b071b",
-                    "size": 14576
-                }
             }
         },
         {
