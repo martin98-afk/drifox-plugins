@@ -1358,6 +1358,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.5.17/chat-companion-0.5.17-all.tar.gz",
+                    "sha256": "a5fce8aad2ed72f1dab60dc4a87fe3a86db0e32b1d23893df6f72bd13bed6b66",
+                    "size": 14158488
+                }
             }
         },
         {
