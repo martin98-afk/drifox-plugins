@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1798312416.6397283,
+  "fetched_at": 1798325773.4405148,
   "downloads": {
     "ai-image-gen": 2,
     "ai-video-gen": 1,
@@ -30,7 +30,7 @@
     "canvas-design": 3,
     "catppuccin-themes": 6,
     "caveman": 10,
-    "chat-companion": 44,
+    "chat-companion": 47,
     "chinese-chess": 19,
     "chrome-classics": 6,
     "claude-api": 2,
@@ -48,7 +48,7 @@
     "codex-acp": 0,
     "codex-oauth": 6,
     "command-code": 17,
-    "computer-use": 6,
+    "computer-use": 7,
     "context-insight": 14,
     "context-stats": 32,
     "context-usage-stats": 6,
@@ -215,7 +215,7 @@
     "ppt-deck": 2,
     "prisma": 0,
     "project-dashboard": 42,
-    "prompt-enhancer": 103,
+    "prompt-enhancer": 104,
     "python-pro": 4,
     "python-runtime": 8,
     "quick-screenshot": 56,
@@ -292,7 +292,7 @@
     "workbuddy": 14,
     "workflow": 7,
     "world-of-warships": 4,
-    "yimoyiyang": 9,
+    "yimoyiyang": 10,
     "zhipu-webreader": 1,
     "zhipu-websearch": 1,
     "zhipu-zread": 3
