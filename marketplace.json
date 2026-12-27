@@ -417,7 +417,7 @@
             "display_name": {
                 "zh": "AutoLoop 自动循环"
             },
-            "downloads": 14,
+            "downloads": 15,
             "keywords": [
                 "autoloop",
                 "loop",
@@ -2596,7 +2596,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 75,
+            "downloads": 76,
             "keywords": [
                 "cron",
                 "schedule",
@@ -13381,7 +13381,7 @@
             "display_name": {
                 "zh": "WorkBuddy 专家模式"
             },
-            "downloads": 14,
+            "downloads": 15,
             "keywords": [
                 "workbuddy",
                 "问答模式",
