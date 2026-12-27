@@ -1058,7 +1058,7 @@
         {
             "name": "breakout",
             "description": "经典打砖块游戏——在 DriFox 中直接玩的浮动卡片",
-            "version": "0.3.2",
+            "version": "0.3.3",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1083,19 +1083,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-breakout-v0.3.2/breakout-0.3.2-all.tar.gz",
-                    "sha256": "399b97b25e6fc4d9bea278dea5d1cf00ffaed86736e52d02ccb3c215f3b24f91",
-                    "size": 93932
-                }
             }
         },
         {
             "name": "calendar",
             "description": "日历插件：在欢迎卡片注入日历 tab，支持上/下月切换、今天高亮与圆形时钟",
-            "version": "1.1.3",
+            "version": "1.1.5",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1119,17 +1112,11 @@
                 "date",
                 "welcome"
             ],
+            "min_host_version": "0.8.0",
             "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-calendar-v1.1.3/calendar-1.1.3-all.tar.gz",
-                    "sha256": "ac141a2c160eeddf0a1d5e252918e8cedf0dfda2e9d17a6c44a3aa19a38574da",
-                    "size": 5770
-                }
             }
         },
         {
@@ -2310,7 +2297,7 @@
         {
             "name": "context-stats",
             "description": "欢迎卡片用量统计 — 在欢迎卡片新增「📊 用量」tab，用 echarts 展示模型上下文（token）用量与消息量趋势",
-            "version": "0.1.3",
+            "version": "0.1.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2342,19 +2329,12 @@
                 "上下文",
                 "趋势"
             ],
-            "min_host_version": "0.4.15",
+            "min_host_version": "0.8.0",
             "capabilities": null,
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.1.3/context-stats-0.1.3-all.tar.gz",
-                    "sha256": "425b7e7d98e199ce2ae49c034c6d3417584b919aa7c6b0b7d8e3672ba417e92d",
-                    "size": 105269
-                }
             }
         },
         {
@@ -4579,7 +4559,7 @@
         {
             "name": "file-designer",
             "description": "多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。",
-            "version": "0.7.3",
+            "version": "0.7.4",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4638,23 +4618,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.3/file-designer-0.7.3-win32.tar.gz",
-                    "sha256": "bfd2f333d7a35ea19303f237fd1e7a7adca8010099554a3e7ceec1497b6a3129",
-                    "size": 13480271
-                },
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.3/file-designer-0.7.3-darwin.tar.gz",
-                    "sha256": "1ca00b945a137c88f88bd6f3fa777f11237d2ff915ec8022344d49787ff326ed",
-                    "size": 15726359
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.3/file-designer-0.7.3-linux.tar.gz",
-                    "sha256": "609248da115265cac56f7ebf99111f8385812ff702bfb62153751fff29c24f25",
-                    "size": 14450014
-                }
             }
         },
         {
@@ -4877,7 +4840,7 @@
         {
             "name": "game2048",
             "description": "经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.2",
+            "version": "0.3.3",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4902,13 +4865,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-game2048-v0.3.2/game2048-0.3.2-all.tar.gz",
-                    "sha256": "46421ea13c4237f5ff0b954662091b24cac0e4c4803cae1c64d011bbad19424d",
-                    "size": 98251
-                }
             }
         },
         {
@@ -7934,7 +7890,7 @@
         {
             "name": "memory-match",
             "description": "经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.2",
+            "version": "0.3.3",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7959,13 +7915,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-memory-match-v0.3.2/memory-match-0.3.2-all.tar.gz",
-                    "sha256": "71cde5f4b034372a57e2f6c721254acf07fa0f8a96ea86f1181eddeb96d7f668",
-                    "size": 169155
-                }
             }
         },
         {
@@ -8100,7 +8049,7 @@
         {
             "name": "minesweeper",
             "description": "经典扫雷游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.1.2",
+            "version": "0.1.3",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8125,13 +8074,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-minesweeper-v0.1.2/minesweeper-0.1.2-all.tar.gz",
-                    "sha256": "83797047afd63031925a49031efd41c9d33da19f4a45fb61b3e5a1b33319cd99",
-                    "size": 76450
-                }
             }
         },
         {
@@ -10984,7 +10926,7 @@
         {
             "name": "sky-glide",
             "description": "欢迎卡片里的小游戏：按空格扇翅膀，从管道缝里挤过去，无限刷分。跟随深浅主题配色。",
-            "version": "0.1.3",
+            "version": "0.1.5",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11010,17 +10952,11 @@
                 "welcome",
                 "小游戏"
             ],
+            "min_host_version": "0.8.0",
             "capabilities": null,
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sky-glide-v0.1.3/sky-glide-0.1.3-all.tar.gz",
-                    "sha256": "1f97f2c677322f4e45105e57aa7d997ba02127642c51ddc925e38a4484b68e56",
-                    "size": 10409
-                }
             }
         },
         {
@@ -11157,7 +11093,7 @@
         {
             "name": "snake",
             "description": "经典贪吃蛇游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.2",
+            "version": "0.3.3",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11182,19 +11118,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-snake-v0.3.2/snake-0.3.2-all.tar.gz",
-                    "sha256": "de2ee56165762fe071502100b6a6ab177e7137fc389c5697fd510d57867f005e",
-                    "size": 112300
-                }
             }
         },
         {
             "name": "solitaire",
             "description": "经典接龙纸牌游戏（Klondike）——拖拽移动、双击自动收牌，在 DriFox 中直接玩",
-            "version": "0.1.3",
+            "version": "0.1.4",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11219,13 +11148,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-solitaire-v0.1.3/solitaire-0.1.3-all.tar.gz",
-                    "sha256": "851dda693ee8224ed2b865e05c4026a45a83d2644daa9c4ff3174092d54fd06f",
-                    "size": 116567
-                }
             }
         },
         {
@@ -12026,7 +11948,7 @@
         {
             "name": "tetris",
             "description": "经典俄罗斯方块——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.2",
+            "version": "0.3.3",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -12051,13 +11973,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-tetris-v0.3.2/tetris-0.3.2-all.tar.gz",
-                    "sha256": "7c748e06375b073d02443c8753118629e82afa644d9abb8c4eff5550c3b8c258",
-                    "size": 95541
-                }
             }
         },
         {
