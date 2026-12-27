@@ -36,12 +36,8 @@ _PLUGIN_DIR = Path(__file__).resolve().parent.parent / "plugins" / "gateway-feis
 
 
 # ── fake 主程序模块（feishu.py 的 import 依赖，与 lifecycle 测试同源）──
-def _install_fake_app_modules() -> None:
-    if "app.gateway.base" in sys.modules:
-        return
-    app = types.ModuleType("app")
-    gateway = types.ModuleType("app.gateway")
-    base = types.ModuleType("app.gateway.base")
+def _gateway_sdk():
+    base = types.ModuleType("drifox_zero.sdk")
 
     class Platform(str, Enum):
         FEISHU = "feishu"
@@ -98,24 +94,22 @@ def _install_fake_app_modules() -> None:
     base.SendResult = SendResult
     base.MessageEvent = MessageEvent
     base.BasePlatformAdapter = BasePlatformAdapter
-    app.gateway = gateway
-    gateway.base = base
-    sys.modules.setdefault("app", app)
-    sys.modules.setdefault("app.gateway", gateway)
-    sys.modules["app.gateway.base"] = base
+    return base
 
 
 def _load_module(fresh: bool = False):
     """从文件路径加载 feishu.py（fresh=True 时强制重新执行模块级代码）。"""
-    _install_fake_app_modules()
     name = "feishu_selfheal_under_test"
     if not fresh and name in sys.modules:
         return sys.modules[name]
     path = _PLUGIN_DIR / "services" / "feishu.py"
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, "drifox_zero.sdk", _gateway_sdk())
+        patch.setitem(sys.modules, name, module)
+        spec.loader.exec_module(module)
     sys.modules[name] = module
-    spec.loader.exec_module(module)
     return module
 
 
