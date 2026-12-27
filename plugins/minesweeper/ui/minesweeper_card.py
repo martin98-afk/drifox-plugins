@@ -25,7 +25,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     AppIcon,
     IconWidget,
     StrongBodyLabel,

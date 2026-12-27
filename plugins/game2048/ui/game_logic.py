@@ -46,6 +46,23 @@ class Game2048:
         self._game_over: bool = False
         self._moved: bool = False  # 上一步是否有有效移动
 
+    def restore_snapshot(self, state: dict) -> bool:
+        """只导入稳定的棋盘数据，动画、定时器及控件由新进程重建。"""
+        grid = state["grid"]
+        if len(grid) != self.GRID_SIZE or any(len(row) != self.GRID_SIZE for row in grid):
+            return False
+        if any(type(n) is not int or n < 0 or n & (n - 1) for row in grid for n in row):
+            return False
+        if any(type(state[k]) is not int or state[k] < 0 for k in ("score", "best")):
+            return False
+        if any(type(state[k]) is not bool for k in ("over", "won")):
+            return False
+        self._grid = [list(row) for row in grid]
+        self._score, self._best_score = state["score"], state["best"]
+        self._won, self._game_over = state["won"], state["over"]
+        self._moved = False
+        return True
+
     def init(self) -> None:
         """初始化游戏，生成两个初始数字"""
         self._grid = [[0] * self.GRID_SIZE for _ in range(self.GRID_SIZE)]

@@ -10,6 +10,7 @@
 - render_func 在主线程同步调用 → 查询必须轻量 + 模块级缓存
 """
 
+import os
 import sqlite3
 import time
 import traceback
@@ -23,7 +24,7 @@ from loguru import logger
 # ── 路径常量 ──────────────────────────────────────────────
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent
-_DEV_DB_PATH = _PROJECT_ROOT / ".drifox" / "sessions.db"
+_DEV_DB_PATH = Path(os.environ.get("DRIFOX_DATA_DIR") or _PROJECT_ROOT / ".drifox") / "sessions.db"
 _USER_DB_PATH = Path.home() / ".drifox" / "sessions.db"
 
 # 探测结果缓存：db 文件运行期不会移动，避免每次渲染都 stat 两条路径
@@ -38,7 +39,7 @@ def _find_db() -> Optional[Path]:
     _found_db_path = None
     if _DEV_DB_PATH.exists():
         _found_db_path = _DEV_DB_PATH
-    elif _USER_DB_PATH.exists():
+    elif not os.environ.get("DRIFOX_DATA_DIR") and _USER_DB_PATH.exists():
         _found_db_path = _USER_DB_PATH
     return _found_db_path
 

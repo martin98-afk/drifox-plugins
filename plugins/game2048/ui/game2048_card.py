@@ -26,7 +26,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     AppIcon,
     IconWidget,
     StrongBodyLabel,
@@ -92,6 +92,23 @@ class Game2048Card(QWidget):
 
         # 设置焦点以接收键盘事件
         self.setFocusPolicy(Qt.StrongFocus)
+
+    LIVE_SCHEMA = 1
+
+    def dump_live(self):
+        game = self._game
+        return dict(grid=game.get_grid(), score=game.score, best=game.best_score, won=game.won, over=game.game_over)
+
+    def restore_live(self, version, state):
+        if version != 1 or not self._game.restore_snapshot(state):
+            return False
+        self._sync_grid()
+        self._update_status()
+        if self._game.game_over:
+            self._show_game_over()
+        elif self._game.won:
+            self._show_win()
+        return self.dump_live() == state
 
     # ── 上下文注入 ──
 

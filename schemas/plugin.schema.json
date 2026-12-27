@@ -17,6 +17,105 @@
       "pattern": "^[a-z][a-z0-9-]{1,63}$",
       "description": "插件名，小写 kebab-case，必须与插件目录名一致"
     },
+    "ui_process": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "仅加载独立进程中的 UI，不加载其它组件。",
+      "anyOf": [
+        {
+          "required": [
+            "windows"
+          ]
+        },
+        {
+          "required": [
+            "cards"
+          ]
+        },
+        {
+          "required": [
+            "tabs"
+          ]
+        }
+      ],
+      "properties": {
+        "lazy": {
+          "type": "boolean"
+        },
+        "windows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "cards": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "container": {
+                "enum": [
+                  "top",
+                  "bottom",
+                  "left",
+                  "right",
+                  "full"
+                ]
+              }
+            }
+          }
+        },
+        "tabs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
     "display_name": {
       "type": "object",
       "description": "语言码→展示名映射（如 {\"zh\": \"插件市场\", \"en\": \"Plugin Marketplace\"}）。宿主按界面语言取值，缺失回退 name。name 仍是插件标识主键",

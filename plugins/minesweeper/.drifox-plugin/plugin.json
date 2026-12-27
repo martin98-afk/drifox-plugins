@@ -8,12 +8,22 @@
         "zh": "扫雷游戏"
     },
     "description": "经典扫雷游戏——在 DriFox 中直接玩的浮動卡片",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "min_host_version": "0.8.0",
     "author": {
         "name": "DriFox Contributor"
     },
     "type": "user",
+    "ui_process": {
+        "lazy": true,
+        "cards": [
+            {
+                "id": "minesweeper",
+                "title": "💣 扫雷",
+                "container": "bottom"
+            }
+        ]
+    },
     "components": {
         "commands": false,
         "ui": true

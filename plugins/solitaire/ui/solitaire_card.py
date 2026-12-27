@@ -24,7 +24,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import AppIcon, IconWidget, StrongBodyLabel, \
+from drifox_zero.sdk import AppIcon, IconWidget, StrongBodyLabel, \
     TransparentToolButton, isDarkTheme
 from loguru import logger
 

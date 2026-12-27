@@ -8,14 +8,14 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "0.1.3",
+    "version": "0.1.4",
     "author": {
         "name": "DriFox Contributors"
     },
     "homepage": "https://github.com/martin98-afk/DriFox",
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.4.15",
+    "min_host_version": "0.8.0",
     "keywords": [
         "welcome",
         "stats",
@@ -28,6 +28,15 @@
         "上下文",
         "趋势"
     ],
+    "ui_process": {
+        "lazy": true,
+        "tabs": [
+            {
+                "id": "context-stats",
+                "title": "📊 用量"
+            }
+        ]
+    },
     "components": {
         "ui": true
     }

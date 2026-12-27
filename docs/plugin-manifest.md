@@ -187,3 +187,29 @@ python <plugin>/<script> --platform <win32|linux|darwin> --dest <plugin>/deps/<p
 - `components.*` 启用时，对应目录/文件必须存在
 - `dependencies.*` 中被引用的插件也必须存在
 - `module_prefixes.*` 每段须为合法标识符，且首段在插件根/deps/ 下真实存在
+
+## 进程隔离 UI
+
+支持该协议的 DriFox 宿主读取 `ui_process` 后只加载 UI 组件。不要在同一插件中还声明工具、服务或需要宿主实例的回调。多组件插件应先拆分入口并明确跨进程数据协议，否则这些入口不会加载。独立窗口、浮动卡片和欢迎页的 ID 必须与 `register_ui` 的登记严格对应，合计最多 16 个。
+
+```json
+{
+  "components": {"ui": true},
+  "ui_process": {
+    "lazy": true,
+    "cards": [{"id": "sample", "title": "示例", "container": "bottom"}],
+    "tabs": [{"id": "sample-home", "title": "首页"}]
+  }
+}
+```
+
+- `lazy` 为真时在首次显示或请求渲染时创建子进程。宿主只复制 `ui/`，同插件代码使用相对导入，公共控件从 `drifox_zero.sdk` 获取。不要从临时快照的父目录推算用户数据路径。
+- 窗口和卡片只支持本地 QWidget、像素和基本输入。可选的 `LIVE_SCHEMA`、`dump_live()` 和 `restore_live(version, data)` 用于传递 JSON 状态，恢复成功必须返回 `True`。参考 `plugins/game2048/ui/game2048_card.py`。其余未实现迁移的视图换代时会重建。
+- 欢迎页使用 `register_welcome_tab`，只接收 `is_dark`，输出不得超过 512 KiB。渲染完成后宿主通知正在显示该页的窗口刷新。不要依赖宿主窗口、模型或会话对象。
+- 旧宿主可能忽略声明。安装前确认宿主支持相应协议。子进程负责崩溃隔离，不限制文件访问或网络。对必须隔离的环境，在支持该开关的宿主启动前配置 `DRIFOX_REQUIRE_ISOLATED_UI=1`。未隔离的第三方 UI 将被拒绝，其他组件不受该开关保护。
+
+可在 DriFox 主仓库运行以下命令，扫描清单并测试指定插件。只对可信工作区执行加载测试。
+
+```bash
+QT_QPA_PLATFORM=offscreen .venv/bin/python -m tools.verify_marketplace_isolation "$COMMUNITY" --artifacts /tmp/community-ui --cards game2048 breakout snake tetris memory-match minesweeper solitaire calendar sky-glide context-stats
+```

@@ -8,12 +8,22 @@
         "zh": "贪吃蛇游戏"
     },
     "description": "经典贪吃蛇游戏——在 DriFox 中直接玩的浮動卡片",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "min_host_version": "0.8.0",
     "author": {
         "name": "DriFox Contributor"
     },
     "type": "user",
+    "ui_process": {
+        "lazy": true,
+        "cards": [
+            {
+                "id": "snake",
+                "title": "贪吃蛇",
+                "container": "bottom"
+            }
+        ]
+    },
     "components": {
         "commands": false,
         "ui": true

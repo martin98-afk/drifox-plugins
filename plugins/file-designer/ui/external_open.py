@@ -30,7 +30,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Any, Optional
-from urllib.parse import unquote
+from urllib.parse import urlsplit
 
 from loguru import logger
 
@@ -126,16 +126,18 @@ def _file_local_path(target: str) -> Optional[Path]:
     t = (target or "").strip()
     if not t:
         return None
-    if t.lower().startswith("file://"):
-        t = unquote(t[len("file://"):])
-        t = t.lstrip("/")  # file:///C:/x → C:/x；UNC（file://server/x）保留 // 前缀
-        if t and not t[1:].startswith(":") and not t.startswith("//"):
-            return None
-    if not t.lower().endswith(_FILE_SUFFIXES):
-        return None
     try:
-        p = Path(t)
+        # 保留 POSIX 绝对路径的根目录，交给标准库按当前平台解码。
+        if t.lower().startswith("file://"):
+            url = urlsplit(t)
+            if url.netloc and url.netloc.lower() != "localhost":
+                return None
+            p = Path.from_uri("file://" + url.path)
+        else:
+            p = Path(t)
     except (OSError, ValueError):
+        return None
+    if p.suffix.lower() not in _FILE_SUFFIXES or "\x00" in str(p):
         return None
     return p if p.is_absolute() else None
 
@@ -145,8 +147,10 @@ def _open_in_designer(path: Path) -> bool:
     from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
 
     registry = UIPluginRegistry.get_instance()
-    registry.toggle_floating_card("file-designer")
     card = registry.get_floating_card_widget("file-designer")
+    if card is None or not card.isVisible():
+        registry.toggle_floating_card("file-designer")
+        card = registry.get_floating_card_widget("file-designer")
     if card is None:
         # 兜底：模块级单例（热重载后 registry 缓存缺失时）
         try:

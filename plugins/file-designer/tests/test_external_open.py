@@ -58,3 +58,11 @@ def test_rejects_relative_and_unc():
     assert _file_local_path("http://x.com/a.docx") is None
     # UNC 路径合法
     assert _file_local_path("//server/share/a.docx") is not None
+
+
+def test_native_file_uri(tmp_path):
+    path = tmp_path / "项目 进度#1.csv"
+    assert _file_local_path(path.as_uri()) == path
+    assert _file_local_path(path.as_uri() + "#row=2") == path
+    assert _file_local_path("file://remote.invalid/path/file.docx") is None
+    assert _file_local_path("file:///tmp/%00.csv") is None
