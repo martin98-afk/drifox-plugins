@@ -1083,6 +1083,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-breakout-v0.3.3/breakout-0.3.3-all.tar.gz",
+                    "sha256": "9e059797ce37bf6f9052b9e9d30d23254422c1d47753aa0815d4364fe48a8682",
+                    "size": 93973
+                }
             }
         },
         {
@@ -1117,6 +1124,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-calendar-v1.1.5/calendar-1.1.5-all.tar.gz",
+                    "sha256": "d11e287f692b9df8458f411e7404f17775f60a3383ec5097da358b64e737fb8a",
+                    "size": 6054
+                }
             }
         },
         {
@@ -2335,6 +2349,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.1.4/context-stats-0.1.4-all.tar.gz",
+                    "sha256": "a7a1ad596feb752c6186bb24eb7ed4f6bdf1a5f5caf2f5dc7f12a1e8cf9a6fce",
+                    "size": 104657
+                }
             }
         },
         {
@@ -4618,6 +4639,18 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.4/file-designer-0.7.4-linux.tar.gz",
+                    "sha256": "af9b6278b6c7a2f7dbbed0678ba087b1f65991dcc125ec63176ad3eee771a8d3",
+                    "size": 14450491
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.4/file-designer-0.7.4-win32.tar.gz",
+                    "sha256": "174eac470e6e32403513f3f78218dd076367e05392d560d3d8c6189957b6a611",
+                    "size": 13480600
+                }
             }
         },
         {
@@ -4865,6 +4898,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-game2048-v0.3.3/game2048-0.3.3-all.tar.gz",
+                    "sha256": "9f4ced0c282a711bcb3bd2ee1cb27dfcd3f26b65d4f2796bcef16bbc93838b74",
+                    "size": 98785
+                }
             }
         },
         {
@@ -7915,6 +7955,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-memory-match-v0.3.3/memory-match-0.3.3-all.tar.gz",
+                    "sha256": "ca152105df9ef51ae532f23d0dcea20d4604916b2fb5e89fa7104b0a5562a10f",
+                    "size": 169100
+                }
             }
         },
         {
@@ -8074,6 +8121,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-minesweeper-v0.1.3/minesweeper-0.1.3-all.tar.gz",
+                    "sha256": "9e7a9271c67fbcc0d8513ded8995d99e8f1db817e22a95c0314e82d1553096a7",
+                    "size": 76486
+                }
             }
         },
         {
@@ -10957,6 +11011,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sky-glide-v0.1.5/sky-glide-0.1.5-all.tar.gz",
+                    "sha256": "1d010f645d2bf47bc19b23829fa82823f28094f781c2703d0a31049e35522658",
+                    "size": 10709
+                }
             }
         },
         {
@@ -11118,6 +11179,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-snake-v0.3.3/snake-0.3.3-all.tar.gz",
+                    "sha256": "15800c3d031b6dc85f0af0e828cfd71667c75aa00b605ce54746265e6ceb66d6",
+                    "size": 112263
+                }
             }
         },
         {
@@ -11148,6 +11216,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-solitaire-v0.1.4/solitaire-0.1.4-all.tar.gz",
+                    "sha256": "5bf100e2b7b8366bf37154bd574195913ee72cd4e3910f540092075f78070a8a",
+                    "size": 116685
+                }
             }
         },
         {
@@ -11973,6 +12048,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-tetris-v0.3.3/tetris-0.3.3-all.tar.gz",
+                    "sha256": "1418a63bda04573ff8fa682c9f28c25cb96770cfc1326a9403a445d249ff5e6b",
+                    "size": 95511
+                }
             }
         },
         {
