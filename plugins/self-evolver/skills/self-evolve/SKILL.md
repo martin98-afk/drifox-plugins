@@ -138,7 +138,7 @@ scaffold 的 force 覆盖会把旧版备份为 `<name>.bak.<ts>`。
 **容器方位**（仅 `register_floating_card` 的 `container`）：`top` / `bottom` / `left` / `right` / `full`（`full`=完整覆盖对话区，与系统配置卡片一致）。
 
 **真实案例**（强烈建议参照任一）：
-- 浮动卡片：`plugins/context-usage-stats/ui/__init__.py`（`container="full"`、`default_visible=False`）
+- 浮动卡片：`plugins/context-insight/ui/__init__.py`（`container="full"`、`default_visible=False`）
 - 浮动卡片：`plugins/file-tree` / `plugin-marketplace` / `share-history` / `shortcut-manager` / `system-cleaner`
 
 **热重载兼容**（强烈建议照抄下面三行，否则旧 `__pycache__` 会导致 NameError）：

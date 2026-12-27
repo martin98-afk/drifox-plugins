@@ -3,12 +3,13 @@
     "display_name": {
         "zh": "成果展示"
     },
-    "description": "成果展示 — 让模型把要交付的文件或图片推到消息卡片成果栏，图片带缩略图预览，其他条目可双击打开、拖拽导出",
+    "description": "递归收集目录中的图片、视频、网页和文本，合并显式指定的文件，去重后批量展示到成果栏。",
     "icon": {
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.0.1",
+    "capabilities": [],
+    "version": "1.0.2",
     "type": "user",
     "license": "MIT",
     "author": {
@@ -26,5 +27,5 @@
     "components": {
         "tools": true
     },
-    "min_host_version": "0.6.10"
+    "min_host_version": "0.8.0"
 }

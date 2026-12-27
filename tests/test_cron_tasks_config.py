@@ -15,6 +15,7 @@ import importlib.util
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -27,11 +28,14 @@ from crontasks_core.models import CronJob  # noqa: E402
 
 @pytest.fixture(scope="session")
 def qapp():
-    """全局唯一 QCoreApplication（session 级保活，防 QObject 被连带回收）"""
-    pytest.importorskip("PyQt5.QtCore")
-    from PyQt5.QtCore import QCoreApplication
+    """全局唯一 QApplication（session 级保活，防 QObject 被连带回收）"""
+    pytest.importorskip("PyQt5.QtWidgets")
+    import os
 
-    app = QCoreApplication.instance() or QCoreApplication([])
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt5.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
     yield app
 
 
@@ -112,7 +116,7 @@ def _fake_pool():
     """能力池 fake：新契约下 scheduler._dispatch 按 pool["能力名"] 下标取用"""
     return {
         "engine.session": lambda *a, **k: None,
-        "agent.read": lambda name: "",
+        "agent.read": SimpleNamespace(get_agent=lambda name: SimpleNamespace(prompt=name)),
         "model.schema": lambda name: [],
         "model.config_for": lambda query: None,
         "workdir.read": lambda: "D:/work",
@@ -169,19 +173,10 @@ def test_dispatch_defaults_to_60_rounds(monkeypatch, qapp):
 #  3. tools 参数解析
 # ============================================================
 
-# tools/cron_tasks.py 顶层 import 主程序 app.tools.result，测试环境无 app → 注入 stub
-
-
-def _ensure_app_stub():
+def _load_tools_module():
+    # 只在加载工具期间提供旧版 SDK 的 ToolResult，不污染自动循环等测试的模块。
     import types
-
-    if "app" in sys.modules:
-        return
-    pkg = types.ModuleType("app")
-    pkg.__path__ = []
-    tools_pkg = types.ModuleType("app.tools")
-    tools_pkg.__path__ = []
-    result_mod = types.ModuleType("app.tools.result")
+    from unittest.mock import patch
 
     class ToolResult:
         def __init__(self, ok=True, content="", error=""):
@@ -189,24 +184,14 @@ def _ensure_app_stub():
             self.content = content
             self.error = error
 
-    result_mod.ToolResult = ToolResult
-    sys.modules["app"] = pkg
-    sys.modules["app.tools"] = tools_pkg
-    sys.modules["app.tools.result"] = result_mod
-
-
-def _load_tools_module():
-    _ensure_app_stub()
+    sdk = types.ModuleType("drifox_zero.sdk")
+    sdk.ToolResult = ToolResult
     name = "cron_tasks_tool_under_test"
-    if name in sys.modules:
-        return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(
-        name, _PLUGIN_DIR / "tools" / "cron_tasks.py"
-    )
+    spec = importlib.util.spec_from_file_location(name, _PLUGIN_DIR / "tools" / "cron_tasks.py")
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
+    with patch.dict(sys.modules, {"drifox_zero.sdk": sdk, name: mod}):
+        spec.loader.exec_module(mod)
     return mod
 
 

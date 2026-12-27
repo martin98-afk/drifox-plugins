@@ -40,7 +40,7 @@ PLUGIN_NAME = "group-channel"
 
 def _fallback_theme() -> Theme:
     try:
-        from app.plugins.sdk import isDarkTheme
+        from drifox_zero.sdk import isDarkTheme
 
         dark = bool(isDarkTheme())
     except Exception:  # noqa: BLE001

@@ -56,7 +56,7 @@
 
 插件只注册一个 `settings_tab`。通过 `ui.settings.open` 调用 `open_page(tab="workshop")`。返回时先用 `ui.card.show` 展开工坊，再用 `ui.settings.close` 关闭设置。「插件设置」下只保留权限、关于。自管配置键在清单 `config_keys` 中声明，通过 `plugin.config.read` 和 `plugin.config.write` 读写。
 
-优化和原题加载通过 `task.background` 调度。模型清单和配置使用 `provider.list`、`model.enumerate` 和 `model.config` / `model.config_for`。输入框订阅、读取、写回分别走 `input.subscribe`、`input.read` 和 `input.write`。剪贴板写入使用 `ui.clipboard.write`，打开原题和灵感出处使用 `ui.url.open`，备份文件选择使用 `ui.dialog`。运行时代码只从 `app.plugins.sdk` 导入宿主公开接口。
+优化和原题加载通过 `task.background` 调度。模型清单和配置使用 `provider.list`、`model.enumerate` 和 `model.config` / `model.config_for`。输入框订阅、读取、写回分别走 `input.subscribe`、`input.read` 和 `input.write`。剪贴板写入使用 `ui.clipboard.write`，打开原题和灵感出处使用 `ui.url.open`，备份文件选择使用 `ui.dialog`。运行时代码只从 `drifox_zero.sdk` 导入宿主公开接口。
 
 从插件仓库根目录执行，使用已安装 PyQt5 和 pytest 的 DriFox 宿主环境。将 `DRIFOX_HOST_ROOT` 设为宿主源码根目录。配置存储及模型响应使用测试替身。已安装 Servo 运行时的环境可设置 `DRIFOX_TEST_SERVO=1`，同时验证真实 WebView 页面、异步通信和宿主系统设置里的首次加载、背景透明、下拉菜单点击、缩放及切页回显。
 

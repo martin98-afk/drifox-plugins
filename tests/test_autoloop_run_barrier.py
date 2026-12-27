@@ -1,14 +1,8 @@
 # -*- coding: utf-8 -*-
-"""AutoLoop run() 异常屏障：任何未捕获异常必须转为 loop_error/loop_stopped 信号，
-绝不允许 QThread 静默死亡（独占模式下 = UI 永久锁死）。
-
-worker.py 顶层 import 了 app.core.* —— 插件仓无主仓代码；
-用 importlib + sys.modules stub 注入绕过（不动测试基建/不动 conftest）。
-"""
+"""AutoLoop 仅通过 engine.stack 注入执行栈，测试无需宿主内部模块。"""
 
 import importlib.util
 import sys
-import types
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -21,50 +15,6 @@ if str(_PLUGIN_ROOT) not in sys.path:
 
 pytest.importorskip("PyQt5")
 
-
-# ---- 桩 app.* 模块（让 worker.py 顶层 import 不抛） ----
-def _stub_app_modules():
-    """为 worker.py 依赖的 app.* 注入空壳模块，避免插件仓测试需主仓代码。"""
-    if "app" in sys.modules and hasattr(sys.modules["app"], "_autoloop_test_stub"):
-        return  # 已 stub，跳过
-
-    app_pkg = types.ModuleType("app")
-    app_pkg.__path__ = []  # 标为包
-    app_pkg._autoloop_test_stub = True
-    sys.modules["app"] = app_pkg
-
-    app_core = types.ModuleType("app.core")
-    app_core.__path__ = []
-    sys.modules["app.core"] = app_core
-
-    for sub in ("conversation", "chat_session", "token_estimator"):
-        m = types.ModuleType(f"app.core.{sub}")
-        m.__path__ = []
-        sys.modules[f"app.core.{sub}"] = m
-
-    conv = sys.modules["app.core.conversation"]
-    conv.ConversationExecutor = MagicMock
-    conv_mod_config = types.ModuleType("app.core.conversation.config")
-    conv_mod_config.ConversationConfig = MagicMock
-    conv_mod_config.PermissionStrategy = MagicMock
-    conv_mod_config.filter_interactive_tools = MagicMock()
-    sys.modules["app.core.conversation.config"] = conv_mod_config
-    conv_mod_core = types.ModuleType("app.core.conversation.core")
-    conv_mod_core.ConversationCore = MagicMock
-    sys.modules["app.core.conversation.core"] = conv_mod_core
-    # adapter.py 依赖
-    adapters_pkg = types.ModuleType("app.core.conversation.adapters")
-    adapters_pkg.__path__ = []
-    sys.modules["app.core.conversation.adapters"] = adapters_pkg
-    adapter_base = types.ModuleType("app.core.conversation.adapters.base")
-    adapter_base.BaseConversationAdapter = MagicMock
-    sys.modules["app.core.conversation.adapters.base"] = adapter_base
-    conv_mod_exec = types.ModuleType("app.core.conversation.executor")
-    conv_mod_exec.ConversationExecutor = MagicMock
-    sys.modules["app.core.conversation.executor"] = conv_mod_exec
-
-
-_stub_app_modules()
 
 # ---- 用 importlib 直接加载 worker.py（其包名为 autoloop_core）----
 _WORKER_PATH = _PLUGIN_ROOT / "autoloop_core" / "worker.py"

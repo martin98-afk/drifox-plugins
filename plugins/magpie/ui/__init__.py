@@ -26,7 +26,7 @@ def _ctx_provider() -> dict:
     """卡片上下文：每次调用返回最新主题 token（深浅色切换后内容页重取色）。"""
     ctx: dict = {}
     try:
-        from app.plugins.sdk import Colors
+        from drifox_zero.sdk import Colors
 
         Colors.refresh()
         ctx["colors"] = {

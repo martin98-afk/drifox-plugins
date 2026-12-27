@@ -9,7 +9,8 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "1.0.0",
+    "capabilities": [],
+    "version": "1.0.1",
     "author": {
         "name": "deluxghost",
         "url": "https://github.com/deluxghost"

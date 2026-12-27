@@ -10,7 +10,7 @@
 与 chat 定义（api.openai.com/v1）路径不同，config_id (URL, KEY) 不撞车。
 """
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 _REGISTER_URL = "https://platform.openai.com/api-keys"
 

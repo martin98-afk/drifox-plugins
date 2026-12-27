@@ -13,7 +13,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
 # ── 用户硬编码三色（来自需求基线）────────────────────────────
 USER_BG = "#f5f5f7"          # 浅色背景
@@ -91,7 +91,7 @@ def _import_general_tokens():
         Animations = type("A", (), {"FAST_MS": 150, "NORMAL_MS": 200, "SLOW_MS": 300})()
 
     try:
-        from app.plugins.sdk import Animations, BorderRadius
+        from drifox_zero.sdk import Animations, BorderRadius
     except Exception:
         BorderRadius = _FallbackTokens.BorderRadius
         Animations = _FallbackTokens.Animations

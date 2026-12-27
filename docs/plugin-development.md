@@ -4,10 +4,10 @@
 
 ## 1. 起步：复制 example-plugin
 
-最快的方式是复制 `plugins/example-plugin/`：
+最快的方式是复制 `examples/example-plugin/`：
 
 ```bash
-cp -r plugins/example-plugin plugins/your-plugin
+cp -r examples/example-plugin plugins/your-plugin
 ```
 
 然后修改：
@@ -15,6 +15,8 @@ cp -r plugins/example-plugin plugins/your-plugin
 - `plugins/your-plugin/.drifox-plugin/plugin.json` — 改 `name`、`description`、`version`、`author`
 - `plugins/your-plugin/README.md` — 重写说明
 - `plugins/your-plugin/__init__.py` — 通常无需改动
+
+公开类型和控件从 `drifox_zero.sdk` 导入。先使用模板的空 `capabilities`，按需要添加精确的能力 ID，在回调中从 `ctx["capabilities"]` 取操作。自定义 UI 服务只发布必需的方法，消费者要处理插件缺席和卸载。发布前按 [Zero 适配说明](zero-compatibility.md) 验证。
 
 ## 2. 决定实现哪些组件
 

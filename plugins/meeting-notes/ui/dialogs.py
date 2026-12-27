@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout
-from app.plugins.sdk import MaskDialogBase
+from drifox_zero.sdk import MaskDialogBase
 
 if TYPE_CHECKING:  # pragma: no cover
     from .theme import Theme

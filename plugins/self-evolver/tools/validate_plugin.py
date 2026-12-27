@@ -20,7 +20,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 _NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,63}$")
 _SEMVER_RE = re.compile(
@@ -42,34 +42,23 @@ def _plugin_roots():
     """system 根 + user 根（与主加载器一致）"""
     roots = []
     try:
-        from app.plugins.sdk import plugin_roots as _lr
+        from drifox_zero.sdk import plugin_roots as _lr
 
         for p in _lr():
             roots.append(Path(p))
     except Exception:
         pass
-    if not roots:
-        try:
-            import app
-
-            app_file = getattr(app, "__file__", None)
-            if app_file:
-                sys_root = Path(app_file).resolve().parent.parent / "plugins"
-                if sys_root.is_dir():
-                    roots.append(sys_root)
-        except Exception:
-            pass
     try:
-        from app.plugins.sdk import get_app_data_dir
+        from drifox_zero.sdk import get_app_data_dir
 
         roots.append(Path(get_app_data_dir()) / "plugins")
     except Exception:
         roots.append(Path.home() / ".drifox" / "plugins")
-    return [r for r in roots if r.is_dir()]
+    return list(dict.fromkeys(r for r in roots if r.is_dir()))
 
 
 def _find_plugin(plugin_name: str) -> Path | None:
-    for root in _plugin_roots():
+    for root in reversed(_plugin_roots()):
         cand = root / plugin_name
         if cand.is_dir():
             return cand
@@ -312,7 +301,7 @@ def _check_plugin_dir(base: Path, manifest: dict, name: str) -> tuple[list, list
 
 # ---------- deep 层：隔离子进程实跑 tools（Harbor 等价物） ----------
 # 设计要点：绝不污染主进程 sys.modules / 绝不写入任何 tools/ 目录。
-# 复制 tools/*.py 到临时目录 → 系统 Python 子进程内注入 app 轻量垫片 +
+# 复制 tools/*.py 到临时目录 → 系统 Python 子进程内注入公开 SDK 的最小替身 +
 # MockRegistry → 加载每个工具 register() → 按 schema.required 构造最小 kwargs
 # 调 impl(tool_ctx) → json 输出结果。主进程解析汇总。
 
@@ -336,7 +325,7 @@ def _python_exe() -> list[str]:
     )
 
 
-# 子进程内执行的 runner 源码（仅用标准库，注入 app 轻量垫片，绝不回写主进程）
+# 子进程内执行的 runner 源码（仅用标准库，注入公开 SDK 的最小替身，绝不回写主进程）
 _DEEP_RUNNER = r'''
 import sys, json, types, importlib.util
 from pathlib import Path
@@ -349,16 +338,6 @@ class ToolResult:
         self.error = error
 
 
-_app = types.ModuleType("app")
-_tools = types.ModuleType("app.tools")
-_res = types.ModuleType("app.tools.result")
-_res.ToolResult = ToolResult
-_app.tools = _tools
-_tools.result = _res
-sys.modules["app"] = _app
-sys.modules["app.tools"] = _tools
-sys.modules["app.tools.result"] = _res
-
 # registry 垫片：插件常用 make_summarize_from_preview（win-powershell 等均有依赖），
 # 隔离环境无真实 ToolRegistry，注入行为等价的轻量替身，避免 deep 验证误报
 def _make_summarize_from_preview(preview_fn):
@@ -369,10 +348,15 @@ def _make_summarize_from_preview(preview_fn):
             return ""
     return _summarize
 
-_reg = types.ModuleType("app.tools.registry")
-_reg.make_summarize_from_preview = _make_summarize_from_preview
-_tools.registry = _reg
-sys.modules["app.tools.registry"] = _reg
+_sdk = types.ModuleType("drifox_zero.sdk")
+_sdk.ToolResult = ToolResult
+_sdk.make_summarize_from_preview = _make_summarize_from_preview
+_sdk.caps_for = lambda *args, **kwargs: None
+_sdk.pool_for = lambda *args, **kwargs: {}
+_zero = types.ModuleType("drifox_zero")
+_zero.sdk = _sdk
+sys.modules["drifox_zero"] = _zero
+sys.modules["drifox_zero.sdk"] = _sdk
 
 
 class MockRegistry:
@@ -404,7 +388,7 @@ def main():
         except Exception as e:
             reg.tools.append((py.stem, None, None, "register 抛异常: %s: %s" % (type(e).__name__, e)))
     results = []
-    tool_ctx = {"workdir": str(tools_dir), "env": {"app_data_dir": str(tools_dir)}, "services": {}}
+    tool_ctx = {"workdir": str(tools_dir), "env": {"app_data_dir": str(tools_dir)}, "capabilities": {}}
     for name, schema, impl, load_err in reg.tools:
         entry = {"name": name, "register": "ok", "call": "ok", "error": None}
         if load_err is not None:

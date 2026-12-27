@@ -26,8 +26,7 @@ from typing import Any, Dict, List, Tuple
 
 from loguru import logger
 
-from app.plugins.managers.plugin_config_store import PluginConfigStore
-from app.plugins.sdk import ToolResult, pool_for
+from drifox_zero.sdk import ToolResult, caps_for, pool_for
 
 PLUGIN_NAME = "vision-proxy"
 ENGINE_NAME = "vision-proxy"
@@ -59,7 +58,8 @@ _SYSTEM_PROMPT = (
 def _cfg(key: str, default: Any = "") -> Any:
     """读插件配置（三级链：env → 存储 → default）；缺失返回 default。"""
     try:
-        value = PluginConfigStore().get(PLUGIN_NAME, key)
+        read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="tool")
+        value = read(key) if callable(read) else None
     except Exception as e:  # noqa: BLE001 — 主程序未注入存储时按默认走
         logger.debug(f"[vision-proxy] 读配置 {key} 失败（用默认）: {e}")
         return default
@@ -354,7 +354,7 @@ _SCHEMA = {
 
 def register(registry):
     """工具插件化注册入口（PluginToolLoader 调用）"""
-    from app.plugins.sdk import make_summarize_from_preview
+    from drifox_zero.sdk import make_summarize_from_preview
 
     registry.register(
         "vision_describe",

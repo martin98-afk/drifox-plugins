@@ -6,8 +6,7 @@
 - _on_* 槽：worker 信号 → 运行卡 UI 更新
 - _finish：收尾（解锁 UI / 保存会话 / 清理 worker / 通知）
 
-对话能力全部经 ctx["services"]（main_widget._build_ui_services 注入），
-不触碰主程序内部结构。
+对话、工具和窗口操作使用当前窗口注入的能力池。
 """
 
 import os
@@ -25,7 +24,7 @@ class _WindowSession:
     def __init__(self):
         self.worker: Optional[Any] = None
         self.running_card: Optional[Any] = None
-        self.services: Optional[Dict[str, Any]] = None
+        self.pool: Optional[Dict[str, Any]] = None
         self.window_id: str = ""
         self.finishing: bool = False
         self.prev_workdir: str = ""  # 循环启动前的工作目录（结束时还原）
@@ -55,6 +54,8 @@ class AutoLoopController:
         window_id = str(ctx.get("window_id") or "")
         if not window_id:
             return
+        if self._running_cards.get(window_id) is card:
+            return
         self._running_cards[window_id] = card
         session = self._sessions.setdefault(window_id, _WindowSession())
         session.window_id = window_id
@@ -65,22 +66,10 @@ class AutoLoopController:
         except (TypeError, RuntimeError):
             pass
 
-    def _hide_card_via_host(self, card_id: str, ctx: Dict[str, Any]):
-        """经卡片注册的 host 作用域隐藏浮动卡（Tab 模式 full 卡挂全局容器）"""
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-        ui_registry = UIPluginRegistry.get_instance()
-        if not ui_registry.hide_floating_card_globally(card_id):
-            services = ctx.get("services") or {}
-            services.get("hide_card", lambda _c: None)(card_id)
-
-    def _hide_running_card_via_host(self, card, services: Dict[str, Any]):
-        """运行卡收尾隐藏：host 作用域同步 CardManager + widget 兜底 hide"""
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-        hidden = UIPluginRegistry.get_instance().hide_floating_card_globally("running")
-        if not hidden:
-            services.get("hide_card", lambda _c: None)("running")
+    def _hide_running_card_via_host(self, card, pool):
+        hide = pool.get("ui.card.hide")
+        if hide:
+            hide("running", global_scope=True)
         try:
             card.hide()
         except (RuntimeError, AttributeError):
@@ -111,90 +100,76 @@ class AutoLoopController:
         全局单会话：任一窗口在跑时拒绝新请求（Tab 模式下运行卡为全局单实例）。
         """
         window_id = str(ctx.get("window_id") or "")
-        services = ctx.get("services") or {}
-        if not window_id or not services:
+        pool = ctx.get("capabilities") or {}
+        if not window_id or not pool:
             logger.warning("[AutoLoop] start rejected: no window context")
             return
         if any(self.is_running(w) for w in self._sessions):
-            services.get("notify", lambda *_: None)("AutoLoop", "已有 AutoLoop 在运行，请先停止")
+            pool.get("ui.notify", lambda *_: None)("AutoLoop", "已有 AutoLoop 在运行，请先停止")
             return
 
-        # 工作目录：config 显式路径 → 服务解析 → cwd 兜底
+        required = ("engine.stack", "ui.exclusive", "model.config", "agent.read", "model.schema",
+                    "tool.execute", "ui.card.show", "ui.card.hide", "workdir.read", "workdir.write")
+        if any(cap not in pool for cap in required):
+            pool.get("ui.notify", lambda *_: None)("AutoLoop", "当前窗口缺少运行所需的能力")
+            return
+        stack = pool["engine.stack"]()
+        if not callable(getattr(stack, "create_config", None)):
+            pool.get("ui.notify", lambda *_: None)("AutoLoop", "宿主未提供完整的对话执行栈")
+            return
+        manager = pool["agent.read"]
+
         project_path = (config.project_path or "").strip()
         if not project_path:
-            project_path = services.get("get_workdir", lambda: "")() or os.getcwd()
+            project_path = pool.get("workdir.read", lambda: "")() or os.getcwd()
         abs_path = os.path.abspath(project_path)
         # 记录原工作目录（任务结束还原——修复 set_workdir 全局副作用不回收）
-        prev_workdir = services.get("get_workdir", lambda: "")() or ""
+        prev_workdir = pool.get("workdir.read", lambda: "")() or ""
         if os.path.isdir(abs_path):
-            services.get("set_workdir", lambda _p: None)(abs_path)
+            pool.get("workdir.write", lambda _p: None)(abs_path)
             config.project_path = abs_path
             logger.info(f"[AutoLoop] Workdir set to: {abs_path}")
         else:
             logger.warning(f"[AutoLoop] Project path does not exist: {abs_path}")
 
-        # 隐藏配置卡（full 卡注册在全局作用域，须经 host 卡片管理器隐藏，
-        # 聊天窗口级的 services.hide_card 在 Tab 模式下不生效）
-        self._hide_card_via_host("config", ctx)
+        pool["ui.card.hide"]("config", global_scope=True)
 
         session = self._sessions.setdefault(window_id, _WindowSession())
         session.window_id = window_id
-        session.services = services
+        session.pool = pool
         session.finishing = False
         session.prev_workdir = prev_workdir
 
-        # 显示运行卡（full 覆盖层）。运行卡懒创建：首次 toggle 才构造实例，
-        # showEvent 触发 bind_running_card 完成绑定，再从注册表取回实例。
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-        ui_registry = UIPluginRegistry.get_instance()
-        ui_registry.toggle_floating_card("running", main_widget=ctx.get("main_widget"))
+        shown = pool["ui.card.show"]("running", reveal=True, payload={"window_id": window_id})
         running_card = self._running_cards.get(window_id)
-        if running_card is None:
-            # 兜底：直接从注册表实例缓存取（showEvent 绑定失败的极端场景）
-            running_card = ui_registry.get_card_widget("running")
-            if running_card is not None:
-                self._running_cards[window_id] = running_card
-                session.running_card = running_card
-        if running_card is None:
-            logger.error("[AutoLoop] running card unavailable after toggle; start aborted")
-            services.get("notify", lambda *_: None)("AutoLoop", "运行卡初始化失败")
-            services.get("exit_exclusive_ui_mode", lambda _s: None)(PLUGIN_ID)
+        if not shown or running_card is None:
+            if prev_workdir:
+                pool["workdir.write"](prev_workdir)
+            pool.get("ui.notify", lambda *_: None)("AutoLoop", "运行卡初始化失败")
             return
         running_card.show_stop_button()
         running_card.start_animation()
         running_card.set_max_tokens(config.max_tokens)
         running_card.set_task(config.task_prompt)
 
-        # 模型配置：services 旧键 get_model_config 已随能力池 LEGACY_MAP 退役
-        # （投影循环不再产出该键，取之即 KeyError），改走 model.config 能力
-        # 显式调用（无参 = 本窗口当前模型配置，含明文 key；签名与旧 getter 兼容）。
-        # 放在锁定 UI 之前：能力缺失时直接中止，无需回滚独占模式与运行卡。
-        from app.plugins.sdk import pool_for
-
-        _pool = pool_for(plugin=PLUGIN_ID, surface="ui")
-        model_config_getter = _pool["model.config"] if _pool is not None and "model.config" in _pool else None
-        if model_config_getter is None:
-            logger.error("[AutoLoop] model.config capability unavailable; start aborted")
-            services.get("notify", lambda *_: None)("AutoLoop", "宿主未提供 model.config 能力，无法启动（请升级 DriFox）")
-            return
-
-        # 锁定 UI（独占模式）
-        services.get("enter_exclusive_ui_mode", lambda _s: None)(PLUGIN_ID)
-
-        # 创建 worker（tools schema 按 auto_loop agent 视角过滤）
         from autoloop_core.worker import AutoLoopWorker
 
         worker = AutoLoopWorker()
-        worker.configure(
-            config=config,
-            model_config_getter=model_config_getter,
-            tool_executor=services.get("get_tool_executor")(),
-            tools_schema=services.get("get_tools_schema", lambda _n: [])("auto_loop"),
-            agent_system_prompt_getter=services.get("get_agent_prompt", lambda _n: ""),
-            agent_manager=services.get("get_agent_manager")(),
-            conversation_stack=services.get("conversation_stack", lambda: None)(),
-        )
+        try:
+            worker.configure(
+                config=config,
+                model_config_getter=pool["model.config"],
+                tool_executor=pool["tool.execute"](),
+                tools_schema=pool["model.schema"]("auto_loop"),
+                agent_system_prompt_getter=lambda name: getattr(manager.get_agent(name), "prompt", ""),
+                agent_manager=manager,
+                conversation_stack=stack,
+            )
+        except Exception as exc:
+            worker.deleteLater()
+            self._finish(window_id, f"初始化失败：{exc}")
+            return
+        pool["ui.exclusive"](PLUGIN_ID)
         session.worker = worker
 
         # 接线：worker 信号 → 运行卡更新（QueuedConnection 保 UI 线程安全）
@@ -326,8 +301,8 @@ class AutoLoopController:
             card.show_error(message)
             card.append_log(f"❌ {message[:50]}")
         session = self._sessions.get(window_id)
-        if session and session.services:
-            session.services.get("notify", lambda *_: None)("AutoLoop 错误", message[:80])
+        if session and session.pool:
+            session.pool.get("ui.notify", lambda *_: None)("AutoLoop 错误", message[:80])
 
     def _on_stopped(self, window_id: str):
         self._finish(window_id, "⏹ 已停止")
@@ -358,10 +333,7 @@ class AutoLoopController:
         if session is None or session.finishing:
             return
         session.finishing = True
-        services = session.services or {}
-
-        # 恢复为当前项目配置的工作目录
-        services.get("sync_working_directory", lambda: None)()
+        pool = session.pool or {}
 
         card = session.running_card
         if card:
@@ -371,7 +343,7 @@ class AutoLoopController:
                 pass
             # 经 host 卡片管理器同步隐藏（Tab 模式 full 卡挂全局作用域，
             # 直接 card.hide() 会致 CardManager 状态失步、下轮 toggle 翻转错）
-            self._hide_running_card_via_host(card, services)
+            self._hide_running_card_via_host(card, pool)
 
         # 保存消息到当前会话
         worker = session.worker
@@ -379,7 +351,7 @@ class AutoLoopController:
             try:
                 messages = worker.get_all_messages()
                 if messages:
-                    services.get("save_messages_to_session", lambda *_: None)(messages, worker.get_task_prompt())
+                    pool.get("session.write", lambda *_: None)(messages, worker.get_task_prompt())
             except Exception as e:
                 logger.warning(f"[AutoLoop] Failed to save messages to session: {e}")
 
@@ -419,17 +391,17 @@ class AutoLoopController:
         session.worker = None
 
         # 解锁 UI
-        services.get("exit_exclusive_ui_mode", lambda _s: None)(PLUGIN_ID)
+        pool.get("ui.exclusive", lambda *_: None)(PLUGIN_ID, False)
         session.finishing = False
 
         # 还原启动前工作目录（set_workdir 副作用回收）
         prev = session.prev_workdir
         if prev:
-            services.get("set_workdir", lambda _p: None)(prev)
+            pool.get("workdir.write", lambda _p: None)(prev)
             session.prev_workdir = ""
 
         # 通知用户
-        services.get("notify", lambda *_: None)("AutoLoop", message)
+        pool.get("ui.notify", lambda *_: None)("AutoLoop", message)
 
     # ================================================================
     #  卸载 / 退出

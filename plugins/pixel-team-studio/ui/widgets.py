@@ -35,6 +35,23 @@ from .sprites import PixelSprite, state_cn
 MIME_PIXEL_AGENT = "application/x-pixel-agent"
 
 
+def _member_activity(session_id):
+    """当前成员的宿主会话，忙闲状态仍由原活动表决定。"""
+    try:
+        from drifox_zero.sdk import caps_for
+
+        read = caps_for("service.fox-runtime:summary", plugin="pixel-team-studio", surface="ui")
+        row = read(session_id) if callable(read) and session_id else None
+        if row:
+            return (
+                f"最近一次 Fox 运行 · {int(row['steps'])} 步 · {int(row['denied'])} 次拒绝"
+                f" · {int(row['failed'])} 次工具失败\n"
+            )
+    except Exception:
+        pass
+    return ""
+
+
 def _make_mime(data: dict) -> QMimeData:
     mime = QMimeData()
     mime.setData(MIME_PIXEL_AGENT, json.dumps(data, ensure_ascii=False).encode("utf-8"))
@@ -375,7 +392,8 @@ class MemberTile(_DragSource):
             f"角色: {self.agent_name}\n"
             f"状态: {state_cn(self._state)}\n"
             f"未完成任务: {task_count}\n"
-            f"会话: {self.window_id}\n\n"
+            f"会话: {self.window_id}\n"
+            f"{_member_activity(self.window_id)}\n"
             "双击切到该会话 · 点✉直接发消息\n拖出面板或拖到垃圾桶可移出团队"
         )
 
@@ -406,7 +424,7 @@ class MemberTile(_DragSource):
 
     def _prompt_message(self):
         """弹多行输入框，确认后发射 message_requested(window_id, text)"""
-        from app.plugins.sdk import FormDialog, StrongBodyLabel, BodyLabel
+        from drifox_zero.sdk import FormDialog, StrongBodyLabel, BodyLabel
 
         dlg = FormDialog(self.window())
         title = StrongBodyLabel(f"给 {self.agent_name} 发消息", dlg)

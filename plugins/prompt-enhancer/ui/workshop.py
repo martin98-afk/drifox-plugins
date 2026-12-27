@@ -22,7 +22,7 @@ from .yimoyiyang import QuestionSource
 
 def _is_dark_active() -> bool:
     try:
-        from app.plugins.sdk import isDarkTheme
+        from drifox_zero.sdk import isDarkTheme
 
         return bool(isDarkTheme())
     except Exception:
@@ -209,7 +209,7 @@ class WorkshopCard(QWidget):
             return
         try:
             from PyQt5.QtWebChannel import QWebChannel
-            from app.plugins.sdk import WebView
+            from drifox_zero.sdk import WebView
         except Exception as e:
             logger.warning(f"[PromptEnhancer] WebView 依赖不可用: {e}")
             if self._placeholder is not None:

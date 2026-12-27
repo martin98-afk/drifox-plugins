@@ -32,8 +32,8 @@ import time
 import uuid
 from pathlib import Path
 
-from app.plugins.registries.provider_registry import ProviderDef
-from app.plugins.sdk import get_app_data_dir
+from drifox_zero.sdk import ProviderDef
+from drifox_zero.sdk import get_app_data_dir
 
 _ENDPOINT = "https://www.codebuddy.ai"
 _CACHE_DIR = get_app_data_dir() / "codebuddy_intl" / "cache"
@@ -290,15 +290,8 @@ def _sync_slot_capabilities(exposed: list, details: dict) -> None:
     supports_vision←supportsImages。思考三键以静态真机校准为准：槽位
     reasoning_effort 透传均 200 且生效，详情是否带 reasoning 字段不作关闭依据。
     """
-    try:
-        from app.plugins.registries.provider_registry import ProviderRegistry
-
-        pdef = ProviderRegistry.get_instance().get("CodeBuddy International")
-    except Exception:
-        return
-    if pdef is None:
-        return
-    caps = pdef.model_capabilities
+    # 与本模块注册的 ProviderDef 共用同一字典。旧加载的回调不会改到新实例。
+    caps = _MODEL_CAPABILITIES
     for mid in exposed:
         m = details.get(mid)
         if not isinstance(m, dict):

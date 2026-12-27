@@ -208,3 +208,26 @@ class TestRuntime(unittest.TestCase):
         self.assertNotEqual(
             state["goal_id"], self.r.command("s", "下一项")[0]["goal_id"]
         )
+
+
+def test_fox_evidence_is_scoped_to_notice_only():
+    import sys
+    from types import ModuleType
+    from unittest.mock import patch
+
+    mod = load()
+    state = {"session_id": "s", "turns": 2, "status": "active", "tokens_used": 17,
+             "token_budget": 100, "objective": "验证项目"}
+    saved = dict(state)
+    sdk = ModuleType("drifox_zero.sdk")
+
+    def get(key, *, plugin, surface):
+        assert (key, plugin, surface) == ("service.fox-runtime:summary", "goal", "ui")
+        return lambda sid: {"verified": 3, "missing": 1, "corrections": 2} if sid == "s" else None
+
+    sdk.caps_for = get
+    with patch.dict(sys.modules, {"drifox_zero.sdk": sdk}):
+        assert "3 条核验回执" in mod.describe(state)
+        assert "Fox" not in mod.describe(dict(state, session_id="other"))
+        assert "Fox" not in mod.describe(dict(state, turns=0))
+        assert saved == state

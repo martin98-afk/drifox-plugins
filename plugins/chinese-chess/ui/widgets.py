@@ -748,8 +748,6 @@ class ChessBoardView(QWidget):
         if not self._anim_path:
             return
         p.save()
-        from .theme import PATH_ARROW_COLOR
-
         pen = QPen(QColor(PATH_ARROW_COLOR))
         pen.setWidth(3)
         pen.setStyle(Qt.DashLine)

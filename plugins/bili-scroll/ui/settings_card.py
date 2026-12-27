@@ -22,7 +22,7 @@ from loguru import logger
 try:
     from PyQt5.QtCore import QObject, QThread, Qt, QTimer, pyqtSignal
     from PyQt5.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
-    from app.plugins.sdk import (
+    from drifox_zero.sdk import (
         BodyLabel,
         CaptionLabel,
         ComboBox,
@@ -55,18 +55,20 @@ _DELIVERIES = [("comment", "只发公开评论"), ("dm_only", "只发私信"), (
 # ── 配置读写 ────────────────────────────────────────────
 def _load_all() -> Dict[str, Any]:
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+        from drifox_zero.sdk import caps_for
 
-        return PluginConfigStore().get_all(PLUGIN_NAME) or {}
+        return caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")() or {}
     except Exception:  # noqa: BLE001 — 读失败按默认值
         return {}
 
 
 def _save(values: Dict[str, Any]) -> None:
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+        from drifox_zero.sdk import caps_for
 
-        PluginConfigStore().set_values(PLUGIN_NAME, values)
+        save = caps_for("plugin.config.write", plugin=PLUGIN_NAME, surface="ui")
+        if not save or not save(values):
+            raise RuntimeError("未能写入插件配置")
     except Exception as e:  # noqa: BLE001 — 写失败不崩设置页
         logger.warning(f"[bili-scroll] 保存配置失败: {e}")
 
@@ -205,7 +207,7 @@ def _group(title: str, parent: QWidget) -> Tuple[QFrame, QVBoxLayout]:
     frame.setObjectName("biliSettingsGroup")
     frame.setAttribute(Qt.WA_StyledBackground, True)
     try:
-        from app.plugins.sdk import isDarkTheme
+        from drifox_zero.sdk import isDarkTheme
 
         dark = isDarkTheme()
     except Exception:  # noqa: BLE001
@@ -520,7 +522,7 @@ class BiliSettingsCard(QWidget):
     def _models_from_host(self) -> List[Dict[str, Any]]:
         """已配置服务商及其具体模型（chat 实例），供两级下拉填充。"""
         try:
-            from app.plugins.sdk import pool_for
+            from drifox_zero.sdk import pool_for
 
             pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
             if pool is None or "provider.list" not in pool or "model.enumerate" not in pool:

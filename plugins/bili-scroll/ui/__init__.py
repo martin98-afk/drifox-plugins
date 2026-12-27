@@ -16,22 +16,20 @@ def register_ui(registry):
     """注册 UI 组件。
 
     热重载兼容：清掉本插件 ui 子模块的 sys.modules 残留，强制从源码重编译
-    （防旧 __pycache__ 导致 NameError）。magpie 教训：注册期先 preheat
-    dispatcher（幂等），保证值班轮后台线程首触 _dispatch 前单例已在主线程建好。
+    （防旧 __pycache__ 导致 NameError）。主线程投递由宿主能力池负责初始化。
     """
-    try:
-        from app.plugins.capabilities.providers.ui_bridge import preheat_main_thread_dispatcher
-
-        preheat_main_thread_dispatcher()
-    except Exception:
-        pass
-
     prefix = "ui_plugin_bili_scroll."
     stale = [k for k in sys.modules if k.startswith(prefix)]
     for k in stale:
         del sys.modules[k]
 
+    from drifox_zero.sdk import caps_for
+
+    from . import qrcode_popup
     from .cards import BiliScrollCard
+
+    qrcode_popup.bind(caps_for("ui.post", plugin="bili-scroll", surface="ui"))
+    register_mcp = caps_for("mcp.register", plugin="bili-scroll", surface="ui")
 
     registry.register_floating_card(
         plugin_name="bili-scroll",
@@ -66,9 +64,6 @@ def register_ui(registry):
     # bili_impl 的 vendor 重依赖 import 放后台线程，别卡 UI 装载。
     def _register_mcp():
         try:
-            from app.plugins.sdk import caps_for
-
-            register_mcp = caps_for("mcp.register", surface="ui")
             if register_mcp is None:
                 logger.warning(
                     "[bili-scroll] mcp.register 能力不可用（宿主版本较旧或缺声明），MCP 工具不可用"
@@ -96,6 +91,9 @@ def register_ui(registry):
 
 def unload_ui(*_args):
     """宿主回调带插件名实参，签名须容忍（2026-10-30 实测 0 参签名会 TypeError）。"""
+    from . import qrcode_popup
+
+    qrcode_popup.bind(None)
     try:
         from .controller import release_scheduler
 

@@ -52,12 +52,11 @@ def _make_controller_with_session(monkeypatch):
     session = MagicMock()
     session.worker = worker
     session.finishing = False
-    session.services = {
-        "notify": MagicMock(),
-        "exit_exclusive_ui_mode": MagicMock(),
-        "sync_working_directory": MagicMock(),
-        "save_messages_to_session": MagicMock(),
-        "set_workdir": MagicMock(),
+    session.pool = {
+        "ui.notify": MagicMock(),
+        "ui.exclusive": MagicMock(),
+        "session.write": MagicMock(),
+        "workdir.write": MagicMock(),
     }
     session.running_card = None
     session.prev_workdir = ""
@@ -74,7 +73,7 @@ def test_on_error_does_not_finish_while_running(monkeypatch):
     ctrl._on_error("win1", "单轮失败（可重试）")
 
     # 不得进入 _finish：独占锁未释放、worker 引用未清
-    session.services["exit_exclusive_ui_mode"].assert_not_called()
+    session.pool["ui.exclusive"].assert_not_called()
     assert session.worker is worker
 
 
@@ -96,7 +95,7 @@ def test_finish_never_deletes_running_thread(monkeypatch):
     session2 = MagicMock()
     session2.worker = worker2
     session2.finishing = False
-    session2.services = session.services
+    session2.pool = session.pool
     session2.running_card = None
     session2.prev_workdir = ""
     ctrl._sessions["win2"] = session2

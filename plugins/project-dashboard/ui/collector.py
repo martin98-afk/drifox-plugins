@@ -15,13 +15,13 @@ render_func 主线程同步调用，git/文件采集耗时（数百 ms）必须�
 
 import time
 from datetime import datetime
-from typing import TYPE_CHECKING, Optional
+from typing import Optional
 
 from PyQt5.QtCore import QCoreApplication, QObject, Qt, QThread, pyqtSignal, pyqtSlot
 from loguru import logger
 
-if TYPE_CHECKING:  # 仅类型标注用，避免运行时前向引用
-    from . import _Collector
+# Worker 会在退出前清理采集状态，仍须持有线程直至 finished。
+_live_threads: set[QThread] = set()
 
 _PLUGIN_NAME = "project-dashboard"
 _MODE_KEY = "project-dashboard"
@@ -78,7 +78,7 @@ class _CollectWorker(QObject):
         self._collector._worker = None
 
 
-class _Collector:
+class _Collector(QObject):
     """异步采集管理器（模块级单例）"""
 
     def __init__(self):
@@ -120,9 +120,15 @@ class _Collector:
         w.finished.connect(w.deleteLater)
         w.error.connect(self._on_error, Qt.QueuedConnection)
         w.error.connect(w.deleteLater)
+        _live_threads.add(t)
+        t.finished.connect(self._retire_thread, Qt.QueuedConnection)
         t.finished.connect(t.deleteLater)
         self._thread, self._worker = t, w
         t.start()
+
+    @pyqtSlot()
+    def _retire_thread(self):
+        _live_threads.discard(self.sender())
 
     @pyqtSlot(object)
     def _on_done(self, data: dict):
@@ -170,17 +176,11 @@ def notify_refresh() -> None:
     if app is None or QThread.currentThread() is not app.thread():
         return
     try:
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+        from drifox_zero.sdk import caps_for
 
-        reg = UIPluginRegistry.get_instance()
-        for mw in list(reg._window_main_widgets.values()):
-            try:
-                wid = getattr(mw, "_window_id", None)
-                card = getattr(mw, "_welcome_card_cache", {}).get(wid)
-                if card is not None and getattr(card, "_welcome_mode", None) == _MODE_KEY:
-                    card.set_welcome_mode(_MODE_KEY)
-            except RuntimeError:
-                continue
+        refresh = caps_for("ui.welcome.refresh", plugin="project-dashboard", surface="ui")
+        if refresh:
+            refresh(_MODE_KEY)
     except Exception as e:
         logger.debug(f"[project-dashboard] 欢迎卡片刷新失败: {e}")
 

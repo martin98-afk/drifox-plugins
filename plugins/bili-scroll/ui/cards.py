@@ -31,7 +31,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 from loguru import logger
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     AppIcon,
     InfoBar,
     InfoBarPosition,

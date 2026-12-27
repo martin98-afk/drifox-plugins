@@ -111,7 +111,7 @@ def _load_module(fresh: bool = False):
     name = "feishu_selfheal_under_test"
     if not fresh and name in sys.modules:
         return sys.modules[name]
-    path = _PLUGIN_DIR / "gateways" / "feishu.py"
+    path = _PLUGIN_DIR / "services" / "feishu.py"
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
@@ -339,7 +339,7 @@ def test_connect_resets_reconnect_counter():
     """
     import ast
 
-    src = (_PLUGIN_DIR / "gateways" / "feishu.py").read_text(encoding="utf-8")
+    src = (_PLUGIN_DIR / "services" / "feishu.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     connect_fn = next(
         n

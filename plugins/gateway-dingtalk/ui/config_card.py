@@ -26,7 +26,7 @@ try:  # 缺少宿主 UI SDK 时整卡退化为占位类，插件其余组件不�
         QVBoxLayout,
         QWidget,
     )
-    from app.plugins.sdk import (
+    from drifox_zero.sdk import (
         BodyLabel,
         CaptionLabel,
         ExpandSettingCard,
@@ -58,41 +58,22 @@ _MAX_POLL_SECONDS = 300  # 扫码窗口兜底上限（服务端 expires_in 2h，
 
 
 def _read_config() -> dict:
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
+    from drifox_zero.sdk import caps_for
 
-    store = PluginConfigStore()
+    read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
     return {
-        "enabled": bool(store.get(PLUGIN_NAME, "enabled")),
-        "client_id": str(store.get(PLUGIN_NAME, "client_id") or ""),
-        "client_secret": str(store.get(PLUGIN_NAME, "client_secret") or ""),
+        "enabled": bool(read("enabled")),
+        "client_id": str(read("client_id") or ""),
+        "client_secret": str(read("client_secret") or ""),
     }
 
 
 def _write_config(values: dict) -> None:
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
+    from drifox_zero.sdk import caps_for
 
-    PluginConfigStore().set_values(PLUGIN_NAME, values)
-
-
-def _apply_gateway_toggle(enabled: bool) -> None:
-    """开关切换 → 启停本插件注册的网关平台（manager 未初始化时交由启动期兜底）"""
-    try:
-        from app.plugins.sdk import get_platform_manager
-        from app.plugins.registries.gateway_platform_registry import GatewayPlatformRegistry
-
-        mgr = get_platform_manager()
-        if mgr is None:
-            return
-        src = f"plugin:{PLUGIN_NAME}"
-        for d in GatewayPlatformRegistry.get_instance().list_platforms():
-            if d.source != src:
-                continue
-            if enabled:
-                mgr.start_platform_async(d.platform_id)
-            else:
-                mgr.stop_platform(d.platform_id)
-    except Exception as e:  # noqa: BLE001 — 启停失败不阻断配置保存
-        logger.warning(f"[{PLUGIN_NAME}] 网关启停失败: {e}")
+    write = caps_for("plugin.config.write", plugin=PLUGIN_NAME, surface="ui")
+    if not write or not write(values):
+        raise RuntimeError("保存网关配置失败")
 
 
 if _UI_AVAILABLE:
@@ -383,8 +364,15 @@ if _UI_AVAILABLE:
         # ── 事件 ────────────────────────────────────────────
 
         def _on_toggle(self, checked: bool) -> None:
-            _write_config({"enabled": bool(checked)})
-            _apply_gateway_toggle(bool(checked))
+            # 保存后宿主按本次变更统一启停，避免重复连接。
+            try:
+                _write_config({"enabled": bool(checked)})
+            except RuntimeError as exc:
+                logger.warning(f"[{PLUGIN_NAME}] {exc}")
+                blocked = self._switch.blockSignals(True)
+                self._switch.setChecked(not checked)
+                self._switch.blockSignals(blocked)
+                return
 
         def _on_scan(self) -> None:
             _LoginDialog.open_for(self.window(), on_success=self._on_login_success)
@@ -393,7 +381,7 @@ if _UI_AVAILABLE:
             self._echo()
             msg_title, msg_body = "钉钉登录成功", "凭据已保存"
             try:
-                from app.plugins.sdk import caps_for
+                from drifox_zero.sdk import caps_for
 
                 fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
                 if callable(fn):
@@ -402,7 +390,7 @@ if _UI_AVAILABLE:
             except Exception as e:  # noqa: BLE001 — 能力池不可用走旧自绘
                 logger.debug(f"[{PLUGIN_NAME}] ui.notify 不可用: {e}")
             try:
-                from app.plugins.sdk import InfoBar, InfoBarPosition
+                from drifox_zero.sdk import InfoBar, InfoBarPosition
 
                 InfoBar.success(
                     msg_title,

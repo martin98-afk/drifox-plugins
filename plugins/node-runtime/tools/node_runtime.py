@@ -151,7 +151,7 @@ def invalidate_host_caches() -> None:
     保留本函数作为将来宿主新增缓存时的挂钩点。
     """
     try:
-        from app.plugins.sdk import get_gateway
+        from drifox_zero.sdk import get_gateway
 
         gw = get_gateway()
         if gw is not None and hasattr(gw, "refresh_launcher_paths"):

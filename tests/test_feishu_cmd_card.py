@@ -63,7 +63,7 @@ AGENT_TEXT = """📋 **可用 Agent** (3 个):
 
 # ── 从 feishu.py 提取被测函数（避免 import 整个模块） ─────────────
 
-src = (REPO_ROOT / "plugins" / "gateway-feishu" / "gateways" / "feishu.py").read_text(encoding="utf-8")
+src = (REPO_ROOT / "plugins" / "gateway-feishu" / "services" / "feishu.py").read_text(encoding="utf-8")
 tree = ast.parse(src)
 
 WANTED = {"_detect_command_card", "_parse_model_list", "_parse_session_list",

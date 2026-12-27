@@ -6,7 +6,7 @@ from PyQt5.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from app.plugins.sdk import readable_text_on
+from drifox_zero.sdk import readable_text_on
 
 from .appearance import Colors, IconButton, font_size_css, scale_font_size, track_surface, typography
 from .activity import capability
@@ -155,7 +155,7 @@ class SessionBubble(QFrame):
         self.key = key
         self.request = None
         self.box = QVBoxLayout(self)
-        self.box.setContentsMargins(10, 6, 10, 6)
+        self.box.setContentsMargins(5, 6, 5, 6)
         self.box.setSpacing(6)
         line = QHBoxLayout()
         line.setSpacing(1)
@@ -356,7 +356,7 @@ class SessionBubble(QFrame):
         return super().eventFilter(obj, event)
 
     def contextMenuEvent(self, event):
-        from app.plugins.sdk import Action, CheckableMenu
+        from drifox_zero.sdk import Action, CheckableMenu
 
         menu = CheckableMenu(parent=self)
         action = Action("静音该会话通知", menu)
@@ -377,11 +377,10 @@ class SessionBubble(QFrame):
 class BubbleDeck(QWidget):
     """折叠时在前景气泡后露出至多两层，底边也可点击展开。"""
 
-    def __init__(self, scroll, toggle, right_inset=0):
+    def __init__(self, scroll, toggle):
         super().__init__()
         self.depth = 0
         self.step = 0
-        self.right_inset = right_inset
         self.layers = []
         for _ in range(2):
             layer = QPushButton(self)
@@ -410,7 +409,7 @@ class BubbleDeck(QWidget):
         for level, layer in enumerate(self.layers[:self.depth], start=1):
             inset = level * (self.step + 3)
             offset = level * self.step
-            layer.setGeometry(self.rect().adjusted(inset, offset, -inset - self.right_inset, offset - self.depth * self.step))
+            layer.setGeometry(self.rect().adjusted(inset, offset, -inset, offset - self.depth * self.step))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -436,11 +435,11 @@ class NotificationStack(QFrame):
         self.content = QWidget()
         self.rows = QVBoxLayout(self.content)
         self.rows.setAlignment(Qt.AlignTop)
-        self.rows.setContentsMargins(0, 0, 26, 0)
+        self.rows.setContentsMargins(0, 0, 0, 0)
         self.rows.setSpacing(5)
         self.scroll.setWidget(self.content)
         self.content.setAutoFillBackground(False)
-        self.deck = BubbleDeck(self.scroll, self.expand_stack, right_inset=26)
+        self.deck = BubbleDeck(self.scroll, self.expand_stack)
         self.layout_box.addWidget(self.deck)
         self.toggle = IconButton("collapse", "收起活动", self.toggle_stack)
         self.toggle.setObjectName("stackToggle")
@@ -670,7 +669,7 @@ class NotificationStack(QFrame):
         width = max(224, min(310, font_px * 17))
         if self.selected:
             width = max(280, min(360, font_px * 20))
-        self.setFixedWidth(min(area.width(), width + 26))
+        self.setFixedWidth(min(area.width(), width))
         for row in self.widgets.values():
             row.box.activate()
         self.rows.activate()

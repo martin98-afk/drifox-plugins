@@ -14,12 +14,12 @@ from typing import Any, Dict
 # 宿主 tools 加载器不注插件根，先自注入再 import 本插件包
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 
 def _notify_done(result: Dict[str, Any]) -> None:
     try:
-        from app.plugins.capabilities.resolve import caps_for
+        from drifox_zero.sdk import caps_for
 
         notify = caps_for("ui.notify", plugin="bili-scroll", surface="ui")
         if notify is None:

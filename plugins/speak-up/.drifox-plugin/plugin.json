@@ -8,7 +8,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.1.3",
+    "version": "0.1.5",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -20,7 +20,28 @@
     "capabilities": [
         "session.send",
         "session.read",
-        "ui.notify"
+        "conversation.activity",
+        "ui.notify",
+        "plugin.config.read",
+        "plugin.config.write",
+        "plugin.config.reset"
+    ],
+    "config_keys": [
+        "enabled",
+        "dry_run",
+        "interval_minutes",
+        "peak_hit",
+        "valley_hit",
+        "miss_bonus",
+        "bonus_cap",
+        "near_minutes",
+        "near_factor_pct",
+        "far_minutes",
+        "far_factor_pct",
+        "cooldown_minutes",
+        "quiet_start_hour",
+        "quiet_end_hour",
+        "trigger_text"
     ],
     "keywords": [
         "speak-up",

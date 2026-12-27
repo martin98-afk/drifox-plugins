@@ -141,7 +141,7 @@ class DutyScheduler:
 
     def _notify(self, result: Dict[str, Any]):
         try:
-            from app.plugins.capabilities.resolve import caps_for
+            from drifox_zero.sdk import caps_for
 
             notify = caps_for("ui.notify", plugin="bili-scroll", surface="ui")
             if notify is None:

@@ -25,7 +25,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -49,7 +49,7 @@ class AsrError(RuntimeError):
 def transcribe(
     url: str,
     model: str,
-    api_key: str,
+    api_key: str | Callable,
     wav_path: str,
     timeout: float = CHUNK_TIMEOUT_SEC,
 ) -> Dict[str, Any]:
@@ -58,6 +58,13 @@ def transcribe(
     segments 元素：{"start": float, "end": float, "text": str, "speaker": str}
     无说话人模型返回 text 且 segments 为 [{"start":0,"end":dur,"text":text,"speaker":""}]。
     """
+    if callable(api_key):
+        try:
+            payload = api_key("transcribe", Path(wav_path).read_bytes(), model, timeout)
+        except Exception as exc:
+            raise AsrError(f"语音听写转写失败：{exc}") from exc
+        return parse_payload(payload)
+
     key = (api_key or "").strip()
     if not key:
         raise AsrError("未配置硅基流动 API Key，请到 设置 → 会议纪要配置 填写")
@@ -181,7 +188,7 @@ def should_retry(err: AsrError) -> bool:
 def transcribe_with_retry(
     url: str,
     model: str,
-    api_key: str,
+    api_key: str | Callable,
     wav_path: str,
     timeout: float = CHUNK_TIMEOUT_SEC,
     sleep=time.sleep,
@@ -217,7 +224,7 @@ class TranscribeQueue:
         q.stop()
     """
 
-    def __init__(self, url: str, model: str, api_key: str) -> None:
+    def __init__(self, url: str, model: str, api_key: str | Callable) -> None:
         self._url = url
         self._model = model
         self._key = api_key

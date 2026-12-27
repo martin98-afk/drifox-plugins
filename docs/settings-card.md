@@ -31,7 +31,7 @@ registry.register_settings_card(
 
 ### 从按钮或浮动卡跳转到自己的设置
 
-在 `plugin.json` 的 `capabilities` 中声明 `ui.settings.open`。通过回调中的 `ctx["capabilities"]` 取能力。没有上下文时从 `app.plugins.sdk` 导入 `caps_for`，用 `caps_for("ui.settings.open", plugin=PLUGIN_NAME, surface="ui")` 获取，使用前确认可调用。按需选一个目标。
+在 `plugin.json` 的 `capabilities` 中声明 `ui.settings.open`。通过回调中的 `ctx["capabilities"]` 取能力。没有上下文时从 `drifox_zero.sdk` 导入 `caps_for`，用 `caps_for("ui.settings.open", plugin=PLUGIN_NAME, surface="ui")` 获取，使用前确认可调用。按需选一个目标。
 
 | 调用 | 目标 |
 |---|---|
@@ -93,7 +93,7 @@ layout.addWidget(control, 1)                   # 控件 stretch=1，撑满剩余
 
 ## 5. 折叠高度与动画
 
-从 `app.plugins.sdk` 导入 `ExpandSettingCard` 和 `AppIcon`。把表单添加到
+从 `drifox_zero.sdk` 导入 `ExpandSettingCard` 和 `AppIcon`。把表单添加到
 `self.viewLayout`，宿主负责展开、收起、内容可见性和高度动画。无需复制动画驱动。
 
 - 动态增删行或切换二维码后调用 `self._adjustViewSize()` 重新计算高度。

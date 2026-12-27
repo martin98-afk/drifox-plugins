@@ -219,7 +219,7 @@ def _pool_resolve_config(provider: str = "", model: str = "") -> Optional[Dict[s
     空 config_id 忽略 model，语义不符，不走。
     """
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin="chinese-chess", surface="ui")
     except Exception as e:  # noqa: BLE001
@@ -571,7 +571,7 @@ def start_ai_move(card):
 
     # 主线程预取 engine.session 闭包（工作线程内不再解析能力，避免跨线程读 QWidget）
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         _pool = pool_for(plugin="chinese-chess", surface="ui")
         create_session = (

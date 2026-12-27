@@ -1,5 +1,5 @@
 """真实 DriFox 组件的工坊集成测试。宿主内部装配仅存在于仓库测试，不随插件分发。"""
-import importlib
+import importlib.util
 import json
 import os
 import sys
@@ -8,8 +8,13 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-workshop_tests = importlib.import_module("plugins.prompt-enhancer.tests.test_workshop")
+pytest.importorskip("plugins.qt_frontend")
+
+workshop_path = Path(__file__).resolve().parents[1] / "plugins/prompt-enhancer/tests/test_workshop.py"
+spec = importlib.util.spec_from_file_location("_prompt_workshop_cases", workshop_path)
+workshop_tests = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = workshop_tests
+spec.loader.exec_module(workshop_tests)
 pkg = workshop_tests.pkg
 qapp = workshop_tests.qapp
 isolated_utils = workshop_tests.isolated_utils
@@ -19,7 +24,7 @@ _servo_checks = workshop_tests._servo_checks
 
 
 def test_host_mentions_and_undo_after_emoji(pkg, isolated_utils):
-    from app.widgets.bottom_input_area import SendableTextEdit
+    from plugins.qt_frontend.widgets.bottom_input_area import SendableTextEdit
 
     area = SendableTextEdit()
     paths = ["/foo/照片.png", "/bar/照片.png"]
@@ -43,10 +48,10 @@ def test_settings_in_host_navigation(pkg, qapp, isolated_utils, editor, monkeypa
     from PyQt5.QtCore import QEvent, QPoint, Qt
     from PyQt5.QtTest import QTest
     from PyQt5.QtWidgets import QListWidget
-    from app.widgets.cards import global_card_controller
-    from app.widgets.cards.settings.llm_settings_card import LLMSettingsCard
+    from plugins.qt_frontend.widgets.cards import global_card_controller
+    from plugins.qt_frontend.widgets.cards.settings.llm_settings_card import LLMSettingsCard
 
-    from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+    from plugins.qt_frontend.ui_plugin_registry import UIPluginRegistry
 
     registry = UIPluginRegistry()
     monkeypatch.setattr(UIPluginRegistry, "_instance", registry)
@@ -68,7 +73,7 @@ def test_settings_in_host_navigation(pkg, qapp, isolated_utils, editor, monkeypa
         manifest = json.loads((PLUGIN_ROOT / ".drifox-plugin/plugin.json").read_text(encoding="utf-8"))
         assert "config_schema" not in manifest
         card, window, _ = editor
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin="prompt-enhancer", surface="ui", host=window)
         card._ctx["capabilities"]["ui.settings.open"] = pool["ui.settings.open"]

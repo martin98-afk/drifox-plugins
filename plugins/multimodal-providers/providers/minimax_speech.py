@@ -10,7 +10,7 @@
 与「海螺视频」同域但路径不同，config_id (URL, KEY) 不撞车。
 """
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 
 def register(registry):

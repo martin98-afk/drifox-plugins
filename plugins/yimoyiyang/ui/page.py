@@ -61,7 +61,7 @@ class YimoyiyangPage(WebUIPage):
         if fn is not None:
             return fn
         try:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
         except Exception:  # noqa: BLE001 - 能力不可用时由调用方给出提示

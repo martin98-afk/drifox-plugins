@@ -207,7 +207,7 @@ class MusicCard(QWidget):
             pool = ctx.get("capabilities") or {}
             reader = pool.get("plugin.config.read")
             if reader is None:
-                from app.plugins.sdk import caps_for
+                from drifox_zero.sdk import caps_for
 
                 reader = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
             if callable(reader):

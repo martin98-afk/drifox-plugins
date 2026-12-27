@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """离屏验证电脑控制插件（computer-use）。驱动仅用替身，禁止连接真实桌面。
 
-需要 DriFox 宿主包（app.*）与 PyQt5；CI 轻量环境缺依赖时整文件跳过。
+需要 DriFox 宿主包与 PyQt5；CI 轻量环境缺依赖时整文件跳过。
 插件按文件路径加载（目录名带连字符，与宿主 loader 一致）。
 """
 
@@ -40,7 +40,7 @@ def _load_plugin_modules():
 try:
     from PyQt5.QtCore import QBuffer, QIODevice, Qt
     from PyQt5.QtGui import QImage
-    from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+    from plugins.qt_frontend.ui_plugin_registry import UIPluginRegistry
 
     tool, ui = _load_plugin_modules()
 except Exception as exc:  # noqa: BLE001 - 缺宿主/PyQt5 时整文件跳过
@@ -80,13 +80,25 @@ def output(data=None, frame=None, text="ok"):
 
 
 @pytest.fixture()
-def progress(monkeypatch, qapp):
+def progress_pool(monkeypatch):
+    from drifox_zero.capabilities.registry import CapabilityRegistry
+
+    reg = CapabilityRegistry()
+    monkeypatch.setattr(CapabilityRegistry, "_instance", reg)
+    manifest = json.loads((_PLUGIN_ROOT / ".drifox-plugin/plugin.json").read_bytes())
+    grants = frozenset(manifest["capabilities"])
+    monkeypatch.setattr(reg, "resolve_declared", lambda name, **_: grants if name == "computer-use" else frozenset())
+    yield reg.build_pool(plugin="computer-use", surface="ui", host=None)
+    reg.clear()
+
+
+@pytest.fixture()
+def progress(monkeypatch, qapp, progress_pool):
     registry = UIPluginRegistry()
     monkeypatch.setattr(UIPluginRegistry, "_instance", registry)
     monkeypatch.setattr(ui, "caps_for", lambda *args, **kwargs: lambda window: dict(session_id="chat", name=window))
     ui.register_ui(registry)
-    service = registry.get_service("computer-use.progress")
-    yield service
+    yield ui._progress
     ui.unload_ui(registry)
     qapp.processEvents()
 
@@ -248,20 +260,14 @@ def test_result_compaction(monkeypatch):
 
 
 def test_settings_only_save_changes(monkeypatch, qapp):
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
-
     changes = {}
 
     def caps(name, **kwargs):
+        if name == "plugin.config.write":
+            return lambda key, value: changes.update({key: value}) or True
         return changes.get
 
-    def set_values(self, plugin_name, values):
-        assert plugin_name == "computer-use"
-        changes.update(values)
-        return True
-
     monkeypatch.setattr(ui, "caps_for", caps)
-    monkeypatch.setattr(PluginConfigStore, "set_values", set_values)
     page = ui._SettingsPage()
     assert not changes
     assert page.feedback["show_progress"].isChecked() and not page.feedback["show_preview"].isChecked()
@@ -274,12 +280,14 @@ def test_settings_only_save_changes(monkeypatch, qapp):
     page.deleteLater()
 
 
-def test_loaded_plugin_turn_lifecycle(monkeypatch, qapp):
-    from app.plugins.loaders import plugin_tool_loader
-    from app.plugins import session_events
-    from app.plugins.capabilities import resolve
-    from app.tools.registry import ToolRegistry
-    from app.core.tools.tool_executor import ToolExecutor
+def test_loaded_plugin_turn_lifecycle(monkeypatch, qapp, progress_pool):
+    from drifox_zero.capabilities.pool import CapabilityDenied
+
+    from plugins.tool_runtime.loaders import plugin_tool_loader
+    from plugins.conversation_engine import session_events
+    from plugins.extension_host.capabilities import resolve
+    from plugins.tool_runtime.toolkit.registry import ToolRegistry
+    from plugins.tool_runtime.execution.tool_executor import ToolExecutor
 
     root = Path(tool.__file__).parents[1]
     name = root.name
@@ -291,9 +299,21 @@ def test_loaded_plugin_turn_lifecycle(monkeypatch, qapp):
     monkeypatch.setattr(resolve, "declared_for", lambda _: manifest["capabilities"])
     monkeypatch.setattr(plugin_tool_loader, "_is_item_enabled", lambda *_: True)
     plugin_tool_loader._register_module(tools, name, tool, root.parent, {})
+    published = {}
+    publish = registry.publish_service
+
+    def capture(cap_id, pool, instance, **kwargs):
+        publish(cap_id, pool, instance, **kwargs)
+        published[cap_id] = instance
+
+    monkeypatch.setattr(registry, "publish_service", capture)
     assert registry.load_plugin(name, root)
+    cap_id = "service.computer-use:progress"
     try:
-        progress = registry.get_service(name + ".progress")
+        progress = published[cap_id]
+        post = progress_pool[cap_id]
+        with pytest.raises(AttributeError):
+            post("stop")
         events = session_events.TurnEvents("chat")
         monkeypatch.setattr(tool, "_config", lambda ctx: {"enabled": True})
         monkeypatch.setattr(tool, "_run_in_session", lambda *args: output())
@@ -341,7 +361,9 @@ def test_loaded_plugin_turn_lifecycle(monkeypatch, qapp):
         assert not progress.notices and not progress.timer.isActive()
     finally:
         registry.unload_plugin(name)
-    assert registry.get_service(name + ".progress") is None
+    assert cap_id not in progress_pool
+    with pytest.raises(CapabilityDenied):
+        post("post", key, "waiting", {})
     assert not progress.notices
 
 
@@ -630,11 +652,11 @@ def test_background_chord_and_native_defaults(calls):
 
 @pytest.mark.parametrize("reject", [False, True])
 def test_settings_toggle_registers_tool_and_checks_result(monkeypatch, qapp, reject):
-    from app.core.services.plugin_host_service import PluginHostService
-    from app.plugins.loaders import plugin_tool_loader
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
-    from app.plugins.managers.plugin_manager import PluginManager
-    from app.tools.registry import ToolRegistry
+    from plugins.extension_host.host import PluginHostService
+    from plugins.tool_runtime.loaders import plugin_tool_loader
+    from plugins.extension_host.managers.plugin_config_store import PluginConfigStore
+    from plugins.extension_host.managers.plugin_manager import PluginManager
+    from plugins.tool_runtime.toolkit.registry import ToolRegistry
 
     values = {"enabled": True}
     disabled = {"computer-use:tools", "computer-use:tools:computer_use", "other:tools"}
@@ -651,7 +673,17 @@ def test_settings_toggle_registers_tool_and_checks_result(monkeypatch, qapp, rej
     monkeypatch.setattr(
         plugin_tool_loader, "_is_item_enabled", lambda name, item: pm.is_item_enabled(name, "tools", item)
     )
-    monkeypatch.setattr(ui, "caps_for", lambda *a, **kw: values.get)
+    from plugins.foundation.capabilities.plugin_host import manage_tools
+    manage = manage_tools(None, SimpleNamespace(plugin="computer-use"))
+
+    def caps(name, **kwargs):
+        return {
+            "plugin.config.read": values.get,
+            "plugin.config.write": lambda key, value: PluginConfigStore().set_values("computer-use", {key: value}),
+            "plugin.tools.manage": manage,
+        }[name]
+
+    monkeypatch.setattr(ui, "caps_for", caps)
     monkeypatch.setattr(PluginConfigStore, "set_values", lambda self, name, data: values.update(data) or True)
     events = []
 

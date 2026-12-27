@@ -23,7 +23,7 @@ from .yimoyiyang import QuestionSource
 def _ui_scale_font_px(default_px: int = 13) -> int:
     """读取宿主当前 UI 缩放后的字号（px），让 WebView 与宿主全局字号体感一致且不调失控。"""
     try:
-        from app.plugins.sdk import scale_font_size
+        from drifox_zero.sdk import scale_font_size
 
         v = int(scale_font_size(13))
         return max(11, min(19, v))
@@ -64,7 +64,7 @@ def _notify(title: str, msg: str, kind: str = "info") -> None:
 
 def is_dark_active() -> bool:
     try:
-        from app.plugins.sdk import isDarkTheme
+        from drifox_zero.sdk import isDarkTheme
 
         return bool(isDarkTheme())
     except Exception:
@@ -74,7 +74,7 @@ def is_dark_active() -> bool:
 def _settings_theme_css() -> str:
     """沿用宿主的文字、边框和强调色，只有覆盖正文的浮层需要实底。"""
     try:
-        from app.plugins.sdk import Colors, qcolor_from_token, readable_text_on
+        from drifox_zero.sdk import Colors, qcolor_from_token, readable_text_on
     except ImportError:
         return ""
 
@@ -157,7 +157,7 @@ class WorkshopSettingsPage(QWidget):
     def refresh_style(self) -> None:
         # 同为深色或浅色的主题互切时，Qt 不会通知顶部选择器刷新配色。
         try:
-            from app.plugins.sdk import refresh_field_styles
+            from drifox_zero.sdk import refresh_field_styles
         except ImportError:
             pass
         else:
@@ -168,7 +168,7 @@ class WorkshopSettingsPage(QWidget):
     def _build_web_view(self) -> None:
         try:
             from PyQt5.QtWebChannel import QWebChannel
-            from app.plugins.sdk import WebView
+            from drifox_zero.sdk import WebView
 
             view = WebView(self)
             bridge = _SettingsBridge(self, self)
@@ -487,7 +487,7 @@ class ModelSelector(QWidget):
     """显示服务商名称，保存真实 ID。用户切换服务商时只清除旧模型。"""
 
     def __init__(self, parent=None):
-        from app.plugins.sdk import BodyLabel, ComboBox
+        from drifox_zero.sdk import BodyLabel, ComboBox
 
         super().__init__(parent)
         self._echo = False

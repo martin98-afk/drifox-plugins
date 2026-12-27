@@ -45,6 +45,14 @@ from .theme import Palette, apply_tooltip_palette
 from .widgets import LegendChips, SegmentedControl, SectionCard, TabStrip, css
 
 
+def _optional(caps, key):
+    # 能力撤销后部分宿主的 Mapping.get 会抛 PermissionError。
+    try:
+        return caps[key] if key in caps else None
+    except (KeyError, PermissionError, RuntimeError):
+        return None
+
+
 class _ScrollPage(QScrollArea):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -101,7 +109,7 @@ class ContextPanel(QWidget):
     def show_card(self) -> None:
         self._ctx = self._provider() if self._provider else self._ctx
         caps = self._ctx.get("capabilities") or {}
-        data_dir = caps.get("storage.data_dir") if hasattr(caps, "get") else None
+        data_dir = _optional(caps, "storage.data_dir")
         if data_dir:
             set_data_root(data_dir)
         self._apply_palette()
@@ -336,11 +344,12 @@ class ContextPanel(QWidget):
             self._pending_refresh = True
             return
         self._session_id = self._resolve_session_id()
+        self._summary.setToolTip("")
         if not self._session_id:
             self._summary.setText("没有活跃会话")
             return
         caps = self._ctx.get("capabilities") or {}
-        history = caps.get("session.history") if hasattr(caps, "get") else None
+        history = _optional(caps, "session.history")
         if not history:
             self._summary.setText("宿主未提供 session.history 能力")
             return
@@ -349,7 +358,7 @@ class ContextPanel(QWidget):
         self._last_refresh = time.monotonic()
         self._loading = True
         self._summary.setText("正在分析上下文…")
-        schema_fn = caps.get("model.schema") if hasattr(caps, "get") else None
+        schema_fn = _optional(caps, "model.schema")
         worker = DetailWorker(
             self._session_id,
             history=history,
@@ -372,17 +381,38 @@ class ContextPanel(QWidget):
         self._summary.setText(f"分析失败：{message}")
         logger.warning(f"[context-insight] {message}")
 
+    def _fox_context(self, sid: str) -> str:
+        # Fox 的请求量来自投影估算，和服务商返回的会话用量分开显示。
+        try:
+            caps = self._ctx.get("capabilities") or {}
+            read = _optional(caps, "service.fox-runtime:context")
+            data = read(sid) if callable(read) else None
+            if data and data.get("sends"):
+                return (
+                    f"最近一轮 Fox 投影 {int(data['sends'])} 次，"
+                    f"末次请求估算 {fmt_int(int(data['last_request_tokens']))} tokens，"
+                    f"合计估算 {fmt_int(int(data['estimated_request_tokens']))} tokens"
+                )
+        except Exception:
+            pass
+        return ""
+
     def _on_analysis(self, analysis: SessionAnalysis) -> None:
         if not isinstance(analysis, SessionAnalysis):
             return
-        self._analysis = analysis
         meta = analysis.meta
+        if meta.session_id != self._resolve_session_id():
+            return
+        self._analysis = analysis
+        note = self._fox_context(meta.session_id)
+        self._summary.setToolTip(note)
         title = meta.title or "未命名会话"
         self._subtitle.setText(title[:56])
         self._summary.setText(
             f"{fmt_int(analysis.used_tokens)} / {fmt_k(analysis.budget_tokens)} tokens · "
             f"{analysis.percent}% · {fmt_int(analysis.usage.get('requests', 0))} 请求 · "
             f"{fmt_cost(analysis.cost_usd, analysis.cost_known)}"
+            + (" · " + note if note else "")
         )
         self._stats_card.set_analysis(analysis)
         self._current_card.set_analysis(analysis)
@@ -551,7 +581,7 @@ class ContextPanel(QWidget):
         scanning, scan_age = scan_state()
         # 磁盘快照已在 cached_summaries() 里加载，首帧直接用；后台只做节流增量刷新
         if not scanning and scan_age > 15 and not self._index_requested:
-            history = caps.get("session.history") if hasattr(caps, "get") else None
+            history = _optional(caps, "session.history")
             if history:
                 self._index_requested = True
                 worker = IndexWorker(history, self)
@@ -582,7 +612,7 @@ class ContextPanel(QWidget):
                     )
         subs = []
         comms_payload: Dict[str, Any] = {}
-        team_read = caps.get("team.read") if hasattr(caps, "get") else None
+        team_read = _optional(caps, "team.read")
         if team_read is not None:
             getter = team_read.get if hasattr(team_read, "get") else lambda name: getattr(team_read, name, None)
             gathered = gather_team_comms(team_read, run_id=meta.team_run_id or "")
@@ -643,7 +673,7 @@ class ContextPanel(QWidget):
 
     def _open_settings(self) -> None:
         caps = self._ctx.get("capabilities") or {}
-        notify = caps.get("ui.notify") if hasattr(caps, "get") else None
+        notify = _optional(caps, "ui.notify")
         if callable(notify):
             try:
                 notify("上下文洞察", "请到 设置 → 插件 → 上下文洞察偏好 修改", "info")
@@ -658,7 +688,7 @@ class ContextPanel(QWidget):
             return
         self._subscribed = True
         caps = self._ctx.get("capabilities") or {}
-        subscribe = caps.get("stream.subscribe") if hasattr(caps, "get") else None
+        subscribe = _optional(caps, "stream.subscribe")
         events = {
             "messages_updated": self._on_stream_event,
             "stream_finished": self._on_stream_event,

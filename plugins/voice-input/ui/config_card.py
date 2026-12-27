@@ -25,7 +25,7 @@ _UI_AVAILABLE = False
 try:  # 宿主提供 UI SDK；缺失时降级不注册卡
     from PyQt5.QtCore import Qt, QThread, pyqtSignal
     from PyQt5.QtWidgets import QHBoxLayout, QWidget
-    from app.plugins.sdk import (
+    from drifox_zero.sdk import (
         BodyLabel,
         ComboBox,
         ExpandSettingCard,
@@ -228,7 +228,7 @@ if _UI_AVAILABLE:
         # ── 回显 ────────────────────────────────────────────
 
         def _echo(self) -> None:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             read = caps_for("plugin.config.read")
             provider = str(read("provider", "") or "auto")
@@ -396,7 +396,7 @@ if _UI_AVAILABLE:
         # ── 恢复默认 / 存储 ─────────────────────────────────
 
         def _on_reset(self) -> None:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             write = caps_for("plugin.config.write")
             for key in ("provider", "siliconflow_model", "siliconflow_api_key", "minimax_api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY):
@@ -407,7 +407,7 @@ if _UI_AVAILABLE:
         @staticmethod
         def _save(key: str, value: str) -> None:
             try:
-                from app.plugins.sdk import caps_for
+                from drifox_zero.sdk import caps_for
 
                 caps_for("plugin.config.write")(key, value)
             except Exception as e:  # noqa: BLE001 — 写盘失败不影响界面操作

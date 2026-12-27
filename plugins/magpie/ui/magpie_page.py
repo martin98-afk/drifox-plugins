@@ -20,7 +20,7 @@ AI 帮我装」提示词前、指引面板的「让 magpie 认得 DriFox」按�
 key：magpie web 每次启动会换一个随机 key，URL 必须带 ``?k=<key>``。插件自动
 管理：配置里没 key 时生成一个稳定随机值存进插件配置，启动进程时以环境变量
 ``MAGPIE_WEB_KEY`` 注入——之后每次（含插件拉起的每次重启）都是同一个 key，
-用户无感。用户在设置卡手填过的 key 优先（``PluginConfigStore.get`` 的语义：
+用户无感。用户在设置卡手填过的 key 优先（``plugin.config.read`` 的语义：
 系统环境变量 > 存储值，插件只在两者都空时才生成）。
 """
 
@@ -44,7 +44,7 @@ def _caps(cap_id: str):
     抽成模块级函数而非在各处内联 import：无 ctx 场景下 host 解析只有这一条
     路径，内联会让「拿不到能力」的兜底散落多处；也便于测试替换。
     """
-    from app.plugins.sdk import caps_for
+    from drifox_zero.sdk import caps_for
 
     return caps_for(cap_id, plugin=_PLUGIN, surface="ui")
 
@@ -85,9 +85,11 @@ def _ensure_web_key(cfg: dict) -> str:
         return key
     key = _new_web_key()
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+        from drifox_zero.sdk import caps_for
 
-        PluginConfigStore().set_values(_PLUGIN, {"web_key": key})
+        save = caps_for("plugin.config.write", plugin=_PLUGIN, surface="ui")
+        if not save or not save("web_key", key):
+            raise RuntimeError("未能保存 web key")
     except Exception as e:  # noqa: BLE001 — 写失败仅影响下次复用，不阻断本次启动
         logger.warning(f"[magpie] 自动生成的 web key 写回配置失败: {e}")
     return key
@@ -116,13 +118,13 @@ def _wait_port(port: int, timeout: float = 12.0) -> bool:
 def _read_config() -> dict:
     """读插件设置（端口 / key）。配置系统不可用时回默认值。"""
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+        from drifox_zero.sdk import caps_for
 
-        store = PluginConfigStore()
-        port = store.get(_PLUGIN, "web_port")
+        read = caps_for("plugin.config.read", plugin=_PLUGIN, surface="ui")
+        port = read("web_port")
         return {
             "port": int(port) if str(port or "").strip().isdigit() else _DEFAULT_WEB_PORT,
-            "key": str(store.get(_PLUGIN, "web_key") or "").strip(),
+            "key": str(read("web_key") or "").strip(),
         }
     except Exception as e:  # noqa: BLE001 — 配置不可用走默认值
         logger.warning(f"[magpie] 读取 web 配置失败，按默认: {e}")
@@ -189,7 +191,7 @@ class MagpieWebPage(QWidget):
     # ── 骨架 ─────────────────────────────────────────────
 
     def _build_ui(self):
-        from app.plugins.sdk import PushButton
+        from drifox_zero.sdk import PushButton
 
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -542,7 +544,7 @@ class MagpieWebPage(QWidget):
     # ── 主题 ─────────────────────────────────────────────
 
     def _ctx_colors(self) -> dict:
-        from app.plugins.sdk import isDarkTheme
+        from drifox_zero.sdk import isDarkTheme
 
         ctx = self._provider() if callable(self._provider) else {}
         colors = (ctx or {}).get("colors", {}) or {}

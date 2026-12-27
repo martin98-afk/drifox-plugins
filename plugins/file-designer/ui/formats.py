@@ -21,7 +21,7 @@ LEGACY_NAME = "docx-designer"
 
 def _data_root():
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return Path(str(caps_for("storage.data_dir", plugin=PLUGIN_NAME, surface="ui")))
     except Exception:

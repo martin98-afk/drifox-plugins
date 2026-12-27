@@ -10,7 +10,7 @@ model.enumerate 能力（内存态，随选随取）；能力不可用（旧宿�
 下拉为空，已存的红黑方配置由回显逻辑保留不丢。AI 决策走宿主 EngineSession
 （ui/ai_engine.py），红黑方各自存 provider/model 两键，均空 = 沿用主程序当前会话模型。
 
-UI 即时保存：任一控件变化 → PluginConfigStore().set_values() → 落盘 + 回调
+UI 即时保存：任一控件变化 → plugin.config.write → 落盘 + 回调
 ChessCard.update_config() 让对局立刻按新配置执行（无需重启插件）。
 """
 
@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional
 from loguru import logger
 
 try:  # 宿主提供 UI SDK；缺失时降级不注册卡
-    from app.plugins.sdk import (
+    from drifox_zero.sdk import (
         BodyLabel,
         ComboBox,
         ExpandSettingCard,
@@ -31,13 +31,14 @@ try:  # 宿主提供 UI SDK；缺失时降级不注册卡
 except Exception:  # noqa: BLE001
     ExpandSettingCard = None  # type: ignore
 
-try:
-    from app.plugins.managers.plugin_config_store import (  # type: ignore
-        PluginConfigStore,
-    )
-except Exception:  # noqa: BLE001
-    PluginConfigStore = None  # type: ignore
+from PyQt5.QtCore import QObject, pyqtSignal
 
+
+class _ChessSettings(QObject):
+    changed = pyqtSignal(dict)
+
+
+settings = _ChessSettings()
 PLUGIN_NAME = "chinese-chess"
 
 DEFAULT_RED_CONTROL = "manual"
@@ -50,7 +51,7 @@ _LABEL_MIN_WIDTH = 120
 def _caps(name: str) -> Any:
     """取宿主能力（设置卡无 ctx，走 caps_for 按插件名解析到活跃窗口）。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
     except Exception as e:  # noqa: BLE001
@@ -230,27 +231,27 @@ class _ChessConfigCard(_CardBase):
         self._on_change_external = cb
 
     def _echo(self) -> None:
-        """从 PluginConfigStore 回显当前生效配置（blockSignals 防回环保存）。"""
-        if PluginConfigStore is None:
+        """从能力池回显当前生效配置（blockSignals 防回环保存）。"""
+        read = _caps("plugin.config.read")
+        if not read:
             return
         try:
             from PyQt5.QtCore import QSignalBlocker
 
-            store = PluginConfigStore()
-            v = store.get(PLUGIN_NAME, "red_control")
+            v = read("red_control")
             if v not in ("manual", "ai"):
                 v = DEFAULT_RED_CONTROL
             self._rb_manual.setChecked(v == "manual")
             self._rb_ai.setChecked(v == "ai")
 
             # 旧格式兼容：「服务商:模型」合并值存过 → 拆开回显，不丢用户配置
-            red_provider = str(store.get(PLUGIN_NAME, "red_provider") or "").replace("__default__", "")
-            red_model = str(store.get(PLUGIN_NAME, "red_model") or "").replace("__default__", "")
+            red_provider = str(read("red_provider") or "").replace("__default__", "")
+            red_model = str(read("red_model") or "").replace("__default__", "")
             if not red_provider and ":" in red_model:
                 red_provider, red_model = red_model.split(":", 1)
                 red_provider, red_model = red_provider.strip(), red_model.strip()
-            black_provider = str(store.get(PLUGIN_NAME, "black_provider") or "").replace("__default__", "")
-            black_model = str(store.get(PLUGIN_NAME, "black_model") or "").replace("__default__", "")
+            black_provider = str(read("black_provider") or "").replace("__default__", "")
+            black_model = str(read("black_model") or "").replace("__default__", "")
             if not black_provider and ":" in black_model:
                 black_provider, black_model = black_model.split(":", 1)
                 black_provider, black_model = black_provider.strip(), black_model.strip()
@@ -297,13 +298,17 @@ class _ChessConfigCard(_CardBase):
 
     def _save(self, partial: Dict[str, Any]) -> None:
         """落盘 + 通知外部回调。"""
-        if PluginConfigStore is None:
-            logger.warning("[chinese-chess] PluginConfigStore 未注入，仅通知回调")
-        else:
-            try:
-                PluginConfigStore().set_values(PLUGIN_NAME, partial)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"[chinese-chess] 配置保存失败: {e}")
+        save = _caps("plugin.config.write")
+        try:
+            if save and not save(partial):
+                logger.warning("[chinese-chess] 配置保存失败")
+                self._echo()
+                return
+        except Exception as e:
+            logger.warning(f"[chinese-chess] 配置保存失败: {e}")
+            self._echo()
+            return
+        settings.changed.emit(partial)
         if self._on_change_external is not None:
             try:
                 self._on_change_external(partial)

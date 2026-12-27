@@ -17,7 +17,7 @@ def _on_gui_thread(callback):
     if QThread.currentThread() == app.thread():
         callback()
     else:
-        from app.plugins.sdk import post_to_main
+        from drifox_zero.sdk import post_to_main
 
         post_to_main(callback)
 

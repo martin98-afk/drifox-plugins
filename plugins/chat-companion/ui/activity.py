@@ -20,11 +20,27 @@ PENDING_LABELS = {"question": "待回答", "permission": "待审批"}
 
 def capability(name):
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return caps_for(name, plugin=PLUGIN, surface="ui")
     except (ImportError, RuntimeError, KeyError):
         return None
+
+
+def runtime_hint(session_id):
+    """仅在用户展开该会话时读取，不把运行状态写进消息和通知历史。"""
+    if session_id:
+        try:
+            read = capability("service.fox-runtime:summary")
+            data = read(session_id) if callable(read) else None
+            if data:
+                return (
+                    f"最近一次 Fox 运行 · {int(data['steps'])} 步 · {int(data['verified'])} 条核验回执"
+                    f" · {int(data.get('missing', 0))} 类待核验 · {int(data['denied'])} 次拒绝"
+                )
+        except Exception:
+            pass
+    return ""
 
 
 @dataclass

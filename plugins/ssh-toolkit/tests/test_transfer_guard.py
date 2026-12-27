@@ -8,9 +8,7 @@ import pytest
 
 @pytest.fixture
 def transfer_mod(monkeypatch):
-    app = types.ModuleType("app")
-    tools = types.ModuleType("app.tools")
-    result = types.ModuleType("app.tools.result")
+    result = types.ModuleType("drifox_zero.sdk")
 
     class ToolResult:
         def __init__(self, success, content=None, error=None):
@@ -19,9 +17,7 @@ def transfer_mod(monkeypatch):
             self.error = error
 
     result.ToolResult = ToolResult
-    monkeypatch.setitem(sys.modules, "app", app)
-    monkeypatch.setitem(sys.modules, "app.tools", tools)
-    monkeypatch.setitem(sys.modules, "app.tools.result", result)
+    monkeypatch.setitem(sys.modules, "drifox_zero.sdk", result)
     sys.modules.pop("transfer", None)
     import transfer
 

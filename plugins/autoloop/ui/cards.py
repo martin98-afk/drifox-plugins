@@ -36,7 +36,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     BodyLabel,
     AppIcon,
     LineEdit,
@@ -47,11 +47,11 @@ from app.plugins.sdk import (
     ToolButton,
     TransparentToolButton,
 )
-from app.plugins.sdk import CardSeparator
-from app.plugins.sdk import IconWidget
+from drifox_zero.sdk import CardSeparator
+from drifox_zero.sdk import IconWidget
 
 from autoloop_core.config import AutoLoopConfig
-from app.plugins.sdk import Colors, font_size_css, get_font_family_css, get_icon, scale_font_size
+from drifox_zero.sdk import Colors, font_size_css, get_font_family_css, get_icon, scale_font_size
 
 FONT_CSS = get_font_family_css()
 
@@ -64,7 +64,7 @@ FONT_CSS = get_font_family_css()
 def _state_path() -> Path:
     """autoloop 自己的配置文件路径：<app_data_dir>/plugins/autoloop/config.json"""
     try:
-        from app.plugins.sdk import get_app_data_dir
+        from drifox_zero.sdk import get_app_data_dir
 
         return Path(get_app_data_dir()) / "plugins" / "autoloop" / "config.json"
     except Exception:
@@ -133,11 +133,11 @@ class AutoLoopConfigCard(QFrame):
         try:
             self._last_ctx = self._ctx_provider() or {}
             # 默认项目路径 = 当前打开时上下文传递的项目路径
-            # 依次取：ctx.project_root → services.get_workdir → 当前工作目录
+            # 依次取：ctx.project_root → workdir.read → 当前工作目录
             root = self._last_ctx.get("project_root") or ""
             if not root:
-                services = self._last_ctx.get("services") or {}
-                root = (services.get("get_workdir", lambda: "")() or "").strip()
+                pool = self._last_ctx.get("capabilities") or {}
+                root = (pool.get("workdir.read", lambda: "")() or "").strip()
             if not root:
                 root = os.getcwd()
             if root:
@@ -203,7 +203,7 @@ class AutoLoopConfigCard(QFrame):
 
     def _refresh_theme_style(self):
         """刷新主题色，响应全局主题切换"""
-        from app.plugins.sdk import Colors
+        from drifox_zero.sdk import Colors
 
         Colors.refresh()
         self.setStyleSheet(f"""
@@ -514,6 +514,13 @@ class AutoLoopRunningCard(QFrame):
     def set_context_provider(self, provider):
         self._ctx_provider = provider
 
+    def on_card_revealed(self, payload):
+        # 已可见时不会触发 showEvent，仍需绑定到发起本次任务的会话。
+        from .controller import AutoLoopController
+
+        AutoLoopController.get_instance().bind_running_card(self, payload)
+        return True
+
     def showEvent(self, event):
         super().showEvent(event)
         if self._ctx_provider is None:
@@ -559,7 +566,7 @@ class AutoLoopRunningCard(QFrame):
 
     def _refresh_theme_style(self):
         """刷新主题色，响应全局主题切换"""
-        from app.plugins.sdk import Colors
+        from drifox_zero.sdk import Colors
 
         Colors.refresh()
         self.setStyleSheet(f"""
@@ -831,7 +838,7 @@ class AutoLoopRunningCard(QFrame):
         # 浅色模式降饱和、降透明度，避免彩虹边框过于突兀
         is_light = False
         try:
-            from app.plugins.sdk import theme_manager
+            from drifox_zero.sdk import theme_manager
 
             is_light = theme_manager.is_light_theme()
         except Exception:
@@ -1079,7 +1086,7 @@ class AutoLoopFullPage(QFrame):
 
     def _refresh_theme_style(self):
         """刷新主题色"""
-        from app.plugins.sdk import Colors
+        from drifox_zero.sdk import Colors
 
         Colors.refresh()
         self.setStyleSheet(f"""

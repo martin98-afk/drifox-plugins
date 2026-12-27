@@ -132,4 +132,4 @@ AST 解析 → 分析函数签名、依赖、异常
 ## 相关插件
 
 - [evolver](../evolver/) — Evolver 自进化引擎，可与 test-scaffold 结合实现测试驱动进化
-- [example-plugin](../example-plugin/) — 插件开发参考，了解更多插件规范
+- [example-plugin](../../examples/example-plugin/) — 插件开发参考，了解更多插件规范

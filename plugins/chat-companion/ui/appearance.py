@@ -7,7 +7,7 @@ from PyQt5.QtCore import QPointF, QRectF, QSize, Qt
 from PyQt5.QtGui import QPainter, QPalette, QPen, QPolygonF
 from PyQt5.QtWidgets import QPushButton, QSizePolicy
 
-from app.plugins.sdk import Colors, font_size_css, get_font_family_css, scale_font_size
+from drifox_zero.sdk import Colors, font_size_css, get_font_family_css, scale_font_size
 
 
 _surfaces = WeakSet()

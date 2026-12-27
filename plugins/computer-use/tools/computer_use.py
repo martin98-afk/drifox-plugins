@@ -13,7 +13,7 @@ import logging
 from collections import OrderedDict
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from drifox_zero.sdk import ToolResult
 
 
 # 宿主按独立文件加载工具，设置页探测也不依赖插件目录进入 sys.path。
@@ -235,12 +235,11 @@ def _publish(key, phase, **data):
     if not key:
         return
     try:
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+        from drifox_zero.sdk import caps_for
 
-        registry = UIPluginRegistry._instance
-        service = registry and registry.get_service("computer-use.progress")
+        service = caps_for("service.computer-use:progress", plugin="computer-use", surface="ui")
         if service:
-            service.updated.emit(key, phase, data)
+            service("post", key, phase, data)
     except Exception:
         logging.getLogger(__name__).debug("操作小窗不可用", exc_info=True)
 

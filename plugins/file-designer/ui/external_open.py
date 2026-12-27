@@ -144,24 +144,10 @@ def _file_local_path(target: str) -> Optional[Path]:
 
 def _open_in_designer(path: Path) -> bool:
     """显示预览窗口并加载文件；失败返回 False（由调用方回退系统打开）。"""
-    from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+    from drifox_zero.sdk import caps_for
 
-    registry = UIPluginRegistry.get_instance()
-    card = registry.get_floating_card_widget("file-designer")
-    if card is None or not card.isVisible():
-        registry.toggle_floating_card("file-designer")
-        card = registry.get_floating_card_widget("file-designer")
-    if card is None:
-        # 兜底：模块级单例（热重载后 registry 缓存缺失时）
-        try:
-            from .docx_window import _get_current_card
-
-            card = _get_current_card()
-        except Exception:
-            card = None
-    if card is None:
-        return False
-    return bool(card.open_path(str(path)))
+    show = caps_for("ui.card.show", plugin="file-designer", surface="ui")
+    return bool(show and show("file-designer", reveal=True, payload={"path": str(path)}))
 
 
 def open_in_system(path):

@@ -21,12 +21,10 @@ from pathlib import Path
 _PLUGINS_DIR = Path(__file__).resolve().parent.parent / "plugins"
 
 
-# ── 宿主 app.gateway.base stub ─────────────────────────────
-def _build_fake_app_modules():
+# ── 宿主 drifox_zero.sdk stub ─────────────────────────────
+def _build_sdk_stub():
     """构造一套独立 stub，不读既有 sys.modules（其他测试文件可能先装了简化版）。"""
-    app = types.ModuleType("app")
-    gateway = types.ModuleType("app.gateway")
-    base = types.ModuleType("app.gateway.base")
+    base = types.ModuleType("drifox_zero.sdk")
 
     class MessageType:
         TEXT = 1
@@ -73,16 +71,15 @@ def _build_fake_app_modules():
     base.ChatInfo = ChatInfo
     base.BasePlatformAdapter = BasePlatformAdapter
 
-    app.gateway = gateway
-    gateway.base = base
-    return {"app": app, "app.gateway": gateway, "app.gateway.base": base}
+    base.get_cache_dir = lambda name: Path("/tmp") / f"drifox-test-{name}"
+    return {"drifox_zero.sdk": base}
 
 
 @pytest.fixture(autouse=True)
 def _isolated_host_stubs():
-    """本文件独占 app.gateway.base stub：全量跑时其他测试文件的简化版会覆盖它，
+    """本文件独占 drifox_zero.sdk stub：全量跑时其他测试文件的简化版会覆盖它，
     导致插件 import 失败或基类行为不一致。进出各装一次并还原。"""
-    stubs = _build_fake_app_modules()
+    stubs = _build_sdk_stub()
     keys = list(stubs)
     saved = {k: sys.modules.get(k) for k in keys}
     sys.modules.update(stubs)
@@ -150,7 +147,7 @@ class _FakeHttpClient:
 # ==================== 微信 ====================
 
 def _wechat_adapter(http_client):
-    mod = _load("wechat_gw_outbound", _PLUGINS_DIR / "gateway-wechat" / "gateways" / "wechat.py")
+    mod = _load("wechat_gw_outbound", _PLUGINS_DIR / "gateway-wechat" / "services" / "wechat.py")
     mod._config = lambda: {"enabled": True, "bot_token": "token"}
     adapter = mod.WechatAdapter()
     adapter._http_client = http_client
@@ -265,7 +262,7 @@ def test_wechat_aes_key_base64_roundtrip(tmp_path):
 # ==================== 飞书 ====================
 
 def _feishu_adapter(http_client):
-    mod = _load("feishu_gw_outbound", _PLUGINS_DIR / "gateway-feishu" / "gateways" / "feishu.py")
+    mod = _load("feishu_gw_outbound", _PLUGINS_DIR / "gateway-feishu" / "services" / "feishu.py")
     mod._config = lambda: {
         "enabled": True,
         "app_id": "id",

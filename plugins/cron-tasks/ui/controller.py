@@ -3,7 +3,7 @@
 
 - 进程级单例；register_ui 后首个卡片显示 / 按钮点击时 ensure_started
 - 调度器常驻（插件加载即随 UI 注册启动，不依赖卡片打开）
-- notify → services.notify（InfoBar），jobs_changed → 卡片刷新
+- notify → ui.notify（InfoBar），jobs_changed → 卡片刷新
 - 心跳 5s 推一次：只更新运行中那一行的秒数文字，不重建整表（开关不闪、不重 connect）
 """
 
@@ -248,7 +248,7 @@ class CronTasksController:
     def _on_notify(self, title: str, message: str):
         """通知：能力池 ui.notify（InfoBar）；不可用降级日志"""
         try:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             notify = caps_for("ui.notify", plugin="cron-tasks", surface="ui")
         except Exception:

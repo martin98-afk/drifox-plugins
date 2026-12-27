@@ -1,37 +1,20 @@
-# -*- coding: utf-8 -*-
-"""走宿主 PluginToolLoader 真实加载 showcase 插件，验证注册结果与调用链路。"""
-import sys
+"""通过桌面加载器装配单个插件，避免扫描测试机上其他插件。"""
+
 from pathlib import Path
 
-HOST = Path(r"D:\work\DriFox")
-REPO = Path(r"D:\work\drifox-plugins2")
-sys.path.insert(0, str(HOST))
+import pytest
 
-from app.plugins.loaders.plugin_tool_loader import load_plugin_tools
-from app.tools.registry import ToolRegistry
+loader = pytest.importorskip("plugins.tool_runtime.loaders.plugin_tool_loader")
+from plugins.tool_runtime.toolkit.registry import ToolRegistry
 
-loaded = load_plugin_tools(plugin_roots=[str(REPO / "plugins")])
-print("loaded plugins:", len(loaded))
-assert "showcase" in loaded, f"showcase 未被加载，已加载: {sorted(loaded)}"
-print("showcase tools:", sorted(loaded["showcase"]))
-assert loaded["showcase"] == {"showcase"}, loaded["showcase"]
 
-reg = ToolRegistry.get_instance()
-regd = reg.get("showcase")
-assert regd is not None, "registry 里取不到 showcase"
-print("source:", getattr(regd, "source", None))
-print("danger:", getattr(regd, "danger", None))
-print("cn_name:", getattr(regd, "cn_name", None))
-print("group:", getattr(regd, "group", None))
-print("aliases:", getattr(regd, "aliases", None))
-assert getattr(regd, "danger", None) == "safe"
-assert getattr(regd, "source", "") == "plugin:showcase"
-
-# schema 能被宿主接受（工具列表构造路径）
-schemas = reg.get_schemas() if hasattr(reg, "get_schemas") else None
-if schemas is not None:
-    hit = [s for s in schemas if s.get("function", {}).get("name") == "showcase"]
-    print("schema 出现在工具列表:", bool(hit))
-    assert hit, "showcase 的 schema 未进入工具列表"
-
-print("\nLOAD PASS")
+def test_registration(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.setattr(loader, "_is_item_enabled", lambda *_: True)
+    mod = loader._load_module(root.name, root / "tools/showcase.py", "user", strict=True)
+    registry = ToolRegistry()
+    assert loader._register_module(registry, root.name, mod, root.parent, {}) == {"showcase"}
+    entry = registry.get("showcase")
+    assert entry.source == "plugin:showcase" and entry.danger == "safe"
+    assert any(item["function"]["name"] == "showcase" for item in registry.schemas())
+    assert callable(entry.impl) and callable(entry.preview) and callable(entry.summarize)

@@ -5,7 +5,7 @@ from time import monotonic
 from PyQt5.QtCore import QByteArray, QBuffer, QIODevice, QObject, QPoint, QRect, QSize, Qt, QTimer, pyqtSignal, pyqtSlot
 from PyQt5.QtGui import QColor, QImageReader, QPainter, QPixmap
 from PyQt5.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
-from app.plugins.sdk import isDarkTheme
+from drifox_zero.sdk import isDarkTheme
 
 from .live import Thumbnail
 
@@ -365,6 +365,10 @@ class Progress(QObject):
         except Exception:
             pass
         return f"会话 {session[:6]}"
+
+    def post(self, key, phase, data):
+        if not self.stopped:
+            self.updated.emit(key, phase, data)
 
     @pyqtSlot(object, str, object)
     def receive(self, key, phase, data):

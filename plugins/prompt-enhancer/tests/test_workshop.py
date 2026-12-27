@@ -20,13 +20,13 @@ import json
 import pytest
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-HOST_ROOT = Path(os.environ.get("DRIFOX_HOST_ROOT") or "/Users/dingma/work/DriFox/DriFox")
+HOST_ROOT = os.environ.get("DRIFOX_HOST_ROOT")
 
 # 让 plugin 目录能以 pe_test 包名导入（不触发 __init__.py 里 registry 注册界面）
 _PKG_NAME = "_pe_test_pkg"
 
-if str(HOST_ROOT) not in sys.path and os.path.isdir(str(HOST_ROOT)):
-    sys.path.insert(0, str(HOST_ROOT))
+if HOST_ROOT and HOST_ROOT not in sys.path and Path(HOST_ROOT).is_dir():
+    sys.path.insert(0, HOST_ROOT)
 
 pytest.importorskip("PyQt5")
 # 必须在 import QtWidgets 前钉死 offscreen
@@ -48,6 +48,7 @@ def qapp():
 
 @pytest.fixture(scope="session")
 def pkg(qapp):
+    pytest.importorskip("plugins.qt_frontend")  # 加载桌面 SDK 的公开导出
     if _PKG_NAME in sys.modules:
         return sys.modules[_PKG_NAME]
     # import 真 __init__ 前先别注册界面：这里用正常 module spec 一个非 __main__ 包使相对导入生效
@@ -396,7 +397,7 @@ class _SimpleSess:
 @pytest.fixture
 def isolated_utils(monkeypatch, tmp_path):
     """从 SDK 入口模拟当前插件自己的配置能力。"""
-    import app.plugins.sdk as sdk
+    import drifox_zero.sdk as sdk
 
     monkeypatch.setenv("DRIFOX_DATA_DIR", str(tmp_path))
     store = MemoryStore({})
@@ -410,7 +411,7 @@ def isolated_utils(monkeypatch, tmp_path):
 
 
 def _input_caps(window):
-    from app.plugins.sdk import pool_for
+    from drifox_zero.sdk import pool_for
 
     pool = pool_for(plugin="prompt-enhancer", surface="ui", host=window)
     return {name: pool[name] for name in ("input.read", "input.write", "input.subscribe", "ui.clipboard.write")}
@@ -945,7 +946,7 @@ def test_settings_return_to_workshop(pkg, editor, isolated_utils, monkeypatch):
     card, _, _ = editor
     calls = []
     caps = isolated_utils[0].caps
-    import app.plugins.sdk as sdk
+    import drifox_zero.sdk as sdk
 
     def current_pool(*, plugin, surface, active):
         assert (plugin, surface, active) == ("prompt-enhancer", "ui", True)
@@ -983,8 +984,8 @@ def test_runtime_only_uses_sdk_and_declared_capabilities():
     for path in (PLUGIN_ROOT / "ui").rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == "app":
-                assert node.module == "app.plugins.sdk", path
+            if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] in {"app", "drifox_zero"}:
+                assert node.module == "drifox_zero.sdk", path
             if isinstance(node, ast.Import):
                 assert all(alias.name.split(".")[0] != "app" for alias in node.names), path
             if isinstance(node, ast.Attribute):
@@ -1060,7 +1061,7 @@ def test_copy_and_external_links_require_capabilities(editor):
 def test_background_pool_runs_model_and_catalog(pkg, isolated_utils, qapp):
     from PyQt5.QtTest import QTest
     from PyQt5.QtWidgets import QTextEdit
-    from app.plugins.sdk import pool_for
+    from drifox_zero.sdk import pool_for
 
     area = QTextEdit()
     host = types.SimpleNamespace(input_area=area, _attachments=[])

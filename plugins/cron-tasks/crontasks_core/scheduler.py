@@ -232,7 +232,7 @@ class CronScheduler(QObject):
     def _pool(self):
         """当前能力池视图；不可用返回 None。"""
         try:
-            from app.plugins.sdk import pool_for
+            from drifox_zero.sdk import pool_for
 
             return pool_for(plugin="cron-tasks", surface="ui")
         except Exception as e:  # noqa: BLE001
@@ -371,9 +371,12 @@ class CronScheduler(QObject):
         system_prompt = ""
         tools: List[Dict] = []
         try:
-            get_prompt = pool["agent.read"] if "agent.read" in pool else None
-            if callable(get_prompt):
-                system_prompt = get_prompt(agent_name) or ""
+            manager = pool["agent.read"] if "agent.read" in pool else None
+            agent = manager.get_agent(agent_name) if manager and agent_name else None
+            system_prompt = getattr(agent, "prompt", "") or ""
+        except Exception as e:
+            logger.warning(f"[cron-tasks] 读取智能体提示词失败: {e}")
+        try:
             get_tools = pool["model.schema"] if "model.schema" in pool else None
             if callable(get_tools):
                 tools = get_tools(agent_name) or []
@@ -429,9 +432,8 @@ class CronScheduler(QObject):
         if job.agent:
             return job.agent
         try:
-            from app.utils.config import Settings
-
-            return Settings.get_instance().llm_primary_agent.value or "build"
+            read = self._pool()["config.read"]
+            return read("llm_primary_agent", "build") or "build"
         except Exception:
             return "build"
 
@@ -551,9 +553,7 @@ class CronScheduler(QObject):
     def _notify_system(self, text: str):
         """系统托盘弹窗（失败回退本地 InfoBar）"""
         try:
-            from app.tray_manager import TrayManager
-
-            TrayManager.get_instance().notify("定时任务", text)
+            self._pool()["ui.tray.notify"]("定时任务", text)
         except Exception as e:
             logger.warning(f"[cron-tasks] 系统通知失败，回退本地: {e}")
             self.notify_requested.emit("定时任务", text)
@@ -561,10 +561,7 @@ class CronScheduler(QObject):
     def _notify_gateway(self, job_id: str, label: str, status: str, summary: str, notify_mode: str, icon: str, response_text: str = ""):
         """gateway:平台:chat_id → 后台线程异步发送（失败仅记日志，不阻塞收尾）
 
-        主线程预取能力池 platform.send 闭包，线程内只调用（不在工作线程
-        现取 pool_for——其活跃窗口解析会跨线程读 QWidget）。不自行 import
-        `app.gateway.get_platform_manager()`——后者返回的模块级单例只由
-        GatewayService 赋值，插件侧恒为 None。
+        主线程预取 IM 发送服务，工作线程只调用，避免跨线程访问窗口。
         """
         parts = notify_mode.split(":", 2)
         platform_name = parts[1] if len(parts) > 1 else ""
@@ -578,15 +575,15 @@ class CronScheduler(QObject):
 
         try:
             pool = self._pool()
-            send = pool["platform.send"] if pool is not None and "platform.send" in pool else None
+            send = pool["service.system-im:send"] if pool is not None and "service.system-im:send" in pool else None
         except Exception as e:  # noqa: BLE001
-            logger.debug(f"[cron-tasks] 取 platform.send 失败: {e}")
+            logger.debug(f"[cron-tasks] 取 service.system-im:send 失败: {e}")
             send = None
 
         def _worker():
             if not callable(send):
                 logger.warning(
-                    "[cron-tasks] gateway 通知跳过：platform.send 能力不可用"
+                    "[cron-tasks] gateway 通知跳过：service.system-im:send 能力不可用"
                 )
                 return
             try:

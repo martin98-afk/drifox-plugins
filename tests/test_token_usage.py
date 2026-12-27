@@ -937,3 +937,19 @@ def test_heatmap_levels_are_distinguishable(render_mod):
                 f"相邻档位区分度不足（{'暗色' if is_dark else '浅色'}）: "
                 f"档{i}→档{i + 1} 亮度差仅 {gap:.1f}"
             )
+
+
+def test_fox_counts_are_optional_and_separate_from_billing(render_mod):
+    data = {"daily": {date.today().isoformat(): [50, 20, 1]}, "sessions": 1}
+    key = "service.fox-runtime:totals"
+    base = render_mod.render_html({"capabilities": {}}, data)
+    stats = {"runs": 3, "reused": 2, "corrections": 1, "verified": 7}
+    ctx = {"capabilities": {key: lambda: stats}}
+    extra = render_mod._fox_activity(ctx)
+    assert "复用读取 2 次" in extra
+    assert render_mod.render_html(ctx, data).replace(extra, "") == base
+
+    def revoked():
+        raise PermissionError("服务已撤回")
+
+    assert render_mod.render_html({"capabilities": {key: revoked}}, data) == base

@@ -97,7 +97,7 @@ def register_ui(registry):
 
     try:
         from .artifact_panel import ArtifactPanelCard
-        from app.plugins.sdk import FunctionCommandHandlers
+        from drifox_zero.sdk import FunctionCommandHandlers
         import _state
     except Exception:
         logger.exception("[workbuddy] UI 模块导入失败")

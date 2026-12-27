@@ -179,6 +179,8 @@ def test_render_welcome_tab_html(mock_db):
 
     html = render_mod.render_welcome_tab({"is_dark": True})
     assert "```echarts" in html
+    assert "会话 **4**" in html and "项目 **1**" in html
+    assert "每会话 5.8 条" in html and "已压缩" in html
     assert html.count("```echarts") == 1  # 合并单图（token + 消息双 Y 轴）
 
     # 提取 echarts JSON 并验证可解析

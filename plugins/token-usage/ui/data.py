@@ -74,9 +74,10 @@ def _host_db_path() -> Optional[Path]:
     if env_dir:
         return Path(env_dir) / "sessions.db"
     try:
-        from app.plugins.sdk import get_app_data_dir
+        from drifox_zero.sdk import caps_for
 
-        return Path(get_app_data_dir()) / "sessions.db"
+        root = caps_for("storage.data_dir", plugin="token-usage", surface="ui")
+        return Path(root) / "sessions.db" if root else None
     except Exception:
         return None
 
@@ -277,29 +278,10 @@ _PLUGIN_DATA_DIRNAME = "token-usage"
 def _stats_path() -> Path:
     """摘要文件：<data_dir>/plugin_data/token-usage/session_stats.json
 
-    数据目录三级取值（宿主能力边界约定：插件取宿主能力走功能池）：
-    1. 功能池 ``storage.data_dir``（caps_for 按调用方路径推断插件名与 surface，
-       后台线程可用；旧宿主无此能力返回 None）
-    2. 直接导入 ``app.utils.utils.get_app_data_dir``（旧宿主过渡，主程序重构
-       后静默失效）
-    3. ``~/.drifox``（打包版标准位置兜底）
+    通过公开 SDK 与会话库使用同一目录。
     """
-    base: Optional[Path] = None
-    try:
-        from app.plugins.capabilities.resolve import caps_for
-
-        cap = caps_for("storage.data_dir")
-        if cap is not None:
-            base = Path(cap)
-    except Exception:
-        pass
-    if base is None:
-        try:
-            from app.plugins.sdk import get_app_data_dir
-
-            base = Path(get_app_data_dir())
-        except Exception:
-            base = Path.home() / ".drifox"
+    db = _host_db_path()
+    base = db.parent if db else Path.home() / ".drifox"
     return base / "plugin_data" / _PLUGIN_DATA_DIRNAME / "session_stats.json"
 
 

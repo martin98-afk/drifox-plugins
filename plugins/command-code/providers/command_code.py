@@ -23,7 +23,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, Optional
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 _BASE_URL = "https://api.commandcode.ai"
 

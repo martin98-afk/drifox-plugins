@@ -35,10 +35,11 @@ def auth():
 
 @pytest.fixture()
 def fresh_provider_registry(monkeypatch):
-    from app.plugins.registries.provider_registry import ProviderRegistry
+    from plugins.conversation_engine.registries.provider_registry import ProviderRegistry
 
     reg = ProviderRegistry()
-    monkeypatch.setattr(ProviderRegistry, "get_instance", staticmethod(lambda: reg))
+    reg._warmup_done = True  # 隔离其他已安装服务商
+    monkeypatch.setattr(ProviderRegistry, "_instance", reg)
     return reg
 
 
@@ -145,7 +146,10 @@ def _install_provider(monkeypatch, tmp_path):
     默认禁守护线程（DRIFOX_NO_CODEBUDDY_REFRESH=1）：测试不起真线程，
     _THREAD_STARTED 单例不被污染（bootstrap 开关用例因此始终有效）。
     """
-    monkeypatch.setattr("app.utils.utils.get_app_data_dir", lambda: tmp_path)
+    import plugins.extension_host  # noqa: F401 - 装配桌面 SDK
+    from drifox_zero import sdk
+
+    monkeypatch.setitem(vars(sdk), "get_app_data_dir", lambda: tmp_path)
     monkeypatch.setenv("DRIFOX_NO_CODEBUDDY_REFRESH", "1")
     mod = _load_module("codebuddy_intl_test_provider", _PROVIDER_FILE)
     return mod
@@ -344,7 +348,7 @@ def test_capabilities_declare_conversation_headers(fresh_provider_registry, monk
 
 def test_resolve_extra_headers_overrides_conversation_id(fresh_provider_registry, monkeypatch, tmp_path):
     """主程序解析链：session_header 用真实会话 ID，请求头兜底仍非空"""
-    from app.core.modelmeta.provider_profile import resolve_extra_headers
+    from plugins.conversation_engine.core.modelmeta.provider_profile import resolve_extra_headers
 
     mod = _install_provider(monkeypatch, tmp_path)
     mod.register(fresh_provider_registry)
@@ -359,7 +363,7 @@ def test_resolve_extra_headers_overrides_conversation_id(fresh_provider_registry
 
 def test_family_declaration_via_registry(fresh_provider_registry, monkeypatch, tmp_path):
     """provider_name → family 声明优先链路（主程序 detect 的主路径）"""
-    from app.utils.provider_ui_meta import get_family
+    from plugins.qt_frontend.utils.provider_ui_meta import get_family
 
     mod = _install_provider(monkeypatch, tmp_path)
     mod.register(fresh_provider_registry)
@@ -386,7 +390,7 @@ def test_per_model_capabilities_pipeline(fresh_provider_registry, monkeypatch, t
 
     动态路由槽位是私有命名，models.dev 不命中 → 插件 per-model 层压过一切。
     """
-    from app.core.modelmeta.model_capabilities import (
+    from plugins.conversation_engine.core.modelmeta.model_capabilities import (
         get_caps_max_output_tokens,
         get_model_capabilities,
     )

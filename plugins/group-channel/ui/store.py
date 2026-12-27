@@ -62,7 +62,7 @@ def _app_data_root() -> Path:
     if _data_root_override is not None:
         return _data_root_override
     try:
-        from app.plugins.capabilities.resolve import caps_for
+        from drifox_zero.sdk import caps_for
 
         root = caps_for("storage.data_dir")
         if root:

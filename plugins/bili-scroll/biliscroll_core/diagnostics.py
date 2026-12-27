@@ -82,7 +82,7 @@ def _schemas_with_timeout(mgr, timeout: float = 5.0) -> Dict[str, Any]:
 def _check_tools_registered() -> str:
     """B站工具注册状态：MCP 形态下查 MCPClientManager 里 bili server 的工具数。"""
     try:
-        from app.plugins.capabilities.resolve import pool_for
+        from drifox_zero.sdk import pool_for
 
         # MCP 工具不进 ToolRegistry；mcp.call 能力直接给 MCPClientManager（_TOOL surface）
         pool = pool_for(plugin="bili-scroll", surface="tool") or {}

@@ -126,21 +126,20 @@ def poll_once(task_id: str, key_b64: str) -> Dict[str, Any]:
 
 def save_credentials(appid: str, app_secret: str) -> str:
     """写入配置并触发网关重建重连，返回给用户看的状态说明。"""
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
+    from drifox_zero.sdk import caps_for
 
-    store = PluginConfigStore()
-    store.set_values(PLUGIN_NAME, {"appid": appid, "app_secret": app_secret})
+    write = caps_for("plugin.config.write", plugin=PLUGIN_NAME, surface="ui")
+    read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
+    if not write or not write({"appid": appid, "app_secret": app_secret}):
+        raise RuntimeError("登录凭据未能保存，请检查插件配置授权")
     try:
-        if not bool(store.get(PLUGIN_NAME, "enabled")):
+        if not bool(read("enabled")):
             logger.info("[qq_login] 凭据已写入（网关未启用，开启开关后连接）")
             return "登录成功，凭据已保存。打开上方开关即可连接。"
-        from app.plugins.sdk import get_platform_manager
-
-        mgr = get_platform_manager()
-        if mgr is None:
+        status = caps_for("platform.status", plugin=PLUGIN_NAME, surface="ui")
+        if not status or not (status() or {}).get("running"):
             logger.info("[qq_login] 凭据已写入（网关管理器未初始化）")
             return "登录成功，凭据已保存。网关启动后自动连接。"
-        mgr.rebuild_plugin_platforms(PLUGIN_NAME, restart_if_running=True)
         logger.info("[qq_login] 凭据已写入，网关已重建重连")
         return "登录成功，凭据已保存，网关已重连。"
     except Exception as e:  # noqa: BLE001 — 重连失败不影响凭据落盘
@@ -157,28 +156,18 @@ def wait_gateway_connected(timeout: float = 30.0, cancel_check=None) -> bool:
     import time as _time
 
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+        from drifox_zero.sdk import caps_for
 
-        if not bool(PluginConfigStore().get(PLUGIN_NAME, "enabled")):
-            return True
-        from app.plugins.sdk import get_platform_manager
-
-        mgr = get_platform_manager()
-        if mgr is None or not mgr.get_status().get("running"):
-            return True
-        from app.plugins.registries.gateway_platform_registry import GatewayPlatformRegistry
-
-        pids = GatewayPlatformRegistry.get_instance().get_platform_ids_by_source(
-            f"plugin:{PLUGIN_NAME}"
-        )
-        if not pids:
+        read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
+        status = caps_for("platform.status", plugin=PLUGIN_NAME, surface="ui")
+        if not read or not read("enabled") or not status or not (status() or {}).get("running"):
             return True
         deadline = _time.monotonic() + timeout
         while _time.monotonic() < deadline:
             if cancel_check is not None and cancel_check():
                 return False
-            platforms = mgr.get_status().get("platforms") or {}
-            if all(bool(platforms.get(p, {}).get("connected")) for p in pids):
+            current = status() or {}
+            if not current.get("running") or current.get("connected"):
                 return True
             _time.sleep(1.0)
         return False

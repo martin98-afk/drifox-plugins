@@ -225,7 +225,8 @@ def _build_html(ctx: Optional[dict]) -> str:
     total_tokens = data.get("total_tokens", 0)
     total_messages = data.get("total_messages", 0)
 
-    if not any(v for _, v in daily_tokens) and not any(v for _, v in daily_messages):
+    sessions = data.get("total_sessions", 0)
+    if not sessions and not any(v for _, v in daily_tokens) and not any(v for _, v in daily_messages):
         return "📊 暂无会话数据，开始对话后将自动生成用量统计。\n"
 
     parts = []
@@ -235,7 +236,14 @@ def _build_html(ctx: Optional[dict]) -> str:
         f"**近 14 天** · 估算 Token **{_fmt_k(total_tokens)}** · 消息 **{_fmt_k(total_messages)}** 条\n"
     )
 
-    # 单个合并 echarts 实例（上下双面板）
+    if sessions:
+        parts.append(
+            f"会话 **{sessions}** · 项目 **{len(data['sessions_per_project'])}** · "
+            f"每会话 {data['avg_messages_per_session']:.1f} 条 · "
+            f"已压缩 {data['total_compacted']} 个（{data['compaction_rate']:.0%}）\n"
+        )
+
+    # 单个合并 echarts 实例
     # separators 压缩 JSON 空白 → 减小 base64 体积与渲染管线处理量
     parts.append(
         "```echarts\n"

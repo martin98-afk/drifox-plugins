@@ -168,3 +168,7 @@ pytest tests/test_token_usage.py -q
 
 - [`context-stats`](../context-stats/)：近 14 天 echarts 趋势图（本地估算口径）
 - [`project-dashboard`](../project-dashboard/)：项目 git 看板
+
+## Fox 运行时
+
+用量页通过 `service.fox-runtime:totals` 单列 Fox 本次加载以来已结束的主回合、复用读取、纠正事件和核验回执。加载周期与 30 天账单窗口独立，重载后计数清零，不改变 Token 数、金额或热力图。服务不可用时自动省略这部分信息。

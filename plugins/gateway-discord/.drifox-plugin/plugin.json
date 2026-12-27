@@ -8,7 +8,7 @@
         "zh": "Discord 网关"
     },
     "description": "Discord 机器人平台适配器（社区插件，万物即插件 Phase E）：频道/私聊/线程/Slash Command/媒体，基于 discord.py。",
-    "version": "1.6.1",
+    "version": "1.6.3",
     "author": {
         "name": "DriFoxx Team"
     },
@@ -38,7 +38,7 @@
         }
     },
     "components": {
-        "gateways": true
+        "services": true
     },
     "config_schema": {
         "title": "Discord 机器人配置",
@@ -73,8 +73,11 @@
         ]
     },
     "capabilities": [
+        "service.system-im:register_platform",
+        "service.system-im:capture_group",
         "plugin.config.read",
         "plugin.config.write"
     ],
-    "min_host_version": "0.7.9"
+    "api_version": 2,
+    "min_host_version": "0.8.0"
 }

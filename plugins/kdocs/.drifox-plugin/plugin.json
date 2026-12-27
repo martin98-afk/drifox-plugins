@@ -8,7 +8,8 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "1.0.0",
+    "capabilities": [],
+    "version": "1.0.1",
     "author": {
         "name": "金山文档|WPS云文档",
         "url": "https://www.kdocs.cn"

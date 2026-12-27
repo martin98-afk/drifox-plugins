@@ -27,7 +27,7 @@ from PyQt5.QtWidgets import (
     QWidget,
     QWIDGETSIZE_MAX,
 )
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     BodyLabel,
     CaptionLabel,
     ComboBox,
@@ -40,7 +40,7 @@ from app.plugins.sdk import (
 )
 
 try:
-    from app.plugins.sdk import SpinBox as _SpinBox
+    from drifox_zero.sdk import SpinBox as _SpinBox
 except Exception:  # noqa: BLE001
     from PyQt5.QtWidgets import QSpinBox as _SpinBox  # type: ignore
 

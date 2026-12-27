@@ -25,7 +25,7 @@ models_dev_id 留空：模型名虽与官方一致，但合并 models.dev 表会
 
 from typing import Any, Dict, List, Optional
 
-from app.plugins.registries.provider_registry import ProviderDef, QuotaField
+from drifox_zero.sdk import ProviderDef, QuotaField
 
 _API_URL = "https://api.oaipro.com/v1"
 _SITE_URL = "https://api.oaipro.com"

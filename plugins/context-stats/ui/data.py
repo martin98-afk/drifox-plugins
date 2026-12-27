@@ -10,6 +10,7 @@
 - render_func 在主线程同步调用 → 查询必须轻量 + 模块级缓存
 """
 
+import json
 import os
 import sqlite3
 import time
@@ -186,6 +187,33 @@ def _get_db_connection() -> Optional[sqlite3.Connection]:
         return None
 
 
+def _is_compacted(raw) -> bool:
+    """兼容宿主的 JSON、ZSTD 状态，单条损坏时仍可统计其他会话。"""
+    if not raw:
+        return False
+    try:
+        state = json.loads(_decode_blob(raw))
+    except (ValueError, RecursionError):
+        return False
+    return isinstance(state, dict) and state.get("active") is True
+
+
+def _empty_stats(error: Optional[str] = None) -> dict:
+    return {
+        "daily_tokens": [],
+        "daily_messages": [],
+        "total_tokens": 0,
+        "total_messages": 0,
+        "daily_sessions": [],
+        "total_sessions": 0,
+        "sessions_per_project": {},
+        "total_compacted": 0,
+        "compaction_rate": 0.0,
+        "avg_messages_per_session": 0.0,
+        "error": error,
+    }
+
+
 def _fetch_stats() -> dict:
     """从数据库读取近 14 天统计
 
@@ -195,15 +223,11 @@ def _fetch_stats() -> dict:
         - daily_messages: List[Tuple[str, int]] (MM-DD, 消息数), 最近 14 天
         - total_tokens: int（近 14 天 token 合计）
         - total_messages: int（近 14 天消息合计）
+        - daily_sessions / total_sessions / sessions_per_project: 会话分布
+        - total_compacted / compaction_rate / avg_messages_per_session: 压缩与消息统计
         - error: Optional[str]
     """
-    result = {
-        "daily_tokens": [],
-        "daily_messages": [],
-        "total_tokens": 0,
-        "total_messages": 0,
-        "error": None,
-    }
+    result = _empty_stats()
 
     conn = _get_db_connection()
     if conn is None:
@@ -214,12 +238,14 @@ def _fetch_stats() -> dict:
         cursor = conn.cursor()
 
         # 1. ═══ 最近 14 天日期轴 ═══
-        today = datetime.now()
+        today = datetime.now().date()
         date_labels = [
             (today - timedelta(days=i)).strftime("%m-%d") for i in range(13, -1, -1)
         ]
         daily_tokens_map: Dict[str, int] = {dl: 0 for dl in date_labels}
         daily_messages_map: Dict[str, int] = {dl: 0 for dl in date_labels}
+        daily_sessions = dict.fromkeys(date_labels, 0)
+        projects = result["sessions_per_project"]
 
         # 2. ═══ 近 14 天会话逐条读取（messages 只取前 16 字节判断格式） ═══
         #    新格式（append-only）：messages 列仅存指针 df-log-v1:<head>，
@@ -227,27 +253,35 @@ def _fetch_stats() -> dict:
         #    且 message_count 列不再等于完整消息数 → 消息数按事件日志重放；
         #    旧格式：messages 列是完整 JSON/zstd BLOB，message_count 仍可信。
         #    DATE(created_at) 输出恒为 'YYYY-MM-DD'，[5:] 切片直接得 'MM-DD'
+        columns = {row["name"] for row in cursor.execute("PRAGMA table_info(sessions)")}
+        state = "compaction_state" if "compaction_state" in columns else "NULL"
         cursor.execute(
-            "SELECT session_id, DATE(created_at) as day, "
+            f"SELECT session_id, project, {state} as state, DATE(created_at) as day, "
             "COALESCE(message_count, 0) as message_count, "
             "COALESCE(context_usage, 0) as context_usage, "
             "substr(messages, 1, 16) as msg_head "
             "FROM sessions "
-            "WHERE created_at >= date('now', '-13 days') "
-            "AND project NOT LIKE '__archived__%' "
-            "ORDER BY created_at DESC"
+            "WHERE created_at >= ? AND created_at < ? "
+            "AND COALESCE(project, '') NOT GLOB '__archived__*' "
+            "ORDER BY created_at DESC",
+            ((today - timedelta(days=13)).isoformat(), (today + timedelta(days=1)).isoformat()),
         )
         log_heads: Dict[str, int] = {}
         log_days: Dict[str, str] = {}
         legacy_zero: List[Tuple[str, str]] = []
         log_zero: List[Tuple[str, int, str]] = []
-        for row in cursor.fetchall():
+        for row in cursor:
             day_str = row["day"]
             if not day_str:
                 continue
             label = day_str[5:]
             if label not in daily_messages_map:
                 continue
+            daily_sessions[label] += 1
+            if project := row["project"]:
+                projects[project] = projects.get(project, 0) + 1
+            if _is_compacted(row["state"]):
+                result["total_compacted"] += 1
             sid = row["session_id"]
             head = _parse_head(row["msg_head"])
             if head:
@@ -281,13 +315,18 @@ def _fetch_stats() -> dict:
             text = _decode_blob(row["messages"])[:_ESTIMATE_TEXT_LIMIT]
             daily_tokens_map[label] += _fast_estimate_tokens(text)
 
-        # 4. ═══ 组装结果 ═══
+        # 5. ═══ 组装结果 ═══
         for dl in date_labels:
             result["daily_tokens"].append((dl, daily_tokens_map[dl]))
             result["daily_messages"].append((dl, daily_messages_map[dl]))
 
         result["total_tokens"] = sum(v for _, v in result["daily_tokens"])
         result["total_messages"] = sum(v for _, v in result["daily_messages"])
+        result["daily_sessions"] = list(daily_sessions.items())
+        result["total_sessions"] = count = sum(daily_sessions.values())
+        if count:
+            result["avg_messages_per_session"] = result["total_messages"] / count
+            result["compaction_rate"] = result["total_compacted"] / count
 
         conn.close()
     except Exception as e:
@@ -324,13 +363,7 @@ def get_stats() -> dict:
 
     db_path = _find_db()
     if db_path is None:
-        return {
-            "daily_tokens": [],
-            "daily_messages": [],
-            "total_tokens": 0,
-            "total_messages": 0,
-            "error": "无法连接到数据库",
-        }
+        return _empty_stats("无法连接到数据库")
 
     try:
         mtime_ns = db_path.stat().st_mtime_ns

@@ -5,7 +5,7 @@
 ``finish_stream(key, final) -> SendResult``。这里用假 SDK / 假 HTTP 客户端验证
 各平台发出的帧或 API 调用形状，不打真实网络。
 
-加载方式：把 ``app.gateway.base`` 换成最小 stub 后按文件路径加载插件模块，
+加载方式：把 ``drifox_zero.sdk`` 换成最小 stub 后按文件路径加载插件模块，
 避免拉入宿主重量级依赖。
 """
 import asyncio
@@ -66,16 +66,8 @@ class _BasePlatformAdapter:
         self._message_handler = handler
 
 
-def _install_base_stub():
-    if "app.gateway.base" in sys.modules and hasattr(
-        sys.modules["app.gateway.base"], "_drfox_test_stub"
-    ):
-        return
-
-    app = types.ModuleType("app")
-    gateway = types.ModuleType("app.gateway")
-    base = types.ModuleType("app.gateway.base")
-    base._drfox_test_stub = True
+def _sdk_stub():
+    base = types.ModuleType("drifox_zero.sdk")
     base.BasePlatformAdapter = _BasePlatformAdapter
     base.Platform = _Platform
     base.SendResult = _SendResult
@@ -101,30 +93,24 @@ def _install_base_stub():
     base.PlatformConfig = _PlatformConfig
     base.get_cache_dir = lambda name: Path("/tmp") / f"drifox-test-{name}"
 
-    app.gateway = gateway
-    gateway.base = base
-    sys.modules["app"] = app
-    sys.modules["app.gateway"] = gateway
-    sys.modules["app.gateway.base"] = base
+    return base
 
 
 def _load(plugin: str, module_name: str):
-    _install_base_stub()
-    # 企微插件模块级 eager import aiohttp；测试只调流式协议，不需要真实实现
-    if "aiohttp" not in sys.modules:
-        sys.modules["aiohttp"] = types.ModuleType("aiohttp")
     if module_name in sys.modules:
         return sys.modules[module_name]
-    path = _PLUGINS / plugin / "gateways" / f"{plugin.split('-')[-1]}.py"
+    path = _PLUGINS / plugin / "services" / f"{plugin.split('-')[-1]}.py"
     spec = importlib.util.spec_from_file_location(module_name, path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = mod
-    spec.loader.exec_module(mod)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, "drifox_zero.sdk", _sdk_stub())
+        spec.loader.exec_module(mod)
     return mod
 
 
-def _install_group_history_recorder(monkeypatch):
-    """把宿主群历史模块换成记录器（插件延迟 import 的正是这个路径）。"""
+def _install_group_history_recorder(adapter):
+    """注入本次绑定的群消息记录器。"""
     calls = []
 
     class _Store:
@@ -132,9 +118,7 @@ def _install_group_history_recorder(monkeypatch):
             calls.append((platform, chat_id, kwargs))
             return True
 
-    mod = types.ModuleType("app.gateway.group_history")
-    mod.get_group_history_store = lambda: _Store()
-    monkeypatch.setitem(sys.modules, "app.gateway.group_history", mod)
+    adapter._capture = _Store().capture
     return calls
 
 
@@ -438,7 +422,7 @@ def test_slack_stream_falls_back_when_api_rejected():
 def test_telegram_archives_group_message(monkeypatch):
     mod = _load("gateway-telegram", "gw_telegram")
     adapter = _new(mod, "TelegramAdapter", _bot=None, _stream_states={})
-    calls = _install_group_history_recorder(monkeypatch)
+    calls = _install_group_history_recorder(adapter)
     msg = types.SimpleNamespace(
         chat=types.SimpleNamespace(id=-100123),
         from_user=types.SimpleNamespace(id=7, full_name="张三"),
@@ -458,7 +442,7 @@ def test_telegram_archives_group_message(monkeypatch):
 def test_discord_archives_group_message(monkeypatch):
     mod = _load("gateway-discord", "gw_discord")
     adapter = _new(mod, "DiscordAdapter", _client=None, _stream_states={})
-    calls = _install_group_history_recorder(monkeypatch)
+    calls = _install_group_history_recorder(adapter)
     msg = types.SimpleNamespace(
         channel=types.SimpleNamespace(id=999, guild=object()),
         author=types.SimpleNamespace(id=3, display_name="李四", name="lisi"),

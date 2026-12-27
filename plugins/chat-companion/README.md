@@ -22,3 +22,7 @@
 内置角色以本机 Codex Windows 26.1120.6357.0 的图集为主：Null Signal v7、Codex v6、Dewey v5、Fireball v5、Hoots v8、Rocky v5、Seedy v10、Stacky v6 和 BSOD v5，动作衔接与帧时长由官方按同一套节奏调好，是内置里最稳的一组。DeepSeek 鲸鱼娘、路飞与空洞骑士来自 [Petdex](https://petdex.dev)，依次为 `blue-whale-girl`（evensmith341-ai）、`pet-6aeae39c10a08191b165fbb4b6ddf694`（dx d.）与 `hollow-knight-petdex`（kyousuke927），均为同人二创，版权归原作者，仅建议个人使用。插件代码采用 GPL-3.0-or-later。
 
 DeepSeek Whale 图集来自 [voyid/codex-pet-deepseek-whale](https://github.com/voyid/codex-pet-deepseek-whale) 的 `pets/deepseek`（1536 × 2288，11 行），角色素材源自 [keleus/deepseek-pet](https://github.com/keleus/deepseek-pet)，MIT License，Copyright (c) 2026 keleus。为非官方粉丝作品，「DeepSeek」名称与标识归杭州深度求索所有。
+
+## Fox 运行时
+
+悬停快捷聊天的历史区，可查看所选会话最近一次 Fox 运行的步数、核验、缺口和拒绝次数。通过 `service.fox-runtime:summary` 按会话读取。目标会话关闭后保留草稿，暂停发送并清空运行提示，选择其他会话后可继续操作。服务不可用时自动省略这部分信息。

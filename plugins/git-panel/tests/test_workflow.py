@@ -15,7 +15,7 @@ if "ui_plugin_git_panel" not in sys.modules:
     spec.loader.exec_module(module)
 from PyQt5.QtCore import QCoreApplication, QEvent  # noqa: E402
 from PyQt5.QtWidgets import QApplication, QWidget  # noqa: E402
-from app.plugins.sdk import CheckableMenu  # noqa: E402
+from drifox_zero.sdk import CheckableMenu  # noqa: E402
 from ui_plugin_git_panel.changes_view import ChangesView, FILE_ROLE  # noqa: E402
 from ui_plugin_git_panel.task_runner import TaskRunner  # noqa: E402
 

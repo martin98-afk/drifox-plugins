@@ -18,7 +18,7 @@ from pathlib import Path
 from loguru import logger
 
 try:  # 由 DriFox 运行时提供
-    from app.plugins.sdk import ExpandSettingCard, isDarkTheme, on_theme_changed
+    from drifox_zero.sdk import ExpandSettingCard, isDarkTheme, on_theme_changed
 except Exception:  # noqa: BLE001  测试/裸环境回退：按浅色处理，无主题切换订阅
     ExpandSettingCard = None  # type: ignore
 
@@ -83,7 +83,7 @@ def _theme_text_colors():
     return "#0f172a", "rgba(15, 23, 42, 0.60)"
 
 try:  # 跟随用户统一字体设置（宿主可选增强，失败回退应用字体）
-    from app.plugins.sdk import get_unified_font as _host_font
+    from drifox_zero.sdk import get_unified_font as _host_font
 except Exception:  # noqa: BLE001
     _host_font = None
 
@@ -283,7 +283,7 @@ class _ConnectionsCard(_CARD_BASE):
     """
 
     def __init__(self, parent=None):
-        from app.plugins.sdk import AppIcon
+        from drifox_zero.sdk import AppIcon
 
         super().__init__(
             AppIcon.GLOBE,

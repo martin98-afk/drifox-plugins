@@ -1,26 +1,25 @@
 # context-stats 插件 — DriFox 官方插件
 
-欢迎卡片用量统计 — 在欢迎卡片新增「📊 用量」tab，用 **echarts** 展示模型上下文（token）用量与消息量趋势。
+欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，用 **echarts** 展示模型上下文（token）用量与消息量趋势。
 
 ## 功能
 
 | 功能 | 说明 |
 |------|------|
-| 📊 **欢迎卡片 tab** | 在欢迎卡片新增「📊 用量」tab，与会话/更新 tab 并列 |
+| 📊 **欢迎卡片 tab** | 在欢迎卡片新增「📊 会话统计」tab，与会话/更新 tab 并列 |
 | 🔤 **上下文用量趋势** | 近 14 天估算 token 用量面积图（echarts） |
 | 📈 **消息量趋势** | 近 14 天每日消息量柱状图（echarts） |
+| **会话概览** | 近 14 天新建的会话数、项目数、平均消息条数、已压缩会话数和占比 |
 | 🌓 **明暗适配** | 图表配色跟随 Qt 主题（读 `ctx["is_dark"]`） |
 | ⚡ **模块级缓存** | 数据按 db mtime + 日期 + 60s TTL 缓存，切换 tab 不重复查询 |
 
 ## 依赖
 
-- **DriFox ≥ 0.4.15**：欢迎卡片骨架需加载 echarts vendor（`window.echarts` 存在），
-  见主程序 `app/widgets/message_card.py` `_load_skeleton`（`_SKELETON_CACHE_VERSION >= 9`）
-- 无需 Python 第三方包
+DriFox 0.8.0 及以上。图表使用宿主提供的 ECharts。
 
 ## 安装
 
-插件位于 `plugins/context-stats/`，DriFox 启动时自动发现。
+在插件市场安装 `context-stats`，或将插件复制到当前实例的插件目录。
 
 ```bash
 # Windows
@@ -30,7 +29,7 @@ xcopy plugins\context-stats %USERPROFILE%\.drifox\plugins\context-stats /E /I /Y
 cp -r plugins/context-stats ~/.drifox/plugins/
 ```
 
-启动 DriFox，在欢迎卡片点击「📊 用量」tab 查看图表。
+启动 DriFox，在欢迎卡片点击「📊 会话统计」tab 查看图表。
 
 ## 目录结构
 
@@ -57,7 +56,7 @@ def register_ui(registry: UIPluginRegistry) -> None:
     registry.register_welcome_tab(
         plugin_name="context-stats",
         mode_key="context-stats",   # 避开内置 sessions/projects/changelog
-        label="📊 用量",
+        label="📊 会话统计",
         render_func=render_welcome_tab,
     )
 ```
@@ -79,7 +78,8 @@ def register_ui(registry: UIPluginRegistry) -> None:
 |------|------|
 | token 用量 | `.drifox/sessions.db` `sessions.context_usage` 按日求和；缺失/为 0 的会话回退估算：新格式重放 `session_message_events` 取当前消息、解压 `session_message_objects` 正文估算，旧格式解压 `messages` zstd BLOB 估算 |
 | 消息量 | 新格式（`messages` 列是 `df-log-v1:<head>` 指针）按 `session_message_events` 区间替换净增量（refs 条数 - removed）重放当前消息数；旧格式用 `sessions.message_count` |
-| 窗口 | 近 14 天，排除 `__archived__%` 项目 |
+| 窗口 | 按本地日期统计今天和之前 13 天创建的会话，排除以 `__archived__` 开头的项目 |
+| 压缩 | 读取 `compaction_state.active`，兼容 JSON、ZSTD 和缺少该字段的旧库。项目数仅计有名称的项目 |
 
 > 主仓库 0.8+ 把会话消息改为 append-only 日志：`sessions.messages` 只存指针
 > `df-log-v1:<head>`，正文在 `session_message_objects`（`ZSTD\x01` + zstd 压缩 JSON），
@@ -94,9 +94,7 @@ def register_ui(registry: UIPluginRegistry) -> None:
 - 性能：会话元数据只取轻量列（`messages` 仅 `substr` 前 16 字节判断格式）；新格式消息数按事件日志一次批量聚合；回退估算各取最近 100 条、解压文本截断 5 万字符；token 估算用 `str.translate` 删除表（C 层）替代逐字符循环
 - 热重载：`register_ui` 清理 `ui_plugin_context_stats.` sys.modules 前缀
 
-## 参考
+## 相关插件
 
-- DriFox UI 插件注册表：[app/core/ui_plugin_registry.py](../../../../D:/work/DriFox/app/core/ui_plugin_registry.py)
-- 欢迎卡片渲染：[app/widgets/message_card.py](../../../../D:/work/DriFox/app/widgets/message_card.py) `_render_welcome_body`
-- 数据模式参考：`context-usage-stats`（DriFox 运行时内置）
-- 同类插件：[git-dashboard](../git-dashboard/)（浮动卡片 UI）
+- [Token 用量](../token-usage/) 展示 API 返回的用量和 Fox 复用统计。
+- [上下文洞察](../context-insight/) 提供跨会话检索和单个会话的详细分析。

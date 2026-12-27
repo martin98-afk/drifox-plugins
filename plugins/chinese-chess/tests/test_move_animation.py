@@ -258,45 +258,15 @@ class TestAnimatingGuard(unittest.TestCase):
     """棋盘动效期间 _on_board_click / _apply_move 应被 guard 拦截"""
 
     def setUp(self):
-        # mock 主程序依赖
-        self._mock_app_deps()
-        from PyQt5.QtWidgets import QApplication
-        self._app = QApplication.instance() or QApplication(sys.argv)
-
-        # 加载 ChessCard（之前需 mock PluginConfigStore）
-        from app.plugins.managers import plugin_config_store
-        store = plugin_config_store.PluginConfigStore.return_value
-        store.get.side_effect = lambda p, k, d=None: {"red_control": "manual"}.get(k, d)
-        store.set_values = MagicMock()
-        store.get_values = MagicMock(return_value={})
-
+        from unittest.mock import patch
         from ui.chess_board import ChessCard
-        self.card = ChessCard()
+
+        self._app = QApplication.instance() or QApplication(sys.argv)
+        with patch("ui.chess_board._caps", return_value={"red_control": "manual"}.get):
+            self.card = ChessCard()
         self.card._board_view._animating = False
         # 激活棋盘以便 set_pieces 工作
         self.card._board_view.show()
-
-    def _mock_app_deps(self):
-        mod_app_plugins = types.ModuleType("app")
-        mod_plugins = types.ModuleType("app.plugins")
-        mod_managers = types.ModuleType("app.plugins.managers")
-        mod_store = types.ModuleType("app.plugins.managers.plugin_config_store")
-        mod_store.PluginConfigStore = MagicMock()
-        mod_managers.plugin_config_store = mod_store
-        mod_regs = types.ModuleType("app.plugins.registries")
-        mod_reg = types.ModuleType("app.plugins.registries.ui_plugin_registry")
-        mod_reg.UIPluginRegistry = MagicMock()
-        mod_reg.UIPluginRegistry.get_instance.return_value = MagicMock(_settings_cards={})
-        mod_regs.ui_plugin_registry = mod_reg
-        mod_app_plugins.plugins = mod_plugins
-        mod_plugins.managers = mod_managers
-        mod_plugins.registries = mod_regs
-        sys.modules["app"] = mod_app_plugins
-        sys.modules["app.plugins"] = mod_plugins
-        sys.modules["app.plugins.managers"] = mod_managers
-        sys.modules["app.plugins.managers.plugin_config_store"] = mod_store
-        sys.modules["app.plugins.registries"] = mod_regs
-        sys.modules["app.plugins.registries.ui_plugin_registry"] = mod_reg
 
     def test_animating_blocks_click(self):
         """_animating=True 时 _on_board_click 应直接返回"""

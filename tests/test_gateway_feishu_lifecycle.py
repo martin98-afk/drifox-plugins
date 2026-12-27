@@ -25,15 +25,9 @@ from pathlib import Path
 _PLUGIN_DIR = Path(__file__).resolve().parent.parent / "plugins" / "gateway-feishu"
 
 
-# ── fake 主程序 app.gateway.base / app.gateway.config（feishu.py 的 import 依赖）──
-def _install_fake_app_modules() -> None:
-    if "app.gateway.base" in sys.modules:
-        return
-
-    app = types.ModuleType("app")
-    gateway = types.ModuleType("app.gateway")
-
-    base = types.ModuleType("app.gateway.base")
+# 仅替换加载期间的 SDK 契约，不修改其他插件看到的模块。
+def _gateway_sdk():
+    base = types.ModuleType("drifox_zero.sdk")
 
     class Platform(str, Enum):
         FEISHU = "feishu"
@@ -91,11 +85,8 @@ def _install_fake_app_modules() -> None:
     base.MessageEvent = MessageEvent
     base.BasePlatformAdapter = BasePlatformAdapter
 
-    app.gateway = gateway
-    gateway.base = base
-    sys.modules.setdefault("app", app)
-    sys.modules.setdefault("app.gateway", gateway)
-    sys.modules["app.gateway.base"] = base
+    return base
+
 
 def _install_fake_lark_modules() -> None:
     """fake lark_oapi.ws.client：_run_feishu_client 运行时要设置其模块级 loop。
@@ -116,16 +107,18 @@ def _install_fake_lark_modules() -> None:
 
 # ── 从文件路径加载 feishu.py（与 conftest 的 ip-switcher 模式一致）──
 def _load_feishu_module():
-    _install_fake_app_modules()
     _install_fake_lark_modules()
     name = "feishu_gateway_adapter_under_test"
     if name in sys.modules:
         return sys.modules[name]
-    path = _PLUGIN_DIR / "gateways" / "feishu.py"
+    path = _PLUGIN_DIR / "services" / "feishu.py"
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
-    spec.loader.exec_module(module)
+    from unittest.mock import patch
+
+    with patch.dict(sys.modules, {"drifox_zero.sdk": _gateway_sdk()}):
+        spec.loader.exec_module(module)
     return module
 
 

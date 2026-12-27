@@ -3,11 +3,11 @@
 from PyQt5.QtCore import QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
-    QFileDialog, QGridLayout, QBoxLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+    QFileDialog, QGridLayout, QBoxLayout, QLabel, QPushButton, QSizePolicy,
     QToolButton, QVBoxLayout, QWidget,
 )
 
-from app.widgets.cards.settings.plugin_config_form import PluginConfigForm
+from drifox_zero.sdk import PluginConfigForm
 
 from .activity import PLUGIN, capability
 from .appearance import Colors, font_size_css, track_surface, typography
@@ -23,12 +23,14 @@ class CharacterGallery(QWidget):
         self.value = ""
         self.buttons = {}
         body = QVBoxLayout(self)
+        # 允许从宽布局缩到窄布局，再按实际宽度重排列数。
+        body.setSizeConstraint(QBoxLayout.SetNoConstraint)
         body.setContentsMargins(0, 6, 0, 12)
         self.header = QBoxLayout(QBoxLayout.LeftToRight)
         self.heading = QLabel("我的智能伙伴")
         self.heading.setObjectName("galleryHeading")
         self.header.addWidget(self.heading, 1)
-        bar = QHBoxLayout()
+        bar = QBoxLayout(QBoxLayout.LeftToRight)
         bar.setSpacing(5)
         self.header.addLayout(bar)
         for title, action in (("刷新", self.refresh_library), ("导入", self.browse), ("创建智能伙伴", self.create)):
@@ -75,7 +77,9 @@ class CharacterGallery(QWidget):
     def arrange(self):
         width = self.contentsRect().width()
         actions = self.header.itemAt(1).layout()
-        single_line = self.heading.sizeHint().width() + actions.sizeHint().width() + 16
+        action_width = sum(actions.itemAt(i).sizeHint().width() for i in range(actions.count())) + 10
+        actions.setDirection(QBoxLayout.LeftToRight if width >= action_width else QBoxLayout.TopToBottom)
+        single_line = self.heading.sizeHint().width() + action_width + 16
         self.header.setDirection(QBoxLayout.LeftToRight if width >= single_line else QBoxLayout.TopToBottom)
         tile = max(90, self.fontMetrics().horizontalAdvance("Null Signal") + 30)
         columns = max(1, min(3, (width + 6) // (tile + 6)))
@@ -125,7 +129,7 @@ class CharacterGallery(QWidget):
             62, 66, Qt.KeepAspectRatio, Qt.FastTransformation)))
         button.setIconSize(QSize(62, 66))
         button.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         button.setCursor(Qt.PointingHandCursor)
         button.clicked.connect(lambda: self.choose(value))
         self.grid.addWidget(button, *divmod(len(self.buttons), self.columns))

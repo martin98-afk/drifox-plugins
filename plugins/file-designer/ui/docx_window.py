@@ -79,7 +79,7 @@ class DocxWindowCard(QWidget):
         self._load_empty()
         self.setAcceptDrops(True)
         try:
-            from app.plugins.sdk import theme_manager
+            from drifox_zero.sdk import theme_manager
 
             theme_manager.register_refresh_target(self)
         except Exception:
@@ -236,6 +236,10 @@ class DocxWindowCard(QWidget):
         if path:
             self.open_path(path)
 
+    def on_card_revealed(self, payload):
+        path = payload.get("path")
+        return bool(path and self.open_path(path))
+
     def open_path(self, path):
         """解析并渲染受支持格式。供工具侧调用；返回是否成功。"""
         p = Path(path)
@@ -321,7 +325,7 @@ class DocxWindowCard(QWidget):
     def _preview_dir(self):
         """预览 HTML 与图片资产的落盘目录（HTML 与 preview_assets/ 同级）。"""
         try:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             # 必须 resolve：开发宿主 get_app_data_dir() 返回相对路径 .drifox，
             # 相对路径进 QUrl.fromLocalFile 生成 file:.drifox/... 畸形 URL → ERR_FILE_NOT_FOUND
@@ -530,7 +534,7 @@ class DocxWindowCard(QWidget):
 
     def _annotations_path(self):
         try:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             root = Path(str(caps_for("storage.data_dir", plugin="file-designer", surface="ui")))
         except Exception:

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""扫码登录二维码弹窗：HTTP 线程经 ui_bridge 派发主线程创建，模块级引用保活。
+"""扫码登录二维码弹窗：HTTP 线程经 ui.post 派发主线程创建，模块级引用保活。
 
 每次 bili_login 出码新建窗口（deleteLater 旧的）；登录 done/timeout 由
 control_server 调 close_qrcode 收窗。
@@ -9,6 +9,22 @@ import base64
 from loguru import logger
 
 _POPUP = {"widget": None}
+
+
+_submit = None
+
+
+def bind(submit):
+    global _submit
+    _submit = submit
+    if submit is None:
+        _close()
+
+
+def _post(callback):
+    submit = _submit
+    if submit is not None:
+        submit(lambda: callback() if _submit is submit else None)
 
 
 def show_qrcode(data_url: str):
@@ -45,23 +61,20 @@ def show_qrcode(data_url: str):
         _POPUP["widget"] = win
         logger.info("[bili-scroll] 二维码弹窗已显示")
 
-    from app.plugins.capabilities.providers.ui_bridge import _dispatch
+    _post(_create)
 
-    _dispatch(_create, wait=False)
+
+def _close():
+    w = _POPUP.get("widget")
+    if w is not None:
+        try:
+            w.close()
+            w.deleteLater()
+        except RuntimeError:
+            pass
+        _POPUP["widget"] = None
 
 
 def close_qrcode():
-    """关闭二维码弹窗（登录 done/timeout 时调用；幂等）。"""
-    def _close():
-        w = _POPUP.get("widget")
-        if w is not None:
-            try:
-                w.close()
-                w.deleteLater()
-            except RuntimeError:
-                pass
-            _POPUP["widget"] = None
-
-    from app.plugins.capabilities.providers.ui_bridge import _dispatch
-
-    _dispatch(_close, wait=False)
+    """登录完成或超时后在主线程关闭弹窗。"""
+    _post(_close)

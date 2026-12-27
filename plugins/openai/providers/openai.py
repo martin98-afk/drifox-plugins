@@ -13,7 +13,7 @@ import time
 import urllib.request
 from typing import Any, Dict, Optional
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 
 def _fetch_openai_coding_plan(config: Dict[str, Any]) -> Optional[Dict[str, Any]]:

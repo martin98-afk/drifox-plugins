@@ -10,7 +10,7 @@
 | gpt-5-pro / 5.2-pro / 5.4-pro / 5.5-pro / 5.3-codex | `/v1/responses` | 404「Use v1/responses」 |
 | claude-* | `/v1/messages` | 走 chat/completions 报 403「不支持该接口」 |
 
-作用域：只对 `api_url` 含 oaipro 域名的配置生效——同名模型在别的服务商
+作用域：只对 oaipro.com 及其子域名生效——同名模型在别的服务商
 （如 Anthropic 官方）走的是它自己的通道，不得被本插件劫持。
 
 匹配优先级高于系统 openai-family（1）。worker 裁决顺序是「旧键 > 协议入口 >
@@ -20,8 +20,9 @@ adapter」，所以用户手选协议时本适配器自动让位。
 from __future__ import annotations
 
 from typing import Any, Dict
+from urllib.parse import urlsplit
 
-from app.plugins.contracts.model_adapter import ProtocolFlags
+from drifox_zero.sdk import ProtocolFlags
 
 _ANTHROPIC_TRANSPORT = "anthropic_messages"
 
@@ -53,8 +54,11 @@ def _model_name(llm_config: Dict[str, Any]) -> str:
 
 
 def _is_oaipro(llm_config: Dict[str, Any]) -> bool:
-    api_url = str((llm_config or {}).get("API_URL", "") or "").lower()
-    return any(host in api_url for host in _OAIPRO_HOSTS)
+    try:
+        hostname = (urlsplit(str((llm_config or {}).get("API_URL", ""))).hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    return any(hostname == host or hostname.endswith("." + host) for host in _OAIPRO_HOSTS)
 
 
 def _is_anthropic_model(model: str) -> bool:

@@ -27,7 +27,7 @@ class _FakeToolResult:
 
 @pytest.fixture(scope="module")
 def jm():
-    """按文件路径加载 tools/jimeng.py，把宿主 app.tools.result 换成替身。
+    """按文件路径加载 tools/jimeng.py，把宿主 drifox_zero.sdk 换成替身。
 
     不能用 ``import jimeng``：``plugins/jimeng/__init__.py`` 存在，pytest 的
     rootdir 插入会让包名 ``jimeng`` 命中包而非模块。
@@ -35,23 +35,18 @@ def jm():
     import importlib.util
     import types
 
-    app_pkg = types.ModuleType("app")
-    tools_pkg = types.ModuleType("app.tools")
-    result_mod = types.ModuleType("app.tools.result")
-    result_mod.ToolResult = _FakeToolResult
-    registry_mod = types.ModuleType("app.tools.registry")
-    registry_mod.make_summarize_from_preview = lambda preview: (
+    from unittest.mock import patch
+
+    sdk = types.ModuleType("drifox_zero.sdk")
+    sdk.ToolResult = _FakeToolResult
+    sdk.make_summarize_from_preview = lambda preview: (
         lambda tool_name, tool_args, content: preview(tool_args)
     )
-    sys.modules.setdefault("app", app_pkg)
-    sys.modules.setdefault("app.tools", tools_pkg)
-    sys.modules["app.tools.result"] = result_mod
-    sys.modules["app.tools.registry"] = registry_mod
-
     target = _PLUGIN_TOOLS / "jimeng.py"
     spec = importlib.util.spec_from_file_location("jimeng_tool_under_test", target)
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with patch.dict(sys.modules, {"drifox_zero.sdk": sdk}):
+        spec.loader.exec_module(module)
     return module
 
 

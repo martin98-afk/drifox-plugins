@@ -57,7 +57,7 @@ def _icons_dir():
 def _notify(main_widget, kind: str, title: str, msg: str) -> None:
     """提示优先走宿主 ui.notify 能力（parent=当前标签页窗口），旧宿主回退自绘。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
         if callable(fn):
@@ -66,7 +66,7 @@ def _notify(main_widget, kind: str, title: str, msg: str) -> None:
     except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示
         logger.debug(f"[voice-input] ui.notify 不可用: {e}")
     try:
-        from app.plugins.sdk import InfoBar, InfoBarPosition
+        from drifox_zero.sdk import InfoBar, InfoBarPosition
 
         factory = {
             "success": InfoBar.success,
@@ -106,7 +106,7 @@ def _read_config() -> Dict[str, Any]:
     存储层自动走系统密钥库（插件侧无感知）。
     """
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
 
@@ -409,6 +409,28 @@ def _on_recognized(context: Dict[str, Any], text: str) -> None:
         _notify(main_widget, "error", "语音听写", "当前窗口不支持插入文本")
 
 
+class _Transcription:
+    """共享固定地址的硅基流动转写，调用方只提交音频，不提供请求地址或文件路径。"""
+
+    def __init__(self, read):
+        self._read = read
+
+    def available(self):
+        return bool(str(self._read("siliconflow_api_key", "") or "").strip())
+
+    def transcribe(self, wav: bytes, model: str, timeout: float = 90):
+        from .cloud_recognizer import request_transcript
+
+        key = str(self._read("siliconflow_api_key", "") or "").strip()
+        if not key:
+            raise RuntimeError("语音听写未配置硅基流动 API Key")
+        if not isinstance(wav, bytes) or wav[:4] != b"RIFF" or wav[8:12] != b"WAVE":
+            raise ValueError("需要 WAV 音频")
+        if not isinstance(model, str) or not model.strip() or "\r" in model or "\n" in model:
+            raise ValueError("语音模型名无效")
+        return request_transcript(_SILICONFLOW_URL, model, key, wav, min(600, max(1, float(timeout))))
+
+
 def register_ui(registry) -> None:
     """注册输入框按钮。热重载时主程序重新调用本函数。"""
     # 热重载兼容：清理旧子模块缓存（避免 Python 用旧 sys.modules 引用）
@@ -429,6 +451,14 @@ def register_ui(registry) -> None:
         position="after:quick-screenshot",
     )
     _register_config_card(registry)
+    from drifox_zero.sdk import pool_for
+
+    pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
+    service = "service.voice-input:transcribe"
+    if pool is not None and service in (pool.declared() or ()) and "plugin.config.read" in pool:
+        registry.publish_service(
+            service, pool, _Transcription(pool["plugin.config.read"]), methods=("available", "transcribe")
+        )
     logger.info("[voice-input] 输入框按钮已注册（麦克风听写）")
 
 

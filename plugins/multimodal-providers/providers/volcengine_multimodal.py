@@ -7,7 +7,7 @@
 规避 config_id (URL, KEY) 撞车。
 """
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 
 def register(registry):

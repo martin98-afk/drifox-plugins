@@ -8,7 +8,8 @@
     "light": "icon.png",
     "dark": "icon.png"
   },
-  "version": "1.0.0",
+  "capabilities": [],
+  "version": "1.0.1",
   "author": {
     "name": "富途牛牛",
     "url": "https://www.futunn.com"

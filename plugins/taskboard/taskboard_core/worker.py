@@ -5,7 +5,7 @@
 任务包驱动一次完整对话（含多轮工具调用），解析响应末尾的去留信号。
 
 并行模型：每个任务独立 QThread + 独立 ConversationCore 执行栈
-（经 services["conversation_stack"]() 工厂创建），互不共享执行器。
+（经 capabilities["engine.stack"]() 工厂创建），互不共享执行器。
 """
 
 import re
@@ -154,7 +154,6 @@ class TaskWorker(QThread):
         self._model_config_getter: Optional[Callable[[], Dict]] = None
         self._tool_executor: Optional[Any] = None
         self._tools_schema: List[Dict] = []
-        self._agent_prompt_getter: Optional[Callable[[str], str]] = None
         self._agent_manager: Optional[Any] = None
         self._conversation_stack: Optional[Any] = None
 
@@ -171,7 +170,7 @@ class TaskWorker(QThread):
         self,
         task: Task,
         column: str,
-        services: Dict[str, Any],
+        capabilities: Dict[str, Any],
         log_file: Optional[Path] = None,
     ):
         """配置 worker
@@ -180,7 +179,7 @@ class TaskWorker(QThread):
             task: 任务对象（快照语义：worker 只读标题/描述/上下文链，
                   状态流转由 controller 在 task_finished 后统一执行）
             column: 处理时的列（决定智能体与职责提示）
-            services: UI context services（main_widget._build_ui_services）
+            capabilities: 当前窗口注入的能力池
             log_file: 处理日志落盘文件（可空）
         """
         self._task = task
@@ -188,54 +187,21 @@ class TaskWorker(QThread):
         self._agent_name = COLUMN_META.get(self._column, {}).get("agent", "")
         self._log_file = log_file
 
-        # get_model_config 旧键已随能力池 LEGACY_MAP 退役（投影循环不再产出
-        # 该键，get 恒为 None），改走 model.config 能力显式调用（无参 = 绑定
-        # 窗口当前模型配置，含明文 key；签名与旧 getter 兼容）。能力缺失抛错
-        # 由 controller 的 configure try/except 捕获并 notify。
-        from app.plugins.sdk import pool_for
-
-        _pool = pool_for(plugin="taskboard", surface="ui")
-        if _pool is None or "model.config" not in _pool:
-            raise RuntimeError("宿主未提供 model.config 能力，无法处理任务（请升级 DriFox）")
-        self._model_config_getter = _pool["model.config"]
-        self._tool_executor = services.get("get_tool_executor", lambda: None)()
-        self._tools_schema = services.get("get_tools_schema", lambda _n: [])(self._agent_name)
-        self._agent_prompt_getter = services.get("get_agent_prompt")
-        self._agent_manager = services.get("get_agent_manager", lambda: None)()
-        self._conversation_stack = services.get("conversation_stack", lambda: None)()
+        self._model_config_getter = capabilities["model.config"]
+        self._tool_executor = capabilities["tool.execute"]()
+        self._tools_schema = capabilities["model.schema"](self._agent_name)
+        self._agent_manager = capabilities["agent.read"]
+        create_stack = capabilities["engine.stack"]
+        self._conversation_stack = create_stack() if callable(create_stack) else None
 
         stack = self._conversation_stack
-        if stack is None:
-            from app.core.conversation.core import ConversationCore
-
-            class _FallbackStack:
-                @staticmethod
-                def create_core(get_model_config, agent_manager=None, backend=None, session_manager=None):
-                    return ConversationCore.create(
-                        get_model_config=get_model_config,
-                        agent_manager=agent_manager,
-                        backend=backend,
-                        session_manager=session_manager,
-                    )
-
-                @staticmethod
-                def create_executor(core, config=None, tool_executor=None, agent_manager=None):
-                    from app.core.conversation.executor import ConversationExecutor
-
-                    return ConversationExecutor(
-                        core=core, config=config, tool_executor=tool_executor, agent_manager=agent_manager
-                    )
-
-            stack = _FallbackStack()
-
-        from app.core.conversation.config import ConversationConfig, PermissionStrategy
-
+        if not callable(getattr(stack, "create_config", None)):
+            raise RuntimeError("宿主未提供完整的 engine.stack 能力，无法启动任务看板")
         # hook_policy_id 优先级高于 hook_policy 枚举：传 id 后由 HookPolicyRegistry
         # 取对应插件对象（plugins/.../hook_policies/ 注册）；这里用本插件自带的
         # taskboard_skip_stop 策略，仅跳过 Stop hook，其余照常触发。
-        conv_config = ConversationConfig(
-            permission_strategy=PermissionStrategy.AUTO_ALLOW,
-            hook_policy_id=TASKBOARD_HOOK_POLICY_ID,
+        conv_config = stack.create_config(
+            permission_strategy="auto_allow", hook_policy_id=TASKBOARD_HOOK_POLICY_ID
         )
         core = stack.create_core(
             get_model_config=self._model_config_getter,
@@ -431,9 +397,8 @@ class TaskWorker(QThread):
 
     def _build_messages(self) -> List[Dict]:
         task = self._task
-        system_prompt = ""
-        if self._agent_prompt_getter:
-            system_prompt = self._agent_prompt_getter(self._agent_name) or ""
+        agent = self._agent_manager.get_agent(self._agent_name) if self._agent_manager else None
+        system_prompt = getattr(agent, "prompt", "") or ""
 
         lines = [
             "# 任务看板任务处理",
@@ -441,7 +406,7 @@ class TaskWorker(QThread):
             f"## 当前列：{COLUMN_META.get(self._column, {}).get('title', self._column)}"
             f"（由 @{self._agent_name} 处理）",
             "",
-            f"## 任务标题",
+            "## 任务标题",
             task.title,
             "",
             "## 任务描述",
@@ -455,7 +420,7 @@ class TaskWorker(QThread):
                 lines.append(f"- [{col} / @{rec.get('agent', '')}] {rec.get('summary', '')}")
 
         if task.error:
-            lines += ["", f"## 上次错误（供参考）", task.error]
+            lines += ["", "## 上次错误（供参考）", task.error]
 
         lines += [
             "",

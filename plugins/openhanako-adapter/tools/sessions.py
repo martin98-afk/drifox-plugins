@@ -17,7 +17,7 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 ROLES = ("user", "assistant")
 _title_cache: dict = {}
@@ -408,7 +408,7 @@ def _preview(args: dict) -> str:
 
 def register(registry):
     """工具插件化注册入口（PluginToolLoader 调用）"""
-    from app.plugins.sdk import make_summarize_from_preview
+    from drifox_zero.sdk import make_summarize_from_preview
 
     def _dispatch(tool_ctx, **kw):
         conn, err = _connect(tool_ctx)

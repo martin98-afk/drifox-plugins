@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 # ── 容量与纠错分块表 ────────────────────────────────────────
 # 每个版本、每个纠错等级有多少数据码字 / 每块纠错码字数 / 块数。

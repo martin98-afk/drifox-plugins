@@ -23,7 +23,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     BodyLabel,
     CaptionLabel,
     CheckBox,
@@ -38,14 +38,14 @@ from app.plugins.sdk import (
     TransparentToolButton,
     isDarkTheme,
 )
-from app.plugins.sdk import CardSeparator
+from drifox_zero.sdk import CardSeparator
 
 from webdavbackup_core import config as cfg_mod
 from webdavbackup_core import engine
 
 # 主程序设计令牌缺失时回退到硬编码主题色（插件自包含保证）
 try:
-    from app.plugins.sdk import Colors, font_size_css
+    from drifox_zero.sdk import Colors, font_size_css
 except Exception:
     Colors = None
 
@@ -54,7 +54,7 @@ except Exception:
 
 
 try:
-    from app.plugins.sdk import get_font_family_css
+    from drifox_zero.sdk import get_font_family_css
 except Exception:
     def get_font_family_css() -> str:  # type: ignore[misc]
         return "font-family: 'Microsoft YaHei';"
@@ -484,7 +484,7 @@ class WebDavBackupCard(QFrame):
 
         lay.addWidget(CardSeparator())
 
-        from app.plugins.sdk import ScrollArea
+        from drifox_zero.sdk import ScrollArea
 
         self._list_scroll = ScrollArea(self)
         self._list_scroll.setWidgetResizable(True)
@@ -578,11 +578,13 @@ class WebDavBackupCard(QFrame):
     def _on_scope_changed(self, *args):
         """勾选/额外项变更：合并写存储（只落范围键，不碰账号密码）"""
         try:
-            from webdavbackup_core.host_compat import get_config_store
+            from drifox_zero.sdk import caps_for
 
             values = {f: cb.isChecked() for f, (cb, _) in self._scope_checks.items()}
             values["include_extra"] = self._scope_extra.text().strip()
-            get_config_store().set_values(cfg_mod.PLUGIN_NAME, values)
+            save = caps_for("plugin.config.write", plugin=cfg_mod.PLUGIN_NAME, surface="ui")
+            if not save or not save(values):
+                raise RuntimeError("备份范围未写入")
             from datetime import datetime
 
             self._scope_hint.setText(f"已保存 {datetime.now().strftime('%H:%M:%S')}")

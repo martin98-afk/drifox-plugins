@@ -81,6 +81,6 @@ DriFox 启动时自动发现并加载。
 
 - 适配器实现完整自 `<DriFox>/plugins/system/gateways/feishu.py` 迁入
 - SDK 延迟导入纪律：模块顶层不 eager import 平台 SDK，仅 `check_requirements()` 与 `connect()` 内按需 import
-- 顶层 deps 注入路径：`feishu/gateways/feishu.py` 的 `..` 即 `feishu/deps/`
+- 由 `services/__init__.py` 通过 IM 服务注册，适配器使用本插件的 `deps/`。
 - 命令卡片识别对齐宿主 `app/core/engines/gateway/engine.py` 的命令文案格式；宿主改版时解析自动回退通用 Markdown 卡片
 - **vendor SDK 补丁**：`deps/lark_oapi/ws/client.py` 修复上游 bug（[oapi-sdk-python#126](https://github.com/larksuite/oapi-sdk-python/issues/126)）——CARD 帧被静默丢弃导致 `card.action.trigger` 永不触发，补丁让 CARD 帧走事件分发路径（已标注 PATCH 注释，升级 SDK 时需保留）

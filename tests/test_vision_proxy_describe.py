@@ -6,7 +6,7 @@
 2. user content 组装：text 块 + 每张图一个 image_url 块
 3. impl 参数校验与编排：paths 空/超限、能力缺失的降级错误
 
-模块顶层 import app.plugins.sdk / plugin_config_store，宿主环境缺失时整体跳过。
+仅模拟公开 SDK 的工具结果和配置读取能力。
 """
 
 import base64
@@ -27,17 +27,9 @@ _TOOL_PATH = (
 )
 
 
-def _stub_modules():
-    """顶掉仅在主程序进程可用的依赖（app.plugins.*）。"""
-    saved = {k: sys.modules.get(k) for k in list(sys.modules) if k.startswith("app.plugins")}
-    app = sys.modules.get("app")
-    if app is None:
-        app = types.ModuleType("app")
-        sys.modules["app"] = app
-
-    plugins = types.ModuleType("app.plugins")
-    managers = types.ModuleType("app.plugins.managers")
-    store_mod = types.ModuleType("app.plugins.managers.plugin_config_store")
+@pytest.fixture(scope="module")
+def vd():
+    from unittest.mock import patch
 
     class _Store:
         """配置替身：按 key 返回注入值，未注入返回 None（走插件内置默认）"""
@@ -47,9 +39,7 @@ def _stub_modules():
         def get(self, plugin, key):
             return self.values.get(key)
 
-    store_mod.PluginConfigStore = _Store
-
-    sdk = types.ModuleType("app.plugins.sdk")
+    sdk = types.ModuleType("drifox_zero.sdk")
 
     class _ToolResult:
         def __init__(self, success, content=None, error=None):
@@ -61,28 +51,13 @@ def _stub_modules():
     sdk.pool_for = lambda **kwargs: None
     sdk.make_summarize_from_preview = lambda fn: fn
 
-    plugins.sdk = sdk
-    plugins.managers = managers
-    managers.plugin_config_store = store_mod
-    sys.modules["app.plugins"] = plugins
-    sys.modules["app.plugins.sdk"] = sdk
-    sys.modules["app.plugins.managers"] = managers
-    sys.modules["app.plugins.managers.plugin_config_store"] = store_mod
-    return saved, _Store
-
-
-@pytest.fixture(scope="module")
-def vd():
-    saved, store = _stub_modules()
-    try:
-        spec = importlib.util.spec_from_file_location("vision_describe_probe", _TOOL_PATH)
-        assert spec and spec.loader
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["vision_describe_probe"] = module
+    sdk.caps_for = lambda cap_id, **kwargs: _Store.values.get if cap_id == "plugin.config.read" else None
+    spec = importlib.util.spec_from_file_location("vision_describe_probe", _TOOL_PATH)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {"drifox_zero.sdk": sdk, "vision_describe_probe": module}):
         spec.loader.exec_module(module)
-    except Exception as e:  # noqa: BLE001 — 宿主缺 loguru 等则跳过
-        pytest.skip(f"vision_describe 导入失败（宿主环境缺依赖？）: {e}")
-    module._STORE = store
+    module._STORE = _Store
     return module
 
 

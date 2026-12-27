@@ -33,7 +33,7 @@ _UI_AVAILABLE = False
 try:
     from PyQt5.QtCore import Qt
     from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
-    from app.plugins.sdk import (  # noqa: F401
+    from drifox_zero.sdk import (  # noqa: F401
         BodyLabel,
         CaptionLabel,
         PushButton,

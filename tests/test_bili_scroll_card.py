@@ -7,7 +7,8 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt5")
-pytest.importorskip("app.plugins.sdk")
+pytest.importorskip("plugins.qt_frontend")
+pytest.importorskip("drifox_zero.sdk")
 from PyQt5.QtCore import QEventLoop, QThread, QTimer, Qt, QUrl
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import QApplication, QBoxLayout
@@ -15,7 +16,11 @@ from PyQt5.QtWidgets import QApplication, QBoxLayout
 
 @pytest.fixture(scope="module")
 def app():
-    return QApplication.instance() or QApplication([])
+    application = QApplication.instance() or QApplication([])
+    previous = application.quitOnLastWindowClosed()
+    application.setQuitOnLastWindowClosed(False)
+    yield application
+    application.setQuitOnLastWindowClosed(previous)
 
 
 @pytest.fixture
@@ -142,6 +147,7 @@ def test_context_theme_and_close_signal(card):
 
 
 def test_real_worker_routes_round_then_refreshes(card, app, monkeypatch):
+    monkeypatch.setattr(card, "_credential_present", lambda: True)
     monkeypatch.setattr(card, "_run_round", lambda: {"round": {"status": "success"}})
     monkeypatch.setattr(card, "_load_snapshot", lambda: snapshot())
     card._on_run_round()

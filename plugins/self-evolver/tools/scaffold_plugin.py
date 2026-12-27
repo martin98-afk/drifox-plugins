@@ -19,7 +19,7 @@ import shutil
 import time
 from pathlib import Path
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 VALID_COMPONENTS = (
     "tools", "commands", "agents", "skills", "hooks", "mcp", "lsp", "themes",
@@ -46,7 +46,7 @@ def _user_root(tool_ctx) -> Path:
 
 _TOOL_PY = '''# -*- coding: utf-8 -*-
 """{tool_name} — 由 evolution_scaffold 生成的工具骨架。impl 签名：impl(tool_ctx, **kwargs) -> ToolResult"""
-from app.tools.result import ToolResult
+from drifox_zero.sdk import ToolResult
 
 
 def _impl(tool_ctx, **kwargs):
@@ -265,7 +265,7 @@ _UI_INIT = '''# -*- coding: utf-8 -*-
 container 取值（仅 floating_card）：top / bottom / left / right / full（full=完整覆盖对话区，与系统配置卡片一致）。
 
 真实案例（强烈建议参照）：
-- 浮动卡片：plugins/context-usage-stats/ui/__init__.py + ui/cards.py（container="full"、title="用量统计"、default_visible=False）
+- 浮动卡片：plugins/context-insight/ui/__init__.py + ui/insights.py（container="full"、title="上下文洞察"、default_visible=False）
 - 浮动卡片：plugins/file-tree / plugin-marketplace / share-history / shortcut-manager / system-cleaner
 
 热重载兼容（强烈建议照抄下面三行，避免旧 __pycache__ 残留导致 NameError）：
@@ -297,9 +297,9 @@ def register_ui(registry):
 _PROVIDER_PY = '''# -*- coding: utf-8 -*-
 """{provider} 服务商骨架 — 被 ProviderWatcher 扫描调用。
 
-写法参考 app.plugins.registries.provider_registry.ProviderDef 字段定义。
+写法参考 drifox_zero.sdk.ProviderDef 字段定义。
 """
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 
 def register(registry):
@@ -332,7 +332,7 @@ _RUNTIME_PY = '''# -*- coding: utf-8 -*-
 
 {kind_note}
 """
-# TODO: 按目标 contracts 协议实现类，参考 plugins/system/{sys_dir}/ 同类实现
+# TODO: 按目标 contracts 协议实现类，参考 plugins/system-*/{sys_dir}/ 同类实现
 
 
 class {cls_name}:
@@ -352,7 +352,7 @@ _HOOK_POLICY_PY = '''# -*- coding: utf-8 -*-
 
 {kind_note}
 
-协议：app.plugins.contracts.hook_policy
+协议：drifox_zero.sdk.HookDecision
   类属性 id（策略标识，引擎侧引用它）、scope（"main" 主域 / "worker" worker 域）
   方法 should_trigger(event: HookEvent) -> HookDecision
 启用：引擎创建会话时传 hook_policy_id="{plugin}"，或全局 set_active。
@@ -366,7 +366,7 @@ class {cls_name}:
     scope = "main"
 
     def should_trigger(self, event):
-        from app.plugins.contracts.hook_policy import HookDecision
+        from drifox_zero.sdk import HookDecision
         # TODO: 按事件类型判定。下面是全放行占位，务必改成你要的白名单
         return HookDecision.TRIGGER
 
@@ -441,8 +441,9 @@ def register(registry):
     registry.register(engine)
     # ⚠ 自激活：主程序不基于 config_schema.enabled 自动 set_active
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
-        if PluginConfigStore().get("{plugin}", "enabled"):
+        from drifox_zero.sdk import caps_for
+        read = caps_for("plugin.config.read", plugin="{plugin}", surface="tool")
+        if read and read("enabled", False):
             registry.set_active("{plugin}")
     except Exception:
         pass
@@ -451,15 +452,15 @@ def register(registry):
 
 _KIND_NOTES = {
     "model_adapters": ("model_adapters", "模型适配器：统一不同厂商 API 差异（参考 system/model_adapters/openai_family.py）"),
-    "loop_policies": ("loop_policies", "循环策略：决定 agent loop 继续/停止（参考 system/loop_policies/default.py，协议在 app.plugins.contracts.loop_policy）"),
-    "hook_policies": ("hook_policies", "hook 触发策略：逐事件决定 hook 是否参与（类需 id/scope/should_trigger，协议在 app.plugins.contracts.hook_policy，参考 cron-tasks/hook_policies/cron_selective.py）"),
+    "loop_policies": ("loop_policies", "循环策略：决定 agent loop 继续/停止（参考 system-loop-policies/loop_policies/default.py，协议在 plugins/conversation_engine/contracts/loop_policy.py）"),
+    "hook_policies": ("hook_policies", "hook 触发策略：逐事件决定 hook 是否参与（类需 id/scope/should_trigger，协议在 drifox_zero.sdk.HookDecision，参考 cron-tasks/hook_policies/cron_selective.py）"),
     "storages": ("storages", "存储引擎：会话/数据持久化（参考 system/storages/sqlite.py）"),
     "serializers": ("serializers", "序列化器：消息格式转换（参考 system/serializers/openai.py）"),
-    "gateways": ("gateways", "网关：外部消息平台接入（参考 gateway-feishu/gateways/feishu.py，协议在 app.plugins.contracts.gateway_platform）"),
+    "gateways": ("gateways", "网关：外部消息平台接入（参考 gateway-feishu/gateways/feishu.py，协议在 drifox_zero.sdk.GatewayPlatformDef）"),
     "engines": ("engines", "对话引擎：可替换的对话处理核心（参考 system/ 下 engines 实现）"),
-    "transports": ("transports", "协议传输层：create_stream/classify_error（协议在 app.plugins.contracts.protocol_transport）"),
-    "stream_sinks": ("stream_sinks", "流式输出落点：消费 StreamEvent 并按 chunk 落盘/转发（协议在 app.plugins.contracts.stream_sink）"),
-    "context_tiers": ("context_tiers", "系统上下文分层：should_apply/apply 返回 TierOutcome（协议在 app.plugins.contracts.context_policy）"),
+    "transports": ("transports", "协议传输层：create_stream/classify_error（协议在 plugins/conversation_engine/contracts/protocol_transport.py）"),
+    "stream_sinks": ("stream_sinks", "流式输出落点：消费 StreamEvent 并按 chunk 落盘/转发（协议在 plugins/conversation_engine/contracts/stream_sink.py）"),
+    "context_tiers": ("context_tiers", "系统上下文分层：should_apply/apply 返回 TierOutcome（协议在 plugins/conversation_engine/contracts/context_policy.py）"),
     "budget_resolvers": ("budget_resolvers", "上下文预算解析器：resolve(llm_config, system_content) → BudgetResult（与 context_tiers 配套）"),
 }
 
@@ -481,13 +482,12 @@ def _manifest(name: str, description: str, comps: list, author: str = "self-evol
         "license": "GPL-3.0-or-later",
         "type": "user",
         # 宿主版本门禁：version_gate.check_host_version 读这个字段，不满足则整插件拒载。
-        # 全仓 193 个插件一律用它；旧的 drifox.min_version 已无插件使用。
-        "min_host_version": "0.6.10",
+        "min_host_version": "0.8.0",
         # 宿主 HOST_PLUGIN_API_VERSION 当前为 2。声明 2 而未写 capabilities 视为空清单，
         # 拿不到任何受保护能力（ui.notify / engine.session 等）。空清单对新插件是安全默认，
         # 需要宿主能力时按插件实例补：grep -h '"capabilities"' plugins/*/.drifox-plugin/plugin.json
         "api_version": 2,
-        "capabilities": [],
+        "capabilities": ["plugin.config.read"] if "storages" in comps else [],
         "keywords": [name.split("-")[0], "evolved"],
         "components": components,
     }

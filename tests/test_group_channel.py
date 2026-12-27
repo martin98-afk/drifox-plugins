@@ -4,6 +4,8 @@ import json
 import threading
 import time
 from importlib import import_module
+from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -12,10 +14,15 @@ pytest.importorskip("PyQt5")
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QApplication, QLabel
 
-card = import_module("plugins.group-channel.ui.card")
-channel_list = import_module("plugins.group-channel.ui.channel_list")
-conversation = import_module("plugins.group-channel.ui.conversation")
-store = import_module("plugins.group-channel.ui.store")
+# 宿主使用 plugins 包名，社区插件按独立的插件根目录加载。
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins"))
+try:
+    card = import_module("group-channel.ui.card")
+    channel_list = import_module("group-channel.ui.channel_list")
+    conversation = import_module("group-channel.ui.conversation")
+    store = import_module("group-channel.ui.store")
+finally:
+    sys.path.pop(0)
 stickers = card.stickers
 
 
@@ -317,11 +324,10 @@ def page(tmp_path, monkeypatch):
     monkeypatch.setattr(
         card.runtime,
         "_agent_manager",
-        lambda: SimpleNamespace(get_agent_tools_schema=caps["model.schema"]),
+        lambda: SimpleNamespace(get_agent_tools_schema=caps["model.schema"], get_agent=lambda n: SimpleNamespace(prompt=n)),
     )
-    widget.set_context_provider(
-        lambda: {"capabilities": caps, "services": {"get_agent_prompt": lambda n: n}}
-    )
+    caps["agent.read"] = card.runtime._agent_manager()
+    widget.set_context_provider(lambda: {"capabilities": caps})
     yield app, widget, channel, caps
     widget.close()
     card.state.set_current_channel("")
@@ -405,11 +411,11 @@ def test_tool_schema_intersects_host_and_member_permissions():
     tools = [{"function": {"name": n}} for n in ("read", "write", "edit")]
     manager = SimpleNamespace(get_agent_tools_schema=lambda _: tools[:2])
     services = {
-        "get_agent_manager": lambda: manager,
-        "get_tools_schema": lambda _: tools[1:],
+        "agent.read": manager,
+        "model.schema": lambda _: tools[1:],
     }
     assert card.runtime.tool_schema("A", services) == tools[1:2]
-    services["get_tools_schema"] = lambda _: []
+    services["model.schema"] = lambda _: []
     assert card.runtime.tool_schema("A", services) == []
     assert card.runtime._filter_access(tools, "minimal") == tools[1:]
 

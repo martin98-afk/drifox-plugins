@@ -36,7 +36,7 @@ DEFAULT_COMMIT_PROMPT = (
 def _caps(name: str) -> Any:
     """取宿主能力（设置卡无 ctx，走 caps_for 按插件名解析到活跃窗口）。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
     except Exception as e:  # noqa: BLE001
@@ -110,7 +110,7 @@ def _pool_resolve_config(provider: str = "", model: str = "") -> Optional[Dict[s
     空 config_id 忽略 model，语义不符，不走。
     """
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
     except Exception as e:  # noqa: BLE001

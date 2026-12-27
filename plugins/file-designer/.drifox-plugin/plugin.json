@@ -8,7 +8,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.7.4",
+    "version": "0.7.6",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -19,7 +19,8 @@
     "capabilities": [
         "input.read",
         "input.write",
-        "storage.data_dir"
+        "storage.data_dir",
+        "ui.card.show"
     ],
     "keywords": [
         "document",

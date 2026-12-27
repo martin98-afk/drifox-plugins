@@ -38,7 +38,7 @@ _UI_AVAILABLE = False
 try:  # UI 控件由宿主提供，缺失时降级不注册卡
     from PyQt5.QtCore import Qt, QThread, pyqtSignal
     from PyQt5.QtWidgets import QHBoxLayout, QWidget
-    from app.plugins.sdk import (
+    from drifox_zero.sdk import (
         BodyLabel,
         ComboBox,
         EditableComboBox,
@@ -238,7 +238,7 @@ if _UI_AVAILABLE:
 
         def _echo(self) -> None:
             """回显当前生效值（默认兜底可见）；blockSignals 阻断写盘循环。"""
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             read = caps_for("plugin.config.read")
             engine = str(read("engine", "") or "local")
@@ -553,7 +553,7 @@ if _UI_AVAILABLE:
             self._test_result.setStyleSheet("color: #3ea76a;" if ok else "color: #e5484d;")
 
         def _on_reset(self) -> None:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             write = caps_for("plugin.config.write")
             for key in ("engine", "api_url", "api_model", "api_voice", "api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY):
@@ -568,7 +568,7 @@ if _UI_AVAILABLE:
         @staticmethod
         def _save(key: str, value: str) -> None:
             try:
-                from app.plugins.sdk import caps_for
+                from drifox_zero.sdk import caps_for
 
                 caps_for("plugin.config.write")(key, value)
             except Exception as e:  # noqa: BLE001 — 写盘失败不影响界面操作

@@ -30,7 +30,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     BodyLabel,
     CaptionLabel,
     CheckBox,
@@ -47,9 +47,9 @@ from app.plugins.sdk import (
     ToolButton,
     TransparentToolButton,
 )
-from app.plugins.sdk import CardSeparator
+from drifox_zero.sdk import CardSeparator
 
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     Colors,
     apply_font_size_to_widget,
     font_size_css,
@@ -62,23 +62,13 @@ FONT_CSS = get_font_family_css()
 
 
 def resolve_ui_service(name: str):
-    """能力池 platform.read 的 legacy 键取用（list_platform_sessions / list_platforms）。
-
-    pool_for 自动解析活跃窗口；能力不可用返回 None（下拉留空，回显保已存值）。
-    """
+    """IM 服务未启用时保留下拉框里的已存值。"""
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import caps_for
 
-        pool = pool_for(plugin="cron-tasks", surface="ui")
-    except Exception:
+        return caps_for(name, plugin="cron-tasks", surface="ui")
+    except (LookupError, PermissionError):
         return None
-    if pool is None or "platform.read" not in pool:
-        return None
-    try:
-        svc = pool.legacy(name, "platform.read")
-    except Exception:
-        return None
-    return svc if callable(svc) else None
 
 
 def _panel_title_css() -> str:
@@ -470,7 +460,7 @@ class JobRowCard(QFrame):
 
         # Row 2: 元信息 chips（schedule / agent / model，动态重建）
         # 用 FlowLayout：chips 左对齐 + 自动换行（长 chip 串不会撑爆换行）
-        from app.plugins.sdk import FlowLayout
+        from drifox_zero.sdk import FlowLayout
         self._meta_chips_row = FlowLayout()
         self._meta_chips_row.setContentsMargins(0, 0, 0, 0)
         self._meta_chips_row.setSpacing(6)
@@ -1066,15 +1056,12 @@ class JobEditPanel(QWidget):
     def _load_gateway_sessions(self):
         """拉取主程序已知 gateway 会话（platform:chat_id 免手填）
 
-        走能力池 platform.read（list_platform_sessions）。不自行 import
-        `app.gateway.get_platform_manager()`——该模块级单例只由
-        GatewayService 赋值，插件侧恒为 None，会导致下拉框永远为空。
         """
         combo = self._notify_target_combo
         current = combo.currentData()
         combo.clear()
         sessions = []
-        lister = resolve_ui_service("list_platform_sessions")
+        lister = resolve_ui_service("service.system-im:sessions")
         if callable(lister):
             try:
                 sessions = lister() or []
@@ -1111,7 +1098,7 @@ class JobEditPanel(QWidget):
         会话列表同样为空。笼统提示「暂无会话」会让用户分不清该去配平台还是
         该去发消息，故按平台连接状态给不同指引。
         """
-        lister = resolve_ui_service("list_platforms")
+        lister = resolve_ui_service("service.system-im:platforms")
         if not callable(lister):
             return "（暂无会话——先给机器人发条消息）"
         try:
@@ -1573,7 +1560,7 @@ class CronTasksCard(QFrame):
         self._refresh_theme_style()
         # 主题实时刷新：主程序 theme_manager reload 时回调 refresh_theme()
         try:
-            from app.plugins.sdk import theme_manager
+            from drifox_zero.sdk import theme_manager
 
             theme_manager.register_refresh_target(self)
         except Exception:
@@ -1582,7 +1569,7 @@ class CronTasksCard(QFrame):
         # （修复：主程序主题切换时若卡片处于隐藏，主路径不调 hidden 卡片；
         # 用户再次打开卡片时基于旧主题颜色显示，现在补刷）
         try:
-            from app.plugins.sdk import theme_manager
+            from drifox_zero.sdk import theme_manager
 
             self._applied_theme_id = theme_manager.get_current_theme_id()
         except Exception:
@@ -1612,7 +1599,7 @@ class CronTasksCard(QFrame):
         # 0) 主题变化兜底：主程序主题切换瞬间若卡片处于隐藏，主路径会跳过；
         # 卡片再次显示前检测主题 ID 是否变更，变了就重刷样式（覆盖隐藏态被跳过场景）
         try:
-            from app.plugins.sdk import theme_manager
+            from drifox_zero.sdk import theme_manager
 
             current_id = theme_manager.get_current_theme_id()
             if current_id and current_id != getattr(self, "_applied_theme_id", None):
@@ -1620,7 +1607,7 @@ class CronTasksCard(QFrame):
                 self._applied_theme_id = current_id
         except Exception:
             pass
-        # 1) 先拉上下文并启动 controller（services 注入最关键，任何后续失败不影响调度）
+        # 1) 先拉上下文并启动 controller（能力池注入最关键，任何后续失败不影响调度）
         try:
             if self._ctx_provider is not None:
                 self._last_ctx = self._ctx_provider() or {}
@@ -1645,15 +1632,14 @@ class CronTasksCard(QFrame):
 
     def _load_agents(self):
         try:
-            from app.plugins.sdk import pool_for
+            from drifox_zero.sdk import pool_for
 
             pool = pool_for(plugin="cron-tasks", surface="ui")
-            am_getter = pool.legacy("get_agent_manager", "agent.read") if pool is not None and "agent.read" in pool else None
+            am = pool["agent.read"] if pool is not None and "agent.read" in pool else None
         except Exception:
-            am_getter = None
+            am = None
         names: List[str] = []
-        if callable(am_getter):
-            am = am_getter()
+        if am is not None:
             try:
                 names = [a.name for a in (am.list_agents() or []) if getattr(a, "name", "")]
             except Exception:
@@ -1668,7 +1654,7 @@ class CronTasksCard(QFrame):
         key 为复合键 "<config_id>||<model>"，执行时覆盖 模型名称。
         服务商/窗口解析由能力池内部完成，插件不再摸 main_widget 私有状态。
         """
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin="cron-tasks", surface="ui")
         options: List[Dict[str, str]] = []
@@ -1792,7 +1778,7 @@ class CronTasksCard(QFrame):
         plo_layout.addWidget(self._list_stack, 1)
 
         # 模板区（常驻）：Flow 布局快捷模板按钮（带模式图标）
-        from app.plugins.sdk import FlowLayout
+        from drifox_zero.sdk import FlowLayout
 
         tpl_wrap = QWidget()
         tpl_layout = QVBoxLayout(tpl_wrap)
@@ -1854,7 +1840,7 @@ class CronTasksCard(QFrame):
         self._load_models()  # 懒刷新（打开时再拉，避开 showEvent 时序）
         default_wd = ""
         try:
-            from app.plugins.sdk import pool_for
+            from drifox_zero.sdk import pool_for
 
             pool = pool_for(plugin="cron-tasks", surface="ui")
             get_wd = pool["workdir.read"] if pool is not None and "workdir.read" in pool else None
@@ -1873,7 +1859,7 @@ class CronTasksCard(QFrame):
         self._load_models()
         default_wd = ""
         try:
-            from app.plugins.sdk import pool_for
+            from drifox_zero.sdk import pool_for
 
             pool = pool_for(plugin="cron-tasks", surface="ui")
             get_wd = pool["workdir.read"] if pool is not None and "workdir.read" in pool else None
@@ -2084,7 +2070,7 @@ class CronTasksCard(QFrame):
             pass
         # 同步刷新标记：让 showEvent 不再重复刷
         try:
-            from app.plugins.sdk import theme_manager as _tm2
+            from drifox_zero.sdk import theme_manager as _tm2
 
             self._applied_theme_id = _tm2.get_current_theme_id()
         except Exception:

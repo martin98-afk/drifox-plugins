@@ -131,7 +131,7 @@ def _resolve_model_override(spec: str) -> Optional[Dict[str, Any]]:
     if not spec:
         return None
 
-    from app.plugins.sdk import pool_for
+    from drifox_zero.sdk import pool_for
 
     pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
     if pool is None or "model.config_for" not in pool:
@@ -147,7 +147,7 @@ def _resolve_model_override(spec: str) -> Optional[Dict[str, Any]]:
 
 def create_session(model_spec: str = ""):
     """创建引擎会话。必须在主线程调用。失败抛 RuntimeError（消息已人话化）。"""
-    from app.plugins.sdk import pool_for
+    from drifox_zero.sdk import pool_for
 
     pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
     if pool is None or "engine.session" not in pool:

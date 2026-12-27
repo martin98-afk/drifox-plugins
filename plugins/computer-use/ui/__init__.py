@@ -19,7 +19,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import SwitchButton, caps_for, isDarkTheme
+from drifox_zero.sdk import SwitchButton, caps_for, isDarkTheme, pool_for
 
 _NAME = "computer-use"
 _progress = None
@@ -56,43 +56,15 @@ class _Probe(QThread):
 
 
 def _tool_registered():
-    from app.tools.registry import ToolRegistry
-
-    entry = ToolRegistry.get_instance().get("computer_use")
-    return entry is not None and entry.source == f"plugin:{_NAME}"
+    manage = caps_for("plugin.tools.manage", plugin=_NAME, surface="ui")
+    return bool(manage and manage("computer_use"))
 
 
 def _sync_tool(enabled):
-    """只在用户切换总开关时联动宿主，不在加载设置或启动时覆盖单独停用。"""
-    from app.core.services.plugin_host_service import PluginHostService
-    from app.plugins.managers.plugin_manager import PluginManager
-
-    pm = PluginManager.get_instance()
-    if not pm.is_initialized() or not pm.is_enabled(_NAME):
-        raise RuntimeError("插件尚未加载")
-    component = pm.is_component_enabled(_NAME, "tools")
-    item = "computer_use" not in pm.disabled_items(_NAME, "tools")
-    if component == enabled and (item or not enabled) and _tool_registered() == enabled:
-        return
-    service = PluginHostService.get_instance()
-    try:
-        pm.set_component_enabled(_NAME, "tools", enabled)
-        if enabled and not item:
-            pm.set_item_enabled(_NAME, "tools", "computer_use", True)
-        if (
-            pm.is_component_enabled(_NAME, "tools") != enabled
-            or pm.is_item_enabled(_NAME, "tools", "computer_use") != enabled
-        ):
-            raise RuntimeError("组件设置未保存")
-        service.on_plugin_component_toggled(_NAME, "tools", enabled)
-        if _tool_registered() != enabled:
-            raise RuntimeError("工具注册状态不一致")
-    except Exception:
-        if enabled:
-            pm.set_item_enabled(_NAME, "tools", "computer_use", item)
-            pm.set_component_enabled(_NAME, "tools", component)
-            service.on_plugin_component_toggled(_NAME, "tools", component)
-        raise
+    """只在用户切换总开关时联动本插件的工具组件。"""
+    manage = caps_for("plugin.tools.manage", plugin=_NAME, surface="ui")
+    if not manage or not manage("computer_use", enabled=enabled):
+        raise RuntimeError("工具组件不可用")
 
 
 class _SettingsPage(QWidget):
@@ -112,9 +84,8 @@ class _SettingsPage(QWidget):
 
     def _save(self, key, value):
         try:
-            from app.plugins.managers.plugin_config_store import PluginConfigStore
-
-            if not PluginConfigStore().set_values(_NAME, {key: value}):
+            save = caps_for("plugin.config.write", plugin=_NAME, surface="ui")
+            if not save or not save(key, value):
                 raise OSError
         except Exception:
             self._load()
@@ -368,9 +339,9 @@ class _SettingsPage(QWidget):
 
 def _save_position(position):
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
-
-        PluginConfigStore().set_values(_NAME, {"preview_position": position})
+        save = caps_for("plugin.config.write", plugin=_NAME, surface="ui")
+        if save:
+            save("preview_position", position)
     except Exception:
         # 无法持久化时本次运行仍保留拖放位置。
         return
@@ -386,8 +357,12 @@ def register_ui(registry):
         priority=40,
         metadata={"description": "后台操作、访问范围、批量动作上限和驱动状态"},
     )
-    if isinstance(QApplication.instance(), QApplication) and hasattr(registry, "register_service"):
+    if isinstance(QApplication.instance(), QApplication) and hasattr(registry, "publish_service"):
         from .progress import Progress
+
+        pool = pool_for(plugin=_NAME, surface="ui")
+        if pool is None or "service.computer-use:progress" not in (pool.declared() or ()):
+            return
 
         read = caps_for("plugin.config.read", plugin=_NAME, surface="ui")
         try:
@@ -395,7 +370,7 @@ def register_ui(registry):
         except Exception:
             position = None
         _progress = Progress(caps_for("session.read", plugin=_NAME, surface="ui"), position, _save_position)
-        registry.register_service(_NAME + ".progress", _progress, plugin_name=_NAME)
+        registry.publish_service("service.computer-use:progress", pool, _progress, methods=("post",))
 
 
 def unload_ui(registry):

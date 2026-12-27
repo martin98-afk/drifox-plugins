@@ -23,7 +23,6 @@ from typing import Any, Callable, Dict, List, Optional
 from loguru import logger
 from PyQt5.QtCore import QCoreApplication, QEventLoop, QThread, QTimer, pyqtSignal
 
-from app.core.conversation.config import ConversationConfig, PermissionStrategy, filter_interactive_tools
 from autoloop_core.adapter import AutoLoopConversationAdapter
 from autoloop_core.config import AutoLoopConfig
 from autoloop_core.engine import AutoLoopEngine, LoopState
@@ -96,7 +95,7 @@ class AutoLoopWorker(QThread):
         raw = self._all_tools_schema or tools_schema
 
         if not self._engine:
-            return filter_interactive_tools(raw, PermissionStrategy.AUTO_ALLOW)
+            return self._filter_tools(raw)
 
         # 归档阶段：仅允许 read/write/glob/list
         if self._engine.is_archiving_phase():
@@ -108,7 +107,13 @@ class AutoLoopWorker(QThread):
             allowed = {"read", "write", "scan_repo", "glob", "grep", "list"}
             return [t for t in raw if t.get("function", {}).get("name", "") in allowed]
 
-        return filter_interactive_tools(raw, PermissionStrategy.AUTO_ALLOW)
+        return self._filter_tools(raw)
+
+    def _filter_tools(self, raw):
+        filter_tools = getattr(self._conversation_stack, "filter_tools", None)
+        if callable(filter_tools):
+            return filter_tools(raw, permission_strategy="auto_allow")
+        raise RuntimeError("执行栈无法过滤交互工具，已停止自动执行")
 
     def configure(
         self,
@@ -122,8 +127,8 @@ class AutoLoopWorker(QThread):
     ):
         """配置 worker（应在 start() 前调用）
 
-        conversation_stack：services["conversation_stack"]() 产出的执行栈工厂
-        （ConversationStackFactory 契约）；None 时回退 deep import（向后兼容）。
+        conversation_stack：engine.stack 产出的执行栈工厂
+        （ConversationStackFactory 契约）；能力缺失时停止自动执行。
         """
         self._config = config
         self._model_config_getter = model_config_getter
@@ -134,38 +139,15 @@ class AutoLoopWorker(QThread):
 
         # ===== ConversationCore + Executor（经注入的执行栈工厂，EP2）=====
         stack = conversation_stack
-        if stack is None:
-            # 回退：直接 import（旧路径，保持无注入场景可用）
-            from app.core.conversation.core import ConversationCore
-
-            class _FallbackStack:
-                @staticmethod
-                def create_core(get_model_config, agent_manager=None, backend=None, session_manager=None):
-                    return ConversationCore.create(
-                        get_model_config=get_model_config,
-                        agent_manager=agent_manager,
-                        backend=backend,
-                        session_manager=session_manager,
-                    )
-
-                @staticmethod
-                def create_executor(core, config=None, tool_executor=None, agent_manager=None):
-                    from app.core.conversation.executor import ConversationExecutor
-
-                    return ConversationExecutor(
-                        core=core, config=config, tool_executor=tool_executor, agent_manager=agent_manager
-                    )
-
-            stack = _FallbackStack()
-
+        if not callable(getattr(stack, "create_config", None)):
+            raise RuntimeError("宿主未提供完整的 engine.stack 能力，无法启动AutoLoop")
         self._conversation_core = stack.create_core(
             get_model_config=model_config_getter,
             agent_manager=agent_manager,
             backend=None,
         )
-        conv_config = ConversationConfig(
-            permission_strategy=PermissionStrategy.AUTO_ALLOW,
-        )
+        self._conversation_stack = stack
+        conv_config = stack.create_config(permission_strategy="auto_allow")
         self._conversation_executor = stack.create_executor(
             core=self._conversation_core,
             config=conv_config,
@@ -258,12 +240,8 @@ class AutoLoopWorker(QThread):
         # 确保 ConversationCore 的 SessionManager 有当前会话
         sm = self._conversation_core.session_manager
         if not sm.get_current_session():
-            from app.core.conversation.chat_session import ChatSession
-
-            auto_loop_session = ChatSession(name="AutoLoop")
-            sm.sessions.append(auto_loop_session)
-            sm.current_index = 0
-            sm._touch_session(auto_loop_session.session_id)
+            auto_loop_session = sm.create_new_session()
+            auto_loop_session.name = "AutoLoop"
 
         # 发送阶段信号：规划中
         self.phase_changed.emit("planning")
@@ -969,7 +947,7 @@ class AutoLoopWorker(QThread):
 
     def _make_autoloop_callbacks(self) -> Dict[str, Callable]:
         """构建 AutoLoop 的回调包装（日志转发 + 预算检查 + token 追踪）"""
-        from app.plugins.sdk import count_messages_tokens
+        from drifox_zero.sdk import count_messages_tokens
 
         # 以 Adapter 的回调为基础
         callbacks = dict(self._adapter.get_callbacks())

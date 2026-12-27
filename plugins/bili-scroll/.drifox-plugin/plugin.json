@@ -8,7 +8,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.5.12",
+    "version": "0.5.14",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -32,7 +32,10 @@
         "mcp.register",
         "model.config_for",
         "model.enumerate",
-        "provider.list"
+        "provider.list",
+        "plugin.config.read",
+        "plugin.config.write",
+        "ui.post"
     ],
     "module_prefixes": [
         "biliscroll_core"

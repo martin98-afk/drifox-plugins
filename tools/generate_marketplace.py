@@ -460,6 +460,8 @@ def render_plugin_index(manifests: list[dict]) -> str:
     for plugin in manifests:
         components = [key for key, enabled in plugin["components"].items() if enabled]
         group = next((title for key, title in groups.items() if key in components), "其他组件")
+        if "service.system-im:register_platform" in plugin.get("capabilities", []):
+            group = groups["gateways"]
         name = plugin["name"]
         description = " ".join(plugin["description"].splitlines()).replace("|", r"\|")
         sections.setdefault(group, []).append(

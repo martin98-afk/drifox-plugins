@@ -16,54 +16,25 @@ registry.register("工具名", ...) 的第一个参数（或关键字 name=）�
 同名工具跨根覆盖规则与主加载器一致：user 覆盖 system，同根先扫者优先。
 """
 import ast
+import json
 import glob
 import os
 from pathlib import Path
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 
 def _plugin_roots():
-    """插件扫描根列表 [(路径, system|user)]，顺序与主程序 PluginToolLoader 一致（system 在前）。
+    """由公开 SDK 提供插件根目录，兼容源码和打包版。"""
+    from drifox_zero.sdk import plugin_roots
 
-    优先直接复用主加载器的根列表（单一数据源）；不可用时按同样规则推导：
-    - system：app 包所在工作树下的 plugins/
-    - user：get_app_data_dir()/plugins，再回退 ~/.drifox/plugins
-    """
-    roots = []
-    try:
-        from app.plugins.sdk import plugin_roots as _loader_roots
-
-        for p in _loader_roots():
-            roots.append((p, _root_kind(p)))
-        if roots:
-            return roots
-    except Exception:
-        pass
-    try:
-        import app
-
-        app_file = getattr(app, "__file__", None)
-        if app_file:
-            system_root = Path(app_file).resolve().parent.parent / "plugins"
-            if system_root.is_dir():
-                roots.append((system_root, "system"))
-    except Exception:
-        pass
-    try:
-        from app.plugins.sdk import get_app_data_dir
-
-        user_root = Path(get_app_data_dir()) / "plugins"
-    except Exception:
-        user_root = Path.home() / ".drifox" / "plugins"
-    roots.append((user_root, "user"))
-    return roots
+    return [(root, _root_kind(root)) for root in dict.fromkeys(map(Path, plugin_roots())) if root.is_dir()]
 
 
 def _root_kind(root: Path) -> str:
     """判定扫描根等级：app_data/plugins → user，其余（工作树 plugins/）→ system"""
     try:
-        from app.plugins.sdk import get_app_data_dir
+        from drifox_zero.sdk import get_app_data_dir
 
         if Path(get_app_data_dir()) / "plugins" == Path(root):
             return "user"
@@ -82,8 +53,15 @@ def _iter_plugin_files(root: Path):
     if not root.is_dir():
         return
     for plugin_dir in sorted(root.iterdir()):
-        if not plugin_dir.is_dir():
+        if not plugin_dir.is_dir() or plugin_dir.name.startswith("."):
             continue
+        manifest = plugin_dir / ".drifox-plugin" / "plugin.json"
+        if manifest.is_file():
+            try:
+                if json.loads(manifest.read_bytes()).get("components", {}).get("tools") is False:
+                    continue
+            except (OSError, ValueError, AttributeError):
+                continue
         tools_dir = plugin_dir / "tools"
         if tools_dir.is_dir():
             for py in sorted(tools_dir.glob("*.py")):
@@ -98,7 +76,7 @@ def _iter_plugin_files(root: Path):
 def _extract_registered_names(py: Path):
     """AST 提取单文件内 registry.register("name", ...) 的全部工具名"""
     try:
-        tree = ast.parse(py.read_text(encoding="utf-8"))
+        tree = ast.parse(py.read_text(encoding="utf-8-sig"))
     except (OSError, SyntaxError):
         return []
     names = []

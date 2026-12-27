@@ -31,6 +31,10 @@
 | `license` | string | SPDX 标识符，默认 `GPL-3.0-or-later` |
 | `type` | enum | `user`（用户插件，默认） \| `system`（系统级，受信任） |
 | `keywords` | string[] | 检索关键词 |
+| `api_version` | integer | 新插件建议使用 `2` |
+| `min_host_version` | string | 最低支持的宿主版本，本批 Zero 适配插件使用 `0.8.0` |
+| `config_keys` | string[] | 由插件自管、未列入 `config_schema` 的配置键，写入时按清单逐项验证 |
+| `capabilities` | string[] | 明确列出所需宿主能力与服务。无需申请时写 `[]`。详见[Zero 适配](zero-compatibility.md) |
 | `drifox` | object | 兼容性声明，见下 |
 | `dependencies` | object | 插件间依赖，见下 |
 | `module_prefixes` | string[] | 自有共享顶层模块命名空间，见下 |
@@ -158,8 +162,9 @@ python <plugin>/<script> --platform <win32|linux|darwin> --dest <plugin>/deps/<p
 ```json
 {
     "name": "evolver",
+    "capabilities": [],
     "description": "Evolver 自进化引擎集成插件 — 基于 GEP 协议的 AI Agent 进化能力。",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": { "name": "EvoMap" },
     "homepage": "https://evomap.ai",
     "license": "GPL-3.0-or-later",
@@ -187,6 +192,17 @@ python <plugin>/<script> --platform <win32|linux|darwin> --dest <plugin>/deps/<p
 - `components.*` 启用时，对应目录/文件必须存在
 - `dependencies.*` 中被引用的插件也必须存在
 - `module_prefixes.*` 每段须为合法标识符，且首段在插件根/deps/ 下真实存在
+
+## 原生 Qt 视图与独立业务进程
+
+适用于可信任的卡片和窗口。清单声明 `"components": {"ui": true}` 及 `"ui_worker": {"actions": ["calculate"], "timeout_ms": 3000}`。与 `ui_process`、`service_process` 互斥。先升级宿主，再切换清单，切换隔离方式需要重新启动宿主。严格隔离模式会在导入第三方原生入口前拒绝它。
+
+- `ui/__init__.py` 通过 `register_ui(registry)` 注册本插件的 `register_floating_card` 或 `register_window`。原生 QWidget 在主线程接收 Qt 的布局、字体、主题、鼠标、键盘和输入法事件。不要在视图中导入业务模块、等待计算或执行阻塞 I/O。
+- 控件初始化后，宿主调用 `bind_worker(self, port)`。在此保存端口并请求首份数据。调用 `port.submit("calculate", payload, self.render)` 提交一个 JSON 参数，立即返回是否受理。业务结果经队列回到原生视图线程，`render(result)` 只做短小的显示更新。
+- 每个视图实例惰性创建独立进程。子进程从快照装载 `ui/worker.py` 中同名的 `def calculate(payload)`，允许使用相对导入。入口不会执行视图的注册代码。只发送 JSON 数据，消息上限 4 MiB，保留 `health`、`dump`、`restore` 三个协议名称。工作进程不收宿主对象、Qt 事件或画面。
+- 同一视图一次只执行一个请求，另有 32 个等待位置。只有可替换的连续状态才使用 `replace=True`，仅合并队尾同名且同为可替换的请求。鼠标按下、释放、键盘、命令等离散操作保留原顺序。界面先处理鼠标跟随和拖影，再异步提交落点。
+- 业务异常、队列溢出、超时、进程退出或显示回调抛错时停用该实例，丢弃队列并提示重新启用插件。不会在主线程回退计算，也不会自动重放。关闭、卸载或热更新后忽略迟到的返回值。支持 `LIVE_SCHEMA` 的卡片可用 `dump_live` 导出最后已展示的 JSON，按窗口和卡片标识交给新实例的 `restore_live`。
+- 只把可信、轻量的 Qt 代码放在宿主中。原生视图死循环、原生库崩溃及同一系统用户下的资源耗尽均超出这种隔离的保护能力。不可信视图保留完整进程隔离。
 
 ## 进程隔离 UI
 

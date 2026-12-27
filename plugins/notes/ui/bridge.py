@@ -34,7 +34,7 @@ LOCALE = "zh-CN"
 def _data_root() -> Path:
     """插件数据目录；优先宿主 storage.data_dir 能力，回退 ~/.drifox。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         getter = caps_for("storage.data_dir", plugin=PLUGIN_NAME, surface="ui")
         if getter is not None:

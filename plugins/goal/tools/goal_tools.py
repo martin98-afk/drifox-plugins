@@ -3,7 +3,7 @@
 import importlib.util
 import json
 from pathlib import Path
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 GROUP_GOAL = "目标与长任务"
 _spec = importlib.util.spec_from_file_location(

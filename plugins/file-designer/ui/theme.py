@@ -14,7 +14,7 @@ def _ctx(owner=None) -> dict:
 
 def theme_colors(owner=None) -> dict:
     try:
-        from app.plugins.sdk import isDarkTheme
+        from drifox_zero.sdk import isDarkTheme
 
         _is_dark = isDarkTheme()
     except Exception:

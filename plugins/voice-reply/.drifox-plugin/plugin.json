@@ -8,7 +8,7 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "1.8.6",
+    "version": "1.8.7",
     "type": "user",
     "platforms": [
         "windows",

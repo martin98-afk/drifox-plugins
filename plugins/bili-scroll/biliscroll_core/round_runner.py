@@ -35,9 +35,10 @@ COMMENT_TOOLS = [MCP_PREFIX + "bili_reply"]            # auto_comment 开才给
 REPLY_TOOLS = [MCP_PREFIX + "bili_received_replies"]   # reply_comments 开才给
 
 def load_settings() -> Dict[str, Any]:
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
+    from drifox_zero.sdk import caps_for
 
-    values = PluginConfigStore().get_all(PLUGIN_NAME)
+    read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
+    values = read() if read else {}
     # 数字字段归一化（config store 对 number 存 str）
     for key in ("daily_quota", "comment_quota"):
         try:
@@ -137,7 +138,7 @@ def _opening_user_message(store: DutyStore, settings: Dict[str, Any]) -> str:
 def _mcp_manager():
     """MCPClientManager 单例（mcp.call 能力投影返回完整实例，含 enable/disable_ephemeral）。"""
     try:
-        from app.plugins.capabilities.resolve import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin=PLUGIN_NAME, surface="tool") or {}
         mgr = pool.get("mcp.call")
@@ -176,7 +177,7 @@ def _resolve_model_override(spec: str) -> Dict[str, Any]:
     spec = (spec or "").strip()
     if not spec:
         return {}
-    from app.plugins.capabilities.resolve import pool_for
+    from drifox_zero.sdk import pool_for
 
     pool = pool_for(plugin=PLUGIN_NAME, surface="ui") or {}
     resolve = pool.get("model.config_for")
@@ -222,9 +223,10 @@ def _run_duty_round_locked() -> Dict[str, Any]:
 def _manage_tool_schema():
     """mcp_manage 的注册 schema（值班轮模型经它临时拉起 bili MCP）。"""
     try:
-        from app.tools.registry import ToolRegistry
+        from drifox_zero.sdk import caps_for
 
-        reg = ToolRegistry.get_instance().get("mcp_manage")
+        api = caps_for("tool.read", plugin=PLUGIN_NAME, surface="ui")
+        reg = api()["get"]("mcp_manage") if api else None
         return reg.schema if reg is not None else None
     except Exception:
         return None
@@ -232,7 +234,7 @@ def _manage_tool_schema():
 
 def _duty_round_with_tools(settings: Dict[str, Any], store: DutyStore,
                            model_override: Dict[str, Any]) -> Dict[str, Any]:
-    from app.plugins.capabilities.resolve import pool_for
+    from drifox_zero.sdk import pool_for
 
     tools = _collect_tool_schemas(settings)
     manage = _manage_tool_schema()

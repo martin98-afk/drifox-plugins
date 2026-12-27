@@ -287,7 +287,7 @@ class Panel(QWidget):
         snapshot = self.chat.snapshot(self._title())
         stage = "能力"
         try:
-            from app.plugins.sdk import pool_for
+            from drifox_zero.sdk import pool_for
 
             caps = pool_for(plugin="notch-chat", surface="ui")
             if caps is None:
@@ -369,7 +369,7 @@ class Panel(QWidget):
     def tools(self):
         if self._tool_schema is None:
             try:
-                from app.plugins.sdk import pool_for
+                from drifox_zero.sdk import pool_for
 
                 caps = pool_for(plugin="notch-chat", surface="ui")
                 self._tool_schema = list(caps["model.schema"]("") or []) if caps is not None else []

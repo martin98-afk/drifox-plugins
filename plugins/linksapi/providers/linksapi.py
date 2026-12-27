@@ -3,7 +3,7 @@
 模型列表为「GPT低价特供」分组 /v1/models 实测结果（2026-11-18）；
 不同分组可见模型不同，用户可在设置中手动增删模型名。
 """
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 
 def register(registry):

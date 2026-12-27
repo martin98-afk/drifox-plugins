@@ -20,7 +20,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 # 日志行格式：YYYY-MM-DD HH:MM:SS | LEVEL | [来源] 消息
 _LINE_RE = re.compile(r"^(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \| (?P<level>[A-Z]+) \| (?P<rest>.*)$")
@@ -31,14 +31,12 @@ _DEFAULT_SUBSYSTEMS = ("all", "mem_diag")
 
 
 def _subsystems() -> tuple[str, ...]:
-    """从 LOG_ROUTES 派生合法子系统清单（懒加载，避开循环 import）。"""
+    """从宿主日志分流清单获取可选子系统。"""
     try:
-        from app.core.infra.logging_setup import LOG_ROUTES
+        from drifox_zero.sdk import caps_for
 
-        subs = list(_DEFAULT_SUBSYSTEMS)
-        for file_name, _inc, _exc in LOG_ROUTES:
-            subs.append(file_name[: -len(".log")])
-        return tuple(subs)
+        routes = caps_for("log.routes", plugin="self-evolver", surface="tool")
+        return (*_DEFAULT_SUBSYSTEMS, *routes()) if routes else _DEFAULT_SUBSYSTEMS
     except Exception:
         return _DEFAULT_SUBSYSTEMS
 
@@ -46,7 +44,7 @@ def _subsystems() -> tuple[str, ...]:
 def _logs_dir() -> Path:
     """日志目录：appdata 优先，回退用户根 ~/.drifox/logs。"""
     try:
-        from app.plugins.sdk import get_app_data_dir
+        from drifox_zero.sdk import get_app_data_dir
 
         return Path(get_app_data_dir()) / "logs"
     except Exception:
@@ -275,7 +273,7 @@ def _detect_tool_loops(tail: list[str], threshold: int = 8) -> list[tuple[str, i
 def _read_journal() -> list[dict]:
     """读 ~/.drifox/plugins/.evolution/journal.jsonl。"""
     try:
-        from app.plugins.sdk import get_app_data_dir
+        from drifox_zero.sdk import get_app_data_dir
 
         jf = Path(get_app_data_dir()) / "plugins" / ".evolution" / "journal.jsonl"
     except Exception:
@@ -310,7 +308,7 @@ def _triage(lines: int, plugin_filter: str | None) -> str:
     known: set[str] = set()
     roots: list[Path] = []
     try:
-        from app.plugins.sdk import plugin_roots as _lr
+        from drifox_zero.sdk import plugin_roots as _lr
 
         roots.extend(Path(p) for p in _lr())
     except Exception:

@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
 """open_file 工具：打开多格式文件设计预览窗口。
 
-impl 通过 tool_ctx 获取上下文；UI 联动走 UIPluginRegistry（同 autoloop 模式）。
-已知约束：若宿主将工具 impl 调度到非主线程，此处需改主线程派发
-（参考 browser/ui/control_server.py 的主线程派发器）。
+工具通过 ui.card.show 投递到所属窗口，主线程直接调用，后台调用异步投递。
 """
 
 from pathlib import Path
@@ -11,7 +9,7 @@ from pathlib import Path
 import importlib
 import importlib.util
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 
 def _load_formats():
@@ -43,16 +41,15 @@ def _open_file_impl(tool_ctx, **kwargs):
     if p.suffix.lower() not in formats.SUPPORTED_SUFFIXES:
         return ToolResult(False, content=f"仅支持 {formats.suffix_label()}，收到: {p.suffix}")
     try:
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+        from drifox_zero.sdk import caps_for
 
-        registry = UIPluginRegistry.get_instance()
-        registry.toggle_floating_card(
-            "file-designer", main_widget=tool_ctx.get("main_widget")
-        )
-        card = registry.get_card_widget("file-designer")
-        if card is None:
+        pool = tool_ctx.get("capabilities") or {}
+        show = pool.get("ui.card.show") or caps_for("ui.card.show", plugin="file-designer", surface="tool")
+        if not show:
             return ToolResult(False, content="预览窗口初始化失败")
-        ok = card.open_path(str(p))
+        ok = show("file-designer", reveal=True, payload={"path": str(p)})
+        if isinstance(ok, dict) and ok.get("submitted"):
+            return ToolResult(True, content=f"已向当前窗口发送预览请求: {p.name}，预览后可点「拾取」回填锚点和截图。")
         if ok:
             return ToolResult(
                 True,

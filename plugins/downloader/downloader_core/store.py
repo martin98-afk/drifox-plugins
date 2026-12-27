@@ -38,7 +38,7 @@ def data_root(app_data: Optional[str] = None) -> Optional[Path]:
         base = Path(str(app_data)).resolve()
     else:
         try:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             root = caps_for("storage.data_dir")
             base = Path(str(root)).resolve() if root else None

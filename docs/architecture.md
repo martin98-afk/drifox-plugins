@@ -4,7 +4,7 @@ DriFox 的插件系统是一套「manifest + 组件目录」约定。任何遵�
 
 ## 权威参考
 
-宿主主仓库的内置插件已按能力拆分。例如，`plugins/system-commands/` 包含斜杠命令，`plugins/system-agents/` 包含智能体，`plugins/system-hooks/` 包含事件钩子。本仓库提供[开发模板](../plugins/example-plugin/)、[自进化工作流](../plugins/evolver/)和[浮动卡片示例](../plugins/git-panel/)。
+宿主主仓库的内置插件已按能力拆分。例如，`plugins/system-commands/` 包含斜杠命令，`plugins/system-agents/` 包含智能体，`plugins/system-hooks/` 包含事件钩子。本仓库提供[开发模板](../examples/example-plugin/)、[自进化工作流](../plugins/evolver/)和[浮动卡片示例](../plugins/git-panel/)。
 
 ## 设计目标
 

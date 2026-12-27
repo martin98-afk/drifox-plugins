@@ -34,7 +34,7 @@ models_dev_id 留空：模型名与官方一致，但本站是聚合站，接 mo
 """
 from typing import Any, Dict, List, Optional
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 _SITE_URL = "https://s.rjfw.com"
 _API_URL = f"{_SITE_URL}/v1"

@@ -16,7 +16,7 @@ PLUGIN_NAME = "diagnostics-pack"
 def resolve_data_dir(surface: str) -> Path:
     """应用数据目录：能力池 ``storage.data_dir`` → 环境变量/平台默认回退。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         root = caps_for("storage.data_dir", plugin=PLUGIN_NAME, surface=surface)
         if root:

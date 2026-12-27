@@ -1,6 +1,6 @@
 # oaipro-provider
 
-OAIPro（api.oaipro.com）中转站服务商插件，含一条自带协议通道。
+OAIPro（api.oaipro.com）中转站服务商插件。0.2.1 通过 DriFox 0.8 的公开 SDK 注册服务商和模型适配器。
 
 ## 为什么需要这个插件
 
@@ -12,25 +12,20 @@ OAIPro 按**模型**硬性分流协议，同一 Base URL 下三条端点并存�
 | `gpt-5-pro` / `gpt-5.x-pro` / `gpt-5.3-codex` / `o3-pro` | `/v1/responses` | 404「Use v1/responses instead」 |
 | `claude-*` | `/v1/messages`（Anthropic 原生） | 403「模型 xxx 不支持 /v1/chat/completions 接口」 |
 
-DriFox 宿主自带 `openai_chat` 与 `openai_responses` 两条通道，没有 anthropic 通道，
-所以 Claude 模型原本无法在本站使用。本插件补上第三条通道。
+DriFox 的 `system-transports` 提供 `openai_chat`、`openai_responses` 和 `anthropic_messages` 三条通道。本插件保留 OAIPro 模型列表、网关路由和余额查询。
 
 ## 组件
 
 | 组件 | 文件 | 作用 |
 |---|---|---|
-| providers | `providers/oaipro.py` | 注册「OAIPro」（GPT 系）与「OAIPro Claude」两条服务商 + 余额查询 |
-| model_adapters | `model_adapters/oaipro_router.py` | 按模型名选通道：`claude-*` → `anthropic_messages`，`*-pro`/`*-codex` → `openai_responses` |
-| transports | `transports/anthropic_messages.py` | Anthropic Messages 协议：请求组装 + SSE → StreamEvent 归一 |
+| providers | `providers/oaipro.py` | 一个 OAIPro 服务商同时列出 GPT 和 Claude 模型 |
+| model_adapters | `model_adapters/oaipro_router.py` | 为 Claude 和指定的 Responses 模型选择通道，其余交给宿主处理 |
 
-路由仅对 `API_URL` 含 `oaipro.com` 的配置生效，不劫持其他服务商的同名模型。
+路由只匹配 `oaipro.com` 及其子域名。其他服务商使用同名模型时保留自己的协议选择。
 
 ## 使用
 
-1. 设置 → 服务商 → 新建
-2. **GPT 系**：服务商选 `OAIPro`，填 API Key（在 https://api.oaipro.com/token 生成）
-3. **Claude 系**：服务商选 `OAIPro Claude`，同一个 Key 即可
-4. 模型列表可自行「获取模型列表」或按需增删
+在服务商设置里选择 `OAIPro`，填入 API Key，保存后选择需要的 GPT 或 Claude 模型。
 
 ## 查余额
 

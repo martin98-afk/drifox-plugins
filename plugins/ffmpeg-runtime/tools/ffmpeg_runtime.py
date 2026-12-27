@@ -117,7 +117,7 @@ def inject_path(prepend: bool = True) -> bool:
 def invalidate_host_caches() -> None:
     """清宿主里与命令可用性相关的缓存（目前宿主没有专门缓存，留给将来）。"""
     try:
-        from app.plugins.sdk import get_gateway
+        from drifox_zero.sdk import get_gateway
 
         gw = get_gateway()
         if gw is not None and hasattr(gw, "refresh_launcher_paths"):

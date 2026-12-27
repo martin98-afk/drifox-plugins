@@ -50,19 +50,12 @@ except Exception:  # noqa: BLE001
 
 # ── 模块级 try/except：宿主 UI SDK 容错（参考 prompt-enhancer 行 92）──
 try:
-    from app.plugins.sdk import InfoBar, InfoBarPosition  # type: ignore
+    from drifox_zero.sdk import InfoBar, InfoBarPosition  # type: ignore
 except Exception:  # noqa: BLE001
     InfoBar = None  # type: ignore
     InfoBarPosition = None  # type: ignore
 
-# ── 模块级 try/except：PluginConfigStore 容错（主程序未注入时不崩）──
-try:
-    from app.plugins.managers.plugin_config_store import (  # type: ignore
-        PluginConfigStore,
-    )
-except Exception:  # noqa: BLE001
-    PluginConfigStore = None  # type: ignore
-
+from .config_card import _caps, settings
 
 # 默认值：与 plugin.json config_schema 一致；老配置缺字段时回退
 DEFAULT_RED_CONTROL = "manual"   # 'manual' or 'ai'
@@ -76,7 +69,7 @@ except Exception:  # noqa: BLE001
 
 
 def _load_config_defaults() -> dict:
-    """从 PluginConfigStore 读取本插件配置；缺字段用默认值；主程序未注入时返回全默认。
+    """从 配置能力 读取本插件配置；缺字段用默认值；主程序未注入时返回全默认。
 
     老配置无 red_control / red_model / black_model 字段时全用默认 → 向后兼容。
     """
@@ -87,12 +80,12 @@ def _load_config_defaults() -> dict:
         "black_provider": "",
         "black_model": DEFAULT_BLACK_MODEL,
     }
-    if PluginConfigStore is None:
+    read = _caps("plugin.config.read")
+    if not read:
         return defaults
     try:
-        store = PluginConfigStore()
         for k in defaults:
-            v = store.get("chinese-chess", k)
+            v = read(k)
             if v is None or v == "":
                 continue
             if k == "red_control" and v in ("manual", "ai"):
@@ -119,7 +112,7 @@ class ChessCard(QWidget):
         self.setObjectName("chessCard")
         self._context_provider: Optional[Callable[[], dict]] = None
 
-        # ── 配置（从 PluginConfigStore 读取，向后兼容老配置无字段）──
+        # ── 配置（从 配置能力 读取，向后兼容老配置无字段）──
         cfg = _load_config_defaults()
         self._red_control = cfg["red_control"]
         self._red_provider = cfg["red_provider"]
@@ -156,17 +149,8 @@ class ChessCard(QWidget):
         # 应用视觉主题（#5 视觉升级）
         self._apply_theme()
 
-        # 绑定配置变更回调：从 ui 插件注册表查找已注册的设置卡实例
-        try:
-            from app.plugins.registries.ui_plugin_registry import UIPluginRegistry  # type: ignore
-
-            reg = UIPluginRegistry.get_instance()
-            for card in getattr(reg, "_settings_cards", {}).values() if hasattr(reg, "_settings_cards") else []:
-                if hasattr(card, "register_change_callback"):
-                    card.register_change_callback(self.update_config)
-                    break
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"[chinese-chess] 设置卡绑定跳过: {e}")
+        # 棋盘和设置卡可以任意顺序创建，Qt 在棋盘销毁时自动断开连接。
+        settings.changed.connect(self.update_config)
 
     # ── 上下文注入（FloatingCard 协议） ──
 
@@ -585,7 +569,7 @@ class ChessCard(QWidget):
             return
 
         try:
-            from app.plugins.sdk import PushButton  # type: ignore
+            from drifox_zero.sdk import PushButton  # type: ignore
 
             content = f"AI 解析/调用失败。原因：{reason[:200]}"
             bar = InfoBar.error(

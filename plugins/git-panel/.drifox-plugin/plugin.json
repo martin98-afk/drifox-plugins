@@ -8,7 +8,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "2.10.4",
+    "version": "2.10.5",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -56,7 +56,7 @@
                 "type": "text",
                 "default": "",
                 "placeholder": "留空则跟随当前窗口服务商",
-                "description": "生成提交描述的服务商（config_id / 显示名均可）。留空表示跟随当前窗口，模型字段也留空时用当前模型。"
+                "description": "生成提交描述的服务商（config_id / 显示名均可）。留空时跟随当前会话，忽略旧的单独模型名。仍支持旧版合并值。"
             },
             {
                 "key": "commit_model",

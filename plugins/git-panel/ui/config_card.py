@@ -13,7 +13,7 @@ from typing import Optional
 from loguru import logger
 
 try:  # 由 DriFox 运行时提供；缺失时降级原生控件
-    from app.plugins.sdk import AppIcon, BodyLabel, ComboBox, ExpandSettingCard, PushButton, TextEdit
+    from drifox_zero.sdk import AppIcon, BodyLabel, ComboBox, ExpandSettingCard, PushButton, TextEdit
 except Exception:  # noqa: BLE001
     ExpandSettingCard = None  # type: ignore
     BodyLabel = None  # type: ignore

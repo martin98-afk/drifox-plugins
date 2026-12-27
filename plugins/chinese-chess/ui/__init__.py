@@ -21,7 +21,7 @@ def register_ui(registry):
     from .chess_board import ChessCard
     from . import config_card
 
-    card_ref = registry.register_floating_card(
+    registry.register_floating_card(
         plugin_name="chinese-chess",
         card_id="chinese-chess",
         widget_class=ChessCard,
@@ -32,11 +32,5 @@ def register_ui(registry):
 
     # 注册设置卡（容错：旧版主程序无此扩展点时降级）
     config_card._register_chess_config_card(registry)
-
-    # 把 ChessCard 实例引用暴露给设置卡，让其 _on_change_external 回调能挂上去
-    # —— 浮动卡片创建是延后的（用户开 /chinese-chess 才创建），
-    # 所以注册期拿不到 ChessCard 实例，由 chess_card 自行在 __init__ 里 register。
-    # 这里仅做钩子占位（保留扩展能力）。
-    _ = card_ref
 
     logger.info("[chinese-chess] UI components registered")

@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import (
 )
 
 from .file_icons import paint_file_icon
-from app.plugins.sdk import install_fast_wheel
+from drifox_zero.sdk import install_fast_wheel
 
 FILE_ROLE = Qt.UserRole + 1
 KEY_ROLE = Qt.UserRole + 2

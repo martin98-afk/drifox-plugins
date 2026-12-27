@@ -6,7 +6,7 @@
 config_id (URL, KEY) 不撞车。两代模型的端点分属 v1 / v2，各自独立声明。
 """
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 
 def register(registry):

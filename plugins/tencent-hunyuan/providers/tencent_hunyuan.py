@@ -12,7 +12,7 @@ WorkBuddy/CodeBuddy 限免两周（约 2026-09-11 止），Hy3 免费延至 2026
 
 from typing import Any, Dict, Optional
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 
 # TokenHub 为 OpenAI 兼容网关，能力取 Hy 系列公共交集

@@ -35,7 +35,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from drifox_zero.sdk import ToolResult
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 9876

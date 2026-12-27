@@ -23,7 +23,7 @@ _TOOLS_DIR = os.path.join(os.path.dirname(_TESTS_DIR), "tools")
 
 @pytest.fixture
 def stub_app_result(monkeypatch):
-    result = types.ModuleType("app.tools.result")
+    result = types.ModuleType("drifox_zero.sdk")
 
     class ToolResult:
         def __init__(self, success, content=None, error=None):
@@ -32,9 +32,7 @@ def stub_app_result(monkeypatch):
             self.error = error
 
     result.ToolResult = ToolResult
-    monkeypatch.setitem(sys.modules, "app", types.ModuleType("app"))
-    monkeypatch.setitem(sys.modules, "app.tools", types.ModuleType("app.tools"))
-    monkeypatch.setitem(sys.modules, "app.tools.result", result)
+    monkeypatch.setitem(sys.modules, "drifox_zero.sdk", result)
 
 
 def _load(monkeypatch, module_name, filename):

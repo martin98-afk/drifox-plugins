@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""context-stats UI 组件入口 — 欢迎卡片「📊 用量」tab
+"""context-stats UI 组件入口 — 欢迎卡片「📊 会话统计」tab
 
 通过 register_welcome_tab 注册为欢迎卡片的新 tab：
 - mode_key="context-stats"（避开系统内置 sessions/projects/changelog）
@@ -33,7 +33,7 @@ def register_ui(registry):
     registry.register_welcome_tab(
         plugin_name="context-stats",
         mode_key="context-stats",
-        label="📊 用量",
+        label="📊 会话统计",
         render_func=render_welcome_tab,
         priority=0,
     )

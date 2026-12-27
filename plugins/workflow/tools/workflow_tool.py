@@ -25,8 +25,7 @@ from pathlib import Path
 import orjson
 from loguru import logger
 
-from app.plugins.managers.plugin_config_store import PluginConfigStore
-from app.plugins.sdk import ToolResult, make_summarize_from_preview
+from drifox_zero.sdk import ToolResult, make_summarize_from_preview
 
 PLUGIN_NAME = "workflow"
 
@@ -843,7 +842,7 @@ def _norm_phases(raw) -> list[tuple[str, str | None]]:
 
 def wf_root() -> Path:
     """workflow 存档根：<app_data_dir>/workflows/（saved/ + runs/）。"""
-    from app.plugins.sdk import get_app_data_dir
+    from drifox_zero.sdk import get_app_data_dir
 
     return get_app_data_dir() / "workflows"
 
@@ -1106,7 +1105,7 @@ _RUN_STATE_COLOR = {
 
 def _render_run_card(status: dict) -> str:
     """运行状态卡：phase 分组时间线 + agent 状态行 + 汇总（action=status, html=true 用）。"""
-    from app.plugins.sdk import html_escape, scale_font_size
+    from drifox_zero.sdk import html_escape, scale_font_size
 
     fs = scale_font_size(12)
     fs_small = scale_font_size(11)
@@ -1117,7 +1116,7 @@ def _render_run_card(status: dict) -> str:
 
     parts = [
         f'<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:6px;">'
-        f'<b style="font-size:{scale_font_size(13)}px;color:var(--text);">{escape(name)}</b>'
+        f'<b style="font-size:{scale_font_size(13)}px;color:var(--text);">{html_escape(name)}</b>'
         f'<span style="font-size:{fs_small}px;color:{_RUN_STATE_COLOR.get(state, "var(--text-secondary)")};">'
         f'{_RUN_STATE_LABEL.get(state, state)}</span></div>'
     ]
@@ -1126,13 +1125,13 @@ def _render_run_card(status: dict) -> str:
         return (
             f'<span style="display:inline-flex;align-items:center;padding:1px 8px;margin:0 6px 4px 0;'
             f'border:1px solid var(--border);border-radius:999px;font-size:{fs_small}px;color:{color};">'
-            f'{escape(label)}</span>'
+            f'{html_escape(label)}</span>'
         )
     if phases:
         rows = ""
         for title, detail in phases:
             d_html = (
-                f'<span style="color:var(--text-secondary);font-size:{fs_small}px;"> — {escape(detail)}</span>'
+                f'<span style="color:var(--text-secondary);font-size:{fs_small}px;"> — {html_escape(detail)}</span>'
                 if detail
                 else ""
             )
@@ -1140,7 +1139,7 @@ def _render_run_card(status: dict) -> str:
                 f'<div style="display:flex;align-items:baseline;gap:6px;padding:2px 0;">'
                 f'<span style="flex:0 0 auto;width:6px;height:6px;border-radius:50%;'
                 f'background:var(--accent);margin-top:6px;"></span>'
-                f'<span style="color:var(--text);font-size:{fs}px;">{escape(title)}{d_html}</span></div>'
+                f'<span style="color:var(--text);font-size:{fs}px;">{html_escape(title)}{d_html}</span></div>'
             )
         parts.append(
             f'<div style="border-left:1px solid var(--border);padding-left:8px;margin:6px 0 8px 2px;">{rows}</div>'
@@ -1157,8 +1156,8 @@ def _render_run_card(status: dict) -> str:
                 f'<div style="display:flex;align-items:baseline;gap:6px;padding:1px 0;font-size:{fs_small}px;">'
                 f'<span style="width:8px;height:8px;border-radius:50%;flex:0 0 auto;'
                 f'background:{color};margin-top:4px;"></span>'
-                f'<span style="color:var(--text);">{escape(str(a.get("role") or ""))}</span>'
-                f'<span style="color:{color};">{escape(label)}{t_html}</span></div>'
+                f'<span style="color:var(--text);">{html_escape(str(a.get("role") or ""))}</span>'
+                f'<span style="color:{color};">{html_escape(label)}{t_html}</span></div>'
             )
         parts.append(f'<div style="margin:4px 0 8px 2px;">{rows}</div>')
     counters: dict = {}
@@ -1174,7 +1173,7 @@ def _render_run_card(status: dict) -> str:
     note = str(status.get("note") or "")
     if note:
         parts.append(
-            f'<div style="color:var(--text-secondary);font-size:{fs_small}px;margin-top:4px;">{escape(note)}</div>'
+            f'<div style="color:var(--text-secondary);font-size:{fs_small}px;margin-top:4px;">{html_escape(note)}</div>'
         )
     return (
         f'<div class="wf-run-card" style="padding:2px 0;">{"".join(parts)}</div>'
@@ -1365,23 +1364,26 @@ def _workflow_impl(tool_ctx, **kwargs):
         return ToolResult(False, error=f"脚本语法错误: {e}")
 
     # 配置三级链（env → 存储 → 默认）；number 字段读回为 str，须显式转换
-    store = PluginConfigStore()
-    max_concurrent = int(store.get(PLUGIN_NAME, "max_concurrent_agents") or 4)
-    max_total = int(store.get(PLUGIN_NAME, "max_total_agents") or 50)
-    max_items = int(store.get(PLUGIN_NAME, "max_items_per_call") or 100)
-    max_duration = float(store.get(PLUGIN_NAME, "max_duration_sec") or 1800)
-    max_agent_wait = float(store.get(PLUGIN_NAME, "max_agent_wait_sec") or 900)
-    default_agent = str(store.get(PLUGIN_NAME, "default_agent") or "build")
-    max_chars = int(store.get(PLUGIN_NAME, "max_result_chars") or 50000)
-    model_aliases = _parse_aliases(store.get(PLUGIN_NAME, "model_aliases"))
-    default_foreground = str(store.get(PLUGIN_NAME, "default_foreground") or "").lower() == "true"
-    card_refresh_ms = int(float(store.get(PLUGIN_NAME, "card_refresh_ms") or 1000))
-    max_runs_kept = int(float(store.get(PLUGIN_NAME, "max_runs_kept") or 30))
+    pool = tool_ctx.get("capabilities") or {}
+    if "plugin.config.read" not in pool:
+        return ToolResult(False, error="工作流配置读取能力不可用，请检查插件授权")
+    config = pool["plugin.config.read"]() or {}
+    max_concurrent = int(config.get("max_concurrent_agents") or 4)
+    max_total = int(config.get("max_total_agents") or 50)
+    max_items = int(config.get("max_items_per_call") or 100)
+    max_duration = float(config.get("max_duration_sec") or 1800)
+    max_agent_wait = float(config.get("max_agent_wait_sec") or 900)
+    default_agent = str(config.get("default_agent") or "build")
+    max_chars = int(config.get("max_result_chars") or 50000)
+    model_aliases = _parse_aliases(config.get("model_aliases"))
+    default_foreground = str(config.get("default_foreground") or "").lower() == "true"
+    card_refresh_ms = int(float(config.get("card_refresh_ms") or 1000))
+    max_runs_kept = int(float(config.get("max_runs_kept") or 30))
 
     # ---- 前台/后台分流：默认后台投递 daemon 线程立即返回，foreground=true 同步等结果 ----
     # 用户显式关闭同步执行（default_foreground=false）= 禁用前台：模型的显式 foreground=true
     # 视为违背用户配置，拒绝并引导走后台 + status 查询。未配置（None/空）仅是默认后台，不禁。
-    raw_fg = store.get(PLUGIN_NAME, "default_foreground")
+    raw_fg = config.get("default_foreground")
     explicitly_disabled = raw_fg is not None and str(raw_fg).strip() != "" and str(raw_fg).lower() != "true"
     default_foreground = str(raw_fg or "").lower() == "true"
     foreground = kwargs.get("foreground")
@@ -1511,25 +1513,25 @@ _WF_LOG_COLLAPSE_CHARS = 600
 
 
 def _wf_escape_pre(text: str) -> str:
-    from app.plugins.sdk import html_escape
+    from drifox_zero.sdk import html_escape
 
-    return escape(text)
+    return html_escape(text)
 
 
 def _wf_pre(text: str, extra_style: str = "") -> str:
-    from app.plugins.sdk import html_escape, scale_font_size
+    from drifox_zero.sdk import html_escape, scale_font_size
 
     return (
         f'<pre class="wf-pre" style="margin:0;padding:8px 10px;background:var(--panel-soft);'
         f'border:1px solid var(--border);border-radius:6px;color:var(--text);'
         f'font-size:{scale_font_size(12)}px;line-height:1.55;white-space:pre-wrap;'
-        f'word-break:break-word;max-height:320px;overflow:auto;{extra_style}">{escape(text)}</pre>'
+        f'word-break:break-word;max-height:320px;overflow:auto;{extra_style}">{html_escape(text)}</pre>'
     )
 
 
 def _wf_collapsible_text(text: str) -> str:
     """长文本：先给截断预览，再用原生 <details> 挂全文（不需要 JS）。"""
-    from app.plugins.sdk import html_escape, scale_font_size
+    from drifox_zero.sdk import html_escape, scale_font_size
 
     if len(text) <= _WF_TEXT_COLLAPSE_CHARS:
         return _wf_pre(text)
@@ -1546,7 +1548,7 @@ def _wf_collapsible_text(text: str) -> str:
 
 def _wf_render_value(value, depth: int = 0) -> str:
     """按类型渲染 result：str→等宽块 / list→条目列表 / dict→键值表 / None→提示。"""
-    from app.plugins.sdk import html_escape, scale_font_size
+    from drifox_zero.sdk import html_escape, scale_font_size
 
     fs = scale_font_size(12)
     if value is None:
@@ -1559,7 +1561,7 @@ def _wf_render_value(value, depth: int = 0) -> str:
             f'<span style="color:var(--text-muted);font-style:italic;font-size:{fs}px;">空字符串</span>'
         )
     if isinstance(value, (int, float, bool)):
-        return f'<span style="font-size:{fs}px;">{escape(str(value))}</span>'
+        return f'<span style="font-size:{fs}px;">{html_escape(str(value))}</span>'
     if isinstance(value, list):
         if not value:
             return f'<span style="color:var(--text-muted);font-style:italic;font-size:{fs}px;">空列表</span>'
@@ -1579,17 +1581,17 @@ def _wf_render_value(value, depth: int = 0) -> str:
             f'<div style="display:flex;gap:10px;padding:4px 0;'
             f'border-top:1px solid var(--border);">'
             f'<span style="flex:0 0 auto;min-width:72px;max-width:140px;color:var(--text-secondary);'
-            f'font-size:{scale_font_size(11)}px;word-break:break-word;">{escape(str(k))}</span>'
+            f'font-size:{scale_font_size(11)}px;word-break:break-word;">{html_escape(str(k))}</span>'
             f'<span style="flex:1 1 auto;min-width:0;">{_wf_render_value(v, depth + 1)}</span></div>'
             for k, v in value.items()
         )
         return f'<div style="display:flex;flex-direction:column;">{rows}</div>'
-    return f'<span style="font-size:{fs}px;">{escape(str(value))}</span>'
+    return f'<span style="font-size:{fs}px;">{html_escape(str(value))}</span>'
 
 
 def _render_action_payload(data: dict) -> str | None:
     """按 action 返回体的键组合分发渲染；非 action 形态返回 None 走工作流结果卡。"""
-    from app.plugins.sdk import html_escape, scale_font_size
+    from drifox_zero.sdk import html_escape, scale_font_size
 
     fs = scale_font_size(12)
     fs_small = scale_font_size(11)
@@ -1600,12 +1602,12 @@ def _render_action_payload(data: dict) -> str | None:
         for label, val in (("run_id", data.get("run_id")), ("名称", data.get("name") or "—")):
             rows += (
                 f'<div style="display:flex;gap:8px;padding:2px 0;font-size:{fs}px;">'
-                f'<span style="color:var(--text-secondary);flex:0 0 auto;">{escape(label)}</span>'
-                f'<span style="color:var(--text);word-break:break-all;">{escape(str(val))}</span></div>'
+                f'<span style="color:var(--text-secondary);flex:0 0 auto;">{html_escape(label)}</span>'
+                f'<span style="color:var(--text);word-break:break-all;">{html_escape(str(val))}</span></div>'
             )
         hint = str(data.get("hint") or "")
         hint_html = (
-            f'<div style="margin-top:6px;color:var(--text-secondary);font-size:{fs_small}px;">{escape(hint)}</div>'
+            f'<div style="margin-top:6px;color:var(--text-secondary);font-size:{fs_small}px;">{html_escape(hint)}</div>'
             if hint
             else ""
         )
@@ -1619,7 +1621,7 @@ def _render_action_payload(data: dict) -> str | None:
     if isinstance(data.get("saved"), str):
         return (
             f'<div class="wf-block" style="padding:2px 0;font-size:{fs}px;color:var(--text);">'
-            f'✓ 已保存工作流：<b>{escape(str(data["saved"]))}</b>（可用 from_saved 复跑）</div>'
+            f'✓ 已保存工作流：<b>{html_escape(str(data["saved"]))}</b>（可用 from_saved 复跑）</div>'
         )
 
     # 列表：{saved: [...], runs: [...]}
@@ -1627,11 +1629,11 @@ def _render_action_payload(data: dict) -> str | None:
         saved = data.get("saved") or []
         runs = data.get("runs") or []
         saved_html = (
-            "".join(f'<div style="padding:1px 0;">· {escape(str(x))}</div>' for x in saved)
+            "".join(f'<div style="padding:1px 0;">· {html_escape(str(x))}</div>' for x in saved)
             or '<div style="color:var(--text-secondary);">（空）</div>'
         )
         runs_html = (
-            "".join(f'<div style="padding:1px 0;">· {escape(str(x))}</div>' for x in runs)
+            "".join(f'<div style="padding:1px 0;">· {html_escape(str(x))}</div>' for x in runs)
             or '<div style="color:var(--text-secondary);">（空）</div>'
         )
         return (
@@ -1650,7 +1652,7 @@ def _render_action_payload(data: dict) -> str | None:
         script = str(data.get("script") or "")
         n_lines = len(script.splitlines())
         desc_html = (
-            f'<div style="color:var(--text-secondary);font-size:{fs_small}px;margin-top:2px;">{escape(desc)}</div>'
+            f'<div style="color:var(--text-secondary);font-size:{fs_small}px;margin-top:2px;">{html_escape(desc)}</div>'
             if desc
             else ""
         )
@@ -1661,10 +1663,10 @@ def _render_action_payload(data: dict) -> str | None:
         )
         return (
             f'<div class="wf-block" style="padding:2px 0;">'
-            f'<div style="font-size:{fs}px;font-weight:600;color:var(--text);">存档：{escape(str(data.get("name") or ""))}</div>'
+            f'<div style="font-size:{fs}px;font-weight:600;color:var(--text);">存档：{html_escape(str(data.get("name") or ""))}</div>'
             f"{desc_html}"
             f'<div style="margin-top:4px;color:var(--text-secondary);font-size:{fs_small}px;">'
-            f'脚本 {n_lines} 行；默认 args：{escape(args_txt)}</div>'
+            f'脚本 {n_lines} 行；默认 args：{html_escape(args_txt)}</div>'
             f'<details class="wf-details" style="margin-top:4px;">'
             f'<summary style="cursor:pointer;color:var(--accent);font-size:{fs_small}px;">查看脚本</summary>'
             f'<div style="margin-top:4px;">{_wf_pre(script)}</div></details></div>'
@@ -1679,7 +1681,7 @@ def _render_workflow_body(result, tool_name, tool_args, success) -> str:
     不注册闭包的话，结果会落到 render_helpers 的通用兜底 —— 一大坨 JSON/Python repr
     原样塞进 <pre>，既看不出阶段进展，也读不出子智能体各自返回了什么。
     """
-    from app.plugins.sdk import html_escape, scale_font_size
+    from drifox_zero.sdk import html_escape, scale_font_size
 
     raw = getattr(result, "content", "") or ""
     data = _parse_workflow_payload(raw)
@@ -1694,7 +1696,7 @@ def _render_workflow_body(result, tool_name, tool_args, success) -> str:
                 f'<span style="width:8px;height:8px;border-radius:50%;background:#cf222e;flex:0 0 auto;"></span>'
                 f'<span style="font-size:{fs_e}px;font-weight:600;color:#cf222e;">执行失败</span></div>'
                 f'<div style="margin-top:4px;color:var(--text);font-size:{fs_es}px;white-space:pre-wrap;'
-                f'word-break:break-word;">{escape(str(raw))}</div></div>'
+                f'word-break:break-word;">{html_escape(str(raw))}</div></div>'
             )
         # 解析不出来（旧消息 / 异常）也别丢内容，退化成纯文本块
         return _wf_pre(str(raw))
@@ -1732,8 +1734,8 @@ def _render_workflow_body(result, tool_name, tool_args, success) -> str:
             f'<span style="display:inline-flex;align-items:baseline;gap:4px;padding:2px 9px;'
             f'margin:0 6px 0 0;border:1px solid var(--border);border-radius:999px;'
             f'background:var(--panel-soft);font-size:{fs_small}px;">'
-            f'<b style="font-size:{fs}px;font-weight:600;">{escape(v)}</b>'
-            f'<span style="color:var(--text-secondary);">{escape(k)}</span></span>'
+            f'<b style="font-size:{fs}px;font-weight:600;">{html_escape(v)}</b>'
+            f'<span style="color:var(--text-secondary);">{html_escape(k)}</span></span>'
             for v, k in metrics
         )
         metrics_html = f'<div style="display:flex;flex-wrap:wrap;align-items:center;">{chips}</div>'
@@ -1745,7 +1747,7 @@ def _render_workflow_body(result, tool_name, tool_args, success) -> str:
         for title, detail in phases:
             detail_html = (
                 f'<div style="color:var(--text-secondary);font-size:{fs_small}px;margin-top:1px;">'
-                f'{escape(detail)}</div>'
+                f'{html_escape(detail)}</div>'
                 if detail
                 else ""
             )
@@ -1754,7 +1756,7 @@ def _render_workflow_body(result, tool_name, tool_args, success) -> str:
                 f'<span style="flex:0 0 auto;width:6px;height:6px;margin-top:6px;border-radius:50%;'
                 f'background:var(--accent);"></span>'
                 f'<span style="flex:1 1 auto;min-width:0;color:var(--text);font-size:{fs}px;'
-                f'word-break:break-word;">{escape(title)}{detail_html}</span></div>'
+                f'word-break:break-word;">{html_escape(title)}{detail_html}</span></div>'
             )
         phases_html = (
             f'<div style="margin-top:10px;">'
@@ -1791,13 +1793,13 @@ def _render_workflow_body(result, tool_name, tool_args, success) -> str:
     if note:
         note_html = (
             f'<div style="margin-top:8px;color:var(--text-muted);font-size:{fs_small}px;'
-            f'font-style:italic;">{escape(note)}</div>'
+            f'font-style:italic;">{html_escape(note)}</div>'
         )
 
     return (
         f'<div class="wf-block" style="padding:2px 0;">'
         f'<div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">'
-        f'<span style="font-size:{fs}px;font-weight:600;color:var(--text);">{escape(name)}</span>'
+        f'<span style="font-size:{fs}px;font-weight:600;color:var(--text);">{html_escape(name)}</span>'
         f'<span style="font-size:{fs_small}px;color:var(--text-muted);">工作流</span>'
         f"</div>"
         f"{metrics_html}{phases_html}{result_html}{logs_html}{note_html}</div>"

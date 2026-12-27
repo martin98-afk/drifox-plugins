@@ -1,10 +1,5 @@
 # -*- coding: utf-8 -*-
-"""插件配置读取。
-
-两条硬约定（来自宿主能力契约）：
-- 插件配置只能经 PluginConfigStore 读；不要去读 app.config（密钥是密文）。
-- 「复用 voice-input 的 Key」是纯读取另一插件的公开配置项，不写对方任何东西。
-"""
+"""读取自己的配置。复用语音听写时只调用转写服务，不读取对方凭据。"""
 
 from __future__ import annotations
 
@@ -13,7 +8,7 @@ from typing import Any, Dict
 from loguru import logger
 
 PLUGIN_NAME = "meeting-notes"
-VOICE_INPUT_PLUGIN = "voice-input"
+VOICE_SERVICE = "service.voice-input:transcribe"
 
 SILICONFLOW_URL = "https://api.siliconflow.cn/v1/audio/transcriptions"
 DEFAULT_MODEL = "XingChenAGI/XingChenASR-Diarize-V3.0"
@@ -42,24 +37,25 @@ DEFAULTS: Dict[str, Any] = {
 }
 
 
-def _store():
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
+def _read_values():
+    from drifox_zero.sdk import caps_for
 
-    return PluginConfigStore()
+    read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
+    return read() if read else {}
 
 
 def read_config() -> Dict[str, Any]:
     """读取本插件配置；宿主不可用（单测/脚本）时返回默认值。"""
     cfg = dict(DEFAULTS)
     try:
-        store = _store()
+        values = _read_values()
     except Exception as e:  # noqa: BLE001 — 配置系统不可用不阻塞录音
         logger.warning(f"[meeting-notes] 配置系统不可用，使用默认值: {e}")
         return cfg
 
     for key, default in DEFAULTS.items():
         try:
-            value = store.get(PLUGIN_NAME, key)
+            value = values.get(key)
         except Exception:  # noqa: BLE001
             value = None
         if value is None or value == "":
@@ -100,8 +96,8 @@ def read_config() -> Dict[str, Any]:
     return cfg
 
 
-def resolve_api_key(cfg: Dict[str, Any]) -> str:
-    """当前来源下的识别 Key：主程序实例优先；插件自定义时用本插件或 voice-input 的 Key。"""
+def resolve_asr_access(cfg: Dict[str, Any]):
+    """返回本插件的凭据或可撤销的语音服务，未配置则返回空串。"""
     host_provider = str(cfg.get(HOST_PROVIDER_KEY) or "").strip()
     host_key = str(cfg.get("asr_key") or "").strip()
     if host_key:
@@ -114,13 +110,14 @@ def resolve_api_key(cfg: Dict[str, Any]) -> str:
     if not cfg.get("reuse_voice_input_key", True):
         return ""
     try:
-        borrowed = str(_store().get(VOICE_INPUT_PLUGIN, "siliconflow_api_key") or "").strip()
-    except Exception as e:  # noqa: BLE001 — 对方插件没装/没配置属正常
-        logger.debug(f"[meeting-notes] 复用 voice-input Key 失败: {e}")
-        return ""
-    if borrowed:
-        logger.info("[meeting-notes] 使用 voice-input 插件的硅基流动 Key")
-    return borrowed
+        from drifox_zero.sdk import caps_for
+
+        service = caps_for(VOICE_SERVICE, plugin=PLUGIN_NAME, surface="ui")
+        if service and service("available"):
+            return service
+    except Exception as e:
+        logger.debug(f"[meeting-notes] 语音听写服务不可用: {e}")
+    return ""
 
 
 def model_supports_diarize(model: str) -> bool:
@@ -144,7 +141,7 @@ def resolve_host_provider(cfg: Dict[str, Any]) -> Dict[str, str]:
     if not query:
         return {}
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
         if pool is None or "model.config_for" not in pool:

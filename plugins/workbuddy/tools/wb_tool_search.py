@@ -15,7 +15,7 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from app.plugins.sdk import ToolResult, make_summarize_from_preview
+from drifox_zero.sdk import ToolResult, make_summarize_from_preview
 
 GROUP = "工具发现"
 _TOOLS_INDEX: list[dict] = []  # register 时填充

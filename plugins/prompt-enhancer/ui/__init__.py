@@ -34,7 +34,7 @@ def capability(name, context=None):
             return None
     if context and context.get("window_id"):
         return None
-    from app.plugins.sdk import caps_for
+    from drifox_zero.sdk import caps_for
 
     return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
 
@@ -92,7 +92,7 @@ def _get_llm_config(provider="", model="", caps=None):
     name = "model.config_for" if query else "model.config"
     try:
         if caps is None:
-            from app.plugins.sdk import pool_for
+            from drifox_zero.sdk import pool_for
 
             fn = pool_for(plugin=PLUGIN_NAME, surface="ui")[name]
         else:
@@ -217,7 +217,7 @@ def _on_button_right_clicked(context: Dict[str, Any]) -> None:
 
 
 def active_pool():
-    from app.plugins.sdk import pool_for
+    from drifox_zero.sdk import pool_for
 
     try:
         return pool_for(plugin=PLUGIN_NAME, surface="ui", active=True)
@@ -339,7 +339,7 @@ def _run_direct_enhance(context: dict, append_mode: bool = False) -> None:
 
 def _app_icon_edit():
     try:
-        from app.plugins.sdk import AppIcon
+        from drifox_zero.sdk import AppIcon
 
         return AppIcon.EDIT
     except Exception:

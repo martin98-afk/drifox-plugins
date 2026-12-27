@@ -134,3 +134,7 @@ cp -r plugins/autoloop ~/.drifox/plugins/autoloop
 ## 许可证
 
 MIT — 详见仓库根 LICENSE。
+
+## Fox 运行时
+
+自动循环通过宿主的 `engine.stack` 创建隔离执行栈。新版宿主默认使用 Fox，显式选择内置时下轮跟随切换。规划、执行和归档的工具范围与原先一致，交互工具继续由宿主过滤。循环内容不进入主对话学习库。旧版宿主可继续使用原执行栈。

@@ -36,7 +36,7 @@ def plugin_version() -> str:
 def enabled_plugin_names() -> list[str] | None:
     """宿主已启用插件名；能力不可用时返回 None（包内标未知，不猜）。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         read = caps_for("plugin.read", plugin=PLUGIN_NAME, surface="ui")
         if read is None:

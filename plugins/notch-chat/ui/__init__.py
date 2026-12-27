@@ -25,7 +25,7 @@ def register_ui(registry):
     key = None
 
     def create():
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         caps = pool_for(plugin=PLUGIN, surface="ui")
         if caps is None or "engine.session" not in caps:
@@ -38,7 +38,7 @@ def register_ui(registry):
         nonlocal panel, key
         if panel is None:
             try:
-                from app.plugins.sdk import isDarkTheme
+                from drifox_zero.sdk import isDarkTheme
             except ImportError:
                 isDarkTheme = lambda: False
             panel = Panel(create, dark=isDarkTheme())

@@ -122,6 +122,10 @@ def test_stack_scopes_reply_and_drafts(pet, monkeypatch, tmp_path):
     assert panel.input.text() == "草稿"
     deliver(pet, "closed", key=a)
     assert not panel.send.isEnabled()
+    assert not panel.history.toolTip()
+    assert panel.input.text() == "草稿"
+    panel.send_message()
+    assert handler.call_count == 1
 
 
 def test_sidebar_toggles_pet_without_opening_settings(pet, monkeypatch):
@@ -279,9 +283,9 @@ def test_inactive_bubble_swaps_stop_for_close(pet):
 def test_character_gallery_saves_through_schema_and_imports_manifest(pet, tmp_path, monkeypatch):
     import json
 
-    from app.plugins.contracts.plugin_config import parse_config_schema
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
-    from app.plugins.registries import plugin_config_registry
+    from plugins.extension_host.contracts.plugin_config import parse_config_schema
+    from plugins.extension_host.managers.plugin_config_store import PluginConfigStore
+    from plugins.extension_host.registries import plugin_config_registry
 
     gallery = importlib.import_module("chat-companion.ui.gallery")
     ui = importlib.import_module("chat-companion.ui.pet")
@@ -298,9 +302,10 @@ def test_character_gallery_saves_through_schema_and_imports_manifest(pet, tmp_pa
     monkeypatch.setattr(gallery, "libraries", lambda: [directory.parent])
     form = gallery.CompanionConfigForm()
     selector = form._rows["sprite_path"]
-    assert len(selector.buttons) == 10
+    presets = {"" if name == "null-signal" else f"preset:{name}" for name in gallery.BUILTINS}
+    assert set(selector.buttons) == presets | {str(custom)}
     monkeypatch.setattr(ui, "config_snapshot", lambda: PluginConfigStore().effective_values(ui.PLUGIN))
-    from app.core.infra.ui_event_bus import UIEventBus
+    from plugins.foundation.infra.ui_event_bus import UIEventBus
     bus = UIEventBus.get_instance()
     def update(payload):
         if payload.get("plugin_name") == ui.PLUGIN:
@@ -358,7 +363,7 @@ def test_initial_snapshot_recovers_only_current_work(pet, monkeypatch):
 
 
 def test_theme_refresh_resizes_existing_bubble_editor_and_gallery(pet, monkeypatch):
-    from app.utils import design_tokens
+    from plugins.qt_frontend.utils import design_tokens
     from PyQt5.QtWidgets import QPushButton
 
     style = importlib.import_module("chat-companion.ui.appearance")
@@ -514,7 +519,8 @@ def test_compact_bubble_uses_text_width_until_hover_or_keyboard_focus(pet):
     assert stack.width() == width and row.body.width() < text_width
     assert len(row.detail.text()) < len(compact_text)
     app.sendEvent(row, QEvent(QEvent.Leave))
-    app.processEvents()
+    # 离开后按钮保留 140ms，等延时收起与布局事件都完成再核对文本。
+    QTest.qWait(row.leave_timer.interval() + 60)
     assert row.detail.text() == compact_text
     stack.activateWindow()
     row.body.setFocus(Qt.TabFocusReason)

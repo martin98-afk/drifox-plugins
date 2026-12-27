@@ -9,12 +9,13 @@ ImportError: attempted relative import with no known parent package，
 import importlib.util
 import sys
 import types
+from unittest.mock import patch
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
 
-# 桩宿主 app.tools.result，测试不依赖宿主仓库
-_stub_result = types.ModuleType("app.tools.result")
+# 桩宿主 drifox_zero.sdk，测试不依赖宿主仓库
+_stub_result = types.ModuleType("drifox_zero.sdk")
 
 
 class _StubToolResult:
@@ -24,16 +25,13 @@ class _StubToolResult:
 
 
 _stub_result.ToolResult = _StubToolResult
-sys.modules.setdefault("app", types.ModuleType("app"))
-sys.modules.setdefault("app.tools", types.ModuleType("app.tools"))
-sys.modules["app.tools.result"] = _stub_result
-
 spec = importlib.util.spec_from_file_location(
     "_plugin_tool_file-designer_file_tools", PLUGIN / "tools" / "file_tools.py"
 )
 mod = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = mod
-spec.loader.exec_module(mod)
+with patch.dict(sys.modules, {"drifox_zero.sdk": _stub_result}):
+    spec.loader.exec_module(mod)
 
 
 def test_load_without_parent_package():

@@ -8,10 +8,8 @@ import pytest
 
 @pytest.fixture
 def fwd_mod(monkeypatch):
-    """stub 宿主 app.tools.result，独立测试 tools/forward.py。"""
-    app = types.ModuleType("app")
-    tools = types.ModuleType("app.tools")
-    result = types.ModuleType("app.tools.result")
+    """stub 宿主 drifox_zero.sdk，独立测试 tools/forward.py。"""
+    result = types.ModuleType("drifox_zero.sdk")
 
     class ToolResult:
         def __init__(self, success, content=None, error=None):
@@ -20,9 +18,7 @@ def fwd_mod(monkeypatch):
             self.error = error
 
     result.ToolResult = ToolResult
-    monkeypatch.setitem(sys.modules, "app", app)
-    monkeypatch.setitem(sys.modules, "app.tools", tools)
-    monkeypatch.setitem(sys.modules, "app.tools.result", result)
+    monkeypatch.setitem(sys.modules, "drifox_zero.sdk", result)
     sys.modules.pop("forward", None)
     import forward
 

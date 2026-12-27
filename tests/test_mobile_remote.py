@@ -16,6 +16,8 @@ from mobile_remote_core.httpd import build_server
 
 @pytest.fixture
 def remote(monkeypatch, tmp_path):
+    # 回环请求必须直连测试服务器，与机器上配置的代理隔离。
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
     monkeypatch.setattr(auth, "_cap", lambda cap: None)
     svc = service.RemoteService()
     monkeypatch.setattr(svc.auth, "data_dir", lambda: tmp_path)

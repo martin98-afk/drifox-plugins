@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""context-usage-stats 插件测试：旧格式与 append-only（df-log-v1）消息日志统计口径"""
+"""context-stats 合并用量面板后的回归测试：旧格式与 append-only（df-log-v1）消息日志统计口径"""
 
 import importlib.util
 import json
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-_UI_DIR = Path(__file__).resolve().parent.parent / "plugins" / "context-usage-stats" / "ui"
+_UI_DIR = Path(__file__).resolve().parent.parent / "plugins" / "context-stats" / "ui"
 
 
 @pytest.fixture(scope="module")
@@ -122,7 +122,7 @@ def test_parse_head(data_mod):
 
 
 def test_fetch_stats_append_only(mock_db, data_mod):
-    stats = data_mod._fetch_session_stats()
+    stats = data_mod._fetch_stats()
     assert stats["error"] is None
 
     # 4 个非归档会话；归档排除
@@ -146,3 +146,33 @@ def test_fetch_stats_append_only(mock_db, data_mod):
     # 窗口外补零
     assert len(stats["daily_tokens"]) == 14
     assert stats["avg_messages_per_session"] == pytest.approx(11 / 4, abs=0.05)
+
+
+def test_window_archive_prefix_and_compaction_formats(mock_db, data_mod):
+    today = datetime.now().date()
+    with sqlite3.connect(mock_db) as conn:
+        conn.executemany(
+            "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, compaction_state) "
+            "VALUES (?, ?, ?, 1, 123, ?)",
+            [
+                ("begin", "xxarchivedyy", (today - timedelta(days=13)).isoformat(), _zstd_blob('{"active": true}')),
+                ("today", "proj-c", today.isoformat(), "invalid"),
+                ("future", "proj-c", (today + timedelta(days=1)).isoformat(), None),
+                ("past", "proj-c", (today - timedelta(days=14)).isoformat(), None),
+            ],
+        )
+    conn.close()
+    stats = data_mod._fetch_stats()
+    assert stats["error"] is None
+    assert stats["total_sessions"] == 6 and stats["total_compacted"] == 2
+    assert stats["sessions_per_project"]["xxarchivedyy"] == 1
+    assert stats["daily_sessions"][0][1] == stats["daily_sessions"][-1][1] == 1
+
+
+def test_database_without_compaction_column(mock_db, data_mod):
+    with sqlite3.connect(mock_db) as conn:
+        conn.execute("ALTER TABLE sessions DROP COLUMN compaction_state")
+    conn.close()
+    stats = data_mod._fetch_stats()
+    assert stats["error"] is None
+    assert stats["total_sessions"] == 4 and stats["total_compacted"] == 0

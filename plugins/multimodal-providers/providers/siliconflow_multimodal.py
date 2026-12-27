@@ -11,7 +11,7 @@
 与 chat 定义（api.siliconflow.cn/v1）路径不同，config_id (URL, KEY) 不撞车。
 """
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 _REGISTER_URL = "https://cloud.siliconflow.cn/account/ak"
 

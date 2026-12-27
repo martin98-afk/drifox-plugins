@@ -55,7 +55,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     Action,
     AppIcon,
     IconWidget,
@@ -650,7 +650,7 @@ class _FileRowWidget(QWidget):
             return
         try:
             try:
-                from app.plugins.sdk import caps_for
+                from drifox_zero.sdk import caps_for
                 api = caps_for("file.open", plugin="git-panel", surface="ui")
                 if api and api["open"](full, fallback=False):
                     return
@@ -1027,7 +1027,7 @@ class _InputDialog(MaskDialogBase):
 def _confirm_ask(title: str, message: str, parent=None) -> bool:
     """统一确认弹窗：宿主环境用系统 ConfirmDialog，否则本地 _ConfirmDialog"""
     try:
-        from app.plugins.sdk import ConfirmDialog
+        from drifox_zero.sdk import ConfirmDialog
     except Exception:
         return _ConfirmDialog.ask(title, message, parent)
     holder = {"ok": False}
@@ -1046,7 +1046,7 @@ def _input_ask(title: str, hint: str = "", parent=None,
                confirm_text: str = "确认", cancel_text: str = "取消") -> str:
     """单输入弹窗：宿主环境用系统 SingleInputDialog，否则本地 _InputDialog"""
     try:
-        from app.plugins.sdk import SingleInputDialog
+        from drifox_zero.sdk import SingleInputDialog
     except Exception:
         SingleInputDialog = None
 
@@ -2271,7 +2271,7 @@ class GitPanelCard(QWidget):
                 # 语义色标签（状态字母/分支标记/hash 等）保留自身颜色
                 continue
             try:
-                from app.plugins.sdk import TextLabel
+                from drifox_zero.sdk import TextLabel
                 if isinstance(child, TextLabel) and ff:
                     child.setFont(_pixel_font(ff, fs))
 

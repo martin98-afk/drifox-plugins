@@ -18,7 +18,7 @@ HOST_CONFIG_ERROR = "主程序语音合成配置不可用，请检查所选实�
 def host_providers(plugin: str) -> List[Tuple[str, str]]:
     """列出宿主里能力类型匹配的服务商实例（两级下拉第一级）。"""
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin=plugin, surface="ui")
         if pool is None or "provider.list" not in pool:
@@ -42,7 +42,7 @@ def host_models(plugin: str, config_id: str) -> List[Tuple[str, bool]]:
     if not config_id:
         return []
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin=plugin, surface="ui")
         if pool is None or "model.enumerate" not in pool:
@@ -73,7 +73,7 @@ def resolve_override(plugin: str, query: str, current_voice: str = "") -> Option
     if not query:
         return None
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin=plugin, surface="ui")
         if pool is None or "model.config_for" not in pool:

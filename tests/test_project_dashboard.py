@@ -28,36 +28,14 @@ _UI = _PLUGIN / "ui"
 _TOKEN_USAGE_UI = _ROOT / "plugins" / "token-usage" / "ui"
 
 
-def _make_fake_registry(project_root: str):
-    """伪造宿主 UIPluginRegistry（提供 window_id → project_root 上下文）"""
-    mod = types.ModuleType("app.plugins.registries.ui_plugin_registry")
+def _make_fake_registry(project_root, monkeypatch):
+    def caps_for(key, *, plugin, surface):
+        assert (plugin, surface) == ("project-dashboard", "ui")
+        return {"project.roots": lambda: (project_root,), "ui.welcome.refresh": lambda mode: 0}[key]
 
-    class FakeRegistry:
-        _inst = None
-
-        def __init__(self):
-            self.tabs = {}
-            self._context_providers = {"win_1": lambda: {"project_root": project_root}}
-            self._context_provider = None
-            self._window_main_widgets = {}
-
-        @classmethod
-        def get_instance(cls):
-            if cls._inst is None:
-                cls._inst = FakeRegistry()
-            return cls._inst
-
-        def _resolve_active_window_provider(self):
-            return self._context_providers["win_1"]
-
-        def register_welcome_tab(self, **kw):
-            self.tabs[kw["mode_key"]] = kw
-
-    mod.UIPluginRegistry = FakeRegistry
-    for pkg in ("app", "app.plugins", "app.plugins.registries"):
-        sys.modules.setdefault(pkg, types.ModuleType(pkg))
-    sys.modules["app.plugins.registries.ui_plugin_registry"] = mod
-    return FakeRegistry.get_instance()
+    monkeypatch.setitem(sys.modules, "drifox_zero.sdk", types.SimpleNamespace(caps_for=caps_for))
+    tabs = {}
+    return types.SimpleNamespace(tabs=tabs, register_welcome_tab=lambda **kw: tabs.update({kw["mode_key"]: kw}))
 
 
 @pytest.fixture(scope="module")
@@ -147,7 +125,7 @@ def test_collector_and_dashboard_resolve_to_this_plugin(pdpkg):
     assert Path(dash.__file__).resolve() == (_UI / "dashboard.py").resolve()
 
 
-def test_render_survives_module_name_collision(pdpkg, tmp_path):
+def test_render_survives_module_name_collision(pdpkg, tmp_path, monkeypatch):
     """与 token-usage 同时加载时，render_func 不得因模块撞车抛异常
 
     复刻宿主加载顺序：先 project-dashboard、后 token-usage（后者的 ui 目录
@@ -178,7 +156,7 @@ def test_render_survives_module_name_collision(pdpkg, tmp_path):
         sig = inspect.signature(col.build_cache_key)
         assert "project_root" in sig.parameters, f"build_cache_key 签名不符: {sig}"
 
-        reg = _make_fake_registry(str(_ROOT))
+        reg = _make_fake_registry(str(_ROOT), monkeypatch)
         pd_mod = sys.modules["ui_plugin_project_dashboard"]
         pd_mod.register_ui(reg)
         render = reg.tabs["project-dashboard"]["render_func"]

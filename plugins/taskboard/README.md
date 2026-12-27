@@ -104,3 +104,7 @@ cp -r plugins/taskboard ~/.drifox/plugins/taskboard
 ## 许可证
 
 MIT — 详见仓库根 LICENSE。
+
+## Fox 运行时
+
+每个任务通过宿主的 `engine.stack` 创建独立执行栈，默认跟随宿主选择的主运行时。使用 Fox 时保留 `taskboard_skip_stop`，仅跳过 Stop，其余 Hook 和任务列工具范围保持不变。任务内容不进入主对话学习库。旧版宿主可继续使用原执行栈。

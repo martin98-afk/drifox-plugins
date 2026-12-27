@@ -49,57 +49,19 @@ def _load(name: str, path: Path, stubs: dict):
     return module
 
 
-class _Store:
-    """PluginConfigStore 替身：读取一律返回 None（走插件内置默认）"""
-
-    def get(self, *args, **kwargs):
-        return None
-
-    def set_values(self, *args, **kwargs):
-        pass
-
-
-class _UIReg:
-    @staticmethod
-    def get_instance():
-        return _UIReg()
-
-    def register_input_button(self, *a, **k):
-        pass
-
-    def register_settings_card(self, *a, **k):
-        pass
-
-
 def _stubs():
-    import types
-
-    plugins = types.ModuleType("app.plugins")
-    managers = types.ModuleType("app.plugins.managers")
-    store = types.ModuleType("app.plugins.managers.plugin_config_store")
-    store.PluginConfigStore = _Store
-    registries = types.ModuleType("app.plugins.registries")
-    ui_reg = types.ModuleType("app.plugins.registries.ui_plugin_registry")
-    ui_reg.UIPluginRegistry = _UIReg
-    sdk = types.ModuleType("app.plugins.sdk")
+    sdk = types.ModuleType("drifox_zero.sdk")
     sdk.caps_for = lambda *a, **k: None
     sdk.pool_for = lambda plugin="", surface="": None
-    return {
-        "app.plugins": plugins,
-        "app.plugins.managers": managers,
-        "app.plugins.managers.plugin_config_store": store,
-        "app.plugins.registries": registries,
-        "app.plugins.registries.ui_plugin_registry": ui_reg,
-        "app.plugins.sdk": sdk,
-    }
+    return {"drifox_zero.sdk": sdk}
 
 
 def _install_sdk(monkeypatch, pool):
-    """让插件内的 `from app.plugins.sdk import pool_for` 拿到 mock 能力池"""
-    sdk = types.ModuleType("app.plugins.sdk")
+    """让插件内的 `from drifox_zero.sdk import pool_for` 拿到 mock 能力池"""
+    sdk = types.ModuleType("drifox_zero.sdk")
     sdk.caps_for = lambda *a, **k: None
     sdk.pool_for = lambda plugin="", surface="": pool
-    monkeypatch.setitem(sys.modules, "app.plugins.sdk", sdk)
+    monkeypatch.setitem(sys.modules, "drifox_zero.sdk", sdk)
 
 
 class _FakePool:
@@ -311,5 +273,7 @@ def test_gp_resolve_model_legacy_combined_value(gp):
     """resolve_model：两键分开存为主；model 键存旧格式合并值时拆分；均空 → None"""
     assert gp.resolve_model("MiniMax", "MiniMax-M2.7") == ("MiniMax", "MiniMax-M2.7")
     assert gp.resolve_model("", "MiniMax:MiniMax-M2.7") == ("MiniMax", "MiniMax-M2.7")
-    assert gp.resolve_model("", "MiniMax") == ("", "MiniMax")
+    assert gp.resolve_model("MiniMax", "") == ("MiniMax", "")
+    # 设置页切回“跟随当前会话”会禁用模型框，旧残值不能将请求路由到另一家服务商。
+    assert gp.resolve_model("", "MiniMax") is None
     assert gp.resolve_model("", "") is None

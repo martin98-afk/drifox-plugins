@@ -17,7 +17,7 @@ import json
 import time
 from pathlib import Path
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 _ACTIONS = ("create", "optimize", "fix", "rollback", "mcp", "note")
 
@@ -28,13 +28,13 @@ def _plugin_version(plugin_name: str) -> str | None:
         return None
     roots = []
     try:
-        from app.plugins.sdk import plugin_roots as _lr
+        from drifox_zero.sdk import plugin_roots as _lr
 
         roots += [Path(p) for p in _lr()]
     except Exception:
         pass
     try:
-        from app.plugins.sdk import get_app_data_dir
+        from drifox_zero.sdk import get_app_data_dir
 
         roots.append(Path(get_app_data_dir()) / "plugins")
     except Exception:

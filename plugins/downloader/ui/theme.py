@@ -11,10 +11,10 @@
 
 from __future__ import annotations
 
-from app.plugins.sdk import font_size_css, get_font_family_css
+from drifox_zero.sdk import font_size_css, get_font_family_css
 
 try:
-    from app.plugins.sdk import isDarkTheme
+    from drifox_zero.sdk import isDarkTheme
 except Exception:  # noqa: BLE001
     def isDarkTheme() -> bool:  # type: ignore[misc]
         return False

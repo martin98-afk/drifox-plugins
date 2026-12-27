@@ -111,8 +111,10 @@ class _Collector(QObject):
             notify_refresh()
 
 
-def _finalize_collect(data: dict, cache_key: tuple) -> None:
+def _finalize_collect(data: dict, cache_key: tuple | None = None) -> None:
     global _cache, _cache_key, _cache_ts, _running
+    if cache_key is None:
+        cache_key = build_cache_key()
     with _lock:
         _cache = data
         _cache_key = cache_key
@@ -140,24 +142,8 @@ def notify_refresh() -> None:
     app = QCoreApplication.instance()
     if app is None or QThread.currentThread() is not app.thread():
         return
-    refreshed = False
     try:
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-        for wid, mw in list(UIPluginRegistry.get_instance()._window_main_widgets.items()):
-            try:
-                card = getattr(mw, "_welcome_card_cache", {}).get(wid)
-                if getattr(card, "_welcome_mode", None) == _MODE_KEY:
-                    card.set_welcome_mode(_MODE_KEY)
-                    refreshed = True
-            except RuntimeError as e:
-                logger.debug(f"[{_PLUGIN_NAME}] 欢迎卡片已销毁: {e}")
-    except Exception as e:
-        logger.debug(f"[{_PLUGIN_NAME}] 直接刷新不可用: {e}")
-    if refreshed:
-        return
-    try:
-        from app.plugins.sdk import EV_WELCOME_TAB_REFRESHED, UIEventBus
+        from drifox_zero.sdk import EV_WELCOME_TAB_REFRESHED, UIEventBus
 
         UIEventBus.get_instance().publish(
             EV_WELCOME_TAB_REFRESHED, mode_key=_MODE_KEY, plugin_name=_PLUGIN_NAME

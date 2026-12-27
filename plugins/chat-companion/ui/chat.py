@@ -8,9 +8,9 @@ from PyQt5.QtWidgets import (
     QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QListWidget, QPlainTextEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
-from app.plugins.sdk import ComboBox
+from drifox_zero.sdk import ComboBox
 
-from .activity import capability
+from .activity import capability, runtime_hint
 from .appearance import Colors, IconButton, font_size_css, scale_font_size, track_surface, typography
 
 
@@ -237,10 +237,14 @@ class ActivityDialog(QDialog):
         # 只列当前打开的会话；关掉或切换走的历史不再出现在下拉里。
         live = {identity: item for identity, item in self.activity.sessions.items() if not item.closed}
         key = key or self.target
-        if key not in live:
+        # 当前目标关闭时保留草稿，避免把发送按钮和 Fox 提示切到另一个会话。
+        if key is None:
             key = next(reversed(live), None)
         with QSignalBlocker(self.selector):
             self.selector.clear()
+            if key is not None and key not in live:
+                self.selector.addItem("原会话已关闭，请选择会话", userData=key)
+                self.selector.setCurrentIndex(0)
             for identity, item in reversed(list(live.items())):
                 self.selector.addItem(item.title or identity[1], userData=identity)
                 if key == identity:
@@ -262,6 +266,7 @@ class ActivityDialog(QDialog):
         row = self.activity.sessions.get(key)
         active = bool(row and not row.closed)
         entries = list(row.entries) if row else []
+        self.history.setToolTip(runtime_hint(key[1]) if active else "")
         self.history.setPlainText("\n\n".join(entries[-1:] if self.inline else entries))
         self.history.verticalScrollBar().setValue(self.history.verticalScrollBar().maximum())
         for button in (self.input, self.send, self.new, self.attach):
@@ -349,7 +354,8 @@ class ActivityDialog(QDialog):
     def send_message(self):
         text = self.input.text().strip()
         paths = self.paths()
-        if not self.target or not (text or paths):
+        row = self.activity.sessions.get(self.target)
+        if not row or row.closed or not (text or paths):
             return
         if any(not Path(p).is_file() for p in paths):
             self.set_feedback("附件已移动或删除，双击移除后可重新选择")

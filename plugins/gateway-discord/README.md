@@ -51,4 +51,4 @@ DriFox 启动时自动发现并加载。
 
 - 适配器实现完整自 `<DriFox>/plugins/system/gateways/discord.py` 迁入
 - SDK 延迟导入纪律：模块顶层不 eager import 平台 SDK，仅 `check_requirements()` 与 `connect()` 内按需 import
-- 顶层 deps 注入路径：`discord/gateways/discord.py` 的 `..` 即 `discord/deps/`
+- 由 `services/__init__.py` 通过 IM 服务注册，适配器使用本插件的 `deps/`。

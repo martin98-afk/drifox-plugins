@@ -27,7 +27,7 @@ import shutil
 import subprocess
 import sys
 
-from app.plugins.sdk import ToolResult, make_summarize_from_preview
+from drifox_zero.sdk import ToolResult, make_summarize_from_preview
 
 
 # ── PowerShell 解释器自动检测（优先 PowerShell 7 pwsh，回退 Windows PowerShell 5.1）──

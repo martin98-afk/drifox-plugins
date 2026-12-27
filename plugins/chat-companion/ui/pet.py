@@ -571,7 +571,7 @@ class NullSignalWindow(QWidget):
             event.accept()
 
     def contextMenuEvent(self, event):
-        from app.plugins.sdk import Action, CheckableMenu
+        from drifox_zero.sdk import Action, CheckableMenu
 
         if self.menu is None:
             menu = CheckableMenu(parent=self)

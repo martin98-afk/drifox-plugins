@@ -27,7 +27,7 @@ def _cap(cap_id: str) -> Any:
     不做缓存：``caps_for`` 每次重新解析宿主窗口，窗口重建后不会拿到过期引用。
     """
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return caps_for(cap_id, plugin=PLUGIN_NAME, surface="ui")
     except Exception:  # noqa: BLE001

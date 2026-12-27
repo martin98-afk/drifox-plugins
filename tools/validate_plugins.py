@@ -142,12 +142,12 @@ def basic_manifest_check(manifest: dict) -> list[str]:
             )
 
         comps = manifest.get("components", {})
-        # 与 schemas/plugin.schema.json 的 components.properties 对齐（22 类）。
+        # 与 schemas/plugin.schema.json 的 components.properties 对齐（23 类）。
         # 这条是「未安装 jsonschema 时的兜底」，少了任何一类都会把合法插件误判成未知键。
         valid_comps = {
             "commands", "agents", "skills", "themes", "hooks", "mcp", "lsp",
             "ui", "tools", "providers", "storages", "serializers", "engines",
-            "gateways", "loop_policies", "hook_policies", "model_adapters",
+            "services", "gateways", "loop_policies", "hook_policies", "model_adapters",
             "team_templates", "transports", "stream_sinks", "context_tiers",
             "budget_resolvers",
         }
@@ -1176,9 +1176,12 @@ def discover_plugins(targets: list[Path] | None = None) -> list[Path]:
         if not directory.is_dir() or directory.name.startswith("."):
             continue
         if not (directory / MANIFEST_PATH).exists():
-            # 切换分支后，Git 可能留下只有字节码的目录。含源码但缺清单仍须报错。
+            # 移走插件后可能只剩字节码和系统目录缓存。任何源码或其他文件仍须校验。
             files = [p for p in directory.rglob("*") if p.is_file()]
-            if files and all(p.suffix == ".pyc" and p.parent.name == "__pycache__" for p in files):
+            if files and all(
+                p.name in {".DS_Store", "Thumbs.db"} or (p.suffix == ".pyc" and p.parent.name == "__pycache__")
+                for p in files
+            ):
                 continue
         plugins.append(directory)
     return plugins

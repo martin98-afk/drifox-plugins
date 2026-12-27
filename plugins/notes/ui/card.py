@@ -114,7 +114,7 @@ class OriginalNoteCard(QWidget):
         try:
             from PyQt5.QtWebChannel import QWebChannel
 
-            from app.plugins.sdk import WebView
+            from drifox_zero.sdk import WebView
 
             from .bridge import NoteHostBridge
 

@@ -94,3 +94,30 @@ def test_probe_wav_is_playable(cr):
         assert len(raw) > 1000  # 1 秒 16k/16bit ≈ 32KB
     finally:
         Path(path).unlink(missing_ok=True)
+
+
+def test_transcribe_uploads_recording_and_trims_result(cr, wav, monkeypatch):
+    def respond(request, timeout):
+        assert request.get_method() == "POST"
+        assert request.get_header("Authorization") == "Bearer test"
+        assert b"asr-model" in request.data and Path(wav).read_bytes() in request.data
+        assert timeout > 0
+        return _FakeResp(b'{"text":"  hello  "}')
+
+    monkeypatch.setattr(cr, "urlopen", respond)
+    assert cr.transcribe_wav("https://example.invalid/asr", "asr-model", " test ", wav) == "hello"
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        (b'{"text":"","usage":{"seconds":2}}', "2 秒音频"),
+        (b'{"error":{"message":"bad model"}}', "bad model"),
+        (b'{"base_resp":{"status_msg":"quota"}}', "quota"),
+        (b'invalid', "无法解析"),
+    ],
+)
+def test_transcribe_reports_silence_and_errors(cr, wav, monkeypatch, payload, message):
+    monkeypatch.setattr(cr, "urlopen", lambda *a, **k: _FakeResp(payload))
+    with pytest.raises(RuntimeError, match=message):
+        cr.transcribe_wav("https://example.invalid/asr", "asr-model", "test", wav)

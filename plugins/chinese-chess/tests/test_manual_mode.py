@@ -10,42 +10,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-# 必须在导入 ChessCard 之前 mock 宿主模块（避免 GUI 依赖）
-import types
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
-
-def _ensure_app_stubs():
-    """mock 主程序 app.plugins.* 子树，避免 ChessCard import 时崩。"""
-    mod_app_plugins = types.ModuleType("app")
-    mod_plugins = types.ModuleType("app.plugins")
-    mod_managers = types.ModuleType("app.plugins.managers")
-    mod_store = types.ModuleType("app.plugins.managers.plugin_config_store")
-    mod_store.PluginConfigStore = MagicMock(return_value=MagicMock())
-    mod_managers.plugin_config_store = mod_store
-
-    mod_regs = types.ModuleType("app.plugins.registries")
-    mod_reg = types.ModuleType("app.plugins.registries.ui_plugin_registry")
-    mod_reg.UIPluginRegistry = MagicMock()
-    mod_reg.UIPluginRegistry.get_instance.return_value = MagicMock(_settings_cards={})
-    mod_regs.ui_plugin_registry = mod_reg
-
-    mod_app_plugins.plugins = mod_plugins
-    mod_plugins.managers = mod_managers
-    mod_plugins.registries = mod_regs
-
-    sys.modules["app"] = mod_app_plugins
-    sys.modules["app.plugins"] = mod_plugins
-    sys.modules["app.plugins.managers"] = mod_managers
-    sys.modules["app.plugins.managers.plugin_config_store"] = mod_store
-    sys.modules["app.plugins.registries"] = mod_regs
-    sys.modules["app.plugins.registries.ui_plugin_registry"] = mod_reg
-
-
-_ensure_app_stubs()
-
-
-# 必须在 mock 之后导入
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 _app = QApplication.instance() or QApplication(sys.argv)  # noqa: F841
@@ -54,26 +20,10 @@ from ui.chess_board import ChessCard  # noqa: E402
 from ui.game_logic import RED, BLACK, initial_board  # noqa: E402
 
 
-def _patch_store_with(values):
-    """让 PluginConfigStore.get() 返回预定义 values。"""
-    from app.plugins.managers import plugin_config_store
-
-    store = plugin_config_store.PluginConfigStore.return_value
-    store.get.side_effect = lambda plugin, key, default=None: values.get(key, default)
-    store.set_values = MagicMock()
-    store.get_values = MagicMock(return_value=values)
-
-
 def _make_card(red_control="manual", red_model="", black_model=""):
-    """构造一个 ChessCard 实例，注入 fake 配置。"""
-    _patch_store_with(
-        {
-            "red_control": red_control,
-            "red_model": red_model,
-            "black_model": black_model,
-        }
-    )
-    return ChessCard()
+    values = {"red_control": red_control, "red_model": red_model, "black_model": black_model}
+    with patch("ui.chess_board._caps", return_value=values.get):
+        return ChessCard()
 
 
 class TestRedControlMode(unittest.TestCase):

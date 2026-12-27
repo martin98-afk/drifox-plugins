@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """团队数据访问层 — TeamManager / 窗口实例 / 模板 / 上下文快照
 
-延迟 import app.*（避免顶层循环依赖与热重载竞态）。
+通过公开 SDK 延迟获取宿主能力。
 所有函数均带 try/except 兜底，保证 UI 在任何异常下不崩溃。
 """
 
@@ -16,7 +16,7 @@ from loguru import logger
 def _main_window():
     """获取第一个存活的主窗口实例（团队操作以它为准）"""
     try:
-        from app.plugins.sdk import alive_window_instances
+        from drifox_zero.sdk import alive_window_instances
 
         wins = alive_window_instances()
         for win in wins:
@@ -30,7 +30,7 @@ def _main_window():
 def _find_window(window_id: str):
     """按 window_id 查找存活窗口实例"""
     try:
-        from app.plugins.sdk import alive_window_instances
+        from drifox_zero.sdk import alive_window_instances
 
         for win in alive_window_instances():
             if win is not None and getattr(win, "_window_id", "") == window_id:
@@ -41,7 +41,7 @@ def _find_window(window_id: str):
 
 
 def _team_manager():
-    from app.plugins.sdk import TeamManager
+    from drifox_zero.sdk import TeamManager
 
     return TeamManager.get_instance()
 
@@ -103,7 +103,7 @@ def get_active_team() -> Dict[str, Any]:
 def _activity_feed():
     """conversation.activity 能力面（旧宿主没有该能力时返回 None）。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return caps_for("conversation.activity", plugin="pixel-team-studio", surface="ui")
     except Exception:  # noqa: BLE001
@@ -112,7 +112,7 @@ def _activity_feed():
 def switch_to_window(window_id: str) -> bool:
     """切到指定成员会话（单窗口下成员身份即 session_id，旧宿主回退按窗口切标签）。"""
     try:
-        from app.plugins.sdk import TabManagerWindow
+        from drifox_zero.sdk import TabManagerWindow
 
         tmw = TabManagerWindow.get_instance()
         if tmw is not None:
@@ -125,7 +125,7 @@ def switch_to_window(window_id: str) -> bool:
     if win is None:
         return False
     try:
-        from app.plugins.sdk import TabManagerWindow
+        from drifox_zero.sdk import TabManagerWindow
 
         tmw = TabManagerWindow.get_instance()
         if tmw is None:
@@ -246,9 +246,11 @@ def get_member_task_count(member: Dict[str, Any]) -> int:
 def list_agents() -> List[Dict[str, str]]:
     """所有可组建团队的 @智能体角色：[{name, description, mode}]"""
     try:
-        from app.core.conversation.agent import AgentManager
+        from drifox_zero.sdk import caps_for
 
-        am = AgentManager.get_instance()
+        am = caps_for("agent.read", plugin="pixel-team-studio", surface="ui")
+        if am is None:
+            return []
         agents = []
         for a in am.list_agents(include_hidden=False):
             if getattr(a, "mode", "subagent") in ("subagent", "all"):
@@ -274,7 +276,7 @@ def list_agents() -> List[Dict[str, str]]:
 def list_templates() -> List[Dict[str, Any]]:
     """可用团队模板：[{name, description, agent_count, agent_names, source}]"""
     try:
-        from app.plugins.sdk import TemplateManager
+        from drifox_zero.sdk import TemplateManager
 
         return TemplateManager.get_instance().list_templates()
     except Exception as e:  # noqa: BLE001
@@ -316,7 +318,7 @@ def create_team_from_template(template_name: str) -> int:
     返回成功创建窗口数；失败返回 -1。
     """
     try:
-        from app.plugins.sdk import TemplateManager
+        from drifox_zero.sdk import TemplateManager
 
         template = TemplateManager.get_instance().load(template_name)
     except Exception as e:  # noqa: BLE001

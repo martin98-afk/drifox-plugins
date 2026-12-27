@@ -27,7 +27,7 @@ _UI_AVAILABLE = False
 try:
     from PyQt5.QtCore import Qt, QTimer
     from PyQt5.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
-    from app.plugins.sdk import (  # noqa: F401
+    from drifox_zero.sdk import (  # noqa: F401
         BodyLabel,
         CaptionLabel,
         PushButton,
@@ -142,7 +142,7 @@ def register_ui(registry):
         if key == "speakup_core" or key.startswith("speakup_core."):
             sys.modules.pop(key, None)
 
-    from app.plugins.capabilities.resolve import caps_for
+    from drifox_zero.sdk import caps_for
 
     def _getter(cap_id: str):
         try:

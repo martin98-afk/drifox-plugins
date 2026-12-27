@@ -19,12 +19,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.plugins.contracts.hook_policy import (
-    HookDecision,
-    HookEvent,
-    HookPolicy,
-    StopEvent,
-)
+from drifox_zero.sdk import HookDecision, HookEvent, StopEvent
 
 
 class TaskboardSkipStopHookPolicy:

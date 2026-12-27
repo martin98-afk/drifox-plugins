@@ -7,7 +7,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from app.plugins.sdk import ExternalSubAgentExecutor, caps_for
+from drifox_zero.sdk import ExternalSubAgentExecutor, caps_for
 
 
 ROOT = Path(__file__).resolve().parents[1]

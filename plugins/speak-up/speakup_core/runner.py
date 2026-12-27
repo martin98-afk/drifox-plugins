@@ -156,20 +156,16 @@ class SpeakUpRunner:
         with self._lock:
             self._state.last_user_at = time.time()
 
-    def _session_is_busy(self) -> bool:
-        """当前会话是否在流式中。读不到按不忙处理（安全默认，与宿主同口径）。"""
+    def _session_is_busy(self, session_id: str) -> bool:
+        """只读取宿主活动表，不从定时线程遍历窗口。状态不可用时暂停自动投递。"""
         try:
-            from app.plugins.capabilities.providers.ui_core import _engine_busy  # type: ignore
-
-            from app.plugins.capabilities.resolve import active_main_widget
-
-            host = active_main_widget()
-            backend = getattr(host, "backend", None)
-            return bool(_engine_busy(backend))
-        except Exception:  # noqa: BLE001 - 判忙是优化不是必需，读不到就当空闲
-            pass
-        # 退路：会话消息最后一条是 assistant 且有内容，且没有活跃流 → 认为不忙
-        return False
+            feed = self._get_caps("conversation.activity")
+            states = feed.get("states") if feed else None
+            if not session_id or not callable(states):
+                return True
+            return states().get(session_id) in {"streaming", "thinking", "question", "permission", "running"}
+        except Exception:
+            return True
 
     # ── 执行 ────────────────────────────────────────────
 
@@ -225,8 +221,10 @@ class SpeakUpRunner:
                         ),
                     )
 
-        if self._session_is_busy():
-            return self._result(False, self._record("会话正忙（在流式输出），这轮不搭话"))
+        session = self._read_session()
+        session_id = str(session.get("session_id") or "")
+        if not rehearsal and self._session_is_busy(session_id):
+            return self._result(False, self._record("会话正忙或状态不可用，这轮不搭话"))
 
         # 掷骰（手动按钮不掷、不动 misses 计数器）
         prefix = ""
@@ -266,19 +264,19 @@ class SpeakUpRunner:
         if not callable(send):
             return self._result(False, self._record(f"{prefix}｜session.send 取不到，无法投递"))
 
-        before_count = len((self._read_session().get("messages") or []))
+        before_count = len(session.get("messages") or [])
         try:
-            ok = send(text)
+            ok = send(text, expected_session_id=session_id)
         except Exception as e:  # noqa: BLE001 - 投递失败不能炸定时线程
             return self._result(False, self._record(f"{prefix}｜投递异常：{e}"))
         if not ok:
             return self._result(False, self._record(f"{prefix}｜入队被拒绝（窗口不匹配或宿主未就绪）"))
 
         entry = self._record(f"{prefix}｜已送出一句，宿主会照常开一轮：「{flat}」")
-        self._watch_spoken(before_count)
+        self._watch_spoken(before_count, session_id)
         return self._result(True, entry)
 
-    def _watch_spoken(self, before_count: int) -> None:
+    def _watch_spoken(self, before_count: int, session_id: str) -> None:
         """投递后盯一小段时间，真出现新的 assistant 正文才记「自己上次开口」。
 
         上游踩过的坑：投递成功不等于模型真的说了话。那一轮可能被用户打断、
@@ -288,8 +286,12 @@ class SpeakUpRunner:
         def _watch() -> None:
             deadline = time.time() + 180.0  # 3 分钟够模型跑完一轮短对话
             while time.time() < deadline and not self._stop.is_set():
-                time.sleep(3.0)
-                messages = self._read_session().get("messages") or []
+                if self._stop.wait(3.0):
+                    return
+                current = self._read_session()
+                if current.get("session_id") != session_id:
+                    return
+                messages = current.get("messages") or []
                 if len(messages) <= before_count:
                     continue
                 for msg in messages[before_count:]:
@@ -305,7 +307,7 @@ class SpeakUpRunner:
                         return
             logger.debug("[speak-up] 3 分钟内未见 assistant 正文，冷却起点不更新")
 
-        threading.Thread(target=_watch_spoken, daemon=True, name="speak-up-watch").start()
+        threading.Thread(target=_watch, daemon=True, name="speak-up-watch").start()
 
     @staticmethod
     def _result(ok: bool, entry: LogEntry) -> Dict[str, Any]:

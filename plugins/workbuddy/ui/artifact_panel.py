@@ -51,7 +51,7 @@ except Exception:
     _MARKDOWN_OK = False
 
 try:
-    # DriFox 0.8 起宿主把该导入映射到 Servo 视图（app.plugins.sdk.WebView）。
+    # DriFox 0.8 起宿主把该导入映射到 Servo 视图（drifox_zero.sdk.WebView）。
     from PyQt5.QtWebEngineWidgets import QWebEngineView
     _WEB_ENGINE_OK = True
 except Exception:
@@ -166,7 +166,7 @@ class ArtifactPanelCard(QFrame):
         self._summary.setWordWrap(True)
         header.addSpacing(8)
         header.addWidget(self._summary, 1)
-        from app.plugins.sdk import AppIcon as FIF
+        from drifox_zero.sdk import AppIcon as FIF
 
         def _icon_btn(icon, tip, cb):
             b = QPushButton(self)

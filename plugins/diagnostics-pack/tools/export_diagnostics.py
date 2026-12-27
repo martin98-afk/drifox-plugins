@@ -25,7 +25,7 @@ def _fmt_size(num: int) -> str:
 
 
 def _impl(tool_ctx=None, **kwargs):
-    from app.plugins.sdk import ToolResult
+    from drifox_zero.sdk import ToolResult
 
     from drifox_diag_pack import build_pack
     from drifox_diag_pack.host_env import resolve_data_dir

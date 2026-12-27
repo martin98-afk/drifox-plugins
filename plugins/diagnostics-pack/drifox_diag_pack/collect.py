@@ -113,6 +113,19 @@ def collect_system_info(data_dir: Path) -> str:
         f"数据目录磁盘: {_disk_text(data_dir)}",
         f"工作目录: {Path.cwd()}",
     ]
+    # 只附加本代服务汇总。调用方不读取会话、任务 ID 或 Fox 审计库。
+    try:
+        from drifox_zero.sdk import caps_for
+
+        read = caps_for("service.fox-runtime:totals", plugin="diagnostics-pack", surface="ui")
+        totals = read() if callable(read) else None
+        if totals:
+            lines.append(
+                f"Fox 本次加载以来 · 已结束 {int(totals['runs'])} 轮 · 正常完成 {int(totals['completed'])} 轮"
+                f" · 工具失败 {int(totals['failed'])} 次 · 权限拒绝 {int(totals['denied'])} 次"
+            )
+    except Exception:
+        pass
     if env_lines:
         lines.append("环境变量（DRIFOX_* 与编码相关）:")
         lines.extend(env_lines)

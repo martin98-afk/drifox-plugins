@@ -10,7 +10,7 @@
 - 5 秒轮询刷新（与主程序上下文圆环同源）
 
 设计约束（闭包）：
-- 数据访问走 ui/team_data.py（延迟 import app.*）
+- 数据访问走 ui/team_data.py 的公开能力
 - 不直接导入 app.core / app.widgets
 """
 
@@ -33,7 +33,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 from loguru import logger
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     AppIcon,
     IconWidget,
     LineEdit,
@@ -142,7 +142,7 @@ class PixelTeamStudioCard(QWidget):
 
         两种情况不隐藏：
         1. 添加成员/建团后的保护窗口内（spawn 后切 tab 触发 sync）
-        2. 纯切 tab 投影（UIPluginRegistry._tab_sync_in_progress）——工作室
+        2. 纯切 tab 投影（卡片上下文 tab_sync_in_progress）——工作室
            卡片常驻所有 tab，切到成员窗口后仍在，方便继续管理。
         用户主动关闭（_on_close）不受拦截。
         """
@@ -150,9 +150,7 @@ class PixelTeamStudioCard(QWidget):
             logger.debug("[pixel-team-studio] 保护窗口内拦截隐藏（添加成员/建团）")
             return
         try:
-            from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-            if getattr(UIPluginRegistry.get_instance(), "_tab_sync_in_progress", False):
+            if self._context_provider and self._context_provider().get("tab_sync_in_progress"):
                 logger.debug("[pixel-team-studio] 拦截切 tab 投影隐藏（卡片常驻）")
                 return
         except Exception:  # noqa: BLE001
@@ -163,7 +161,7 @@ class PixelTeamStudioCard(QWidget):
         if self._context_provider is None or self._header_icon is None:
             return
         try:
-            from app.plugins.sdk import isDarkTheme
+            from drifox_zero.sdk import isDarkTheme
 
             ctx = self._context_provider()
             icon_info = ctx.get("plugin_icon", {})
@@ -687,7 +685,7 @@ class PixelTeamStudioCard(QWidget):
         """记录当前激活窗口（添加成员/建团后恢复，避免 full 卡片被切走关闭）"""
         self._origin_window_ref = None
         try:
-            from app.plugins.sdk import TabManagerWindow
+            from drifox_zero.sdk import TabManagerWindow
 
             tmw = TabManagerWindow.get_instance()
             if tmw is not None:
@@ -739,7 +737,7 @@ class PixelTeamStudioCard(QWidget):
     def _force_activate_tab(self, win) -> bool:
         """把 TabManagerWindow 激活 tab 强制切到指定窗口（非当前激活时才切，幂等）"""
         try:
-            from app.plugins.sdk import TabManagerWindow
+            from drifox_zero.sdk import TabManagerWindow
 
             tmw = TabManagerWindow.get_instance()
             if tmw is None:

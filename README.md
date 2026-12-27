@@ -2,7 +2,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-本仓库收录 DriFox 插件。按用途浏览[完整插件索引](plugins/README.md)，点击名称即可查看每个插件的使用说明、依赖与配置。
+本仓库收录 DriFox 插件。按用途浏览[完整插件索引](plugins/README.md)，点击名称即可查看每个插件的使用说明、依赖与配置。已下架插件的替代入口和功能差异见[迁移说明](archive/README.md)。
 
 ## 快速开始
 
@@ -16,7 +16,8 @@
 
 | 要找的内容 | 入口 |
 |---|---|
-| 命令、智能体、技能、主题、钩子、工具的目录示例 | [example-plugin](plugins/example-plugin/) |
+| 命令、智能体、技能、主题、钩子、工具的目录示例 | [example-plugin](examples/example-plugin/) |
+| Zero 兼容性与权限 | [适配清单与检查方法](docs/zero-compatibility.md) |
 | 设置卡布局与自动表单 | [设置卡规范](docs/settings-card.md) |
 | 清单字段与组件开关 | [插件清单](docs/plugin-manifest.md) |
 | 随包分发可执行运行时（git/python 等） | [运行环境插件](docs/runtime-plugins.md) |
@@ -26,7 +27,7 @@
 ### 开发一个新插件
 
 1. 阅读 [docs/plugin-development.md](docs/plugin-development.md)
-2. 复制 `plugins/example-plugin/` 作为起点
+2. 复制 `examples/example-plugin/` 作为起点
 3. 修改 manifest (`plugins/<your-plugin>/.drifox-plugin/plugin.json`)，按需启用组件
 4. 实现 tools / commands / agents / skills / themes / hooks / mcp / lsp / ui
 5. 跑校验脚本：`python tools/validate_plugins.py`

@@ -32,7 +32,7 @@ _semaphore: Optional[threading.Semaphore] = None
 
 def _cfg(key: str, default: Any) -> Any:
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         reader = caps_for("plugin.config.read")
         if reader:
@@ -65,7 +65,7 @@ def _sem() -> threading.Semaphore:
 
 def _notify(title: str, body: str, kind: str = "info") -> None:
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         fn = caps_for("ui.notify")
         if fn:

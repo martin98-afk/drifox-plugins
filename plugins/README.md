@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 293 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 280 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -8,21 +8,15 @@
 
 | 插件 | 用途 | 组件 |
 |---|---|---|
-| [anthropic](anthropic/) | Anthropic (Claude) 服务商插件 — 提供 Claude 系列模型接入，数据全部由本插件声明。 | providers |
-| [anthropic-oauth](anthropic-oauth/) | Anthropic Claude 服务商（OAuth 登录制）— 用 claude.ai 账号浏览器授权登录，以 Pro/Max 订阅额度直连 Claude 系列模型，无需 API Key | providers |
 | [codebuddy-intl](codebuddy-intl/) | 腾讯 CodeBuddy 国际版服务商（OAuth 登录制）— 浏览器授权登录，以订阅额度直连 www.codebuddy.ai 网关（craft 路由槽位 + 全表真实模型 ID 同选，槽位由网关按账号档位分配实际模型），无需 API Key | providers |
-| [codex-oauth](codex-oauth/) | OpenAI Codex OAuth 服务商与专用 Responses transport：使用 ChatGPT 订阅授权调用 Codex backend，无需 API Key | providers, transports |
 | [command-code](command-code/) | Command Code 服务商接入插件：聚合 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流模型，走 OpenAI 兼容协议（/provider/v1），Bearer 鉴权，按量付费无加价；内置官方用量查询（5小时/每周/每月三层 + 余额） | providers |
 | [grok-oauth](grok-oauth/) | xAI Grok 服务商（OAuth 登录制）— 用 SuperGrok / X Premium+ 订阅账号浏览器授权登录，直连 Grok 系列模型，无需 API Key | providers |
-| [groq](groq/) | Groq 服务商插件 — 提供 Groq 高速推理模型接入。 | providers |
 | [linksapi](linksapi/) | LinksAPI 服务商 — 国内直连的 OpenAI 兼容中转网关，聚合 GPT 全系模型，微信/支付宝充值，按量计费 | providers |
 | [magpie](magpie/) | magpie 本地网关 — 接入聚合后的全部订阅账号与路由组，一键启动 magpie web（自动固定 key），内嵌网页界面直接管理模型与配额，并让 magpie 认得 DriFox（Agents 页有身份、Usage 按会话分组） | providers, ui |
-| [moonshot](moonshot/) | Moonshot (Kimi) 服务商插件 — 提供 Kimi K3 / K2.7 Code / K2.6 系列模型接入，含账户余额查询。 | providers |
 | [multimodal-providers](multimodal-providers/) | 多模态能力服务商：豆包 / 海螺 / MiniMax / 硅基流动 / OpenAI / 智谱的图像、视频、语音合成与语音识别定义 | providers |
 | [oaipro-provider](oaipro-provider/) | OAIPro（api.oaipro.com）中转站服务商：单条配置承载 GPT/Claude 全模型，按模型自动路由 chat/completions、responses 与 anthropic-messages 三通道；支持填网页 Cookie 查余额 | providers, model_adapters |
 | [ollama](ollama/) | Ollama 服务商插件 — 提供本地推理模型接入（llama3 / qwen2.5 / mistral 等）。 | providers |
 | [openai](openai/) | OpenAI 服务商插件 — 提供 GPT / ChatGPT 系列模型接入，含 API 用量查询。 | providers |
-| [openrouter-provider](openrouter-provider/) | OpenRouter 服务商接入插件：声明图标/API URL/模型列表/models.dev 映射/余额查询，走 OpenAI 兼容协议 | providers |
 | [rjfw-provider](rjfw-provider/) | 软件服务AI API中转站（s.rjfw.com）服务商：一条配置聚合 GPT / Claude / Gemini / Grok / DeepSeek / Kimi / 智谱全系模型，OpenAI 兼容协议，支持用 API Key 直接查钱包余额与今日/累计用量 | providers |
 | [tencent-hunyuan](tencent-hunyuan/) | 腾讯混元 Hy 系列服务商接入插件：经腾讯云 TokenHub 开放，OpenAI 兼容协议（/v1/chat/completions），Bearer 鉴权，按量付费。Hy4 preview 当前在 WorkBuddy/CodeBuddy 限免两周（约 2026-09-11 止），Hy3 免费延至 2026-09-30。 | providers |
 
@@ -37,37 +31,30 @@
 | [chat-companion](chat-companion/) | 桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。 | ui, skills |
 | [chinese-chess](chinese-chess/) | 中国象棋 — 与大模型对弈的浮动卡片游戏 | ui |
 | [codex-acp](codex-acp/) | 通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设 | ui, agents |
-| [computer-use](computer-use/) | 使用 CUA Driver 查看窗口、操作电脑并校验结果。支持窗口与整桌面截图范围、批量操作上限、操作小窗、最近截图预览和 AI 光标。 | tools, ui |
+| [computer-use](computer-use/) | 默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。 | tools, ui |
 | [context-insight](context-insight/) | 上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令 | ui, hooks |
-| [context-stats](context-stats/) | 欢迎卡片用量统计 — 在欢迎卡片新增「📊 用量」tab，用 echarts 展示模型上下文（token）用量与消息量趋势 | ui |
-| [context-usage-stats](context-usage-stats/) | 对话上下文用量统计 — 展示最近对话的 token 用量、消息数量趋势、会话活跃度图表 | ui |
+| [context-stats](context-stats/) | 欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，展示近 14 天的会话、项目、压缩比例及上下文 Token 和消息量趋势 | ui |
 | [cron-tasks](cron-tasks/) | 定时任务中心 — 可视化配置 UI 定时任务（单次/间隔/Cron），到期自动驱动对话执行 prompt，带运行历史与可配置 hook 参与面（参考 openhanako desk cron 设计） | ui, tools, hook_policies |
 | [diagnostics-pack](diagnostics-pack/) | 一键打包 DriFox 诊断信息：最近日志、崩溃现场（dump/堆栈）、系统与插件清单、脱敏后的配置，输出 zip 便于排查与回传。含 /diag 命令、AI 工具与设置卡。 | commands, tools, ui |
 | [downloader](downloader/) | 任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。 | tools, ui |
-| [example-plugin](example-plugin/) | DriFox 插件的最小参考实现 — 展示全部 9 类组件（tools/commands/agents/skills/themes/hooks/mcp/lsp/ui）的标准写法。 | tools, commands, agents, skills, themes, hooks, mcp, lsp, ui |
 | [file-designer](file-designer/) | 多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。 | ui, tools |
 | [game2048](game2048/) | 经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片 | ui |
-| [gateway-dingtalk](gateway-dingtalk/) | 钉钉 (DingTalk) Stream 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，支持群/单聊/媒体；基于 dingtalk-stream SDK。设置卡支持扫码登录（官方设备注册接口，免开放平台配置）。 | gateways, ui |
-| [gateway-feishu](gateway-feishu/) | 飞书 (Feishu/Lark) WebSocket 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，基于 lark-oapi SDK。设置卡支持扫码创建/更新应用并自动申请消息权限（官方设备授权端点）。 | gateways, ui |
-| [gateway-qq](gateway-qq/) | QQ 机器人适配器（QQ 开放平台）：WebSocket 长连接收发群聊/单聊消息；不依赖第三方 SDK，复用宿主 aiohttp/httpx。设置卡支持扫码绑定机器人（官方绑定任务接口，凭据本地解密）。 | gateways, ui |
-| [gateway-wechat](gateway-wechat/) | 微信机器人适配器（iLink 官方接口）：设置卡扫码登录、长轮询收发单聊消息；无需公众号配置，复用宿主 httpx。 | gateways, ui |
 | [git-dashboard](git-dashboard/) | Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化 | ui |
 | [git-panel](git-panel/) | Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述 | ui |
 | [group-channel](group-channel/) | 与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。 | ui |
 | [ip-switcher](ip-switcher/) | IP 切换监控 — 免费模型限流自动换 IP（429 检测 + 代理池轮换 + 仪表盘）。 | ui |
 | [live2d-mascot](live2d-mascot/) | 桌面看板：Qt 原生渲染 Live2D 模型（无边框透明悬浮窗），呼吸、眨眼、视线跟随、点击换表情全部实时。内置一个示例模型，放入任意 Cubism 3/4 模型目录即可替换。 | ui |
-| [marketplace-recommend](marketplace-recommend/) | 欢迎卡片插件推荐页签 — 随机推荐市场未安装热门插件，点击直接安装 | ui |
 | [meeting-notes](meeting-notes/) | 语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown | ui |
 | [memory-match](memory-match/) | 经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [minesweeper](minesweeper/) | 经典扫雷游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [mobile-remote](mobile-remote/) | 手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问 | ui |
 | [music-studio](music-studio/) | 工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听 | ui |
 | [notch-chat](notch-chat/) | macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。 | ui |
-| [pixel-team-studio](pixel-team-studio/) | 像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切窗口/右键直接给成员发消息 | ui |
+| [notes](notes/) | 项目隔离的 Markdown 笔记面板：项目/收件箱/全部、搜索、置顶、预览、自动保存、快照与项目记忆。基于 CodeFox 原版 sidebar-note（MIT）适配，需系统 Node.js。 | ui |
+| [pixel-team-studio](pixel-team-studio/) | 像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切会话/右键直接给成员发消息 | ui |
 | [project-dashboard](project-dashboard/) | 项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示 | ui |
 | [prompt-enhancer](prompt-enhancer/) | 在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。 | ui |
 | [quick-screenshot](quick-screenshot/) | 输入框工具栏一键选区截图：左键点按钮拖框选取屏幕区域，松手自动复制到系统剪贴板，Ctrl+V 进输入框即可作为附件发送；右键按钮先隐藏 DriFox 主窗再截图，可截身后的画面 | commands, ui |
-| [session-tree](session-tree/) | 会话树 — 左侧停靠面板，按时间分组展示当前项目的会话列表（类 Codex 桌面版） | ui |
 | [sky-glide](sky-glide/) | 欢迎卡片里的小游戏：按空格扇翅膀，从管道缝里挤过去，无限刷分。跟随深浅主题配色。 | ui |
 | [snake](snake/) | 经典贪吃蛇游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [solitaire](solitaire/) | 经典接龙纸牌游戏（Klondike）——拖拽移动、双击自动收牌，在 DriFox 中直接玩 | ui |
@@ -76,12 +63,12 @@
 | [taskboard](taskboard/) | 任务看板对话引擎 — todo/inprogress/review/done 四列流水线，每列绑定专属智能体并行处理任务，智能体自主决定任务去留 | ui, agents |
 | [tetris](tetris/) | 经典俄罗斯方块——在 DriFox 中直接玩的浮動卡片 | ui |
 | [token-usage](token-usage/) | 欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage | ui |
-| [twin-chat](twin-chat/) | 侧边聊天 — 右侧工作台常驻页内嵌第二对话窗口实例（复制当前项目/模型配置、独立会话），与主对话并行生成互不阻塞 | ui |
 | [vision-proxy](vision-proxy/) | 图片代理 — 当前模型不支持视觉时，把图片转发给配置的多模态模型，取回文字描述交给当前模型继续推理 | tools, ui |
 | [voice-input](voice-input/) | 输入框工具栏语音听写按钮：点击开始录音，再次点击结束并把识别文字插入输入框光标处。纯云端识别：硅基流动（免费模型，默认）与 MiniMax 双引擎可配，云端失败自动互为备用 | ui |
 | [voice-reply](voice-reply/) | 消息卡片页脚「朗读」按钮：点击播报本条 AI 回复。双引擎：本地系统语音（Windows SAPI5 / macOS say，免费零配置，默认）+ OpenAI 兼容在线 TTS API（默认预填硅基流动 CosyVoice2，可指向任意兼容服务） | ui |
 | [webdav-backup](webdav-backup/) | WebDAV 备份 — 将 DriFox 数据（会话/配置/插件数据）全量备份到坚果云、Nextcloud 等 WebDAV 网盘，支持定时自动备份、可选 AES-256 加密、历史版本管理与一键恢复 | ui |
 | [workbuddy](workbuddy/) | 把 WorkBuddy「专家全能模式」的问答体验完整搬进 DriFox：BuildSystemPrompt 钩子注入专家提示词；present_files 产物呈现 + Tab 式产物面板；Stop 钩子记忆更新提醒 + wb_memory 记忆读写工具，还原 WorkBuddy 的记忆与产物体验。 | tools, hooks, ui, skills |
+| [yimoyiyang](yimoyiyang/) | 右侧工作台里的亿模亿样（ArenaGalleri）：浏览各题目的模型作品与截图，一键把提示词写入输入框或复制，支持榜单与在线预览 | ui |
 
 ## 主题
 
@@ -146,7 +133,6 @@
 | [cloudflare-observability](cloudflare-observability/) | Cloudflare Observability — 查询 Cloudflare Workers 的日志与分析数据。 | mcp |
 | [context7](context7/) | Context7 — 实时拉取任意库的最新 API 文档与代码示例，省去贴文档链接。 | commands, skills, mcp |
 | [context7-remote](context7-remote/) | Context7 — 查询各类开源库与框架的最新文档和代码示例。 | mcp |
-| [desktop-automation](desktop-automation/) | 电脑控制：单一 computer 工具操作任意桌面应用（读界面元素、点击、输入、按键滚动、启停应用、状态校验），内核为 Cua Driver，Windows/macOS/Linux 同一套语义。Linux 需 X11 会话，Wayland 下驱动不可用。 | tools, mcp |
 | [dingtalk-ai-table](dingtalk-ai-table/) | 钉钉 AI 表格 — 读写钉钉 AI 表格中的数据。 | mcp |
 | [dingtalk-calendar](dingtalk-calendar/) | 钉钉日历 — 查看和创建钉钉日程。 | mcp |
 | [dingtalk-contacts](dingtalk-contacts/) | 钉钉通讯录 — 查询组织成员与部门。 | mcp |
@@ -203,10 +189,14 @@
 
 | 插件 | 用途 | 组件 |
 |---|---|---|
-| [gateway-discord](gateway-discord/) | Discord 机器人平台适配器（社区插件，万物即插件 Phase E）：频道/私聊/线程/Slash Command/媒体，基于 discord.py。 | gateways |
-| [gateway-slack](gateway-slack/) | Slack 平台适配器（社区插件，万物即插件 Phase E）：使用 Slack Web API 收发消息，支持 Block Kit 格式、长消息分片；基于 slack-sdk。 | gateways |
-| [gateway-telegram](gateway-telegram/) | Telegram 机器人平台适配器（社区插件，万物即插件 Phase E）：私聊/群组/论坛主题/媒体/命令，基于 python-telegram-bot 长轮询。 | gateways |
-| [gateway-wecom](gateway-wecom/) | 企业微信 (WeCom) AI Bot 适配器（社区插件，万物即插件 Phase E）：通过 WebSocket 长连接与 AI Bot Gateway 通信；不依赖第三方 SDK，复用宿主 aiohttp/httpx。 | gateways |
+| [gateway-dingtalk](gateway-dingtalk/) | 钉钉 (DingTalk) Stream 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，支持群/单聊/媒体；基于 dingtalk-stream SDK。设置卡支持扫码登录（官方设备注册接口，免开放平台配置）。 | services, ui |
+| [gateway-discord](gateway-discord/) | Discord 机器人平台适配器（社区插件，万物即插件 Phase E）：频道/私聊/线程/Slash Command/媒体，基于 discord.py。 | services |
+| [gateway-feishu](gateway-feishu/) | 飞书 (Feishu/Lark) WebSocket 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，基于 lark-oapi SDK。设置卡支持扫码创建/更新应用并自动申请消息权限（官方设备授权端点）。 | services, ui |
+| [gateway-qq](gateway-qq/) | QQ 机器人适配器（QQ 开放平台）：WebSocket 长连接收发群聊/单聊消息；不依赖第三方 SDK，复用宿主 aiohttp/httpx。设置卡支持扫码绑定机器人（官方绑定任务接口，凭据本地解密）。 | services, ui |
+| [gateway-slack](gateway-slack/) | Slack 平台适配器（社区插件，万物即插件 Phase E）：使用 Slack Web API 收发消息，支持 Block Kit 格式、长消息分片；基于 slack-sdk。 | services |
+| [gateway-telegram](gateway-telegram/) | Telegram 机器人平台适配器（社区插件，万物即插件 Phase E）：私聊/群组/论坛主题/媒体/命令，基于 python-telegram-bot 长轮询。 | services |
+| [gateway-wechat](gateway-wechat/) | 微信机器人适配器（iLink 官方接口）：设置卡扫码登录、长轮询收发单聊消息；无需公众号配置，复用宿主 httpx。 | services, ui |
+| [gateway-wecom](gateway-wecom/) | 企业微信 (WeCom) AI Bot 适配器（社区插件，万物即插件 Phase E）：通过 WebSocket 长连接与 AI Bot Gateway 通信；不依赖第三方 SDK，复用宿主 aiohttp/httpx。 | services |
 
 ## 工具
 
@@ -219,7 +209,6 @@
 | [git-runtime](git-runtime/) | 为没有安装 Git 的机器提供随包的 Git 运行时。插件加载时把自带 git 注入进程 PATH，工作树管理、回合改动、项目自动初始化等依赖 git 的功能立即可用，无需重启宿主。系统已有 git 时不覆盖。 | tools |
 | [goal](goal/) | 目标模式：主会话空闲时自动续跑，按服务商用量计入主任务和子代理消耗。需要会话事件扩展。 | tools, commands |
 | [gongwen](gongwen/) | 中文公文全流程处理 — 按 GB/T 9704 国家标准做格式检查与自动修复、Word 原生修订式内容优化、模板生成与样式学习、Markdown 转公文，覆盖 25 类公文。 | skills, tools |
-| [hashline-edit](hashline-edit/) | pi 式 hashline 锚点编辑工具（覆盖 read/edit/multi_edit，纯锚点模式）—— 行号+上下文哈希定位，编辑行 N 只影响相邻锚点，支持链式编辑 | tools |
 | [jimeng](jimeng/) | 即梦（Dreamina）生图/生视频 — 封装官方 dreamina CLI，8 个生成命令 + 会话/额度/登录管理，成品落盘并回传成果栏 | skills, tools |
 | [live-data](live-data/) | 实时数据查询 — 汇率、A股、大盘指数、金价、npm/PyPI/GitHub 包信息、天气、B站视频数据、IP 归属地，8 个免密钥公开接口聚合为 4 个工具。 | tools |
 | [node-runtime](node-runtime/) | 为没有安装 Node.js 的机器提供随包的 Node.js、npm 与 npx。插件加载时把它们注入进程 PATH，MCP 服务的 npx 启动、前端工具链、插件脚本调用等依赖 Node 的功能立即可用。系统已有 Node 时不覆盖。 | tools |
@@ -229,7 +218,7 @@
 | [sag-wiki](sag-wiki/) | 随包内置 SAG2 检索运行时，把本地文档变成可检索知识库 — 免 Embedding、免向量库、免额外安装，直接在你的文件里定位原文并给出可核对引用。 | tools, skills |
 | [see-now](see-now/) | 看屏幕 — 按画面变化量给模型看屏幕：只把真正变了的几帧拼成一张宫格图，静止画面几乎不出图。动手自检、看用户在做什么都靠它。移植自 DSH dsh-see-now | tools |
 | [self-evolver](self-evolver/) | DriFox 自进化工具集 — AI 可调用的 7 个工具：生成插件骨架、校验插件结构、扫描分析插件、管理 MCP 服务器配置（含 credential 凭据声明）、记录进化审计日志、查询系统日志诊断、发布到市场，配合技能引导实现自我开发/优化/修复插件。 | tools, skills |
-| [showcase](showcase/) | 成果展示 — 让模型把要交付的文件或图片推到消息卡片成果栏，图片带缩略图预览，其他条目可双击打开、拖拽导出 | tools |
+| [showcase](showcase/) | 递归收集目录中的图片、视频、网页和文本，合并显式指定的文件，去重后批量展示到成果栏。 | tools |
 | [tool-locator](tool-locator/) | 开发期工具：查找可热重载工具插件的实现文件路径（tools/*.py），方便直接修改并热重载生效；工具不足时可加载 plugin-creator 技能自行开发新工具。 | tools |
 | [win-powershell](win-powershell/) | 专用 Windows PowerShell 执行工具——强制走 PowerShell 原生入口运行 PS 脚本/命令（cmdlet、管道对象、ConvertTo-Json），自动处理 UTF-8 编码与超时，区别于通用 bash 工具。 | tools |
 | [workflow](workflow/) | 受限 Python 脚本编排子智能体：条件/循环/并行扇出，默认后台立即返回 run_id，对话流实时卡片可见进度；支持 save/list/load/resume | tools |
@@ -331,13 +320,6 @@
 | [web-artifacts-builder](web-artifacts-builder/) | 复杂交互式 HTML 页面构建 — React + Tailwind + shadcn/ui，含状态管理/路由。 | skills |
 | [web-design-skills](web-design-skills/) | 网页设计技能——使用 HTML/CSS/JavaScript/React 构建和重新设计高质量的视觉网页作品。 | skills |
 | [webapp-testing](webapp-testing/) | Web 应用 E2E 测试 — 浏览器自动化 + Playwright/Chrome DevTools MCP + 测试策略 + 截图验证 + 调试技巧。 | skills |
-
-## 命令
-
-| 插件 | 用途 | 组件 |
-|---|---|---|
-| [ai-image-gen](ai-image-gen/) | AI 图片生成 — 主流文生图与图编辑模型统一封装（Gemini / DALL-E / Imagen / Midjourney / Stable Diffusion / FLUX），4K 输出。 | commands |
-| [ai-video-gen](ai-video-gen/) | AI 视频生成 — 40+ 视频模型统一封装（Veo / Wan / Grok / Sora / Runway / Pika / Kling / Luma / 可灵 / 即梦...），文本/图片转视频。 | commands |
 
 ## 事件钩子
 

@@ -5,7 +5,7 @@
 不需要 UI 组件，也不需要显式调 ``ui.artifacts.show``（那个通道只用于异步任务
 晚于轮次结束回填原卡）。
 
-条目契约见 ``app/widgets/inline_artifact_panel.py::_normalize_item``：
+条目契约见 ``plugins/artifacts-manager/ui/artifact_panel.py::_normalize_item``：
 ``{path, kind?, name?, width?, height?, size?, caption?, meta?}``，
 kind ∈ image/video/html/text/file，缺省按扩展名推断。
 """
@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 from typing import Any, List, Tuple
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 # 扩展名 → kind。与宿主推断表保持一致，显式给出省得两边口径漂移。
 _KIND_BY_EXT = {
@@ -70,30 +70,40 @@ def _resolve(raw: str, workdir: str) -> Path:
 
 
 def _collect(raw_paths: List[str], workdir: str) -> Tuple[List[Path], List[str]]:
-    """展开参数为文件列表：目录递归取可预览文件。返回 (files, missing)。"""
-    files: List[Path] = []
+    """按传入顺序去重。多取一项判断是否截断，避免为计数遍历整棵目录。"""
+    files: dict[Path, None] = {}
     missing: List[str] = []
     for raw in raw_paths:
-        p = _resolve(raw, workdir)
-        if p.is_dir():
-            found = sorted(
-                q for q in p.rglob("*") if q.is_file() and q.suffix.lower() in _PREVIEWABLE
-            )
-            if found:
-                files.extend(found)
-            else:
-                missing.append(f"{raw}（目录内无可展示文件）")
-        elif p.is_file():
-            files.append(p)
-        else:
+        try:
+            path = _resolve(raw, workdir)
+            if path.is_file():
+                files[path] = None
+                if len(files) > MAX_ITEMS:
+                    break
+                continue
+            if not path.is_dir():
+                missing.append(raw)
+                continue
+        except (OSError, RuntimeError, ValueError):
             missing.append(raw)
+            continue
 
-    seen, uniq = set(), []
-    for f in files:
-        if f not in seen:
-            seen.add(f)
-            uniq.append(f)
-    return uniq, missing
+        found = False
+        for folder, dirs, names in os.walk(path):
+            dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in {"node_modules", "__pycache__"})
+            for name in sorted(names):
+                item = Path(folder) / name
+                if name.startswith(".") or item.suffix.lower() not in _PREVIEWABLE:
+                    continue
+                if item.is_symlink() or not item.is_file():
+                    continue
+                found = True
+                files[item] = None
+                if len(files) > MAX_ITEMS:
+                    return list(files), missing
+        if not found:
+            missing.append(f"{raw}（目录内无可展示文件）")
+    return list(files), missing
 
 
 def _showcase_impl(tool_ctx, paths=None, caption: str = "", **_ignored) -> ToolResult:
@@ -110,10 +120,8 @@ def _showcase_impl(tool_ctx, paths=None, caption: str = "", **_ignored) -> ToolR
         detail = "、".join(missing) if missing else "参数为空"
         return ToolResult(False, error=f"没有找到可展示的文件：{detail}")
 
-    truncated = 0
-    if len(files) > MAX_ITEMS:
-        truncated = len(files) - MAX_ITEMS
-        files = files[:MAX_ITEMS]
+    truncated = len(files) > MAX_ITEMS
+    files = files[:MAX_ITEMS]
 
     # 单文件时 caption 落到条目上（成果栏能看见说明文字）；多文件时只作批次说明
     per_item_caption = caption.strip() if len(files) == 1 else ""
@@ -134,7 +142,7 @@ def _showcase_impl(tool_ctx, paths=None, caption: str = "", **_ignored) -> ToolR
 
     lines = [f"已展示 {len(items)} 个成果到成果栏"]
     if truncated:
-        lines.append(f"另有 {truncated} 个超过单次上限（{MAX_ITEMS}）未展示，可再调一次传其余路径")
+        lines.append(f"超过单次上限（{MAX_ITEMS}），已停止收集。请指定其余文件或子目录")
     if caption.strip():
         lines.append(caption.strip())
     lines.extend(f"- [{it['kind']}] {it['path']}" for it in items)
@@ -142,11 +150,7 @@ def _showcase_impl(tool_ctx, paths=None, caption: str = "", **_ignored) -> ToolR
         lines.append("未找到：" + "、".join(missing))
 
     content = "\n".join(lines)
-    try:
-        return ToolResult(True, content=content, artifacts=items)
-    except TypeError:
-        # 宿主过老没有 artifacts 字段：退化成「告诉用户文件在哪」，不失败
-        return ToolResult(True, content=content)
+    return ToolResult(True, content=content, artifacts=items)
 
 
 def _preview(args: dict) -> str:
@@ -176,7 +180,7 @@ _SCHEMA = {
     "function": {
         "name": "showcase",
         "description": (
-            "把文件或图片展示到用户消息卡片的成果栏。你要向用户交付成品时调用它："
+            "递归收集目录或混合路径中的成品，批量展示到消息卡片的成果栏。支持"
             "生成的图片/视频、写好的网页、导出的报告与文档、改完待确认的文件等。"
             "传路径即可（相对工作目录或绝对路径），传目录会递归收集其中可预览的文件"
             "（图片/视频/网页/文本），单次最多 50 个。"
@@ -214,7 +218,7 @@ def register(registry):
         icon="showcase",
         cn_name="展示成果",
         group="成果展示",
-        description="把文件/图片展示到消息卡片成果栏",
+        description="递归收集目录中的成品并批量展示",
         aliases=["Showcase", "PresentFiles"],
         render_mode="",
         preview=_preview,

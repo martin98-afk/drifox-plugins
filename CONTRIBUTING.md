@@ -42,10 +42,10 @@
 
 ### 起步
 
-最快的方式是复制 `plugins/example-plugin/`，再按需改造：
+最快的方式是复制 `examples/example-plugin/`，再按需改造：
 
 ```bash
-cp -r plugins/example-plugin plugins/your-plugin
+cp -r examples/example-plugin plugins/your-plugin
 ```
 
 然后修改：
@@ -108,7 +108,7 @@ python tools/validate_plugins.py
 
 ## 插件维护
 
-- 旧插件不再维护时，把 `plugin.json` 的 `components` 全部设为 `false`，但**不要删除插件**。
+- 旧插件停止维护时，将源码移到 `archive/<name>/`，保留原目录结构，把 `plugin.json` 的 `components` 全部设为 `false`。在[迁移说明](archive/README.md)中记录替代入口和功能差异。开发模板放在 `examples/`。
 - 破坏性变更必须升级 `version` 主版本号，并在 PR 描述里写迁移指南。
 - 新增事件或字段时同步更新 `schemas/plugin.schema.json`、`tools/generate_marketplace.py` 和 `docs/`。
 

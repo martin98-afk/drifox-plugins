@@ -21,7 +21,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from app.plugins.contracts.hook_policy import (
+from drifox_zero.sdk import (
     BuildSystemPromptEvent,
     HookDecision,
     HookEvent,
@@ -57,7 +57,7 @@ _DEFAULT_EVENTS = {"SessionStart": True, "PreToolUse": True, "PostToolUse": True
 
 
 def _config_path() -> Path:
-    from app.plugins.sdk import get_app_data_dir
+    from drifox_zero.sdk import get_app_data_dir
 
     return get_app_data_dir() / "plugin_data" / "cron-tasks" / "hook_policy.json"
 

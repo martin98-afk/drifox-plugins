@@ -12,7 +12,7 @@ dsh_plugin_status — 插件状态查询（源自 dsh-super-injector dev_plugin_
 import json
 from pathlib import Path
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 _STATUS_SCHEMA = {
     "type": "function",

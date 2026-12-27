@@ -107,16 +107,15 @@ class JsonlStorageEngine:
 
     @staticmethod
     def _load_plugin_config() -> tuple:
-        """从 PluginConfigStore 读取本插件配置（db_dir, on_corrupt）。
-
-        PluginConfigStore 可能在导入期尚未初始化（依赖 DriFox 主程序启动），
-        任何异常都静默降级，返回 ("", "skip")。
-        """
+        """启动期宿主配置不可用时使用引擎默认值。"""
         try:
-            from app.plugins.managers.plugin_config_store import PluginConfigStore
-            store = PluginConfigStore()
-            db_dir = str(store.get("jsonl-storage", "db_dir") or "").strip()
-            on_corrupt = str(store.get("jsonl-storage", "on_corrupt") or "skip").strip()
+            from drifox_zero.sdk import caps_for
+
+            read = caps_for("plugin.config.read", plugin="jsonl-storage", surface="tool")
+            if not callable(read):
+                return "", "skip"
+            db_dir = str(read("db_dir") or "").strip()
+            on_corrupt = str(read("on_corrupt") or "skip").strip()
             if on_corrupt not in ("skip", "empty"):
                 on_corrupt = "skip"
             return db_dir, on_corrupt
@@ -566,8 +565,10 @@ def register(registry):
 def _try_self_activate(registry) -> None:
     """如果 plugin.json config_schema.enabled == true，主动 set_active("jsonl")"""
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
-        if not PluginConfigStore().get("jsonl-storage", "enabled"):
+        from drifox_zero.sdk import caps_for
+
+        read = caps_for("plugin.config.read", plugin="jsonl-storage", surface="tool")
+        if not callable(read) or not read("enabled"):
             return
     except Exception:
         # PluginConfigStore 未初始化 / 不可用 → 静默跳过

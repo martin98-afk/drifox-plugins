@@ -20,7 +20,7 @@ _UI_AVAILABLE = False
 try:
     from PyQt5.QtCore import Qt, QTimer
     from PyQt5.QtWidgets import QHBoxLayout, QWidget
-    from app.plugins.sdk import (
+    from drifox_zero.sdk import (
         BodyLabel,
         ComboBox,
         ExpandSettingCard,
@@ -53,18 +53,20 @@ _ASR_MODELS: List[Tuple[str, str]] = [
 
 def _save(values: dict) -> None:
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+        from drifox_zero.sdk import caps_for
 
-        PluginConfigStore().set_values(PLUGIN_NAME, values)
+        save = caps_for("plugin.config.write", plugin=PLUGIN_NAME, surface="ui")
+        if not save or not save(values):
+            raise RuntimeError("未能写入插件配置")
     except Exception as e:  # noqa: BLE001 — 配置写失败不崩设置页
         logger.warning(f"[meeting-notes] 保存配置失败: {e}")
 
 
 def _load(key: str, default: Any = "") -> Any:
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+        from drifox_zero.sdk import caps_for
 
-        value = PluginConfigStore().get(PLUGIN_NAME, key)
+        value = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")(key)
     except Exception:  # noqa: BLE001
         return default
     return default if value is None or value == "" else value
@@ -317,7 +319,7 @@ if _UI_AVAILABLE:
         def _models_from_host(self) -> List[Dict[str, Any]]:
             """列宿主已配置的 chat 服务商及其具体模型，供两级下拉填充。"""
             try:
-                from app.plugins.sdk import pool_for
+                from drifox_zero.sdk import pool_for
 
                 pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
                 if pool is None or "provider.list" not in pool or "model.enumerate" not in pool:
@@ -457,7 +459,7 @@ if _UI_AVAILABLE:
 def _host_providers() -> List[Tuple[str, str]]:
     """主程序里 capability_type=speech_recognition 的实例（两级下拉第一级）。"""
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
         if pool is None or "provider.list" not in pool:
@@ -481,7 +483,7 @@ def _host_models(config_id: str) -> List[Tuple[str, bool]]:
     if not config_id:
         return []
     try:
-        from app.plugins.sdk import pool_for
+        from drifox_zero.sdk import pool_for
 
         pool = pool_for(plugin=PLUGIN_NAME, surface="ui")
         if pool is None or "model.enumerate" not in pool:

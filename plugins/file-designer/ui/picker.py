@@ -89,7 +89,7 @@ class DocxBridge(QObject):
 def make_picks_dir():
     """截图目录：能力池 storage.data_dir（数据根，自拼 plugin_data/<name>/）。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         root = Path(str(caps_for("storage.data_dir", plugin="file-designer", surface="ui")))
         root = root / "plugin_data" / "file-designer" / "picks"
@@ -106,7 +106,7 @@ def write_ref(title, text, *, focus=False):
     .md 附件放进附件栏，编辑器正文不被打字；宿主太旧不支持关键字时退回纯文本。
     """
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         write = caps_for("input.write", plugin="file-designer", surface="ui")
     except Exception:

@@ -8,7 +8,7 @@
         "zh": "飞书网关"
     },
     "description": "飞书 (Feishu/Lark) WebSocket 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，基于 lark-oapi SDK。设置卡支持扫码创建/更新应用并自动申请消息权限（官方设备授权端点）。",
-    "version": "1.10.4",
+    "version": "1.10.6",
     "author": {
         "name": "DriFoxx Team"
     },
@@ -16,10 +16,14 @@
     "license": "MIT",
     "type": "user",
     "min_host_version": "0.8.0",
+    "api_version": 2,
     "capabilities": [
+        "service.system-im:register_platform",
+        "service.system-im:capture_group",
         "ui.notify",
         "plugin.config.read",
-        "plugin.config.write"
+        "plugin.config.write",
+        "platform.status"
     ],
     "platforms": [
         "windows",
@@ -47,7 +51,7 @@
         }
     },
     "components": {
-        "gateways": true,
+        "services": true,
         "ui": true
     },
     "config_schema": {

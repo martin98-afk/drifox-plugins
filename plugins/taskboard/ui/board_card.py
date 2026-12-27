@@ -21,7 +21,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     BodyLabel,
     AppIcon as FIF,
     IconWidget,
@@ -34,7 +34,7 @@ from app.plugins.sdk import (
     TransparentToolButton,
 )
 
-from app.plugins.sdk import Colors, get_font_family_css, scale_font_size
+from drifox_zero.sdk import Colors, get_font_family_css, scale_font_size
 
 from taskboard_core.config import COLUMNS, COLUMN_META
 from taskboard_core.models import Task
@@ -497,8 +497,8 @@ class TaskBoardCard(QFrame):
         self._controller.move_task(task_id, new_status, by="user")
 
     def _notify(self, title: str, message: str):
-        services = (self._last_ctx or {}).get("services") or {}
-        notify = services.get("notify")
+        services = (self._last_ctx or {}).get("capabilities") or {}
+        notify = services.get("ui.notify")
         if notify:
             try:
                 notify(title, message)

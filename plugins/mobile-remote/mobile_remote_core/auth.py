@@ -25,7 +25,7 @@ _DEVICES_FILE = "devices.json"
 
 def _cap(cap_id: str) -> Any:
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return caps_for(cap_id, plugin=PLUGIN_NAME, surface="ui")
     except Exception:  # noqa: BLE001
@@ -56,7 +56,7 @@ class AuthStore:
         except Exception:  # noqa: BLE001
             root = None
         if not root:
-            from app.plugins.sdk import get_app_data_dir
+            from drifox_zero.sdk import get_app_data_dir
 
             root = get_app_data_dir()
         path = Path(root) / "plugin_data" / PLUGIN_NAME

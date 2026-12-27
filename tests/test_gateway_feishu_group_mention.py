@@ -17,12 +17,8 @@ _PLUGIN_DIR = Path(__file__).resolve().parent.parent / "plugins" / "gateway-feis
 _MODULE_NAME = "gw_feishu_group_mention"
 
 
-def _install_fake_app_modules() -> None:
-    if "app.gateway.base" in sys.modules:
-        return
-    app = types.ModuleType("app")
-    gateway = types.ModuleType("app.gateway")
-    base = types.ModuleType("app.gateway.base")
+def _sdk_stub():
+    base = types.ModuleType("drifox_zero.sdk")
 
     class Platform(str, Enum):
         FEISHU = "feishu"
@@ -66,24 +62,21 @@ def _install_fake_app_modules() -> None:
     base.BasePlatformAdapter = BasePlatformAdapter
     base.get_cache_dir = lambda name: Path("/tmp") / f"drifox-test-{name}"
 
-    app.gateway = gateway
-    gateway.base = base
-    sys.modules["app"] = app
-    sys.modules["app.gateway"] = gateway
-    sys.modules["app.gateway.base"] = base
+    return base
 
 
 def _load_feishu():
-    _install_fake_app_modules()
     if _MODULE_NAME in sys.modules:
         return sys.modules[_MODULE_NAME]
     import importlib.util
 
-    path = _PLUGIN_DIR / "gateways" / "feishu.py"
+    path = _PLUGIN_DIR / "services" / "feishu.py"
     spec = importlib.util.spec_from_file_location(_MODULE_NAME, path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[_MODULE_NAME] = mod
-    spec.loader.exec_module(mod)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, "drifox_zero.sdk", _sdk_stub())
+        spec.loader.exec_module(mod)
     return mod
 
 
@@ -176,7 +169,7 @@ def test_group_mention_of_other_bot_is_skipped(monkeypatch):
 # ==================== 群消息留档 ====================
 
 
-def _install_group_history_recorder(monkeypatch):
+def _install_group_history_recorder(adapter):
     calls = []
 
     class _Store:
@@ -184,9 +177,7 @@ def _install_group_history_recorder(monkeypatch):
             calls.append((platform, chat_id, kwargs))
             return True
 
-    mod = types.ModuleType("app.gateway.group_history")
-    mod.get_group_history_store = lambda: _Store()
-    monkeypatch.setitem(sys.modules, "app.gateway.group_history", mod)
+    adapter._capture = _Store().capture
     return calls
 
 
@@ -194,7 +185,7 @@ def test_group_message_without_mention_is_archived(monkeypatch):
     """没 @机器人 的群消息也要留档，否则被叫住时看不到前文。"""
     mod = _load_feishu()
     adapter = _make_adapter(mod, require_mention=True)
-    calls = _install_group_history_recorder(monkeypatch)
+    calls = _install_group_history_recorder(adapter)
     assert _run_message(monkeypatch, mod, adapter, _make_data("group", "随便聊聊")) == 0
     platform, chat_id, kwargs = calls[0]
     assert (platform, chat_id) == ("feishu", "c1")
@@ -206,7 +197,7 @@ def test_group_message_without_mention_is_archived(monkeypatch):
 def test_group_mention_text_is_archived_without_placeholder(monkeypatch):
     mod = _load_feishu()
     adapter = _make_adapter(mod, require_mention=True)
-    calls = _install_group_history_recorder(monkeypatch)
+    calls = _install_group_history_recorder(adapter)
     data = _make_data("group", "@_user_1 帮我看下", [_bot_mention()])
     assert _run_message(monkeypatch, mod, adapter, data) == 1
     assert calls[0][2]["text"] == "帮我看下"
@@ -215,6 +206,6 @@ def test_group_mention_text_is_archived_without_placeholder(monkeypatch):
 def test_dm_is_not_archived(monkeypatch):
     mod = _load_feishu()
     adapter = _make_adapter(mod, require_mention=True)
-    calls = _install_group_history_recorder(monkeypatch)
+    calls = _install_group_history_recorder(adapter)
     assert _run_message(monkeypatch, mod, adapter, _make_data("p2p", "你好")) == 1
     assert calls == []

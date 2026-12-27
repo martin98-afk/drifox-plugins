@@ -63,9 +63,9 @@ def register_ui(registry):
 
 def _on_input_button_clicked(context):
     """输入区按钮点击 — 切换配置卡显示"""
-    from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
-
-    UIPluginRegistry.get_instance().toggle_floating_card("config", main_widget=context.get("main_widget"))
+    show = (context.get("capabilities") or {}).get("ui.card.show")
+    if show:
+        show("config")
 
 
 def unload_ui(registry):

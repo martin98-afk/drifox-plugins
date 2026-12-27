@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 from loguru import logger
 
 try:  # 由 DriFox 运行时提供；缺失时降级不注册卡
-    from app.plugins.sdk import BodyLabel, ComboBox, ExpandSettingCard, AppIcon
+    from drifox_zero.sdk import BodyLabel, ComboBox, ExpandSettingCard, AppIcon
 except Exception:  # noqa: BLE001
     BodyLabel = None  # type: ignore
     ComboBox = None  # type: ignore
@@ -40,7 +40,7 @@ _LABEL_MIN_WIDTH = 120
 def _caps(name: str) -> Any:
     """取宿主能力（无 ctx 的独立弹窗/设置卡走 caps_for，按插件名解析 host）。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
     except Exception as e:  # noqa: BLE001
@@ -81,9 +81,8 @@ def _load_models(provider_id: str) -> List[Dict[str, Any]]:
 
 def _read_config(key: str, default: str = "") -> str:
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
-
-        value = PluginConfigStore().get(PLUGIN_NAME, key)
+        read = _caps("plugin.config.read")
+        value = read(key) if callable(read) else None
     except Exception:  # noqa: BLE001 — 主程序未注入存储时按默认走
         return default
     return str(value) if value not in (None, "") else default
@@ -91,9 +90,9 @@ def _read_config(key: str, default: str = "") -> str:
 
 def _save(values: Dict[str, Any]) -> None:
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
-
-        PluginConfigStore().set_values(PLUGIN_NAME, values)
+        save = _caps("plugin.config.write")
+        if not callable(save) or not save(values):
+            logger.warning("[vision-proxy] 宿主未保存配置，请检查插件授权")
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[vision-proxy] 保存配置失败: {e}")
 

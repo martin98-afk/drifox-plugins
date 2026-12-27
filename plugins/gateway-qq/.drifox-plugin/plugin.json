@@ -8,7 +8,7 @@
         "zh": "QQ 网关"
     },
     "description": "QQ 机器人适配器（QQ 开放平台）：WebSocket 长连接收发群聊/单聊消息；不依赖第三方 SDK，复用宿主 aiohttp/httpx。设置卡支持扫码绑定机器人（官方绑定任务接口，凭据本地解密）。",
-    "version": "1.6.3",
+    "version": "1.6.5",
     "author": {
         "name": "DriFoxx Team"
     },
@@ -16,13 +16,16 @@
     "license": "MIT",
     "type": "user",
     "min_host_version": "0.8.0",
+    "api_version": 2,
     "capabilities": [
+        "service.system-im:register_platform",
         "ui.notify",
         "plugin.config.read",
-        "plugin.config.write"
+        "plugin.config.write",
+        "platform.status"
     ],
     "components": {
-        "gateways": true,
+        "services": true,
         "ui": true
     },
     "dependencies": {

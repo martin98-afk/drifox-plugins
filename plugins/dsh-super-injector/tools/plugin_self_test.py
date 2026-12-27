@@ -13,7 +13,7 @@ dsh_plugin_self_test — 插件自检（源自 dsh-super-injector dev_self_test 
 import json
 from pathlib import Path
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 _REQUIRED_MANIFEST_KEYS = ("name", "description", "version", "components")
 

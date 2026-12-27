@@ -33,9 +33,9 @@ from PyQt5.QtWidgets import (  # noqa: E402
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import AppIcon, TransparentToolButton  # noqa: E402
+from drifox_zero.sdk import AppIcon, TransparentToolButton  # noqa: E402
 
-from app.plugins.sdk import apply_font_size_to_widget  # noqa: E402
+from drifox_zero.sdk import apply_font_size_to_widget  # noqa: E402
 from downloader_core import engine  # noqa: E402
 
 from . import theme  # noqa: E402

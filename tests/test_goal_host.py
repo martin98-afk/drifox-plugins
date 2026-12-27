@@ -6,13 +6,14 @@ from types import SimpleNamespace
 
 import pytest
 
-pytest.importorskip("app.plugins.session_events")
-from app.plugins import session_events as events
-from app.plugins.loaders import plugin_tool_loader as loader
-from app.plugins.managers.plugin_manager import PluginManager, PluginInfo
-from app.tools.registry import ToolRegistry
-from app.core.commands.builtin_commands import _load_command_file
-from app.utils import utils
+pytest.importorskip("plugins.conversation_engine.session_events")
+from plugins.conversation_engine import session_events as events
+from plugins.qt_frontend import session_events as ui_events
+from plugins.tool_runtime.loaders import plugin_tool_loader as loader
+from plugins.extension_host.managers.plugin_manager import PluginManager, PluginInfo
+from plugins.tool_runtime.toolkit.registry import ToolRegistry
+from plugins.conversation_engine.core.commands.builtin_commands import _load_command_file
+from plugins.foundation.utils import app_paths as utils
 
 
 @pytest.fixture
@@ -23,21 +24,22 @@ def loaded(tmp_path, monkeypatch):
         json.loads((root / ".drifox-plugin/plugin.json").read_text(encoding="utf8")),
         root,
     )
-    pm = PluginManager.get_instance()
+    pm = PluginManager()
+    monkeypatch.setattr(PluginManager, "_instance", pm)
     monkeypatch.setitem(pm._plugins, "goal", info)
-    monkeypatch.setattr(utils, "get_app_data_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(utils, "get_app_data_dir", lambda: tmp_path)
     registry = ToolRegistry()
-    monkeypatch.setattr(ToolRegistry, "get_instance", lambda: registry)
+    monkeypatch.setattr(ToolRegistry, "_instance", registry)
     module = loader._load_module(
         "goal", root / "tools/goal_tools.py", "user", strict=True
     )
     names = loader._register_module(registry, "goal", module, root.parent, {})
     assert len(names) == 3
-    from app.core.commands import builtin_commands as commands
-    from app.core.commands.command_manager import CommandManager
+    from plugins.conversation_engine.core.commands import builtin_commands as commands
+    from plugins.conversation_engine.core.commands.command_manager import CommandManager
 
     mgr = CommandManager()
-    monkeypatch.setattr(CommandManager, "get_instance", lambda: mgr)
+    monkeypatch.setattr(CommandManager, "_instance", mgr)
     monkeypatch.setattr(pm, "is_initialized", lambda: True)
     monkeypatch.setattr(
         pm, "get_command_files_for_plugin", lambda name: [root / "commands/goal.md"]
@@ -68,18 +70,18 @@ def test_events(loaded):
     loader.unload_plugin_tools("goal", {"create_goal", "update_goal", "get_goal"}, reg)
     assert not list(events.listeners())
     assert not events.TurnEvents("s").state
-    assert not events.dispatch_command(object(), "goal", "clear")
+    assert not ui_events.dispatch_command(object(), "goal", "clear")
 
 
 def test_idle(loaded, monkeypatch):
     reg, r = loaded
     from PyQt5.QtCore import QTimer
-    from app.core.conversation import action_queue
+    from plugins.conversation_engine.core.conversation import action_queue
 
     timers = []
     calls = []
     monkeypatch.setattr(QTimer, "singleShot", lambda _, fn: timers.append(fn))
-    monkeypatch.setattr(events, "notice", lambda *_: None)
+    monkeypatch.setattr(ui_events, "notice", lambda *_: None)
     monkeypatch.setattr(
         action_queue, "get_action_queue", lambda: SimpleNamespace(peek=lambda _: [])
     )
@@ -100,8 +102,8 @@ def test_idle(loaded, monkeypatch):
         w._reply_token = object()
 
     w._on_send_clicked = send
-    assert events.dispatch_command(w, "goal", "检查")
-    events.schedule(w)
+    assert ui_events.dispatch_command(w, "goal", "检查")
+    ui_events.schedule(w)
     for fn in timers:
         fn()
     assert len(calls) == 1 and calls[0]["ephemeral"]
@@ -111,27 +113,27 @@ def test_idle(loaded, monkeypatch):
     ticket = calls[0]["session_ticket"]
     assert events.valid(ticket, "s")
     assert not events.valid(ticket, "other")
-    assert events.dispatch_command(w, "goal", "pause")
+    assert ui_events.dispatch_command(w, "goal", "pause")
     assert not events.valid(ticket, "s")
     w._is_streaming = False
     w._pending_message_queue.append("用户优先")
-    events.dispatch_command(w, "goal", "resume")
+    ui_events.dispatch_command(w, "goal", "resume")
     timers[-1]()
     assert len(calls) == 1
     w._pending_message_queue.clear()
-    events.schedule(w)
+    ui_events.schedule(w)
     loader.unload_plugin_tools("goal", {"create_goal", "update_goal", "get_goal"}, reg)
     timers[-1]()
     assert len(calls) == 1
 
 
 def test_command_unload(loaded):
-    from app.core.commands.command_manager import CommandManager
+    from plugins.conversation_engine.core.commands.command_manager import CommandManager
 
     mgr = CommandManager.get_instance()
     assert mgr.get_command("goal").source == "plugin:goal"
     mgr.unregister_source("plugin:goal")
-    assert not events.dispatch_command(object(), "goal", "clear")
+    assert not ui_events.dispatch_command(object(), "goal", "clear")
 
 
 def test_in_turn_budget(loaded):
@@ -158,7 +160,7 @@ def test_in_turn_budget(loaded):
 
 
 def test_child_stream(loaded):
-    from app.core.workers.subagent_worker import SubAgentExecutor
+    from plugins.conversation_engine.core.workers.subagent_worker import SubAgentExecutor
 
     _, r = loaded
     r.command("s", "验收")
@@ -166,6 +168,7 @@ def test_child_stream(loaded):
         _session_events=events.TurnEvents("s", child=True),
         _is_cancelled=False,
         _record_usage=lambda _: None,
+        _set_activity=lambda *_: None,
         _filter_thinking_content=lambda x: x,
     )
     result = SubAgentExecutor._aggregate_events(
@@ -177,7 +180,7 @@ def test_child_stream(loaded):
 
 
 def test_primary_worker_budget(loaded, monkeypatch):
-    from app.core.workers.chat_worker import OpenAIChatWorker
+    from plugins.conversation_engine.core.workers.chat_worker import OpenAIChatWorker
 
     _, r = loaded
     r.command("s", "--budget=5 验收")

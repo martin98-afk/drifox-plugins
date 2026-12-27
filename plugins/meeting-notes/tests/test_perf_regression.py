@@ -144,10 +144,7 @@ class SummaryTimeoutTests(unittest.TestCase):
         cls.sum = _load("mn_perf_summary", "summary")
 
     def _read_with(self, store_get):
-        class FakeStore:
-            def get(self, _plugin, key):
-                return store_get.get(key)
-        with mock.patch.object(self.cfg, "_store", return_value=FakeStore()):
+        with mock.patch.object(self.cfg, "_read_values", return_value=store_get):
             return self.cfg.read_config()
 
     def test_default_is_180(self):
@@ -203,8 +200,9 @@ class RowReuseTests(unittest.TestCase):
     def setUpClass(cls):
         try:
             import PyQt5  # noqa: F401
+            import plugins.qt_frontend  # noqa: F401
         except ImportError:
-            raise unittest.SkipTest("需要 PyQt5（用 uv --with PyQt5 跑，或走 smoke 脚本）")
+            raise unittest.SkipTest("需要 PyQt5 和 DriFox 桌面宿主")
         pkg = type(sys)("meeting_notes_ui_perf")
         pkg.__path__ = [UI_DIR]
         sys.modules["meeting_notes_ui_perf"] = pkg

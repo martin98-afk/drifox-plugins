@@ -6,18 +6,13 @@
 """
 
 import threading
-from typing import TYPE_CHECKING, Callable, Dict, Optional
-
-if TYPE_CHECKING:
-    from app.core.conversation.adapters.base import BaseConversationAdapter  # noqa: F401
-    from app.core.conversation.core import ConversationCore  # noqa: F401
-    from app.core.conversation.executor import ConversationExecutor  # noqa: F401
+from typing import Any, Callable, Dict, Optional
 
 
-class TaskConversationAdapter("BaseConversationAdapter" if TYPE_CHECKING else object):
+class TaskConversationAdapter:
     """任务对话适配器 — 线程同步等待"""
 
-    def __init__(self, core: "ConversationCore", executor: "ConversationExecutor"):
+    def __init__(self, core: Any, executor: Any):
         self._core = core  # type: ignore[assignment]
         self._executor = executor  # type: ignore[assignment]
         self._worker_done_event = threading.Event()

@@ -56,7 +56,7 @@ _READONLY_TOOLS = {
 
 def _caps(name: str) -> Any:
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         return caps_for(name, plugin=PLUGIN_NAME, surface="ui")
     except Exception as e:  # noqa: BLE001
@@ -64,15 +64,15 @@ def _caps(name: str) -> Any:
         return None
 
 
-def context_service(ctx, capability, legacy):
-    pool = ctx.get("capabilities") or {}
-    if capability in pool:
-        return pool[capability]
-    return (ctx.get("services") or {}).get(legacy) or _caps(capability)
+def context_service(ctx, capability):
+    pool = ctx.get("capabilities")
+    if pool is None:
+        return _caps(capability)
+    return pool[capability] if capability in pool else None
 
 
 def project_directory(ctx) -> str:
-    get_workdir = context_service(ctx, "workdir.read", "get_workdir")
+    get_workdir = context_service(ctx, "workdir.read")
     try:
         path = get_workdir() if callable(get_workdir) else ""
         return str(path) if path and Path(path).is_absolute() else ""
@@ -82,15 +82,7 @@ def project_directory(ctx) -> str:
 
 
 def _agent_manager():
-    """SDK 工厂优先，回退 agent.read 能力返回的管理器对象。"""
-    try:
-        from app.plugins.sdk import create_agent_manager
-
-        mgr = create_agent_manager()
-        if mgr is not None:
-            return mgr
-    except Exception as e:  # noqa: BLE001 - 老宿主没有该工厂
-        logger.debug(f"[{PLUGIN_NAME}] create_agent_manager 不可用: {e}")
+    """读取宿主授权的智能体管理器。"""
     mgr = _caps("agent.read")
     if mgr is not None and hasattr(mgr, "get_agent"):
         return mgr
@@ -357,21 +349,12 @@ def agent_prompt(
     description: str = "",
     services: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """智能体的系统提示词；取不到时按名称与描述拼一个最小人格。
-
-    优先走宿主 services 的 ``get_agent_prompt``（cron-tasks 同款稳定入口），
-    再回退 AgentManager，避免第三方插件直连内部 API 的版本漂移。
-    """
+    """用当前窗口的智能体提示词，未配置时按名称与描述生成。"""
     prompt = ""
-    get_prompt = (services or {}).get("get_agent_prompt")
-    if callable(get_prompt):
+    if name:
         try:
-            prompt = str(get_prompt(name) or "").strip()
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"[{PLUGIN_NAME}] services.get_agent_prompt({name}) 失败: {e}")
-    if not prompt and name:
-        try:
-            prompt = (_agent_manager().get_agent_system_prompt(name) or "").strip()
+            manager = (services or {}).get("agent.read") or _agent_manager()
+            prompt = (getattr(manager.get_agent(name), "prompt", "") or "").strip()
         except Exception as e:  # noqa: BLE001
             logger.debug(f"[{PLUGIN_NAME}] 取 {name} 提示词失败: {e}")
     if prompt:
@@ -392,9 +375,8 @@ def tool_schema(
     services = services or {}
     try:
         # 当前窗口决定可用工具，智能体管理器再按成员自己的权限裁剪。
-        schema = services.get("get_tools_schema")
-        get_manager = services.get("get_agent_manager")
-        manager = get_manager() if callable(get_manager) else _agent_manager()
+        schema = services.get("model.schema")
+        manager = services.get("agent.read") or _agent_manager()
         member_schema = getattr(manager, "get_agent_tools_schema", None)
         if callable(member_schema):
             tools = member_schema(name) or []

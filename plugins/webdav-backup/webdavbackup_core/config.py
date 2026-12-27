@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """配置与状态读写
 
-配置：PluginConfigStore 三级链（env → 存储 → default），由主程序设置卡写入。
+配置：plugin.config.read 三级链（env → 存储 → default），由主程序设置卡写入。
 状态：plugin_data/webdav-backup/state.json，记录最近备份/恢复结果（调度器判据）。
 """
 from __future__ import annotations
@@ -78,21 +78,16 @@ def _to_int(v: Any, default: int) -> int:
 
 
 def _readers():
-    """取配置读取能力函数。
-
-    非宿主上下文（纯单测 / 宿主未就绪）回退到旧的配置存储，保持可测。
-    password / encryption_password 是 password 类型字段，存储层自动走
-    系统密钥库（插件侧无感知）。
-    """
+    """读取自身配置，宿主不可用时只返回字段默认值。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
-        return caps_for("plugin.config.read")
-    except Exception:  # noqa: BLE001 - 无能力池时回退旧通道
-        from webdavbackup_core import host_compat
-
-        store = host_compat.get_config_store()
-        return lambda key, default=None: store.get(PLUGIN_NAME, key) or default
+        read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
+        if callable(read):
+            return read
+    except ImportError:
+        pass
+    return lambda key, default=None: default
 
 
 def load_config() -> Dict[str, Any]:

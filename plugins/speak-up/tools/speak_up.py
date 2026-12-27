@@ -17,7 +17,7 @@ if str(_PLUGIN_ROOT) not in sys.path:
 
 from loguru import logger  # noqa: E402
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 GROUP = "主动搭话"
 

@@ -5,6 +5,7 @@
   "description": "plugin.json 字段定义。所有 DriFox 插件必须遵循此 schema。宿主内置组件见 DriFox 主仓库的 plugins/ 目录。",
   "type": "object",
   "additionalProperties": false,
+  "not": {"required": ["ui_worker", "ui_process"]},
   "required": [
     "name",
     "description",
@@ -16,6 +17,20 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,63}$",
       "description": "插件名，小写 kebab-case，必须与插件目录名一致"
+    },
+    "ui_worker": {
+      "type": "object",
+      "description": "原生 Qt 视图，每个实例异步调用独立进程中的 ui/worker.py。",
+      "additionalProperties": false,
+      "required": ["actions"],
+      "properties": {
+        "actions": {
+          "type": "array", "minItems": 1, "maxItems": 128, "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$", "not": {"enum": ["health", "dump", "restore"]}}
+        },
+        "timeout_ms": {"type": "integer", "minimum": 100, "maximum": 60000},
+        "health_interval_ms": {"anyOf": [{"const": 0}, {"type": "integer", "minimum": 250, "maximum": 60000}]}
+      }
     },
     "ui_process": {
       "type": "object",
@@ -328,6 +343,11 @@
         },
         {
           "required": [
+            "services"
+          ]
+        },
+        {
+          "required": [
             "gateways"
           ]
         },
@@ -404,6 +424,10 @@
         "engines": {
           "type": "boolean",
           "description": "启用 engines/*.py 引擎"
+        },
+        "services": {
+          "type": "boolean",
+          "description": "启用 services/__init__.py 中的 Zero 服务入口"
         },
         "gateways": {
           "type": "boolean",

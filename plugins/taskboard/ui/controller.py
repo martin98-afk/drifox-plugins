@@ -2,7 +2,7 @@
 """taskboard 控制器 — 任务生命周期 / 并行 worker 管理 / 持久化
 
 进程级单例（与 autoloop controller 同模式），多窗口共享任务数据，
-services 取最近绑定窗口的句柄。Qt 信号广播看板变更，看板卡订阅刷新。
+capabilities 取最近绑定窗口的句柄。Qt 信号广播看板变更，看板卡订阅刷新。
 """
 
 import threading
@@ -49,7 +49,7 @@ class TaskBoardController(QObject):
         super().__init__()
         self._tasks: Dict[str, Task] = {}          # task_id -> Task（保序 dict）
         self._workers: Dict[str, TaskWorker] = {}  # task_id -> TaskWorker
-        self._services: Dict[str, Any] = {}        # 最近绑定的窗口 services
+        self._capabilities: Dict[str, Any] = {}        # 最近绑定的窗口 capabilities
         self._auto_mode: bool = False
         self._store: Optional[BoardStore] = None
         self._lock = threading.Lock()
@@ -60,12 +60,12 @@ class TaskBoardController(QObject):
     # ================================================================
 
     def bind(self, ctx: Dict[str, Any]) -> None:
-        """看板卡显示时上报窗口上下文（services + workdir）"""
-        services = ctx.get("services") or {}
-        if services:
-            self._services = services
+        """看板卡显示时上报窗口上下文（capabilities + workdir）"""
+        capabilities = ctx.get("capabilities") or {}
+        if capabilities:
+            self._capabilities = capabilities
 
-        workdir = (ctx.get("project_root") or services.get("get_workdir", lambda: "")() or "").strip()
+        workdir = (ctx.get("project_root") or capabilities.get("workdir.read", lambda: "")() or "").strip()
         if not workdir:
             workdir = str(Path.cwd())
         self._ensure_store(workdir)
@@ -97,7 +97,7 @@ class TaskBoardController(QObject):
         model_display = ""
         try:
             # get_model_config 旧键已随 LEGACY_MAP 退役：走 model.config 能力
-            from app.plugins.sdk import pool_for
+            from drifox_zero.sdk import pool_for
 
             _pool = pool_for(plugin=PLUGIN_ID, surface="ui")
             fn = _pool["model.config"] if _pool is not None and "model.config" in _pool else None
@@ -206,7 +206,7 @@ class TaskBoardController(QObject):
         if self.is_processing(task_id):
             self._notify("任务处理中", f"「{task.title}」已在处理")
             return False
-        if not self._services:
+        if not self._capabilities:
             self._notify("看板未就绪", "请先打开任务看板卡片再触发处理")
             return False
 
@@ -221,7 +221,7 @@ class TaskBoardController(QObject):
 
         worker = TaskWorker()
         try:
-            worker.configure(task=task, column=column, services=self._services, log_file=log_file)
+            worker.configure(task=task, column=column, capabilities=self._capabilities, log_file=log_file)
         except Exception as e:
             logger.exception(f"[taskboard] worker 配置失败 task={task_id}")
             task.error = f"启动失败: {e}"
@@ -381,7 +381,7 @@ class TaskBoardController(QObject):
             self._store.save(self._auto_mode, list(self._tasks.values()))
 
     def _notify(self, title: str, message: str) -> None:
-        notify = (self._services or {}).get("notify")
+        notify = (self._capabilities or {}).get("ui.notify")
         if notify:
             try:
                 notify(title, message)

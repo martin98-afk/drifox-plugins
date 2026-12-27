@@ -80,7 +80,7 @@ def _icon_pair(playing: bool) -> tuple:
 
 def _is_light_theme() -> bool:
     try:
-        from app.plugins.sdk import theme_manager
+        from drifox_zero.sdk import theme_manager
 
         return bool(theme_manager.is_light_theme())
     except Exception:  # noqa: BLE001 — 主题不可用回退深色图标
@@ -169,7 +169,7 @@ def _reset_playing_button() -> None:
 def _notify(main_widget, kind: str, title: str, msg: str) -> None:
     """提示优先走宿主 ui.notify 能力（parent=当前标签页窗口），旧宿主回退自绘。"""
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
         if callable(fn):
@@ -178,7 +178,7 @@ def _notify(main_widget, kind: str, title: str, msg: str) -> None:
     except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示
         logger.debug(f"[voice-reply] ui.notify 不可用: {e}")
     try:
-        from app.plugins.sdk import InfoBar, InfoBarPosition
+        from drifox_zero.sdk import InfoBar, InfoBarPosition
 
         factory = {
             "success": InfoBar.success,
@@ -208,7 +208,7 @@ def _read_config() -> Dict[str, str]:
     走系统密钥库（插件侧无感知）。
     """
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         read = caps_for("plugin.config.read")
         cfg = {

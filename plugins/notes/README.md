@@ -7,7 +7,7 @@ DriFox 用户插件：CodeFox 原版 `sidebar-note`（作者 G1oow，MIT）的 D
 ## 依赖
 
 - 系统 `node` 可执行文件在 PATH 中（插件通过 Node 子进程运行原版 `main.js`）。
-- DriFox 宿主提供 `app.plugins.sdk.WebView`（Servo）与 `storage.data_dir` 能力。
+- DriFox 宿主提供 `drifox_zero.sdk.WebView`（Servo）与 `storage.data_dir` 能力。
 
 ## 结构
 

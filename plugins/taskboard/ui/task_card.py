@@ -13,10 +13,10 @@ from PyQt5.QtCore import QMimeData, QPoint, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QDrag, QEnterEvent
 from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout
 
-from app.plugins.sdk import AppIcon as FIF, StrongBodyLabel, TransparentToolButton
-from app.plugins.sdk import IndeterminateProgressRing
+from drifox_zero.sdk import AppIcon as FIF, StrongBodyLabel, TransparentToolButton
+from drifox_zero.sdk import IndeterminateProgressRing
 
-from app.plugins.sdk import Colors, get_font_family_css, scale_font_size
+from drifox_zero.sdk import Colors, get_font_family_css, scale_font_size
 
 from taskboard_core.config import COLUMNS, COLUMN_META, next_column, prev_column
 

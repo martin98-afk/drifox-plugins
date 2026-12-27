@@ -10,7 +10,7 @@
 - 不用 flex `gap`（83 不支持）→ 间距一律走 margin / border-spacing
 - 不用 `aspect-ratio`（84+ 才有）→ 格子用固定 px 尺寸 + flex 容器
 - 不用 `min()` / `clamp()`（83 不支持）→ 尺寸全用 px
-- <style> 可用（welcome body 拼进主文档，与 marketplace-recommend 同款）
+- <style> 可用（welcome body 拼进主文档）
 
 色阶：按当日总 Token 的分位数分 5 档（抗单日尖峰，避免满屏只剩一格深色）。
 """
@@ -68,7 +68,7 @@ _TIP_HIDE_JS = (
 def _fs(size: int) -> int:
     """字号跟随 DriFox 全局 UI 字号设置（宿主 scale_font_size）"""
     try:
-        from app.plugins.sdk import scale_font_size
+        from drifox_zero.sdk import scale_font_size
 
         return scale_font_size(size)
     except Exception:
@@ -416,6 +416,29 @@ def _css(is_dark: bool) -> str:
     return out
 
 
+def _fox_activity(ctx) -> str:
+    """独立展示服务生命周期内的主回合，不计入账单和每日热力图。"""
+    try:
+        key = "service.fox-runtime:totals"
+        caps = (ctx or {}).get("capabilities")
+        if caps is None:
+            from drifox_zero.sdk import caps_for
+
+            read = caps_for(key, plugin="token-usage", surface="ui")
+        else:
+            read = caps[key] if key in caps else None
+        row = read() if callable(read) else None
+        if row and row.get("runs"):
+            return (
+                f'<div class="tu-window">Fox 本次加载以来 · 已结束 {int(row["runs"])} 轮'
+                f' · 复用读取 {int(row["reused"])} 次 · 纠正事件 {int(row["corrections"])} 次'
+                f' · 核验回执 {int(row["verified"])} 条</div>'
+            )
+    except Exception:
+        pass
+    return ""
+
+
 def render_html(ctx: Optional[dict], data: dict) -> str:
     """数据就绪时渲染完整版式"""
     is_dark = bool(ctx.get("is_dark")) if isinstance(ctx, dict) else False
@@ -439,6 +462,7 @@ def render_html(ctx: Optional[dict], data: dict) -> str:
         f'<div class="tu-window">过去 {_METRIC_DAYS} 天 · '
         f"{summary['active_days']} 天有活动 · 覆盖 {data.get('sessions', 0)} 个会话</div>"
         f"{_render_metrics(summary, p)}"
+        f"{_fox_activity(ctx)}"
         f'<div class="tu-divider"></div>'
         f'<div class="tu-heat-head">'
         f'<span class="tu-heat-title">每日活动</span>'

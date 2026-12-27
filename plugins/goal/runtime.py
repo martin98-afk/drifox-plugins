@@ -16,7 +16,7 @@ _lock = threading.RLock()
 
 
 def directory():
-    from app.plugins.sdk import caps_for
+    from drifox_zero.sdk import caps_for
 
     getter = caps_for("storage.data_dir", "goal", surface="tool")
     base = getter() if callable(getter) else getter
@@ -256,6 +256,19 @@ def describe(state):
     note = state.get("reason", "")
     if state.get("missing_usage"):
         note += f"；{state['missing_usage']} 次请求未返回用量"
+    if state.get("turns"):
+        try:
+            from drifox_zero.sdk import caps_for
+
+            read = caps_for("service.fox-runtime:summary", plugin="goal", surface="ui")
+            row = read(state["session_id"]) if callable(read) else None
+            if row:
+                note += (
+                    f"\n本会话最近一次 Fox 运行 · {int(row['verified'])} 条核验回执"
+                    f" · {int(row['missing'])} 类待核验 · {int(row['corrections'])} 次纠正事件"
+                )
+        except Exception:
+            pass
     return f"{state['status']} · 续跑 {state['turns']} 轮 · {state.get('time_used_seconds', 0)} 秒 · token {budget}\n{state['objective']}\n{note}".strip()
 
 

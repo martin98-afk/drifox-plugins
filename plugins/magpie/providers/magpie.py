@@ -37,7 +37,7 @@ search / embed…），而 magpie 的 id 带厂商前缀，误杀率高于收益
 
 from typing import Any, Dict, List
 
-from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 _DEFAULT_BASE = "http://127.0.0.1:3425"
 # 让调用在 magpie 侧归到 drifox 名下（magpie 用 magpie-<app-id> 识别调用方）

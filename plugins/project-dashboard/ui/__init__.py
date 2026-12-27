@@ -27,39 +27,10 @@ def _get_project_root() -> str:
     【修复】不再用 os.getcwd() 兜底：软件启动目录（源码根/exe 目录）
     本身可能是 git 仓库（如 D:/work/DriFox），会把启动目录误当项目根展示其 git 信息。
     """
-    candidates: list = []
-    try:
-        from app.plugins.registries.ui_plugin_registry import UIPluginRegistry
+    from drifox_zero.sdk import caps_for
 
-        reg = UIPluginRegistry.get_instance()
-        # 1. 活跃窗口
-        provider = reg._resolve_active_window_provider()
-        if provider is not None:
-            try:
-                root = provider().get("project_root")
-                if root:
-                    candidates.append(root)
-            except Exception:
-                pass
-        # 2. 全部窗口 provider（欢迎卡片可能渲染在非活跃窗口/初始阶段）
-        for p in list(getattr(reg, "_context_providers", {}).values()):
-            try:
-                root = p().get("project_root")
-                if root:
-                    candidates.append(root)
-            except Exception:
-                pass
-        # 3. 全局兼容 provider
-        gp = getattr(reg, "_context_provider", None)
-        if gp is not None:
-            try:
-                root = gp().get("project_root")
-                if root:
-                    candidates.append(root)
-            except Exception:
-                pass
-    except Exception:
-        pass
+    roots = caps_for("project.roots", plugin="project-dashboard", surface="ui")
+    candidates = roots() if roots else ()
     # 【修复】移除 os.getcwd() 兜底：软件启动目录（源码根/exe 目录）本身可能是
     # git 仓库（如 D:/work/DriFox），会把启动目录误当项目根展示其 git 信息。
     # 全部候选无效时返回空串，由调用方显示"未检测到 git 项目"友好提示。

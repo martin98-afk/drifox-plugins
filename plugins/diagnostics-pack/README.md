@@ -63,3 +63,7 @@ python -m pytest plugins/diagnostics-pack/tests -q
 ```
 
 插件依赖注入（`storage.data_dir` 等）只在 `host_env` / `ui` / `tools` 三处出现，核心不碰。
+
+## Fox 运行时
+
+系统信息通过 `service.fox-runtime:totals` 附加 Fox 服务本次加载以来的主回合数、完成数、工具失败数和拒绝数。此项不含会话标识、消息或工具参数，不读取 Fox 审计库。服务不可用时自动省略这部分信息。

@@ -1,14 +1,9 @@
 # -*- coding: utf-8 -*-
-"""autoloop 经 services conversation_stack 构建执行栈（撤销 deep import 的行为等价验证）
-
-worker.py 顶层 import 了 app.core.conversation.config / autoloop_core.adapter —— 主仓代码缺失；
-用 importlib + sys.modules stub 注入绕过（与 test_autoloop_run_barrier.py 同模式，不动 conftest）。
-"""
+"""AutoLoop 仅通过 engine.stack 注入执行栈，测试无需宿主内部模块。"""
 
 import ast
 import importlib.util
 import sys
-import types
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -20,79 +15,6 @@ if str(_PLUGIN_ROOT) not in sys.path:
 
 pytest.importorskip("PyQt5")
 
-
-# ---- 桩 app.* 模块（让 worker.py + adapter.py 顶层 import 不抛） ----
-def _stub_app_modules():
-    """为 worker.py / adapter.py 依赖的 app.* 注入空壳模块，避免插件仓测试需主仓代码。
-
-    即便其他 test_* 文件已 stub 过，本测试需要的形状（ConversationCore.create 可调用、
-    PermissionStrategy.AUTO_ALLOW 可取值）覆盖更新——强制覆盖防 stub 漂移。
-    同时设置 _autoloop_test_stub 标记，与 test_autoloop_run_barrier.py 兼容（避免互相覆盖）。
-    """
-    app_pkg = sys.modules.get("app")
-    if app_pkg is None:
-        app_pkg = types.ModuleType("app")
-        app_pkg.__path__ = []
-        sys.modules["app"] = app_pkg
-    # 双标记：_autoloop_test_stub 与 run_barrier 兼容，_autoloop_stack_test_stub 自识别
-    app_pkg._autoloop_test_stub = True
-    app_pkg._autoloop_stack_test_stub = True
-
-    app_core = sys.modules.get("app.core") or types.ModuleType("app.core")
-    if not hasattr(app_core, "__path__"):
-        app_core.__path__ = []
-    sys.modules["app.core"] = app_core
-
-    for sub in ("conversation", "chat_session", "token_estimator"):
-        if f"app.core.{sub}" not in sys.modules:
-            m = types.ModuleType(f"app.core.{sub}")
-            m.__path__ = []
-            sys.modules[f"app.core.{sub}"] = m
-
-    conv = sys.modules.get("app.core.conversation")
-    if conv is None or not hasattr(conv, "__path__"):
-        conv = types.ModuleType("app.core.conversation")
-        conv.__path__ = []
-        sys.modules["app.core.conversation"] = conv
-
-    conv_mod_config = sys.modules.get("app.core.conversation.config")
-    if conv_mod_config is None:
-        conv_mod_config = types.ModuleType("app.core.conversation.config")
-        sys.modules["app.core.conversation.config"] = conv_mod_config
-    conv_mod_config.ConversationConfig = MagicMock
-    # 真实 PermissionStrategy 是 Enum 类；stub 用 MagicMock 实例并挂个 AUTO_ALLOW 让 worker 能 getattr
-    _perm_strategy_instance = MagicMock()
-    _perm_strategy_instance.AUTO_ALLOW = "AUTO_ALLOW"
-    conv_mod_config.PermissionStrategy = _perm_strategy_instance
-    conv_mod_config.filter_interactive_tools = MagicMock()
-
-    conv_mod_core = sys.modules.get("app.core.conversation.core")
-    if conv_mod_core is None:
-        conv_mod_core = types.ModuleType("app.core.conversation.core")
-        sys.modules["app.core.conversation.core"] = conv_mod_core
-    # 真实 ConversationCore 是类，提供 .create() 类方法
-    class _StubConversationCore:
-        @staticmethod
-        def create(**_kw):
-            return MagicMock(name="conv_core_instance")
-
-    conv_mod_core.ConversationCore = _StubConversationCore
-
-    if "app.core.conversation.adapters" not in sys.modules:
-        adapters_pkg = types.ModuleType("app.core.conversation.adapters")
-        adapters_pkg.__path__ = []
-        sys.modules["app.core.conversation.adapters"] = adapters_pkg
-    if "app.core.conversation.adapters.base" not in sys.modules:
-        adapter_base = types.ModuleType("app.core.conversation.adapters.base")
-        adapter_base.BaseConversationAdapter = MagicMock
-        sys.modules["app.core.conversation.adapters.base"] = adapter_base
-    if "app.core.conversation.executor" not in sys.modules:
-        conv_mod_exec = types.ModuleType("app.core.conversation.executor")
-        conv_mod_exec.ConversationExecutor = MagicMock
-        sys.modules["app.core.conversation.executor"] = conv_mod_exec
-
-
-_stub_app_modules()
 
 # ---- 顺序：先加载 adapter.py（worker.py 顶层导入依赖），再加载 worker.py ----
 _ADAPTER_PATH = _PLUGIN_ROOT / "autoloop_core" / "adapter.py"
@@ -108,7 +30,6 @@ def _load(name: str, path: Path):
     return mod
 
 
-# adapter.py 自身 import 链需要 adapters_pkg / base 已被 stub（已就绪）
 adapter_module = _load("autoloop_core.adapter", _ADAPTER_PATH)
 worker_module = _load("autoloop_core.worker", _WORKER_PATH)
 
@@ -133,6 +54,9 @@ def test_worker_uses_injected_stack():
     worker = _make_worker_bare()
     fake_core = MagicMock()
     fake_executor = MagicMock()
+    config = MagicMock()
+    create_config = MagicMock(return_value=config)
+    filter_tools = MagicMock(return_value=[])
 
     class _Stack:
         @staticmethod
@@ -141,11 +65,16 @@ def test_worker_uses_injected_stack():
 
         @staticmethod
         def create_executor(core, config=None, tool_executor=None, agent_manager=None):
+            assert config is create_config.return_value
             return fake_executor
 
         @staticmethod
-        def create_config(**_kw):
-            return MagicMock()
+        def create_config(**kwargs):
+            return create_config(**kwargs)
+
+        @staticmethod
+        def filter_tools(tools, **kwargs):
+            return filter_tools(tools, **kwargs)
 
     worker.configure(
         config=worker._config,
@@ -158,24 +87,29 @@ def test_worker_uses_injected_stack():
     )
     assert worker._conversation_core is fake_core
     assert worker._conversation_executor is fake_executor
+    create_config.assert_called_once_with(permission_strategy="auto_allow")
+    tools = [{"function": {"name": "question"}}]
+    assert worker._filter_tools(tools) == []
+    filter_tools.assert_called_once_with(tools, permission_strategy="auto_allow")
 
 
-def test_worker_fallback_uses_deep_import_when_stack_none():
-    """configure 不传 stack → 回退到 ConversationCore.create / ConversationExecutor deep import"""
+def test_worker_missing_stack_stops_before_execution():
+    """缺少宿主能力时明确失败，禁止回退到私有模块或绕过工具权限。"""
+    import pytest
+
     worker = _make_worker_bare()
-    worker.configure(
-        config=worker._config,
-        model_config_getter=worker._model_config_getter,
-        tool_executor=worker._tool_executor,
-        tools_schema=[],
-        agent_system_prompt_getter=worker._agent_system_prompt_getter,
-        agent_manager=None,
-        # conversation_stack 未传 → 回退
-    )
-    # 无异常即视为成功：configure 完整跑完，且属性都被填
-    assert worker._conversation_core is not None
-    assert worker._conversation_executor is not None
-    assert worker._adapter is not None
+    with pytest.raises(RuntimeError, match="engine.stack"):
+        worker.configure(
+            config=worker._config,
+            model_config_getter=worker._model_config_getter,
+            tool_executor=worker._tool_executor,
+            tools_schema=[],
+            agent_system_prompt_getter=worker._agent_system_prompt_getter,
+            agent_manager=None,
+        )
+    worker._conversation_stack = None
+    with pytest.raises(RuntimeError, match="交互工具"):
+        worker._filter_tools([{"function": {"name": "question"}}])
 
 
 def test_worker_imports_no_conversation_core_module():

@@ -33,7 +33,7 @@ def _data_root() -> Path:
     """
     root = None
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         getter = caps_for("storage.data_dir")
         if getter is not None:

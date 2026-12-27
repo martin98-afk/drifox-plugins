@@ -56,9 +56,9 @@ def _notify_copy_done(context: Dict[str, Any], pixmap) -> None:
     msg = f"截图已复制到剪贴板 {pixmap.width()}×{pixmap.height()}"
     ctx = context or {}
     try:
-        notify = ctx.get("services", {}).get("notify")
+        notify = ctx.get("capabilities", {}).get("ui.notify")
         if notify is None:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             notify = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
         if notify is not None:
@@ -67,7 +67,7 @@ def _notify_copy_done(context: Dict[str, Any], pixmap) -> None:
     except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示，走兜底
         logger.debug(f"[quick-screenshot] ui.notify 不可用: {e}")
     try:
-        from app.plugins.sdk import InfoBar, InfoBarPosition
+        from drifox_zero.sdk import InfoBar, InfoBarPosition
 
         main_widget = ctx.get("main_widget")
         if main_widget is not None:
@@ -214,7 +214,7 @@ def _on_screenshot_command(args: str = "") -> None:
     """
     main_widget = None
     try:
-        from app.plugins.sdk import alive_window_instances
+        from drifox_zero.sdk import alive_window_instances
 
         wins = alive_window_instances()
         if wins:
@@ -259,7 +259,7 @@ def register_ui(registry) -> None:
     # 挂全局处理器后，快捷键触发走 _execute_command → FunctionCommandHandlers 直达截图。
     # dict 覆盖式注册，热重载重复调用幂等。
     try:
-        from app.plugins.sdk import FunctionCommandHandlers
+        from drifox_zero.sdk import FunctionCommandHandlers
 
         FunctionCommandHandlers.register(PLUGIN_NAME, _on_screenshot_command)
     except Exception as e:  # noqa: BLE001 — 宿主无该 API 时退化为仅按钮入口

@@ -4,14 +4,13 @@
 **不声明 config_schema**：配置项太多，塞进「设置 → 插件」的卡片流里会挤成一长条。
 改由插件自己的设置大 tab（register_settings_tab）承载完整表单。
 
-没有 config_schema 时 `PluginConfigStore.get_all()` 返回空 dict（它按 schema 枚举字段），
-所以这里逐个 key 调用 `get()`——它对无 schema 的插件直接返回文件里的原值。
+使用清单 config_keys 限定可写字段，一次取出插件配置快照。
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from loguru import logger
 
@@ -67,10 +66,13 @@ FIELD_SPECS: dict[str, tuple[str, float, float]] = {
 }
 
 
-def _store() -> Any:
-    from app.plugins.managers.plugin_config_store import PluginConfigStore
+def _config(action: str):
+    from drifox_zero.sdk import caps_for
 
-    return PluginConfigStore()
+    operation = caps_for(action, plugin=PLUGIN_NAME, surface="ui")
+    if not callable(operation):
+        raise RuntimeError(f"配置能力不可用 {action}")
+    return operation
 
 
 def _as_bool(value: Any, default: bool) -> bool:
@@ -97,8 +99,7 @@ def _as_int(value: Any, default: int, low: int, high: int) -> int:
 def load_config() -> SpeakUpConfig:
     """读一次配置。任何字段非法都回默认，不抛异常。"""
     try:
-        store = _store()
-        get: Callable[[str], Any] = lambda key: store.get(PLUGIN_NAME, key)  # noqa: E731
+        get = _config("plugin.config.read")().get
     except Exception as e:  # noqa: BLE001 - 宿主未就绪时用全默认，不炸
         logger.debug(f"[speak-up] 读配置失败（用默认值）: {e}")
         get = lambda _key: None  # noqa: E731
@@ -121,7 +122,7 @@ def load_config() -> SpeakUpConfig:
 def save_config(values: dict[str, Any]) -> bool:
     """合并写入。空串 / None = 清除该键（回退默认）。"""
     try:
-        return bool(_store().set_values(PLUGIN_NAME, values))
+        return bool(_config("plugin.config.write")(values))
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[speak-up] 保存配置失败: {e}")
         return False
@@ -130,7 +131,7 @@ def save_config(values: dict[str, Any]) -> bool:
 def reset_config() -> bool:
     """删存储文件，全部回默认。"""
     try:
-        return bool(_store().reset(PLUGIN_NAME))
+        return bool(_config("plugin.config.reset")())
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[speak-up] 重置配置失败: {e}")
         return False

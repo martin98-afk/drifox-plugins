@@ -40,39 +40,7 @@ def transcribe_wav(url: str, model: str, api_key: str, wav_path: str) -> str:
     if not key:
         raise ValueError("API Key 为空，请到 设置 → 语音听写配置 填写")
 
-    body = _build_multipart(
-        fields={"model": model},
-        file_bytes=Path(wav_path).read_bytes(),
-    )
-    request = Request(
-        url,
-        data=body,
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": f"multipart/form-data; boundary={_boundary}",
-        },
-        method="POST",
-    )
-    try:
-        with urlopen(request, timeout=_TIMEOUT_SEC) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except HTTPError as e:
-        detail = ""
-        try:
-            detail = e.read().decode("utf-8", "ignore")[:200]
-        except Exception:  # noqa: BLE001 — 读响应体失败不影响主错误
-            pass
-        logger.error(f"[voice-input] 云端识别 HTTP {e.code}: {detail}")
-        raise RuntimeError(f"服务返回 HTTP {e.code}") from e
-    except URLError as e:
-        reason = str(getattr(e, "reason", e))
-        if "timed out" in reason:
-            raise RuntimeError("服务响应超时（可能限流）") from e
-        logger.error(f"[voice-input] 云端识别网络错误: {reason}")
-        raise RuntimeError(f"网络错误：{reason}") from e
-    except json.JSONDecodeError as e:
-        raise RuntimeError("服务返回了无法解析的内容") from e
-
+    payload = request_transcript(url, model, key, Path(wav_path).read_bytes(), _TIMEOUT_SEC)
     text = str(payload.get("text") or "").strip()
     if not text:
         # 无文本：各平台错误字段不同，逐个翻。
@@ -99,6 +67,46 @@ def transcribe_wav(url: str, model: str, api_key: str, wav_path: str) -> str:
         raise RuntimeError(f"未识别到语音{tail}，请对准麦克风说话后稍停再停止")
     logger.info(f"[voice-input] 云端识别完成: {len(text)} 字")
     return text
+
+
+def request_transcript(url: str, model: str, key: str, wav: bytes, timeout: float) -> dict:
+    """保留分段、说话人等原始识别字段，供会议纪要解析。"""
+    body = _build_multipart(
+        fields={"model": model},
+        file_bytes=wav,
+    )
+    request = Request(
+        url,
+        data=body,
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": f"multipart/form-data; boundary={_boundary}",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "ignore")[:200]
+        except Exception:  # noqa: BLE001 — 读响应体失败不影响主错误
+            pass
+        logger.error(f"[voice-input] 云端识别 HTTP {e.code}: {detail}")
+        raise RuntimeError(f"服务返回 HTTP {e.code}") from e
+    except URLError as e:
+        reason = str(getattr(e, "reason", e))
+        if "timed out" in reason:
+            raise RuntimeError("服务响应超时（可能限流）") from e
+        logger.error(f"[voice-input] 云端识别网络错误: {reason}")
+        raise RuntimeError(f"网络错误：{reason}") from e
+    except json.JSONDecodeError as e:
+        raise RuntimeError("服务返回了无法解析的内容") from e
+
+    if not isinstance(payload, dict):
+        raise RuntimeError("服务返回了无法解析的内容")
+    return payload
 
 
 def make_probe_wav() -> str:

@@ -43,7 +43,7 @@ MESSAGE_MERGE_MS = 240
 
 def _fallback_theme() -> Theme:
     try:
-        from app.plugins.sdk import isDarkTheme
+        from drifox_zero.sdk import isDarkTheme
 
         dark = bool(isDarkTheme())
     except Exception:  # noqa: BLE001
@@ -442,8 +442,8 @@ class ChannelPage(QWidget):
         proactive: bool = False,
     ) -> None:
         ctx = self._context()
-        services = ctx.get("services") or {}
-        create = runtime.context_service(ctx, "engine.session", "create_engine_session")
+        services = {"agent.read": runtime.context_service(ctx, "agent.read")}
+        create = runtime.context_service(ctx, "engine.session")
         if not callable(create):
             self._hint.setText("宿主未提供 engine.session，请升级 DriFox 后重试")
             return
@@ -458,9 +458,9 @@ class ChannelPage(QWidget):
         elif proactive and tool_mode == "write":
             tool_mode = "read"
         if tool_mode != "off":
-            schema = runtime.context_service(ctx, "model.schema", "get_tools_schema")
+            schema = runtime.context_service(ctx, "model.schema")
             if callable(schema):
-                services = {**services, "get_tools_schema": schema}
+                services["model.schema"] = schema
         default_spec = runtime.default_model()
         messages = self._store.messages(channel.id)
         members = channel.members

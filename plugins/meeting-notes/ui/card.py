@@ -37,7 +37,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from app.plugins.sdk import (
+from drifox_zero.sdk import (
     AppIcon,
     PushButton,
     SearchLineEdit,
@@ -906,7 +906,7 @@ class MeetingNotesCard(QWidget):
             self._notify("info", "正在处理", "结束当前录音或整理完再导入")
             return
         cfg = config.read_config()
-        if not config.resolve_api_key(cfg):
+        if not config.resolve_asr_access(cfg):
             self._notify(
                 "error",
                 "识别配置不可用",
@@ -1043,7 +1043,7 @@ class MeetingNotesCard(QWidget):
     def _start_recording(self) -> None:
         """在当前会议里开始录音（已有录音则往后追加）；没有会议时先建一场。"""
         cfg = config.read_config()
-        key = config.resolve_api_key(cfg)
+        key = config.resolve_asr_access(cfg)
         if not key:
             self._notify(
                 "error",
@@ -1358,7 +1358,7 @@ class MeetingNotesCard(QWidget):
         if m is None or self._refining:
             return False
         cfg = config.read_config()
-        key = config.resolve_api_key(cfg)
+        key = config.resolve_asr_access(cfg)
         if not key:
             return False
 
@@ -1419,7 +1419,7 @@ class MeetingNotesCard(QWidget):
         return True
 
     def _do_refine_segment(
-        self, m: Meeting, part: Path, start: float, end: float, key: str, model: str
+        self, m: Meeting, part: Path, start: float, end: float, key, model: str
     ) -> bool:
         """识别已切好的一段音频，替换该时间段内的实时结果。"""
         result = asr.transcribe_with_retry(
@@ -1601,7 +1601,7 @@ class MeetingNotesCard(QWidget):
         m = self._meeting
         if m is None:
             return
-        from app.plugins.sdk import Action, CheckableMenu
+        from drifox_zero.sdk import Action, CheckableMenu
 
         menu = CheckableMenu(parent=self)
         menu.addAction(Action(AppIcon.EDIT, "重命名会议", menu, triggered=self._on_rename))
@@ -1663,7 +1663,7 @@ class MeetingNotesCard(QWidget):
 
     def _on_item_menu(self, meeting_id: str, global_pos) -> None:
         """左栏列表项右键菜单：导出 / 定位录音 / 删除，不用先选中再开 ⋯。"""
-        from app.plugins.sdk import Action, CheckableMenu
+        from drifox_zero.sdk import Action, CheckableMenu
 
         m = store.load(meeting_id)
         if m is None:
@@ -1778,7 +1778,7 @@ class MeetingNotesCard(QWidget):
             except Exception as e:  # noqa: BLE001 — 池实现差异不阻塞
                 logger.debug(f"[meeting-notes] ctx 能力池取 {cap_id} 失败: {e}")
         try:
-            from app.plugins.sdk import caps_for
+            from drifox_zero.sdk import caps_for
 
             return caps_for(cap_id, plugin=PLUGIN_NAME, surface="ui")
         except Exception as e:  # noqa: BLE001

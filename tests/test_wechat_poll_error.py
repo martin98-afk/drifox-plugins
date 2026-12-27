@@ -13,7 +13,7 @@ from loguru import logger
 @pytest.fixture
 def adapter_type():
     # 只抽取真实网络/轮询方法，避免纯协议回归依赖宿主网关导入。
-    path = Path(__file__).resolve().parents[1] / "plugins/gateway-wechat/gateways/wechat.py"
+    path = Path(__file__).resolve().parents[1] / "plugins/gateway-wechat/services/wechat.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     methods = {"_api_post", "_is_session_expired", "_poll_once", "_poll_loop"}
     cls = next(node for node in tree.body if isinstance(node, ast.ClassDef)

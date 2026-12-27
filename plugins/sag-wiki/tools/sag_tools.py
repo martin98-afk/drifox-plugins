@@ -26,7 +26,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from app.tools.result import ToolResult
+from drifox_zero.sdk import ToolResult
 
 #: 插件根目录（本文件在 <plugin>/tools/ 下）
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent

@@ -22,7 +22,7 @@ try:  # 缺少宿主 UI SDK 时整卡退化为占位类，插件其余组件不�
     from PyQt5.QtCore import Qt, QUrl
     from PyQt5.QtGui import QDesktopServices
     from PyQt5.QtWidgets import QHBoxLayout, QWidget
-    from app.plugins.sdk import (
+    from drifox_zero.sdk import (
         BodyLabel,
         CaptionLabel,
         ExpandSettingCard,
@@ -40,7 +40,7 @@ except Exception:  # noqa: BLE001
 
 def _notify(title: str, message: str, kind: str = "success") -> None:
     try:
-        from app.plugins.sdk import caps_for
+        from drifox_zero.sdk import caps_for
 
         notify = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
         if notify is not None:

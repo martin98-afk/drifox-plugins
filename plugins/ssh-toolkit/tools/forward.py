@@ -11,7 +11,7 @@ _TOOLS_DIR = str(Path(__file__).resolve().parent)
 if _TOOLS_DIR not in sys.path:
     sys.path.insert(0, _TOOLS_DIR)
 
-from app.plugins.sdk import ToolResult
+from drifox_zero.sdk import ToolResult
 
 import _pool as pool  # noqa: E402
 import _args as args  # noqa: E402

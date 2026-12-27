@@ -8,7 +8,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.2.5",
+    "version": "0.2.6",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -17,6 +17,8 @@
     "api_version": 2,
     "min_host_version": "0.8.0",
     "capabilities": [
+        "plugin.config.read",
+        "plugin.config.write",
         "engine.session",
         "model.config_for",
         "provider.list",

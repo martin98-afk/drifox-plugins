@@ -63,10 +63,10 @@ def _as_int(value: Any, default: int, low: int, high: int) -> int:
 
 def load_config() -> SeeNowConfig:
     try:
-        from app.plugins.managers.plugin_config_store import PluginConfigStore
+        from drifox_zero.sdk import caps_for
 
-        store = PluginConfigStore()
-        get: Callable[[str], Any] = lambda key: store.get(PLUGIN_NAME, key)  # noqa: E731
+        read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="tool")
+        get: Callable[[str], Any] = read if callable(read) else lambda _key: None
     except Exception as e:  # noqa: BLE001 - 宿主未就绪时用默认值，不炸
         logger.debug(f"[see-now] 读配置失败（用默认值）: {e}")
         get = lambda _key: None  # noqa: E731
