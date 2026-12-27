@@ -131,7 +131,7 @@
             "display_name": {
                 "zh": "Apify 爬虫"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "mcp",
                 "connector",
@@ -347,7 +347,7 @@
             "display_name": {
                 "zh": "百度地图"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "mcp",
                 "connector",
@@ -619,7 +619,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 59,
+            "downloads": 60,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -798,7 +798,7 @@
             "display_name": {
                 "zh": "打砖块游戏"
             },
-            "downloads": 13,
+            "downloads": 15,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -834,7 +834,7 @@
             "display_name": {
                 "zh": "日历"
             },
-            "downloads": 36,
+            "downloads": 40,
             "keywords": [
                 "calendar",
                 "date",
@@ -1022,7 +1022,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 47,
+            "downloads": 49,
             "keywords": [
                 "companion",
                 "mascot",
@@ -1788,7 +1788,7 @@
             "display_name": {
                 "zh": "上下文洞察"
             },
-            "downloads": 14,
+            "downloads": 15,
             "keywords": [
                 "context",
                 "token",
@@ -1845,7 +1845,7 @@
             "display_name": {
                 "zh": "欢迎卡片会话统计"
             },
-            "downloads": 32,
+            "downloads": 34,
             "keywords": [
                 "welcome",
                 "stats",
@@ -2047,7 +2047,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 76,
+            "downloads": 77,
             "keywords": [
                 "cron",
                 "schedule",
@@ -2585,7 +2585,7 @@
                 "zh": "下载器",
                 "en": "Downloader"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "download",
                 "downloader",
@@ -3097,7 +3097,7 @@
             "display_name": {
                 "zh": "内容创作专家包"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "agents",
                 "experts",
@@ -3132,7 +3132,7 @@
             "display_name": {
                 "zh": "数据智能专家包"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "agents",
                 "experts",
@@ -3373,7 +3373,7 @@
             "display_name": {
                 "zh": "产品设计专家包"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "agents",
                 "experts",
@@ -3548,7 +3548,7 @@
             "display_name": {
                 "zh": "银翼圣焰主题"
             },
-            "downloads": 11,
+            "downloads": 12,
             "keywords": [
                 "theme",
                 "fire-emblem",
@@ -3705,7 +3705,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 41,
+            "downloads": 44,
             "keywords": [
                 "document",
                 "docx",
@@ -3962,7 +3962,7 @@
             "display_name": {
                 "zh": "2048 游戏"
             },
-            "downloads": 16,
+            "downloads": 18,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -3999,7 +3999,7 @@
             "display_name": {
                 "zh": "钉钉网关"
             },
-            "downloads": 16,
+            "downloads": 17,
             "platforms": [
                 "windows",
                 "linux",
@@ -4144,7 +4144,7 @@
             "display_name": {
                 "zh": "飞书网关"
             },
-            "downloads": 80,
+            "downloads": 81,
             "platforms": [
                 "windows",
                 "linux",
@@ -4220,7 +4220,7 @@
             "display_name": {
                 "zh": "QQ 网关"
             },
-            "downloads": 23,
+            "downloads": 24,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -4391,7 +4391,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 47,
+            "downloads": 48,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -4445,7 +4445,7 @@
             "display_name": {
                 "zh": "企业微信网关"
             },
-            "downloads": 9,
+            "downloads": 10,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -4546,7 +4546,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 171,
+            "downloads": 174,
             "keywords": [
                 "git",
                 "source-control",
@@ -4602,7 +4602,7 @@
             "display_name": {
                 "zh": "内置 Git 运行时"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "git",
                 "worktree",
@@ -4743,7 +4743,7 @@
             "display_name": {
                 "zh": "GitHub 仓库管理"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "mcp",
                 "connector",
@@ -4814,7 +4814,7 @@
             "display_name": {
                 "zh": "目标模式"
             },
-            "downloads": 4,
+            "downloads": 6,
             "keywords": [
                 "goal",
                 "目标",
@@ -5012,7 +5012,7 @@
                 "zh": "群聊频道",
                 "en": "Group Channels"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "channel",
                 "group",
@@ -6298,7 +6298,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 30,
+            "downloads": 32,
             "keywords": [
                 "magpie",
                 "网关",
@@ -6471,7 +6471,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 44,
+            "downloads": 46,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -7083,7 +7083,7 @@
                 "zh": "音乐工作室",
                 "en": "Music Studio"
             },
-            "downloads": 34,
+            "downloads": 35,
             "keywords": [
                 "music",
                 "player",
@@ -7331,7 +7331,7 @@
                 "zh": "笔记",
                 "en": "Notes"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "note",
                 "notes",
@@ -7873,7 +7873,7 @@
             "display_name": {
                 "zh": "像素团队工作室"
             },
-            "downloads": 33,
+            "downloads": 34,
             "min_host_version": "0.8.0",
             "api_version": 2,
             "capabilities": [
@@ -8131,7 +8131,7 @@
             "display_name": {
                 "zh": "项目信息看板"
             },
-            "downloads": 42,
+            "downloads": 43,
             "keywords": [
                 "dashboard",
                 "stats",
@@ -8180,7 +8180,7 @@
             "display_name": {
                 "zh": "提示词优化工坊"
             },
-            "downloads": 104,
+            "downloads": 106,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -8343,7 +8343,7 @@
             "display_name": {
                 "zh": "快速截图"
             },
-            "downloads": 56,
+            "downloads": 58,
             "keywords": [
                 "screenshot",
                 "clipboard",
@@ -9047,7 +9047,7 @@
                 "zh": "滑翔鸟",
                 "en": "Sky Glide"
             },
-            "downloads": 5,
+            "downloads": 7,
             "keywords": [
                 "game",
                 "flappy",
@@ -9237,7 +9237,7 @@
             "display_name": {
                 "zh": "接龙纸牌游戏"
             },
-            "downloads": 1,
+            "downloads": 2,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -9313,7 +9313,7 @@
             "display_name": {
                 "zh": "主动搭话"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "speak-up",
                 "initiative",
@@ -9403,7 +9403,7 @@
             "display_name": {
                 "zh": "SSH 远程工具包"
             },
-            "downloads": 43,
+            "downloads": 44,
             "platforms": [
                 "windows",
                 "linux",
@@ -10189,7 +10189,7 @@
             "display_name": {
                 "zh": "Token 用量统计"
             },
-            "downloads": 41,
+            "downloads": 42,
             "keywords": [
                 "welcome",
                 "token",
@@ -10611,7 +10611,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 59,
+            "downloads": 60,
             "keywords": [
                 "voice",
                 "dictation",
@@ -10684,7 +10684,7 @@
             "display_name": {
                 "zh": "语音朗读"
             },
-            "downloads": 37,
+            "downloads": 38,
             "keywords": [
                 "voice",
                 "tts",
@@ -10886,7 +10886,7 @@
             "display_name": {
                 "zh": "WebDAV 备份"
             },
-            "downloads": 26,
+            "downloads": 27,
             "keywords": [
                 "webdav",
                 "backup",
@@ -11235,7 +11235,7 @@
                 "zh": "亿模亿样",
                 "en": "Yimo Yiyang Gallery"
             },
-            "downloads": 10,
+            "downloads": 11,
             "keywords": [
                 "yimoyiyang",
                 "arena",
