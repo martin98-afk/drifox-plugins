@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 281 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 282 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -9,6 +9,7 @@
 | 插件 | 用途 | 组件 |
 |---|---|---|
 | [codebuddy-intl](codebuddy-intl/) | 腾讯 CodeBuddy 国际版服务商（OAuth 登录制）— 浏览器授权登录，以订阅额度直连 www.codebuddy.ai 网关（craft 路由槽位 + 全表真实模型 ID 同选，槽位由网关按账号档位分配实际模型），无需 API Key | providers |
+| [codex-proxy-provider](codex-proxy-provider/) | 朗坤 Codex Proxy RS 中转站（cpr.朗坤.中国）服务商：7 个 GPT-6 系对话模型接入 Responses 通道，动态拉取可用模型，支持 API Key 直查今日剩余额度 | providers, model_adapters |
 | [command-code](command-code/) | Command Code 服务商接入插件：聚合 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流模型，走 OpenAI 兼容协议（/provider/v1），Bearer 鉴权，按量付费无加价；内置官方用量查询（5小时/每周/每月三层 + 余额） | providers |
 | [grok-oauth](grok-oauth/) | xAI Grok 服务商（OAuth 登录制）— 用 SuperGrok / X Premium+ 订阅账号浏览器授权登录，直连 Grok 系列模型，无需 API Key | providers |
 | [linksapi](linksapi/) | LinksAPI 服务商 — 国内直连的 OpenAI 兼容中转网关，聚合 GPT 全系模型，微信/支付宝充值，按量计费 | providers |

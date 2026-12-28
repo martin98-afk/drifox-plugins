@@ -1642,6 +1642,49 @@
             }
         },
         {
+            "name": "codex-proxy-provider",
+            "description": "朗坤 Codex Proxy RS 中转站（cpr.朗坤.中国）服务商：7 个 GPT-6 系对话模型接入 Responses 通道，动态拉取可用模型，支持 API Key 直查今日剩余额度",
+            "version": "1.0.0",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "provider"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/codex-proxy-provider",
+                "ref": "main"
+            },
+            "components": {
+                "providers": true,
+                "model_adapters": true
+            },
+            "display_name": {
+                "zh": "朗坤 Codex 中转站服务商"
+            },
+            "keywords": [
+                "朗坤",
+                "Codex Proxy RS",
+                "codex",
+                "cpr",
+                "中转站",
+                "OpenAI",
+                "GPT-6",
+                "Responses",
+                "服务商",
+                "余额"
+            ],
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [],
+            "homepage": "https://cpr.xn--tfs387a.xn--fiqs8s/",
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            }
+        },
+        {
             "name": "command-code",
             "description": "Command Code 服务商接入插件：聚合 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流模型，走 OpenAI 兼容协议（/provider/v1），Bearer 鉴权，按量付费无加价；内置官方用量查询（5小时/每周/每月三层 + 余额）",
             "version": "0.2.1",
