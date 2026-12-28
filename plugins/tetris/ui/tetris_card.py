@@ -35,7 +35,6 @@ from drifox_zero.sdk import (
 )
 from loguru import logger
 
-from .game_logic import TetrisGame, GameState, TETROMINOES
 from .widgets import (
     TetrisBoardCanvas,
     PreviewCanvas,
@@ -76,17 +75,15 @@ class TetrisCard(QWidget):
         super().__init__(parent)
         self._context_provider: Optional[Callable[[], dict]] = None
 
-        # 游戏核心
-        self._game = TetrisGame(width=10, height=20)
+        self._state = None
         self._auto_drop_timer = QTimer(self)
         self._auto_drop_timer.timeout.connect(self._on_auto_drop)
 
-        # 初始启动状态（用户点击开始后才 PLAYING）
-        self._game.reset()
-
         self._setup_ui()
-        # 初始刷新
-        self._sync_board()
+
+    def bind_worker(self, port):
+        self._port = port
+        self._send("init")
 
     # ── 上下文注入 ──
 
@@ -260,174 +257,56 @@ class TetrisCard(QWidget):
 
     # ── 游戏控制 ──
 
-    def _on_start_clicked(self):
-        """开始/重新开始按钮"""
-        if self._game.state == GameState.GAME_OVER:
-            self._game.reset()
-        if self._game.state == GameState.READY:
-            self._game.start()
-            self._start_auto_drop()
-            self._start_btn.setText("⏸ 暂停")
-        elif self._game.state == GameState.PLAYING:
-            self._game.pause()
-            self._auto_drop_timer.stop()
-            self._start_btn.setText("▶ 继续")
-        elif self._game.state == GameState.PAUSED:
-            self._game.pause()
-            self._start_auto_drop()
-            self._start_btn.setText("⏸ 暂停")
-        self._sync_board()
+    def _send(self, command):
+        self._port.submit("dispatch", command, self._display, replace=command == "tick")
 
-    def _start_auto_drop(self):
-        interval = self._game.get_drop_interval()
-        self._auto_drop_timer.start(interval)
+    def _on_start_clicked(self):
+        self._send("toggle")
+        self._board_canvas.setFocus()
 
     def _on_auto_drop(self):
-        """自动下落步进"""
-        if self._game.state != GameState.PLAYING:
-            return
-        result = self._game.tick()
-
-        # ★ 消行特效：如果有行被消除，暂停自动下落并播放动画
-        cleared = result.get("cleared_rows", [])
-        if cleared and not self._board_canvas.is_animating():
-            self._auto_drop_timer.stop()
-            self._start_btn.setEnabled(False)
-            # 先同步消除前的棋盘状态（显示完整行用于闪烁）
-            self._sync_board()
-            self._status_bar.update_all(
-                self._game.score, self._game.level, self._game.lines_cleared
-            )
-            self._board_canvas.start_clearing_animation(cleared)
-            if result.get("level_up"):
-                self._auto_drop_timer.setInterval(self._game.get_drop_interval())
-            if result.get("game_over"):
-                self._start_btn.setText("🔄 重玩")
-            return
-
-        self._sync_board()
-        self._status_bar.update_all(
-            self._game.score, self._game.level, self._game.lines_cleared
-        )
-        # 速度升级
-        if result.get("level_up"):
-            self._auto_drop_timer.setInterval(self._game.get_drop_interval())
-        # 游戏结束
-        if result.get("game_over"):
-            self._auto_drop_timer.stop()
-            self._start_btn.setText("🔄 重玩")
+        self._send("tick")
 
     def _on_left(self):
-        self._game.move_left()
-        self._sync_board()
+        self._send("left")
 
     def _on_right(self):
-        self._game.move_right()
-        self._sync_board()
+        self._send("right")
 
     def _on_rotate(self):
-        self._game.rotate()
-        self._sync_board()
+        self._send("rotate")
 
     def _on_soft_drop(self):
-        self._game.soft_drop()
-        self._sync_board()
-        self._status_bar.update_all(
-            self._game.score, self._game.level, self._game.lines_cleared
-        )
+        self._send("soft")
 
     def _on_hard_drop(self):
-        result = self._game.hard_drop()
-        cleared = result.get("cleared_rows", [])
-        if cleared and not self._board_canvas.is_animating():
-            self._auto_drop_timer.stop()
-            self._start_btn.setEnabled(False)
-            self._sync_board()
-            self._status_bar.update_all(
-                self._game.score, self._game.level, self._game.lines_cleared
-            )
-            self._board_canvas.start_clearing_animation(cleared)
-        else:
-            self._sync_board()
-            self._status_bar.update_all(
-                self._game.score, self._game.level, self._game.lines_cleared
-            )
+        self._send("hard")
 
     def _on_pause(self):
         self._on_start_clicked()
 
-    # ── 棋盘同步 ──
-
     def _on_clearing_done(self):
-        """消行闪烁动画完成，恢复游戏"""
         self._start_btn.setEnabled(True)
-        if self._game.state == GameState.PLAYING:
-            self._start_auto_drop()
-        # 闪烁后棋盘已被 lock_piece 更新，全量同步
-        if self._game.state != GameState.GAME_OVER:
-            self._sync_board()
+        self._sync_timer()
 
-    def _sync_board(self):
-        """将游戏状态同步到画布"""
-        board = self._game.get_board()
-        current = self._game.get_current_piece()
+    def _sync_timer(self):
+        if self._state["state"] != "playing" or self._board_canvas.is_animating():
+            self._auto_drop_timer.stop()
+        elif not self._auto_drop_timer.isActive() or self._auto_drop_timer.interval() != self._state["interval"]:
+            self._auto_drop_timer.start(self._state["interval"])
 
-        # 计算幽灵方块
-        ghost_cells = []
-        if current and self._game.state == GameState.PLAYING:
-            ghost = self._calc_ghost(current, board)
-            if ghost:
-                ghost_cells = self._game._get_cells(ghost)
-
-        # 注入当前方块的绝对坐标
-        display_current = None
-        if current:
-            cells = self._game._get_current_cells()
-            color = TETROMINOES.get(current["type"], {}).get("color", "#fff")
-            display_current = {
-                "type": current["type"],
-                "rotation": current["rotation"],
-                "x": current["x"],
-                "y": current["y"],
-                "cells": cells,
-                "color": color,
-            }
-
-        self._board_canvas.set_game_data(board, display_current, ghost_cells)
-
-        # 下一块预览
-        next_piece = self._game.get_next_piece()
-        self._preview_canvas.set_next_piece(next_piece or "")
-
-        # 状态栏
-        self._status_bar.update_all(
-            self._game.score, self._game.level, self._game.lines_cleared
-        )
-
-    def _calc_ghost(self, current: dict, board) -> Optional[dict]:
-        """计算幽灵方块位置（当前方块下落到底部的位置）"""
-        ghost = {
-            "type": current["type"],
-            "rotation": current["rotation"],
-            "x": current["x"],
-            "y": current["y"],
-        }
-        shapes = TETROMINOES[current["type"]]["shapes"][current["rotation"]]
-        width = self._game.width
-        height = self._game.height
-
-        def collides(p: dict) -> bool:
-            for cx, cy in self._game._get_cells(p):
-                if cx < 0 or cx >= width or cy >= height:
-                    return True
-                if cy >= 0 and board[cx][cy] is not None:
-                    return True
-            return False
-
-        while not collides(ghost):
-            ghost["y"] += 1
-        ghost["y"] -= 1
-        return ghost if ghost["y"] != current["y"] else None
+    def _display(self, data):
+        self._state = data
+        self._board_canvas.set_game_data(data["board"], data["current"], data["ghost"])
+        self._preview_canvas.set_next_piece(data["preview"])
+        self._status_bar.update_all(*data["stats"])
+        labels = {"playing": "⏸ 暂停", "paused": "▶ 继续", "game_over": "🔄 重玩"}
+        if data["state"] in labels:
+            self._start_btn.setText(labels[data["state"]])
+        if data["cleared"] and not self._board_canvas.is_animating():
+            self._start_btn.setEnabled(False)
+            self._board_canvas.start_clearing_animation(data["cleared"])
+        self._sync_timer()
 
     # ── 关闭 ──
 

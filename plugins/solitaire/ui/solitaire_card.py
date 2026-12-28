@@ -28,8 +28,9 @@ from drifox_zero.sdk import AppIcon, IconWidget, StrongBodyLabel, \
     TransparentToolButton, isDarkTheme
 from loguru import logger
 
-from .game_logic import Board, SUITS
-from .widgets import CARD_H, CARD_W, CardWidget, DropZone
+from .widgets import CARD_H, CARD_W, SUIT_SYMBOLS, CardWidget, DropZone
+
+SUITS = tuple(SUIT_SYMBOLS)
 
 _DEBUG = "[SOL-DBG]"
 
@@ -85,7 +86,8 @@ class SolitaireCard(QWidget):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self._context_provider: Optional[Callable[[], dict]] = None
-        self._board = Board()
+        self._board = None
+        self._waiting = False
 
         # widget 管理
         self._card_widgets: List[CardWidget] = []
@@ -104,8 +106,19 @@ class SolitaireCard(QWidget):
         self._finished = False
 
         self._setup_ui()
+
+    def bind_worker(self, port):
+        self._port = port
         self._new_game()
-        logger.info(f"{_DEBUG} v0.1.1 instantiated id={id(self):x}")
+
+    def _send(self, command):
+        self._waiting = self._port.submit("dispatch", command, self._received)
+
+    def _received(self, board):
+        self._waiting = False
+        if board is not None:
+            self._board = board
+            self._refresh()
 
     # ── 上下文注入（UIPluginRegistry 契约）──
 
@@ -276,19 +289,19 @@ class SolitaireCard(QWidget):
         board = self._board
 
         # stock 顶张（牌背），堆空时露出占位框
-        if board.stock_count() > 0:
+        if board["stock"]:
             self._add_card(("stock",), 0,
-                           board.stock_cards()[-1], False,
+                           board["stock"], False,
                            STOCK_X, TOP_Y)
 
         # waste 顶张
-        wt = board.waste_top()
+        wt = board["waste"]
         if wt is not None:
             self._add_card(("waste",), 0, wt, True, WASTE_X, TOP_Y)
 
         # foundation 顶张
         for i, suit in enumerate(SUITS):
-            top = board.foundation_top(suit)
+            top = board["tops"].get(suit)
             if top is not None:
                 x = FOUND_X0 + i * (CARD_W + GAP)
                 self._add_card(("foundation", suit), 0, top, True,
@@ -297,17 +310,17 @@ class SolitaireCard(QWidget):
         # tableau：顺序创建，列底牌最后 z 序最高，完整显示；
         # 其上每张只露出顶部 step 条（rank 角标可见），经典接龙阶梯视觉
         for col in range(7):
-            pile = board.tableau_col(col)
+            pile = board["piles"][col]
             steps = self._col_offsets(pile)
             x = MARGIN + col * (CARD_W + GAP)
             for i, tc in enumerate(pile):
                 y = TAB_Y + steps[i]
-                self._add_card(("tableau", col), i, tc.card,
-                               tc.face_up, x, y)
+                self._add_card(("tableau", col), i, tc["card"],
+                               tc["face_up"], x, y)
 
-        self._moves_label.setText(f"步数 {board.moves}")
+        self._moves_label.setText(f"步数 {board["moves"]}")
         # [SOL-DBG] 临时诊断：每列牌数 / widget 数 / 抽样列的 y 与可见性
-        col_info = [len(board.tableau_col(c)) for c in range(7)]
+        col_info = [len(board["piles"][c]) for c in range(7)]
         sample = None
         for c in range(7):
             ws = [w for w in self._card_widgets if w.pile == ("tableau", c)]
@@ -318,7 +331,7 @@ class SolitaireCard(QWidget):
                 break
         logger.info(f"{_DEBUG} refresh cols={col_info} "
                     f"widgets={len(self._card_widgets)} sample={sample}")
-        if board.is_won and not self._finished:
+        if board["won"] and not self._finished:
             self._finished = True
             self._timer.stop()
             QTimer.singleShot(200, self._show_win)
@@ -340,7 +353,7 @@ class SolitaireCard(QWidget):
             return []
         steps = [0]
         for i in range(n - 1):
-            steps.append(TAB_STEP_DOWN if not pile[i].face_up
+            steps.append(TAB_STEP_DOWN if not pile[i]["face_up"]
                          else TAB_STEP_UP)
         total = steps[-1] + CARD_H
         if total > TAB_H and total > CARD_H:
@@ -354,8 +367,7 @@ class SolitaireCard(QWidget):
     def _on_stock_clicked(self):
         if self._drag is not None:
             return
-        self._board.draw()
-        self._refresh()
+        self._send(["draw"])
 
     def on_card_double_click(self, cw: CardWidget):
         if self._drag is not None or not cw.is_face_up:
@@ -363,8 +375,7 @@ class SolitaireCard(QWidget):
         src = self._source_of(cw)
         if src is None:
             return
-        if self._board.move_to_foundation(src)["ok"]:
-            self._refresh()
+        self._send(["up", src])
 
     # ── 事件：拖拽 ──
 
@@ -392,12 +403,12 @@ class SolitaireCard(QWidget):
         src = self._source_of(cw)
         if src is None:
             return
-        cards = self._board.peek_source(src)
-        if not cards:
+        if self._waiting:
             return
-
-        # 序列对应 widget 与拖影内间距
         seq_widgets, step = self._seq_widgets_of(cw)
+        if not seq_widgets or not all(w.is_face_up for w in seq_widgets):
+            return
+        cards = [w.card for w in seq_widgets]
         total_h = CARD_H + step * (len(cards) - 1)
         pm = QPixmap(CARD_W, total_h)
         pm.fill(Qt.transparent)
@@ -436,26 +447,19 @@ class SolitaireCard(QWidget):
         ghost, self._ghost = self._ghost, None
 
         target = self._hit_target(global_pos)
-        moved = False
+        ghost.deleteLater()
         if target is not None:
             if target[0] == "foundation" and len(drag["cards"]) == 1:
-                moved = self._board.move_to_foundation(drag["src"])["ok"]
+                self._send(["up", drag["src"]])
             elif target[0] == "tableau":
-                moved = self._board.move_to_tableau(
-                    drag["src"], target[1])["ok"]
-
-        ghost.deleteLater()
-        if moved:
-            self._refresh()
-        # 未移动：原牌一直在原地，无需恢复
-        logger.info(f"{_DEBUG} release target={target} moved={moved}")
+                self._send(["move", drag["src"], target[1]])
 
     def _seq_widgets_of(self, cw: CardWidget):
         """返回拖拽序列对应的 widget 列表与拖影内间距"""
         if cw.pile[0] == "waste":
             return [cw], 0
         _, col = cw.pile[0], cw.pile[1]
-        pile = self._board.tableau_col(col)
+        pile = self._board["piles"][col]
         offsets = self._col_offsets(pile)
         seq = [w for w in self._card_widgets
                if w.pile == cw.pile and w.idx >= cw.idx]
@@ -515,13 +519,12 @@ class SolitaireCard(QWidget):
     # ── 游戏控制 ──
 
     def _new_game(self):
-        self._board.new_game()
+        self._send(["new"])
         self._finished = False
         self._elapsed.start()
         self._timer.start()
         self._update_time_label()
         self._clear_win_overlay()
-        self._refresh()
 
     def _update_time_label(self):
         secs = int(self._elapsed.elapsed() / 1000)

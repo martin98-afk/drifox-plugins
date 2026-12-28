@@ -35,7 +35,7 @@ from drifox_zero.sdk import (
 )
 from loguru import logger
 
-from .game_logic import MemoryMatchGame, CardState, GameState
+
 from .widgets import (
     FlipableCard,
     MemoryStatusBar,
@@ -80,7 +80,7 @@ class MemoryMatchCard(QWidget):
         self._context_provider: Optional[Callable[[], dict]] = None
 
         # 游戏状态
-        self._game: Optional[MemoryMatchGame] = None
+        self._round = 0
         self._difficulty = "easy"
         self._cards: list[list[FlipableCard]] = []
         self._timer = QTimer(self)
@@ -90,7 +90,19 @@ class MemoryMatchCard(QWidget):
         self._pending_flip_back: tuple = None
 
         self._setup_ui()
+
+    def bind_worker(self, port):
+        self._port = port
         self._new_game()
+
+    def _send(self, command):
+        generation = self._round
+
+        def receive(result):
+            if generation == self._round and result:
+                self._apply(result)
+
+        self._port.submit("dispatch", command, receive)
 
     # ── 上下文注入 ──
 
@@ -216,8 +228,9 @@ class MemoryMatchCard(QWidget):
     def _new_game(self):
         """开始新游戏"""
         diff = DIFFICULTIES[self._difficulty]
-        self._game = MemoryMatchGame(diff["rows"], diff["cols"])
-        self._game.start()
+        self._round += 1
+        self._seconds = 0
+        self._send(["new", diff["rows"], diff["cols"]])
         self._game_started = False
         self._timer.stop()
         self._pending_flip_back = None
@@ -252,39 +265,34 @@ class MemoryMatchCard(QWidget):
 
     def _on_card_clicked(self, row: int, col: int):
         """点击卡牌"""
-        if self._game is None:
-            return
-        if self._game.state == GameState.WON:
-            return
-        # 正在等待翻回动画时不响应
-        if self._game.state == GameState.WAITING:
-            return
+        if not self._pending_flip_back:
+            self._send(["flip", row, col])
 
-        result = self._game.flip(row, col)
+    def _apply(self, result):
         changed = result.get("changed", [])
 
         # 更新卡牌状态
         for cr, cc, emoji, state, is_match in changed:
             if cr < len(self._cards) and cc < len(self._cards[cr]):
                 card = self._cards[cr][cc]
-                if state == CardState.MATCHED:
+                if state == "matched":
                     # 配对成功，带动画消除
                     card.set_matched(emoji)
-                elif state == CardState.FLIPPED:
+                elif state == "flipped":
                     # 翻开
                     card.flip_to_front(emoji, matched=False)
                 else:
                     card.flip_to_back()
 
         # 首次翻牌启动计时器
-        if not self._game_started and self._game.state == GameState.PLAYING:
+        if not self._game_started and result["state"] == "playing":
             self._game_started = True
             self._timer.start(1000)
 
         # 处理配对结果
         if result.get("is_match") is True:
             # 配对成功
-            self._status_bar.set_pairs(self._game.matched_pairs, self._game.total_pairs)
+            self._status_bar.set_pairs(result["pairs"], result["total"])
         elif result.get("is_match") is False:
             # 配对失败，延迟翻回
             first = result.get("first_card")
@@ -294,7 +302,7 @@ class MemoryMatchCard(QWidget):
                 QTimer.singleShot(1000, self._do_flip_back)
 
         # 更新步数
-        self._status_bar.set_moves(self._game.moves)
+        self._status_bar.set_moves(result["moves"])
 
         # 处理游戏结束
         if result.get("game_over") and result.get("won"):
@@ -317,7 +325,7 @@ class MemoryMatchCard(QWidget):
             self._cards[sr][sc].flip_to_back()
 
         # 更新游戏状态
-        self._game.flip_back_pair(fr, fc, sr, sc)
+        self._send(["back", fr, fc, sr, sc])
 
     def _show_win_animation(self):
         """胜利动画：所有卡牌脉冲"""
@@ -328,9 +336,8 @@ class MemoryMatchCard(QWidget):
 
     def _on_timer_tick(self):
         """计时器每秒更新"""
-        if self._game:
-            self._game.seconds += 1
-            self._status_bar.set_time(self._game.seconds)
+        self._seconds += 1
+        self._status_bar.set_time(self._seconds)
 
     def _on_difficulty_changed(self, difficulty: str):
         """难度切换"""

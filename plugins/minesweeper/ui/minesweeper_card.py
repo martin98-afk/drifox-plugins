@@ -34,7 +34,7 @@ from drifox_zero.sdk import (
 )
 from loguru import logger
 
-from .game_logic import MinesweeperGame, CellState, GameState
+
 from .widgets import (
     MineCellButton,
     StatusBar,
@@ -86,7 +86,7 @@ class MinesweeperCard(QWidget):
         self._context_provider: Optional[Callable[[], dict]] = None
 
         # 游戏状态
-        self._game: Optional[MinesweeperGame] = None
+        self._round = 0
         self._difficulty = "medium"
         self._buttons: list[list[MineCellButton]] = []
         self._timer_seconds = 0
@@ -95,7 +95,19 @@ class MinesweeperCard(QWidget):
         self._game_started = False
 
         self._setup_ui()
+
+    def bind_worker(self, port):
+        self._port = port
         self._new_game()
+
+    def _send(self, command):
+        generation = self._round
+
+        def receive(result):
+            if generation == self._round and result:
+                self._apply(result)
+
+        self._port.submit("dispatch", command, receive)
 
     # ── 上下文注入 ──
 
@@ -221,7 +233,8 @@ class MinesweeperCard(QWidget):
     def _new_game(self):
         """开始新游戏"""
         diff = DIFFICULTIES[self._difficulty]
-        self._game = MinesweeperGame(diff["width"], diff["height"], diff["mines"])
+        self._round += 1
+        self._send(["new", diff["width"], diff["height"], diff["mines"]])
         self._game_started = False
         self._timer_seconds = 0
         self._timer.stop()
@@ -257,67 +270,23 @@ class MinesweeperCard(QWidget):
 
     def _on_cell_left_click(self, x: int, y: int):
         """左键点击格子"""
-        if self._game is None:
-            return
-        if self._game.state == GameState.WON or self._game.state == GameState.LOST:
-            return
-
-        result = self._game.reveal(x, y)
-        self._sync_board(result.get("changed", []))
-
-        # 首次点击启动计时器
-        if not self._game_started and self._game._initialized:
-            self._game_started = True
-            self._timer.start(1000)
-
-        # 处理游戏结束
-        if result.get("game_over"):
-            self._timer.stop()
-            if result.get("won"):
-                self._status_bar.set_smiley("😎")
-            else:
-                self._status_bar.set_smiley("😵")
-
-        # 更新地雷计数
-        diff = DIFFICULTIES[self._difficulty]
-        self._status_bar.set_mine_count(diff["mines"] - self._game.flag_count)
+        self._send(["reveal", x, y])
 
     def _on_cell_right_click(self, x: int, y: int):
-        """右键点击格子（插旗）"""
-        if self._game is None:
-            return
-        if self._game.state == GameState.WON or self._game.state == GameState.LOST:
-            return
+        self._send(["flag", x, y])
 
-        result = self._game.toggle_flag(x, y)
-
-        # 更新按钮显示
-        cell = self._game.get_cell(x, y)
-        if x < len(self._buttons) and y < len(self._buttons[x]):
-            btn = self._buttons[x][y]
-            btn.set_cell_data(
-                value=cell["value"],
-                is_revealed=cell["state"] == CellState.REVEALED,
-                is_flagged=cell["state"] == CellState.FLAGGED,
-                is_mine=cell["is_mine"],
+    def _apply(self, result):
+        for x, y, value, state, mine in result["cells"]:
+            self._buttons[x][y].set_cell_data(
+                value=value, is_revealed=state == "revealed", is_flagged=state == "flagged", is_mine=mine
             )
-
-        # 更新地雷计数
-        diff = DIFFICULTIES[self._difficulty]
-        self._status_bar.set_mine_count(diff["mines"] - self._game.flag_count)
-
-    def _sync_board(self, changed_cells: list):
-        """同步变化的格子到 UI"""
-        for cx, cy, value, is_mine in changed_cells:
-            if cx < len(self._buttons) and cy < len(self._buttons[cx]):
-                btn = self._buttons[cx][cy]
-                cell = self._game.get_cell(cx, cy)
-                btn.set_cell_data(
-                    value=cell["value"],
-                    is_revealed=cell["state"] == CellState.REVEALED,
-                    is_flagged=cell["state"] == CellState.FLAGGED,
-                    is_mine=cell["is_mine"],
-                )
+        if not self._game_started and result["ready"]:
+            self._game_started = True
+            self._timer.start(1000)
+        if result["state"] in ("won", "lost"):
+            self._timer.stop()
+            self._status_bar.set_smiley("😎" if result["state"] == "won" else "😵")
+        self._status_bar.set_mine_count(DIFFICULTIES[self._difficulty]["mines"] - result["flags"])
 
     def _on_smiley_clicked(self):
         """笑臉按钮点击 → 重置游戏"""

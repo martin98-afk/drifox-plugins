@@ -320,7 +320,14 @@ class StatusBar(QWidget):
         layout.addWidget(self._restart_btn)
 
     def _on_pause_clicked(self):
-        self._is_paused = not self._is_paused
+        self.set_paused(not self._is_paused)
+        self.pause_clicked.emit()
+
+    def set_paused(self, paused: bool):
+        """回显子进程状态时不再发出用户点击信号。"""
+        if self._is_paused == paused:
+            return
+        self._is_paused = paused
         if self._is_paused:
             self._pause_btn.setText("▶ 继续")
             self._pause_btn.setStyleSheet("""
@@ -353,8 +360,6 @@ class StatusBar(QWidget):
                     background: rgba(79, 195, 247, 0.3);
                 }
             """)
-        self.pause_clicked.emit()
-
     def set_score(self, score: int):
         """更新分数显示"""
         self._score_label.setText(f"分数: {score}")
@@ -386,8 +391,3 @@ class StatusBar(QWidget):
                 background: rgba(79, 195, 247, 0.3);
             }
         """)
-
-    def set_paused(self, paused: bool):
-        """设置暂停状态"""
-        if self._is_paused != paused:
-            self._on_pause_clicked()

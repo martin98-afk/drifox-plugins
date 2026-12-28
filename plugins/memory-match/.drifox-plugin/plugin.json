@@ -15,18 +15,14 @@
         "name": "DriFox Contributor"
     },
     "type": "user",
-    "ui_process": {
-        "lazy": true,
-        "cards": [
-            {
-                "id": "memory-match",
-                "title": "记忆翻牌",
-                "container": "bottom"
-            }
-        ]
-    },
     "components": {
         "commands": false,
         "ui": true
+    },
+    "ui_worker": {
+        "actions": [
+            "dispatch"
+        ],
+        "timeout_ms": 3000
     }
 }

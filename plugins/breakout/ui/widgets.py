@@ -52,6 +52,9 @@ class GameCanvas(QWidget):
     - 边框
     """
 
+    pointerMoved = pyqtSignal(int)
+    clicked = pyqtSignal()
+
     def __init__(self, width: int = 400, height: int = 500, parent=None):
         super().__init__(parent)
         self.setFixedSize(width, height)
@@ -187,13 +190,11 @@ class GameCanvas(QWidget):
         if not self._game_state:
             return
 
-        from .game_logic import GameState
-
-        if self._game_state == GameState.READY:
+        if self._game_state == "ready":
             text = "点击开始"
-        elif self._game_state == GameState.WON:
+        elif self._game_state == "won":
             text = "🎉 胜利！"
-        elif self._game_state == GameState.LOST:
+        elif self._game_state == "lost":
             text = "💔 游戏结束"
         else:
             return
@@ -211,12 +212,11 @@ class GameCanvas(QWidget):
 
     def mouseMoveEvent(self, event: QMouseEvent):
         """鼠标移动事件（控制挡板）"""
-        # 通知父组件处理
-        self.parent().mouse_move_handler(event.x()) if hasattr(self.parent(), 'mouse_move_handler') else None
+        self.pointerMoved.emit(event.x())
 
     def mousePressEvent(self, event: QMouseEvent):
-        """鼠标点击事件（发射球/开始游戏）"""
-        self.parent().mouse_click_handler() if hasattr(self.parent(), 'mouse_click_handler') else None
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit()
 
 
 class StatusBar(QWidget):

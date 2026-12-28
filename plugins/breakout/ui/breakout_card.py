@@ -35,7 +35,6 @@ from drifox_zero.sdk import (
 )
 from loguru import logger
 
-from .game_logic import BreakoutGame, GameState
 from .widgets import (
     GameCanvas,
     StatusBar,
@@ -88,13 +87,9 @@ class BreakoutCard(QWidget):
         super().__init__(parent)
         self._context_provider: Optional[Callable[[], dict]] = None
 
-        # 游戏引擎
-        self._game = BreakoutGame(
-            game_width=GAME_WIDTH,
-            game_height=GAME_HEIGHT,
-            rows=BRICK_ROWS,
-            cols=BRICK_COLS
-        )
+        self._state = "ready"
+        self._pointer = None
+        self._motion = 0
 
         # 动画定时器
         self._timer = QTimer(self)
@@ -108,7 +103,12 @@ class BreakoutCard(QWidget):
         self.setFocusPolicy(Qt.StrongFocus)
 
         self._setup_ui()
-        self._update_display()
+        self._game_canvas.pointerMoved.connect(self.mouse_move_handler)
+        self._game_canvas.clicked.connect(self.mouse_click_handler)
+
+    def bind_worker(self, port):
+        self._port = port
+        port.submit("dispatch", ["init", GAME_WIDTH, GAME_HEIGHT, BRICK_ROWS, BRICK_COLS], self._display)
 
     # ── 上下文注入 ──
 
@@ -224,74 +224,59 @@ class BreakoutCard(QWidget):
     # ── 游戏控制 ──
 
     def _on_start_clicked(self):
-        """开始按钮点击"""
-        if self._game.state == GameState.READY:
-            self._game.start()
-            self._game.launch_ball()  # 随机发射方向
-            self._timer.start()
-        elif self._game.state == GameState.PLAYING:
-            self._game.launch_ball()
-        # 按钮点击后归还键盘焦点
-        self.setFocus()
+        self._port.submit("dispatch", ["start"], self._display)
         self._game_canvas.setFocus()
 
     def _on_restart(self):
-        """重新开始游戏"""
         self._timer.stop()
-        self._game.reset()
+        self._keys_pressed.clear()
+        self._pointer = None
         self._status_bar.reset()
-        self._update_display()
-        self.setFocus()
+        self._port.submit("dispatch", ["reset"], self._display)
         self._game_canvas.setFocus()
 
     def _on_game_tick(self):
-        """游戏每帧更新"""
-        if self._game.state != GameState.PLAYING:
-            return
+        if self._state == "playing":
+            # 只取本帧最后一次鼠标位置，按键状态始终由原生事件维护。
+            command = ["tick", self._motion, self._pointer, sorted(self._keys_pressed)]
+            self._port.submit("dispatch", command, self._display, replace=True)
 
-        # 处理键盘输入
-        if "left" in self._keys_pressed:
-            self._game.move_paddle("left")
-        if "right" in self._keys_pressed:
-            self._game.move_paddle("right")
-
-        # 更新游戏逻辑
-        result = self._game.update()
-
-        # 更新显示
-        self._update_display()
-
-        # 处理游戏结束（game_over 优先级高于 life_lost）
-        if result.get("game_over"):
-            self._timer.stop()
-            self._status_bar.show_restart_button()
-        elif result.get("life_lost"):
-            # 失命但未结束 → 显示开始按钮等待重新发射
-            self._status_bar.show_start_button()
-            self.setFocus()  # 保持键盘焦点
-            self._game_canvas.setFocus()
-
-    def _update_display(self):
-        """更新游戏画面显示"""
-        state = self._game.get_state()
+    def _display(self, state):
+        if state.get("motion") == self._motion:
+            self._pointer = None
+        previous, self._state = self._state, state["state"]
         self._game_canvas.set_game_data(state)
         self._status_bar.set_score(state["score"])
         self._status_bar.set_lives(state["lives"])
-
-    # ── 鼠标控制 ──
+        if self._state == "playing":
+            if self.isVisible() and not self._timer.isActive():
+                self._timer.start()
+        else:
+            self._timer.stop()
+            if self._state in ("lost", "won"):
+                self._status_bar.show_restart_button()
+            elif previous == "playing":
+                self._status_bar.show_start_button()
 
     def mouse_move_handler(self, x: int):
-        """处理鼠标移动（控制挡板）"""
-        if self._game.state in (GameState.PLAYING, GameState.READY):
-            # x 已由 canvas 转发，是画布内相对坐标
-            self._game.set_paddle_position(x)
+        self._motion += 1
+        self._pointer = x
 
     def mouse_click_handler(self):
-        """处理鼠标点击"""
-        if self._game.state == GameState.READY:
-            self._game.launch_ball()
-        elif self._game.state == GameState.WON or self._game.state == GameState.LOST:
+        if self._state == "ready":
+            self._on_start_clicked()
+        elif self._state in ("won", "lost"):
             self._on_restart()
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        self._keys_pressed.clear()
+        super().hideEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._state == "playing":
+            self._timer.start()
 
     # ── 键盘控制 ──
 
@@ -303,10 +288,8 @@ class BreakoutCard(QWidget):
         elif key == Qt.Key_Right or key == Qt.Key_D:
             self._keys_pressed.add("right")
         elif key == Qt.Key_Space:
-            if self._game.state == GameState.READY:
-                self._game.launch_ball()
-            elif self._game.state == GameState.PLAYING:
-                pass  # 游戏中空格无操作
+            if self._state == "ready":
+                self._on_start_clicked()
         elif key == Qt.Key_R:
             self._on_restart()
         event.accept()

@@ -12,7 +12,6 @@ from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QFont, QPainter, QPen, QBrush, QColor, QKeyEvent
 from PyQt5.QtWidgets import QWidget, QHBoxLayout, QLabel, QVBoxLayout, QSizePolicy
 
-from .game_logic import TETROMINOES
 
 
 # ── 绘制辅助 ──
@@ -204,7 +203,7 @@ class TetrisBoardCanvas(QWidget):
 
         # 当前活动方块（闪烁时隐藏）
         if self._current_piece and not self._clearing_rows:
-            color = TETROMINOES.get(self._current_piece["type"], {}).get("color", "#fff")
+            color = self._current_piece["color"]
             for cx, cy in self._current_piece.get("cells", []):
                 if 0 <= cx < self._board_w and 0 <= cy < self._board_h:
                     _draw_block(painter, cx, cy, self._cell_size, color)
@@ -234,13 +233,13 @@ class PreviewCanvas(QWidget):
 
     def __init__(self, size: int = 120, parent=None):
         super().__init__(parent)
-        self._piece_type: Optional[str] = None
+        self._preview = None
         self._cell_size = size // 5  # 预览格子小一些
         self.setFixedSize(size, size)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
 
-    def set_next_piece(self, piece_type: str):
-        self._piece_type = piece_type
+    def set_next_piece(self, preview):
+        self._preview = preview
         self.update()
 
     def paintEvent(self, event):
@@ -248,11 +247,9 @@ class PreviewCanvas(QWidget):
         painter.setRenderHint(QPainter.Antialiasing)
         painter.fillRect(0, 0, self.width(), self.height(), QColor(30, 30, 40))
 
-        if not self._piece_type or self._piece_type not in TETROMINOES:
+        if not self._preview:
             return
-
-        shapes = TETROMINOES[self._piece_type]["shapes"][0]  # 取原始形态
-        color = TETROMINOES[self._piece_type]["color"]
+        shapes, color = self._preview
 
         # 计算 bounding box 并居中
         min_cx = min(cx for cx, cy in shapes)

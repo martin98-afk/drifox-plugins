@@ -16,8 +16,6 @@ from PyQt5.QtCore import QRect, Qt
 from PyQt5.QtGui import QColor, QFont, QPainter, QPen
 from PyQt5.QtWidgets import QWidget
 
-from .game_logic import Card
-
 CARD_W = 64
 CARD_H = 90
 RADIUS = 6
@@ -49,7 +47,7 @@ class CardWidget(QWidget):
         self._pile = pile
         self._idx = idx
         self._face_up = face_up
-        self._card: Optional[Card] = None
+        self._card: Optional[dict] = None
         self._controller = controller
         self._press_pos = None
 
@@ -58,7 +56,7 @@ class CardWidget(QWidget):
 
     # ── 数据 ──
 
-    def set_card(self, card: Card):
+    def set_card(self, card: dict):
         self._card = card
         self.update()
 
@@ -71,7 +69,7 @@ class CardWidget(QWidget):
         return self._idx
 
     @property
-    def card(self) -> Optional[Card]:
+    def card(self) -> Optional[dict]:
         return self._card
 
     @property
@@ -118,14 +116,14 @@ class CardWidget(QWidget):
         p.setBrush(QColor("#FDFDF8"))
         p.drawRoundedRect(0, 0, CARD_W - 1, CARD_H - 1, RADIUS, RADIUS)
 
-        color = QColor(SUIT_COLORS[card.suit])
-        sym = SUIT_SYMBOLS[card.suit]
+        color = QColor(SUIT_COLORS[card["suit"]])
+        sym = SUIT_SYMBOLS[card["suit"]]
         p.setPen(color)
 
         # 左上角 rank + 花色
         p.setFont(QFont("Segoe UI", 10, QFont.Bold))
         p.drawText(QRect(5, 2, 26, 16), Qt.AlignLeft | Qt.AlignTop,
-                   rank_label(card.rank))
+                   rank_label(card["rank"]))
         p.drawText(QRect(5, 17, 20, 18), Qt.AlignLeft | Qt.AlignTop, sym)
 
         # 右下角倒置 rank + 花色
@@ -133,7 +131,7 @@ class CardWidget(QWidget):
         p.translate(CARD_W, CARD_H)
         p.rotate(180)
         p.drawText(QRect(5, 2, 26, 16), Qt.AlignLeft | Qt.AlignTop,
-                   rank_label(card.rank))
+                   rank_label(card["rank"]))
         p.drawText(QRect(5, 17, 20, 18), Qt.AlignLeft | Qt.AlignTop, sym)
         p.restore()
 

@@ -35,7 +35,6 @@ from drifox_zero.sdk import (
 )
 from loguru import logger
 
-from .game_logic import Game2048, Direction
 from .widgets import TileButton, StatusBar
 
 
@@ -82,33 +81,35 @@ class Game2048Card(QWidget):
         self._context_provider: Optional[Callable[[], dict]] = None
 
         # 游戏状态
-        self._game: Optional[Game2048] = None
+        self._state = None
         self._tiles: list[list[TileButton]] = []
         self._animating = False
         self._prev_grid: list[list[int]] = []  # 移动前的网格快照
 
         self._setup_ui()
-        self._new_game()
-
         # 设置焦点以接收键盘事件
         self.setFocusPolicy(Qt.StrongFocus)
 
     LIVE_SCHEMA = 1
 
+    def bind_worker(self, port):
+        self._port = port
+        self._new_game()
+
     def dump_live(self):
-        game = self._game
-        return dict(grid=game.get_grid(), score=game.score, best=game.best_score, won=game.won, over=game.game_over)
+        s = self._state
+        if s:
+            return dict(grid=s["grid"], score=s["score"], best=s["best_score"], won=s["won"], over=s["game_over"])
 
     def restore_live(self, version, state):
-        if version != 1 or not self._game.restore_snapshot(state):
-            return False
-        self._sync_grid()
-        self._update_status()
-        if self._game.game_over:
+        return version == 1 and self._port.submit("dispatch", ["restore", state], self._restored)
+
+    def _restored(self, result):
+        self._render(result)
+        if result["game_over"]:
             self._show_game_over()
-        elif self._game.won:
+        elif result["won"]:
             self._show_win()
-        return self.dump_live() == state
 
     # ── 上下文注入 ──
 
@@ -259,18 +260,20 @@ class Game2048Card(QWidget):
 
     def _new_game(self):
         """开始新游戏"""
-        self._game = Game2048()
-        self._game.init()
-        self._sync_grid(animate=True)
-        self._update_status()
+        self._state = None
+        self._animating = False
+        self._port.submit("dispatch", ["new"], self._render)
         # 清除游戏结束遮罩
         for child in self._grid_container.findChildren(QLabel):
             if child.property("overlay"):
                 child.deleteLater()
 
-    def _sync_grid(self, animate: bool = False):
-        """同步游戏网格到 UI"""
-        grid = self._game.get_grid()
+    def _render(self, state):
+        self._state = state
+        self._status_bar.set_score(state["score"])
+        self._status_bar.set_best_score(state["best_score"])
+        animate = True
+        grid = state["grid"]
         for x in range(GRID_SIZE):          # x = UI 列
             for y in range(GRID_SIZE):      # y = UI 行
                 if x < len(self._tiles) and y < len(self._tiles[x]):
@@ -291,11 +294,6 @@ class Game2048Card(QWidget):
 
                     tile.set_value(new_val, is_new=is_new, is_merged=is_merged)
 
-    def _update_status(self):
-        """更新状态栏"""
-        self._status_bar.set_score(self._game.score)
-        self._status_bar.set_best_score(self._game.best_score)
-
     def _on_new_game_clicked(self):
         """新游戏按钮点击"""
         self._new_game()
@@ -304,41 +302,31 @@ class Game2048Card(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent):
         """处理键盘事件"""
-        if self._game is None:
+        if self._state is None:
             return super().keyPressEvent(event)
         
         if self._animating:
             return
 
-        direction_map = {
-            Qt.Key_Up: Direction.UP,
-            Qt.Key_Down: Direction.DOWN,
-            Qt.Key_Left: Direction.LEFT,
-            Qt.Key_Right: Direction.RIGHT,
-        }
-
-        direction = direction_map.get(event.key())
+        direction = {Qt.Key_Up: "up", Qt.Key_Down: "down", Qt.Key_Left: "left", Qt.Key_Right: "right"}.get(event.key())
         if direction is None:
             return super().keyPressEvent(event)
+        event.accept()
+        self._animating = self._port.submit("dispatch", ["move", direction], self._moved)
 
-        # 执行移动
-        result = self._game.move(direction)
-        
+    def _moved(self, result):
         if result["moved"]:
-            self._animating = True
-            self._sync_grid(animate=True)
-            self._update_status()
+            self._render(result)
             # 300ms 动画时间后解锁
             QTimer.singleShot(300, self._on_move_animation_complete)
         else:
+            self._animating = False
             self._shake_grid()
 
         if result["game_over"]:
             QTimer.singleShot(350, self._show_game_over)
         elif result["won"]:
             QTimer.singleShot(350, self._show_win)
-
-        super().keyPressEvent(event)
 
     def _on_move_animation_complete(self):
         """移动动画完成"""

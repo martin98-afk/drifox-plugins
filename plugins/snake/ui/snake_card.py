@@ -34,7 +34,6 @@ from drifox_zero.sdk import (
 )
 from loguru import logger
 
-from .game_logic import SnakeGame, Direction, GameState, CollisionType
 from .widgets import GameCanvas, StatusBar
 
 
@@ -79,8 +78,6 @@ class SnakeCard(QWidget):
         super().__init__(parent)
         self._context_provider: Optional[Callable[[], dict]] = None
 
-        # 游戏逻辑
-        self._game: Optional[SnakeGame] = None
         # 游戏画布
         self._canvas: Optional[GameCanvas] = None
         # 游戏定时器
@@ -102,7 +99,13 @@ class SnakeCard(QWidget):
         self._cached_font_size = 14
 
         self._setup_ui()
-        self._init_game()
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._on_tick)
+
+    def bind_worker(self, port):
+        self._port = port
+        self._status_bar.reset()
+        self._send(["init", GRID_WIDTH, GRID_HEIGHT])
 
     # ── 上下文注入 ──
 
@@ -234,156 +237,45 @@ class SnakeCard(QWidget):
 
     # ── 游戏逻辑 ──
 
-    def _init_game(self):
-        """初始化游戏逻辑"""
-        self._game = SnakeGame(GRID_WIDTH, GRID_HEIGHT)
-        self._current_interval = 200
-
-        # 创建定时器
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._on_tick)
-
-        # 重置状态
-        self._status_bar.reset()
-
-        # 初始化游戏状态（等待开始）
-        self._update_display()
-
-    def _start_game(self):
-        """开始游戏"""
-        if self._game.state == GameState.READY:
-            self._game.start()
-            self._current_interval = self._game.interval
-            self._timer.start(self._current_interval)
+    def _send(self, command):
+        self._port.submit("dispatch", command, self._display, replace=command[0] == "tick")
 
     def _on_tick(self):
-        """定时器触发：推进游戏"""
-        if self._game is None or self._game.state != GameState.PLAYING:
-            return
+        self._send(["tick"])
 
-        result = self._game.tick()
-
-        # 更新显示
-        self._update_display()
-
-        # 更新分数和速度
+    def _display(self, result):
+        state = result["state"]
+        self._canvas.set_game_data(result["snake"], result["food"])
         self._status_bar.set_score(result["score"])
         self._status_bar.set_speed(result["interval"])
-
-        # 检查游戏结束
-        if result.get("game_over"):
+        self._status_bar.set_paused(state == "paused")
+        if state == "playing":
+            if not self._timer.isActive() or result["interval"] != self._timer.interval():
+                self._timer.start(result["interval"])
+        else:
             self._timer.stop()
-            if result.get("won"):
-                self._show_game_over("🎉 恭喜通关！")
-            else:
-                self._show_game_over("💀 游戏结束！")
-
-        # 检查速度变化
-        if result["interval"] != self._current_interval:
-            self._current_interval = result["interval"]
-            # 重启定时器以应用新速度
-            self._timer.stop()
-            self._timer.start(self._current_interval)
-
-    def _update_display(self):
-        """更新游戏画面"""
-        if self._game is None or self._canvas is None:
-            return
-
-        state = self._game.get_state()
-        self._canvas.set_game_data(state["snake"], state["food"])
+            if state in ("won", "lost"):
+                self._show_game_over("🎉 恭喜通关！" if state == "won" else "💀 游戏结束！")
 
     def _on_key_pressed(self, key: int):
-        """处理键盘事件"""
-        if self._game is None:
-            return
-
-        # 空格键：暂停/继续
         if key == Qt.Key_Space:
             self._on_pause_clicked()
             return
-
-        # 游戏未开始时，按方向键开始游戏
-        if self._game.state == GameState.READY:
-            direction_map = {
-                Qt.Key_Up: Direction.UP,
-                Qt.Key_Down: Direction.DOWN,
-                Qt.Key_Left: Direction.LEFT,
-                Qt.Key_Right: Direction.RIGHT,
-            }
-            if key in direction_map:
-                self._game.start()
-                self._game.set_direction(direction_map[key])
-                self._current_interval = self._game.interval
-                self._timer.start(self._current_interval)
-                self._update_display()
-            return
-
-        # 游戏未在运行时不处理方向键
-        if self._game.state != GameState.PLAYING:
-            return
-
-        # 方向键控制
-        direction_map = {
-            Qt.Key_Up: Direction.UP,
-            Qt.Key_Down: Direction.DOWN,
-            Qt.Key_Left: Direction.LEFT,
-            Qt.Key_Right: Direction.RIGHT,
-            Qt.Key_W: Direction.UP,
-            Qt.Key_S: Direction.DOWN,
-            Qt.Key_A: Direction.LEFT,
-            Qt.Key_D: Direction.RIGHT,
+        directions = {
+            Qt.Key_Up: "UP", Qt.Key_Down: "DOWN", Qt.Key_Left: "LEFT", Qt.Key_Right: "RIGHT",
+            Qt.Key_W: "UP", Qt.Key_S: "DOWN", Qt.Key_A: "LEFT", Qt.Key_D: "RIGHT",
         }
-
-        if key in direction_map:
-            self._game.set_direction(direction_map[key])
+        if key in directions:
+            self._send(["turn", directions[key]])
 
     def _on_pause_clicked(self):
-        """暂停/继续按钮点击"""
-        if self._game is None:
-            return
-
-        if self._game.state == GameState.READY:
-            # 快速开始
-            self._game.start()
-            self._current_interval = self._game.interval
-            self._timer.start(self._current_interval)
-            self._update_display()
-            self._canvas.setFocus()
-            return
-
-        if self._game.state == GameState.WON or self._game.state == GameState.LOST:
-            # 游戏结束时点击按钮相当于重新开始
-            self._on_restart()
-            return
-
-        # 暂停/继续
-        result = self._game.pause()
-        if result["state"] == GameState.PAUSED:
-            self._timer.stop()
-            self._status_bar.set_paused(True)
-        else:
-            self._timer.start(self._current_interval)
-            self._status_bar.set_paused(False)
+        self._send(["pause"])
         self._canvas.setFocus()
 
     def _on_restart(self):
-        """重新开始游戏"""
-        if self._game is None:
-            return
-
         self._timer.stop()
-        self._game.reset()
-        self._current_interval = 200
         self._status_bar.reset()
-        self._update_display()
-
-        # 自动开始新游戏
-        self._game.start()
-        self._current_interval = self._game.interval
-        self._timer.start(self._current_interval)
-        self._update_display()
-
+        self._send(["restart"])
         self._canvas.setFocus()
 
     def _show_game_over(self, message: str):
