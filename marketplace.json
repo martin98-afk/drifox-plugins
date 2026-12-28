@@ -7336,7 +7336,7 @@
         {
             "name": "notch-chat",
             "description": "macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。",
-            "version": "0.1.4",
+            "version": "0.1.5",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7366,19 +7366,11 @@
                 "session.read",
                 "session.persist",
                 "session.history",
-                "session.manage",
-                "session.interrupt"
+                "session.manage"
             ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notch-chat-v0.1.4/notch-chat-0.1.4-all.tar.gz",
-                    "sha256": "347bfde61fb01bd52a5b2b2898e61f591c7334b79f446c9dca57456ab3b47544",
-                    "size": 16164
-                }
             }
         },
         {
