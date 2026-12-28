@@ -1602,7 +1602,7 @@
         {
             "name": "codex-acp",
             "description": "通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设",
-            "version": "0.2.1",
+            "version": "0.2.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1640,6 +1640,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.2/codex-acp-0.2.2-darwin.tar.gz",
+                    "sha256": "0cb298eb618655ec2c0a3e1bcf281c0652992d0b1f87808c6fd1e281f7f2ab8f",
+                    "size": 197194653
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.2/codex-acp-0.2.2-linux.tar.gz",
+                    "sha256": "701d5d9911123fe38cbc5f123049e9e5a722f14c7d1b181b2c7f5cdd41ca3920",
+                    "size": 219152477
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.2/codex-acp-0.2.2-win32.tar.gz",
+                    "sha256": "445757ba15ea5869e90b9f33cddd36c4e4706d74a768497193c109b4093bd409",
+                    "size": 236972532
+                }
             }
         },
         {
