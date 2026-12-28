@@ -10,8 +10,14 @@
     "ui": true,
     "agents": true
   },
+  "dependencies": {
+    "plugins": {
+      "node-runtime": ">=1.0.2"
+    }
+  },
   "capabilities": [
-    "plugin.config.read"
+    "plugin.config.read",
+    "storage.data_dir"
   ],
   "config_schema": {
     "title": "Codex ACP 外部子代理",
@@ -19,9 +25,23 @@
       {
         "key": "command",
         "type": "text",
-        "label": "Codex ACP 程序路径",
+        "label": "自定义 ACP 适配器程序路径（可选）",
         "default": "",
-        "description": "留空使用随包的 Codex ACP。需要替换 Codex ACP 适配器时填写其可执行文件路径。普通 codex 命令不是 ACP 服务。"
+        "description": "一般留空：插件自动复用 node-runtime 或系统 Node 运行内置/缓存的 Codex ACP 适配器。只有需要替换整个适配器程序时才在此填写。"
+      },
+      {
+        "key": "codex_path",
+        "type": "text",
+        "label": "Codex 执行路径（可选）",
+        "default": "",
+        "description": "优先复用。留空时自动在系统 PATH 中查找已安装的 codex；没有找到时，首次任务在宿主 plugin_data 持久目录安装一次 Codex CLI（不在插件市场包内重复打包 500MB 二进制）。"
+      },
+      {
+        "key": "codex_version",
+        "type": "text",
+        "label": "自动缓存的 Codex 版本",
+        "default": "",
+        "description": "仅在需插件自动拉取 Codex CLI（未找到本机 codex）时生效；留空用内置推荐版本 0.172.0，也可填 0.174.0 等 npm 版本号。"
       },
       {
         "key": "args",

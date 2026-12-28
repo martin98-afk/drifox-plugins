@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import importlib.util
 import shutil
 import sys
@@ -84,20 +85,8 @@ def mod(monkeypatch):
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
 
-    # Point node runtime to available node.exe: CI lacks plugin deps/node, so map launch_args for demo
-    orig_launch = m.launch_args
-
-    def test_launch(demo, config):
-        if demo:
-            node_exe = Path(m.ROOT) / "deps" / sys.platform / ("node.exe" if sys.platform == "win32" else "node")
-            if not node_exe.is_file():
-                sys_node = shutil.which("node")
-                if not sys_node:
-                    pytest.skip("测试环境缺少 node 可执行文件")
-                return [sys_node, str(m.ROOT / "demo.mjs")]
-        return orig_launch(demo, config)
-
-    monkeypatch.setattr(m, "launch_args", test_launch)
+    if not shutil.which("node"):
+        pytest.skip("测试环境 PATH 缺少 node 可执行文件")
     return m
 
 
@@ -201,3 +190,37 @@ class TestPermissionProtocol:
         out = ex.execute_turn([{"role": "user", "content": "[demo-permission]"}], "")
         outcome = self._extract_outcome(out)
         assert outcome == {"outcome": "cancelled"}
+
+
+class TestLeanPackagingAndReuse:
+    def test_manifest_depends_on_node_runtime(self):
+        mf = json.loads((PLUGIN_DIR / ".drifox-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        assert mf["version"] == "0.2.3"
+        deps_plugins = mf["dependencies"]["plugins"]
+        assert "node-runtime" in deps_plugins
+        assert "storage.data_dir" in mf["capabilities"]
+
+    def test_codex_path_resolution_order_custom_then_path(self, mod, monkeypatch):
+        node = shutil.which("node")
+        custom_exe = node  # 用存在的真实可执行文件冒充指定自定义路径
+        resolved_custom = mod.resolve_codex_binary({"codex_path": custom_exe}, node)
+        assert Path(resolved_custom).is_file()
+
+        # custody: 无自定义 codex_path 时，优先命中 PATH 里的 codex
+        # 用 monkeypatch.setattr(shutil, "which", ...) 干净定制 PATH 查找行为，不写入磁盘假文件
+        real_which = shutil.which
+
+        def fake_which(cmd, *a, **kw):
+            if cmd == "codex":
+                return str(__import__("sys").executable)
+            return real_which(cmd, *a, **kw)
+
+        monkeypatch.setattr(mod.shutil, "which", fake_which)
+        hit_system = mod.resolve_codex_binary({}, node)
+        assert Path(hit_system).resolve() == Path(sys.executable).resolve()
+
+    def test_stale_deps_platform_node_is_never_considered(self, mod):
+        # 核对纯 JS 适配目录入口指向 deps/adapter/node_modules 或 plugin_data_dir/adapter/node_modules，
+        # 运行时 Node 入口必须是 PATH 上找到的那个 node 可执行文件
+        node = mod.find_node_binary()
+        assert node == shutil.which("node")

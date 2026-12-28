@@ -1,12 +1,15 @@
 # Codex ACP 外部子代理
 
-通过 Agent Client Protocol v1（stdio）把文本任务派发给外部助手。插件依赖 DriFox 的系统子代理插件和公开的外部执行器接口。市场版提供 Windows x64、Linux x64、macOS Apple Silicon 安装包，各包包含 Node.js 24.23.0、Codex ACP 2.13.0 和对应平台的 Codex CLI。
+通过 Agent Client Protocol v1（stdio）把任务派发给外部 Codex。0.2.3 起插件市场包本身只有约 2.4 MB（不含 Node、不含 500MB 级 Codex 二进制，跨三平台通用 `-all.tar.gz`），运行资源按以下方式复用：
+
+- **Node.js**：通过 `dependencies.plugins["node-runtime"]`（`>=1.0.2`）声明前置依赖，市场安装时自动装好 `node-runtime`，它注入或复用系统的 `node` / `npm`，本插件直接用系统 PATH 上的 Node。源码 `git-subdir` 安装（无打包 deps）时首次会自动用 `npm ci --omit=optional` 把纯 JS 适配器装到宿主 `plugin_data/codex-acp/adapter` 并复用。
+- **Codex CLI**：优先按 `codex_path` 设置路径 → 其次复用系统 PATH 中已有的 `codex` → 都没有才首次在宿主 `plugin_data/codex-acp/codex-cli` 拉取一次 `@openai/codex@0.172.0`（可在 `codex_version` 改版本），之后所有任务与插件更新共用该缓存。通过环境变量 `CODEX_PATH` 传给纯 JS 的 `@agentclientprotocol/codex-acp` 适配器（内置版本 `2.13.0`）。
 
 ## 使用
 
-1. 安装并启用「Codex ACP 外部子代理」。在对话中输入「使用 Codex ACP 离线自检，回显连接成功」。该预设使用本地回显进程，无需账号。
-2. 用「Codex ACP 外部助手」派发实际任务。程序路径留空，启动参数填 `[]`。内置适配器使用 Codex 的登录状态；已有 Codex CLI 的用户可用 `codex login` 登录。也可以用安装目录下的 Node 执行同目录下的 `node_modules/@openai/codex/bin/codex.js login`。
-3. 如果需要接入 Claude 或 DSH，请安装它们各自的专用 ACP 插件。这个插件只负责 Codex ACP，避免多个供应商共用配置和登录状态。
+1. 安装并启用「Codex ACP 外部子代理」（前置插件 `node-runtime` 会自动安装）。在对话中输入「使用 Codex ACP 离线自检，回显连接成功」做本地回显自检，无需账号。
+2. 用「Codex ACP 外部助手」派发实际任务。默认（`command` / `codex_path` 留空、`args` 为 `[]`）即复用系统依赖。若复用的 Codex CLI 未登录，用机器上的 `codex login` 登录即可（适配器与 Codex CLI 共用登录态）。
+3. 如果需要接入 Claude 或 DSH，请安装它们各自的专用 ACP 插件，避免多个供应商共用配置和登录状态。
 
 预设 ID 分别为 `codex-check` 和 `codex-external`。用户自建的子代理也可选用 `codex-acp` 执行器。每次追问新建一个外部会话并重放 DriFox 保存的文本历史，回合结束后返回汇总正文。支持取消。
 
@@ -23,6 +26,6 @@
 
 ## 构建
 
-三平台 CI 按 manifest 的 `deps.prepare` 下载并校验 Node.js 官方发行包，通过 `npm ci` 和锁文件安装适配器，测试 Codex CLI 和 ACP 握手后生成平台发布包。本地从源码运行时，在插件仓库根目录执行 `python tools/prepare_deps.py --plugins codex-acp`。运行文件位于插件的 `deps/<平台>/` 下。
+CI 按 manifest 的 `deps.prepare` 在任一本机 npm 上执行 `opsprep/prepare.py --platform ... --dest plugins/codex-acp/deps`：`npm ci --omit=dev --omit=optional` 安装纯 JS 适配器至 `deps/adapter`（非平台目录），打出一个跨三平台通用的 `codex-acp-<version>-all.tar.gz`。本地源码运行同样可执行 `python tools/prepare_deps.py --plugins codex-acp` 生成该目录（不指定 `--check` 即可复用已生成产物）。
 
 上游项目：[Codex ACP](https://github.com/agentclientprotocol/codex-acp)、[Codex CLI](https://github.com/openai/codex)、[Node.js](https://nodejs.org/)。

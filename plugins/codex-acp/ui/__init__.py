@@ -5,6 +5,7 @@ import json
 import math
 import os
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -362,24 +363,184 @@ class Connection:
         return body[:6000], ok
 
 
-def launch_args(demo, config):
-    runtime = ROOT / "deps" / sys.platform
-    node = runtime / ("node.exe" if os.name == "nt" else "node")
-    if demo:
-        return [str(node), str(ROOT / "demo.mjs")]
-    command = str(config.get("command") or "").strip()
-    args = json.loads(config.get("args") or "[]")
-    if not isinstance(args, list) or not all(isinstance(value, str) for value in args):
+PLUGIN_NAME = "codex-acp"
+ACP_ENTRY_REL = Path("@agentclientprotocol/codex-acp/dist/index.js")
+CODEX_NPM_PKG = "@openai/codex@0.172.0"
+
+
+def _data_root():
+    """获取宿主插件持久数据根目录（优先走 storage.data_dir 能力，离线/测试时回落用户目录）。"""
+    try:
+        reader = caps_for("storage.data_dir", plugin=PLUGIN_NAME, surface="ui")
+        val = reader() if callable(reader) else ""
+        if val:
+            return Path(str(val)).expanduser().resolve()
+    except Exception:
+        pass
+    return Path.home() / ".drifox"
+
+
+def plugin_data_dir():
+    return _data_root() / "plugin_data" / PLUGIN_NAME
+
+
+def find_node_binary():
+    """使用 node-runtime 注入 PATH（或系统已装）的 node；本插件不再随包重复带 node。"""
+    found = shutil.which("node")
+    if found and Path(found).is_file():
+        return str(found)
+    raise RuntimeError("未在 PATH 中找到 Node.js。请点击安装首个依赖插件「node-runtime」并确保它已启用。")
+
+
+def _npm_executable():
+    npm = shutil.which("npm")
+    if npm:
+        return npm
+    raise RuntimeError("未在 PATH 中找到 npm 可执行文件（请确认 node-runtime 已启用或系统已安装 Node.js）。")
+
+
+def _npm_runner_argv(extra_args):
+    """构建可直接 CreateProcess 运行 npm 的 argv（同时处理 Windows 的 npm.cmd shell 包装）。"""
+    npm = _npm_executable()
+    node = shutil.which("node")
+    if os.name == "nt" and node and npm.lower().endswith(".cmd"):
+        node_dir = Path(node).resolve().parent
+        npm_cli = node_dir / "node_modules" / "npm" / "bin" / "npm-cli.js"
+        root_cli = Path(npm).resolve().parent / "node_modules" / "npm" / "bin" / "npm-cli.js"
+        for cand in (npm_cli, root_cli):
+            if cand.is_file():
+                return [node, str(cand), *extra_args]
+        return None  # 调用方使用 shell=True 执行 cmd 字符串
+    return [npm, *extra_args]
+
+
+def _run_npm_sync(node_bin, args, cwd, timeout=900):
+    env = os.environ.copy()
+    env["PATH"] = str(Path(node_bin).parent) + os.pathsep + env.get("PATH", "")
+    argv = _npm_runner_argv([str(a) for a in args])
+    if argv is not None:
+        return subprocess.run(argv, cwd=str(cwd), env=env, capture_output=True, timeout=timeout)
+    cmd_str = subprocess.list2cmdline([_npm_executable(), *[str(a) for a in args]])
+    return subprocess.run(cmd_str, cwd=str(cwd), env=env, shell=True, capture_output=True, timeout=timeout)
+
+
+def _existing_acp_entry():
+    """在打包自带 deps/adapter 或持久缓存目录中寻找已就绪的 ACP 适配器 JS 入口（非平台相关）。"""
+    for base in (ROOT / "deps" / "adapter", plugin_data_dir() / "adapter"):
+        entry = base / "node_modules" / ACP_ENTRY_REL
+        if entry.is_file():
+            return entry
+    # 兼容旧版本地开发残留 deps/<platform>/node_modules（仅供参考，不做任何 Node 复用）
+    for legacy_plat in ("win32", "linux", "darwin"):
+        legacy = ROOT / "deps" / legacy_plat / "node_modules" / ACP_ENTRY_REL
+        if legacy.is_file():
+            return legacy
+    return None
+
+
+def ensure_acp_entry(node_bin):
+    """获取 ACP 适配器入口；壳目录未带 deps/adapter 时（如源码 git-subdir 安装）装到持久目录复用。"""
+    entry = _existing_acp_entry()
+    if entry is not None:
+        return entry
+    target_base = plugin_data_dir() / "adapter"
+    target_nm = target_base / "node_modules"
+    target_base.mkdir(parents=True, exist_ok=True)
+    for fname in ("package.json", "package-lock.json"):
+        src_file = ROOT / "adapter" / fname
+        if src_file.is_file():
+            shutil.copy2(src_file, target_base / fname)
+    result = _run_npm_sync(
+        node_bin,
+        ["ci", "--omit=dev", "--omit=optional", "--ignore-scripts", "--no-bin-links", "--no-audit", "--no-fund"],
+        cwd=target_base,
+        timeout=600,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            "自动安装 Codex ACP 适配器依赖失败：\n" + (result.stderr or b"").decode("utf-8", errors="replace")[-800:]
+        )
+    entry = target_nm / ACP_ENTRY_REL
+    if not entry.is_file():
+        raise FileNotFoundError(f"适配器安装完成后入口缺失：{entry}")
+    return entry
+
+
+def resolve_codex_binary(config, node_bin):
+    """定位要交给 codex-acp 的 CODEX_PATH：显式配置 > 机器 PATH 中已有的 codex > 持久缓存 > 首次自动安装一次。"""
+    custom = str(config.get("codex_path") or "").strip()
+    if custom:
+        expanded = Path(os.path.expanduser(custom))
+        hit = shutil.which(str(expanded)) or (str(expanded) if expanded.is_file() else None)
+        if not hit:
+            raise ValueError(f"配置的 Codex 路径不存在或不可执行：{custom}")
+        return str(hit)
+
+    system_codex = shutil.which("codex")
+    if system_codex:
+        return system_codex
+
+    cache_dir = plugin_data_dir() / "codex-cli"
+    # npm --install-strategy=hoisted 与普通 install 均在 node_modules/.bin 下生成跨平台可执行壳（win .cmd / unix 脚本）
+    bin_name = "codex.cmd" if os.name == "nt" else "codex"
+    cached_bin = cache_dir / "node_modules" / ".bin" / bin_name
+    if cached_bin.is_file():
+        return str(cached_bin)
+
+    # 首次自动拉取一次到插件持久缓存目录（升级插件包也不丢）
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    version = str(config.get("codex_version") or "").strip()
+    pkg_spec = f"{CODEX_NPM_PKG.split('@')[0]}@{version}" if version else CODEX_NPM_PKG
+    # 明确保存到缓存目录：生成最小 package.json
+    pkg_json_path = cache_dir / "package.json"
+    if not pkg_json_path.is_file():
+        pkg_json_path.write_text(
+            json.dumps({"name": "codex-acp-codex-cache", "private": True}, indent=2),
+            encoding="utf-8",
+        )
+    result = _run_npm_sync(
+        node_bin,
+        ["install", "--prefix", str(cache_dir), "--include=optional", pkg_spec, "--no-audit", "--no-fund", "--loglevel=error"],
+        cwd=cache_dir,
+        timeout=1200,
+    )
+    if result.returncode != 0 or not cached_bin.is_file():
+        raise RuntimeError(
+            f"首次拉取 Codex CLI（{pkg_spec}）失败。可在设置中指定本机已装好的 codex 路径（codex_path），或手动执行 npm install -g @openai/codex。\n"
+            + (result.stderr or b"").decode("utf-8", errors="replace")[-1000:]
+        )
+    return str(cached_bin)
+
+
+def build_launch(config):
+    """返回 (argv, extra_env)。Node 完全由 node-runtime / 系统提供；ACP 适配器 JS 轻量补齐；Codex 优先复用。"""
+    extra_args_raw = json.loads(config.get("args") or "[]")
+    if not isinstance(extra_args_raw, list) or not all(isinstance(value, str) for value in extra_args_raw):
         raise ValueError("启动参数须为 JSON 字符串数组")
+    extra_args = list(extra_args_raw)
+    command = str(config.get("command") or "").strip()
     if command:
         executable = shutil.which(os.path.expanduser(command))
         if not executable:
-            raise ValueError(f"找不到 Codex ACP 程序 {command}")
-        return [executable, *args]
-    entry = runtime / "node_modules/@agentclientprotocol/codex-acp/dist/index.js"
-    if not node.is_file() or not entry.is_file():
-        raise ValueError("插件缺少当前平台的运行依赖，请从插件市场重新安装 Codex ACP 外部子代理")
-    return [str(node), str(entry), *args]
+            raise ValueError(f"找不到配置的 ACP 服务程序：{command}")
+        return [executable, *extra_args], {}
+
+    node_bin = find_node_binary()
+    entry = ensure_acp_entry(node_bin)
+    env = {"PATH": str(Path(node_bin).parent) + os.pathsep + os.environ.get("PATH", "")}
+    codex_bin = resolve_codex_binary(config, node_bin)
+    if codex_bin:
+        env["CODEX_PATH"] = codex_bin
+    return [node_bin, str(entry), *extra_args], env
+
+
+def launch_args(demo, config):
+    """兼容旧调用点：返回启动 argv；demo 模式用 node 执行本地离线回显。"""
+    node = find_node_binary()
+    if demo:
+        return [node, str(ROOT / "demo.mjs")]
+    argv, _ = build_launch(config)
+    return argv
 
 
 class StdioExecutor(ExternalSubAgentExecutor):
@@ -398,7 +559,11 @@ class StdioExecutor(ExternalSubAgentExecutor):
             config = (read() or {}) if read else {}
         except Exception:
             config = {}
-        self.argv = launch_args(demo, config)
+        if demo:
+            self.argv = [find_node_binary(), str(ROOT / "demo.mjs")]
+            self.extra_env = {}
+        else:
+            self.argv, self.extra_env = build_launch(config)
         self.timeout_max_secs = _minutes(
             spec.get("timeout_minutes", config.get("timeout_minutes")),
             DEFAULT_TIMEOUT_MINUTES,
@@ -479,9 +644,13 @@ class StdioExecutor(ExternalSubAgentExecutor):
 
     async def exchange(self, messages, model):
         cwd = str(Path(getattr(self, "thread_cwd", "") or os.getcwd()).resolve())
+        proc_env = os.environ.copy()
+        if self.extra_env:
+            proc_env.update(self.extra_env)
         process = await asyncio.create_subprocess_exec(
             *self.argv,
             cwd=cwd,
+            env=proc_env,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
