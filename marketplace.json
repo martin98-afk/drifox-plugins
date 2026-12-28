@@ -24,7 +24,7 @@
             "display_name": {
                 "zh": "程序化艺术生成"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "art",
                 "generative",
@@ -59,7 +59,7 @@
             "display_name": {
                 "zh": "高德地图"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "mcp",
                 "connector",
@@ -619,7 +619,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 61,
+            "downloads": 62,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -798,7 +798,7 @@
             "display_name": {
                 "zh": "打砖块游戏"
             },
-            "downloads": 16,
+            "downloads": 17,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -834,7 +834,7 @@
             "display_name": {
                 "zh": "日历"
             },
-            "downloads": 41,
+            "downloads": 42,
             "keywords": [
                 "calendar",
                 "date",
@@ -1715,7 +1715,7 @@
             "display_name": {
                 "zh": "电脑控制"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "computer-use",
                 "desktop-automation",
@@ -3705,7 +3705,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 45,
+            "downloads": 46,
             "keywords": [
                 "document",
                 "docx",
@@ -3962,7 +3962,7 @@
             "display_name": {
                 "zh": "2048 游戏"
             },
-            "downloads": 19,
+            "downloads": 20,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -4144,7 +4144,7 @@
             "display_name": {
                 "zh": "飞书网关"
             },
-            "downloads": 82,
+            "downloads": 83,
             "platforms": [
                 "windows",
                 "linux",
@@ -4391,7 +4391,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 49,
+            "downloads": 50,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -5991,7 +5991,7 @@
             "display_name": {
                 "zh": "浮岛·雾青主题"
             },
-            "downloads": 13,
+            "downloads": 14,
             "keywords": [
                 "theme",
                 "laputa",
@@ -6298,7 +6298,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 33,
+            "downloads": 34,
             "keywords": [
                 "magpie",
                 "网关",
@@ -6471,7 +6471,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 47,
+            "downloads": 48,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -8675,7 +8675,7 @@
             "display_name": {
                 "zh": "自进化工具集"
             },
-            "downloads": 37,
+            "downloads": 38,
             "keywords": [
                 "self-evolve",
                 "plugin",
@@ -9047,7 +9047,7 @@
                 "zh": "滑翔鸟",
                 "en": "Sky Glide"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "game",
                 "flappy",
@@ -10505,7 +10505,7 @@
             "display_name": {
                 "zh": "视觉代理"
             },
-            "downloads": 9,
+            "downloads": 10,
             "keywords": [
                 "vision",
                 "multimodal",
@@ -10611,7 +10611,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 61,
+            "downloads": 62,
             "keywords": [
                 "voice",
                 "dictation",
@@ -11119,7 +11119,7 @@
             "display_name": {
                 "zh": "WorkBuddy 专家模式"
             },
-            "downloads": 15,
+            "downloads": 16,
             "keywords": [
                 "workbuddy",
                 "问答模式",
