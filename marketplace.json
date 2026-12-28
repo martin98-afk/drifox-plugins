@@ -1682,6 +1682,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-proxy-provider-v1.0.0/codex-proxy-provider-1.0.0-all.tar.gz",
+                    "sha256": "99edecbe49e54b64d64d470bce9dab5a9484c7e44de2375dd9c66d85f048139d",
+                    "size": 10457
+                }
             }
         },
         {
