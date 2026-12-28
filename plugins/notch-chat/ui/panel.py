@@ -306,16 +306,12 @@ class Panel(QWidget):
             logger.warning(f"[notch-chat] 在主窗打开失败（{stage}）: {type(exc).__name__}: {exc}")
             self.hints.setText(f"打开失败于{stage}")
             return
-        # 主窗流式时宿主会开新标签页而不加载记录；先停流，等队列落地再加载
-        if "session.interrupt" in caps:
-            try:
-                caps["session.interrupt"]()
-            except Exception:
-                pass
+        # 新版宿主切会话默认「不收流」：旧会话转后台继续流式，无需 interrupt 或开新链路。
+        # select 在目标已在运行时直接绑定切换；仅偶发后台索引未就绪时由 select 内部回读兜底。
         self.hints.setText("正在主窗打开…")
-        QTimer.singleShot(3000, lambda: self._select_in_main(caps, snapshot))
+        self._select_in_main(caps, snapshot)
 
-    def _select_in_main(self, caps, snapshot):
+    def _select_in_main(self, caps, snapshot, attempt=0):
         try:
             manage = caps["session.manage"]
             select = manage["select"] if isinstance(manage, dict) else manage()["select"]
@@ -324,10 +320,11 @@ class Panel(QWidget):
             logger.warning(f"[notch-chat] 加载会话异常: {type(exc).__name__}: {exc}")
             self.hints.setText("打开失败于加载")
             return
-        QTimer.singleShot(1200, lambda: self._verify_open(caps, snapshot))
+        QTimer.singleShot(800, lambda: self._verify_open(caps, snapshot, attempt))
 
-    def _verify_open(self, caps, snapshot):
+    def _verify_open(self, caps, snapshot, attempt=0):
         try:
+            # 无参读取当前窗口正在显示的会话；传 session_id 在后端查的是旁路会话存在性，会假通过
             current = caps["session.read"]()
             loaded = str((current or {}).get("session_id") or "")
         except Exception:
@@ -335,9 +332,12 @@ class Panel(QWidget):
         if loaded == snapshot["session_id"]:
             logger.info("[notch-chat] 主窗已加载会话")
             self.hints.setText("已在主窗口打开")
-        else:
-            logger.warning("[notch-chat] 主窗未切换到目标会话，已留在历史里")
-            self.hints.setText("已存入主窗历史，可在历史面板打开")
+            return
+        if attempt < 4:
+            QTimer.singleShot(800, lambda: self._select_in_main(caps, snapshot, attempt + 1))
+            return
+        logger.warning("[notch-chat] 主窗未切换到目标会话，已留在历史里")
+        self.hints.setText("已存入主窗历史，可在历史面板打开")
 
     def hide_panel(self):
         self.collapse()
