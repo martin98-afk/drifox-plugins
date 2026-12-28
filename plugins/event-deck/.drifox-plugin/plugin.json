@@ -1,0 +1,49 @@
+{
+  "name": "event-deck",
+  "display_name": {
+    "zh": "星际观测站"
+  },
+  "description": "在飞船驾驶台里向当前会话发送消息，随回复更新航行日志和星图。",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  },
+  "version": "1.2.0",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "GPL-3.0-or-later",
+  "type": "user",
+  "min_host_version": "0.8.0",
+  "api_version": 2,
+  "keywords": [
+    "cockpit",
+    "spaceship",
+    "desktop",
+    "star",
+    "ui",
+    "星际",
+    "观测站",
+    "驾驶台",
+    "星图"
+  ],
+  "capabilities": [
+    "service.desktop-studio:layout",
+    "session.active"
+  ],
+  "dependencies": {
+    "plugins": {
+      "python-runtime": ">=1.0.0"
+    },
+    "pip": {
+      "default": [
+        "moderngl==5.13.0",
+        "glcontext==3.3.0",
+        "numpy==2.5.5"
+      ]
+    }
+  },
+  "components": {
+    "ui": true
+  }
+}

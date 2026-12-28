@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 280 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 281 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -37,6 +37,7 @@
 | [cron-tasks](cron-tasks/) | 定时任务中心 — 可视化配置 UI 定时任务（单次/间隔/Cron），到期自动驱动对话执行 prompt，带运行历史与可配置 hook 参与面（参考 openhanako desk cron 设计） | ui, tools, hook_policies |
 | [diagnostics-pack](diagnostics-pack/) | 一键打包 DriFox 诊断信息：最近日志、崩溃现场（dump/堆栈）、系统与插件清单、脱敏后的配置，输出 zip 便于排查与回传。含 /diag 命令、AI 工具与设置卡。 | commands, tools, ui |
 | [downloader](downloader/) | 任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。 | tools, ui |
+| [event-deck](event-deck/) | 在飞船驾驶台里向当前会话发送消息，随回复更新航行日志和星图。 | ui |
 | [file-designer](file-designer/) | 多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。 | ui, tools |
 | [game2048](game2048/) | 经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [git-dashboard](git-dashboard/) | Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化 | ui |

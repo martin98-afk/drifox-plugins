@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="星际观测站">
+  <rect x="4" y="4" width="56" height="56" rx="13" fill="#07111d"/>
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#31566b" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="14" fill="none" stroke="#a9f5f2" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round"/>
+  <path d="M32 13 A19 19 0 0 1 48 42" fill="none" stroke="#a9f5f2" stroke-width="2" stroke-linecap="round"/>
+  <path d="M32 21 L39 37 L32 33 L25 37 Z" fill="#ffce8c"/>
+  <circle cx="18" cy="24" r="1.6" fill="#a9f5f2"/>
+  <circle cx="47" cy="23" r="1.2" fill="#ffce8c"/>
+  <circle cx="45" cy="44" r="1.6" fill="#a9f5f2"/>
+  <circle cx="20" cy="44" r="1.2" fill="#a9f5f2"/>
+</svg>
