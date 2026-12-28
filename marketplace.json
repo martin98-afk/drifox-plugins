@@ -1601,8 +1601,8 @@
         },
         {
             "name": "codex-acp",
-            "description": "通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设",
-            "version": "0.2.2",
+            "description": "通过 ACP v1 标准输入输出派发 Codex 任务，支持工具进度跟踪、可配置空闲/总超时与权限策略，附离线自检预设",
+            "version": "0.2.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1632,30 +1632,31 @@
                 "linux",
                 "darwin"
             ],
+            "dependencies": {
+                "plugins": {
+                    "node-runtime": ">=1.0.2"
+                }
+            },
             "min_host_version": "0.8.0",
             "api_version": 2,
             "capabilities": [
-                "plugin.config.read"
+                "plugin.config.read",
+                "storage.data_dir"
             ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
             },
             "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.2/codex-acp-0.2.2-darwin.tar.gz",
-                    "sha256": "0cb298eb618655ec2c0a3e1bcf281c0652992d0b1f87808c6fd1e281f7f2ab8f",
-                    "size": 197194653
-                },
                 "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.2/codex-acp-0.2.2-linux.tar.gz",
-                    "sha256": "701d5d9911123fe38cbc5f123049e9e5a722f14c7d1b181b2c7f5cdd41ca3920",
-                    "size": 219152477
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.3/codex-acp-0.2.3-linux.tar.gz",
+                    "sha256": "dac0c7b02f05345921c592432a53b37beac324cecc3287676d669fd78e9c30e4",
+                    "size": 2548647
                 },
                 "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.2/codex-acp-0.2.2-win32.tar.gz",
-                    "sha256": "445757ba15ea5869e90b9f33cddd36c4e4706d74a768497193c109b4093bd409",
-                    "size": 236972532
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.3/codex-acp-0.2.3-win32.tar.gz",
+                    "sha256": "bb36e01ecb289298025e87b895afdccc5a9aec381ae1243f33e8486430cc0416",
+                    "size": 2565818
                 }
             }
         },
