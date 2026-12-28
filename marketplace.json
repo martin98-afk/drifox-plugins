@@ -2887,6 +2887,61 @@
             }
         },
         {
+            "name": "event-deck",
+            "description": "在飞船驾驶台里向当前会话发送消息，随回复更新航行日志和星图。",
+            "version": "1.2.0",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/event-deck",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "星际观测站"
+            },
+            "keywords": [
+                "cockpit",
+                "spaceship",
+                "desktop",
+                "star",
+                "ui",
+                "星际",
+                "观测站",
+                "驾驶台",
+                "星图"
+            ],
+            "dependencies": {
+                "plugins": {
+                    "python-runtime": ">=1.0.0"
+                },
+                "pip": {
+                    "default": [
+                        "moderngl==5.13.0",
+                        "glcontext==3.3.0",
+                        "numpy==2.5.5"
+                    ]
+                }
+            },
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [
+                "service.desktop-studio:layout",
+                "session.active"
+            ],
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            }
+        },
+        {
             "name": "evolver",
             "description": "Evolver 自进化引擎集成插件 — 基于 GEP 协议的 AI Agent 进化能力。捕获会话经验，通过 Hook 自动触发进化循环，让 DriFox 越用越强。",
             "version": "1.0.1",
