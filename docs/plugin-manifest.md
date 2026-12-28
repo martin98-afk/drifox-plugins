@@ -104,14 +104,24 @@
 
 ```json
 "dependencies": {
-  "evolver": ">=1.0.0",
-  "code-review": "^2.1.0"
+  "plugins": {
+    "python-runtime": ">=1.0.0"
+  },
+  "pip": {
+    "default": ["numpy"]
+  }
 }
 ```
 
+`dependencies.plugins` 声明前置插件（键=插件名，值=SemVer 约束，或
+`{"version": "...", "optional": false, "reason": "..."}`）。宿主读取该字段做加载
+门禁与拓扑排序，市场安装时会自动先安装 / 更新前置插件。清单里的插件必须存在于
+本仓库 `plugins/` 下。
 `dependencies.pip`（保留 key）声明需要随包分发的 pip 依赖，值为 `default` 与平台 key
 （`win32`/`linux`/`darwin`）下的规格字符串或数组。这类依赖由构建期 `pip download`
 拉取到 `deps/<platform>/`，**与运行环境二进制是两条独立通道**。
+旧式扁平写法（`"dependencies": {"evolver": ">=1.0.0"}`）仅为兼容存量保留，宿主不再
+按它做前置预装，新插件请用 `dependencies.plugins`。
 
 ### `deps` 运行环境二进制
 

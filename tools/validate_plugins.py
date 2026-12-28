@@ -980,7 +980,11 @@ def check_consistency(
 def check_dependencies(
     plugin_dir: Path, manifest: dict, errors: list[str], warnings: list[str]
 ) -> None:
-    """校验 dependencies 中引用的插件名是否存在于 plugins/ 目录。"""
+    """校验 dependencies 中引用的插件名是否存在于 plugins/ 目录。
+
+    支持推荐写法 dependencies.plugins（宿主 plugin_deps 读取、市场安装时自动
+    先装前置插件）与旧式扁平插件名键（兼容存量）；pip 为保留 key。
+    """
     deps = manifest.get("dependencies")
     if not deps or not isinstance(deps, dict):
         return
@@ -989,9 +993,17 @@ def check_dependencies(
         d.name for d in PLUGINS_DIR.iterdir() if d.is_dir() and not d.name.startswith(".")
     } if PLUGINS_DIR.exists() else set()
 
+    declared = []
+    plugins = deps.get("plugins")
+    if isinstance(plugins, dict):
+        declared.extend(plugins)
+    elif plugins is not None:
+        errors.append("dependencies.plugins 必须是 {插件名: SemVer 约束} 对象")
     for dep_name in deps:
-        if dep_name == "pip":  # 保留 key：pip 依赖声明（deps_loader），非插件名
+        if dep_name in ("pip", "plugins"):
             continue
+        declared.append(dep_name)
+    for dep_name in declared:
         if dep_name not in available:
             errors.append(f"dependencies 引用的插件不存在: {dep_name}")
 

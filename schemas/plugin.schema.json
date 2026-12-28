@@ -577,16 +577,62 @@
     },
     "dependencies": {
       "type": "object",
+      "properties": {
+        "pip": {
+          "type": "object",
+          "description": "pip 依赖声明：default + 平台 key（win32/linux/darwin），值为规格字符串或数组。运行时见 drifox_zero/deps_loader.py resolve_pip_deps",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        },
+        "plugins": {
+          "type": "object",
+          "description": "前置插件依赖（宿主 plugin_deps 读取，市场安装时自动先装）：键=插件名，值=SemVer 约束或 {version, optional, reason}",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(\\*|(>=|<=|==|>|<|\\^|~)?\\s*v?\\d+(\\.\\d+){0,2})?$"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "optional": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
       "additionalProperties": {
         "oneOf": [
           {
             "type": "string",
             "pattern": "^[\\^~>=<]*\\s*\\d+\\.\\d+\\.\\d+.*$",
-            "description": "插件依赖：SemVer 范围"
+            "description": "旧式插件依赖（兼容存量）：键=插件名，值=SemVer 范围"
           },
           {
             "type": "object",
-            "description": "pip 依赖声明（保留 key pip）：default + 平台 key（win32/linux/darwin），值为规格字符串或数组。运行时见 app/plugins/deps_loader.py resolve_pip_deps",
+            "description": "旧式 pip 依赖声明（保留 key pip）",
             "additionalProperties": {
               "oneOf": [
                 {
@@ -603,7 +649,7 @@
           }
         ]
       },
-      "description": "插件间依赖（键=插件名，值=SemVer 范围）；dependencies.pip 为 pip 依赖声明"
+      "description": "插件间依赖：推荐 dependencies.plugins（宿主自动预装前置插件）；dependencies.pip 为 pip 依赖声明；兼容旧式扁平插件名键"
     },
     "platforms": {
       "type": "array",
