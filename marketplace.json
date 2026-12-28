@@ -7371,6 +7371,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notch-chat-v0.1.5/notch-chat-0.1.5-all.tar.gz",
+                    "sha256": "b51dfa549497af5f3dc98623d7bc835fb4d18c7ef24dc826ccd6eccbf9b157e5",
+                    "size": 20752
+                }
             }
         },
         {
