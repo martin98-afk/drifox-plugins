@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="48 48 416 416" role="img" aria-label="Codex Proxy">
+  <rect x="48" y="48" width="416" height="416" rx="88" fill="#1b1d23" stroke="#ffffff" stroke-opacity="0.16" stroke-width="4"/>
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-width="36">
+    <path d="M156 307A112 112 0 0 1 307 156"/>
+    <path d="M356 205A112 112 0 0 1 205 356"/>
+  </g>
+  <path d="m407 105-119 153-183 149 124-157Z" fill="#ffffff"/>
+</svg>

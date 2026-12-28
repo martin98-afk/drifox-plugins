@@ -1,0 +1,37 @@
+{
+    "name": "codex-proxy-provider",
+    "display_name": {
+        "zh": "朗坤 Codex 中转站服务商"
+    },
+    "description": "朗坤 Codex Proxy RS 中转站（cpr.朗坤.中国）服务商：7 个 GPT-6 系对话模型接入 Responses 通道，动态拉取可用模型，支持 API Key 直查今日剩余额度",
+    "version": "1.0.0",
+    "author": {
+        "name": "DriFox Contributors"
+    },
+    "license": "GPL-3.0-or-later",
+    "type": "user",
+    "api_version": 2,
+    "min_host_version": "0.8.0",
+    "capabilities": [],
+    "homepage": "https://cpr.xn--tfs387a.xn--fiqs8s/",
+    "keywords": [
+        "朗坤",
+        "Codex Proxy RS",
+        "codex",
+        "cpr",
+        "中转站",
+        "OpenAI",
+        "GPT-6",
+        "Responses",
+        "服务商",
+        "余额"
+    ],
+    "icon": {
+        "light": "icon.svg",
+        "dark": "icon_dark.svg"
+    },
+    "components": {
+        "providers": true,
+        "model_adapters": true
+    }
+}
