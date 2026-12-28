@@ -3,8 +3,8 @@
   "display_name": {
     "zh": "Codex ACP 外部子代理"
   },
-  "version": "0.2.2",
-  "description": "通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设",
+  "version": "0.2.3",
+  "description": "通过 ACP v1 标准输入输出派发 Codex 任务，支持工具进度跟踪、可配置空闲/总超时与权限策略，附离线自检预设",
   "api_version": 2,
   "components": {
     "ui": true,
@@ -29,6 +29,76 @@
         "type": "text",
         "default": "[]",
         "description": "每个参数是一个字符串，无需 shell 引号。"
+      },
+      {
+        "key": "timeout_minutes",
+        "label": "单任务总超时（分钟）",
+        "type": "number",
+        "default": 25,
+        "min": 0,
+        "max": 300,
+        "step": 1,
+        "description": "单次派发的最大运行分钟数，0 表示不设总上限。默认 25 分钟，避免大模型长代码任务在 5 分钟处被误杀。"
+      },
+      {
+        "key": "idle_timeout_minutes",
+        "label": "空闲无响应超时（分钟）",
+        "type": "number",
+        "default": 15,
+        "min": 0,
+        "max": 120,
+        "step": 1,
+        "description": "连续多少分钟完全没有模型输出、推理或工具活动才判死，0 表示不设。默认 15 分钟。"
+      },
+      {
+        "key": "permission_policy",
+        "label": "外部权限请求处理策略",
+        "type": "select",
+        "default": "reject",
+        "options": [
+          {
+            "value": "reject",
+            "label": "拒绝本次权限、不取消会话（推荐）"
+          },
+          {
+            "value": "allow",
+            "label": "自动批准所有权限请求"
+          },
+          {
+            "value": "cancel",
+            "label": "取消整个任务回合（旧版行为）"
+          }
+        ],
+        "description": "Codex 请求越界写入或联网时：拒绝本次权限后外部助手仍会继续寻找本地替代方案；旧版回 cancelled 会直接取消整轮任务。"
+      },
+      {
+        "key": "permission_mode",
+        "label": "Codex 会话权限模式",
+        "type": "select",
+        "default": "default",
+        "options": [
+          {
+            "value": "default",
+            "label": "服务端默认（Codex 默认 agent 沙箱自动审查）"
+          },
+          {
+            "value": "agent",
+            "label": "agent：工作区自动审查模式"
+          },
+          {
+            "value": "workspace-write",
+            "label": "workspace-write：可写工作区、越界询问"
+          },
+          {
+            "value": "read-only",
+            "label": "read-only：只读沙箱"
+          },
+          {
+            "value": "agent-full-access",
+            "label": "agent-full-access：开放网络与全文件访问"
+          }
+        ],
+        "description": "传给 session/set_mode 的模式。留空沿用会话默认。"
       }
     ]
   },
