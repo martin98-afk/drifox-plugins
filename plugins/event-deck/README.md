@@ -60,6 +60,8 @@
 - 持久化默认写到附近 `.drifox/plugin_data/event-deck/presets.json`（自动选择宿主 `Drifox/.drifox/plugin_data` 根目录，不需要额外权限）。
 
 ## 依赖与卸载说明
+- 从源码启动 DriFox 时，插件也会检查当前 Python 解释器能否加载图形依赖。虚拟环境的解释器无需额外加入 PATH。
+- 星空背景无法启动时，标题下方会提示原因。请先在插件管理中检查 Python 运行环境，修复依赖后重新加载插件。背景渲染中断时仍可操作驾驶台，关闭并重新打开观测站可重试。
 - DriFox 0.8.0+，前置插件 `python-runtime`（存储管理/PyQt5 渲染）以及 Python 3.14、`moderngl`、`numpy`（已在 manifest 指明，市场安装自动拉取）。
 - 也可设置环境变量 `DRIFOX_EVENT_DECK_PYTHON` 或 `DRIFOX_DEMO_PYTHON` 指定包含 moderngl 与 numpy 的 Python 解释器。
 

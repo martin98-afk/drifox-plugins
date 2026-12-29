@@ -236,6 +236,9 @@ def find_python():
         candidates.append(str(rt / "python.exe"))
     else:
         candidates += [str(rt / "python3"), str(rt / "bin" / "python3.14")]
+    # 源码启动时，当前虚拟环境的解释器未必在 PATH 里。打包应用不可当作 Python 再次启动。
+    if not getattr(sys, "frozen", False) and Path(sys.executable).name.lower().startswith("python"):
+        candidates.append(sys.executable)
     candidates += [shutil.which(n) for n in (("python3.14", "python3", "python") if _PLATFORM != "win32" else ("python.exe", "python"))]
     env = os.environ.copy()
     if paths:
@@ -985,7 +988,7 @@ class Bridge(QWidget):
             self.child.setProcessEnvironment(env)
             self.child.start(python, ["-u", str(HERE / "compute.py")])
         elif not python and not os.environ.get("ORION_NO_RENDERER"):
-            self.failed = "图形渲染未启动：未找到带 moderngl/numpy 的 Python。请安装 python-runtime 或设置 DRIFOX_EVENT_DECK_PYTHON。"
+            self.failed = "星空背景未启动，请在插件管理中检查 Python 运行环境。"
 
         self.timer = QTimer(self)
         self.timer.setInterval(32)
@@ -2397,7 +2400,7 @@ class Bridge(QWidget):
         self.busy = False
         if self.retired:
             return
-        self.failed = "图形渲染进程已退出或 OpenGL 不可用：鼠标/触屏交互与视觉叠加仍在运行，但远背景画面未能连接。"
+        self.failed = "星空背景已暂停。仍可操作，重新打开观测站可重试。"
         self.busy = False
         self.update()
 
@@ -2851,7 +2854,8 @@ class Bridge(QWidget):
 
         if self.flight is None:
             txt(57, 214, "星际跃迁" if z else "事件视界", 64, "#fff7ec", "PingFang SC", 78)
-            txt(60, 256, "曲率引擎预置待机 · 按回车发送任意指令起飞" if not z else "C R U I S E   →   H Y P E R D R I V E", 16, col_top)
+            subtitle = "曲率引擎预置待机 · 按回车发送任意指令起飞" if not z else "C R U I S E   →   H Y P E R D R I V E"
+            txt(60, 256, self.failed or subtitle, 16, "#ffb495" if self.failed else col_top, limit=W - 350)
             label_line = "在驾驶台发送消息，启动星舰；或直接点「星域巡航」一键穿越七种星域！"
             txt(59, H - 134, label_line[:62], 17 if W < 1000 else 19, "#f6dcc0", "PingFang SC", 62)
             txt(59, H - 200, fmt_clock(dt_clock), 44 if W < 900 else 48, "#f9f8fe", "Menlo", 72)
@@ -2862,14 +2866,14 @@ class Bridge(QWidget):
             title = "星舰起航" if age < 1.6 else "星际跃迁" if age < 3.36 or z else (self.scene_label or self.name)
             txt(57, top, title, 40 if short else 60, "#fff7ec", "PingFang SC", 78, W * 0.36)
             en_code = ("ORION" if self.name == "猎户座" else "DEEP SPACE") + "   /   " + ("FLIGHT" if age < 6 else "CRUISE") + "   " + str(self.rev).zfill(2)
-            txt(60, top + 33, en_code, 15, col_top)
+            txt(60, top + 33, self.failed or en_code, 15, "#ffb495" if self.failed else col_top, limit=W - 350)
             y_stat = top + (57 if short else 96)
             status = self.ended or ("正在接收" if self.running else ("实时航行中" if self.msg else "待命"))
             disc(p, 64, y_stat - 6, 4.6, col_top)
             txt(78, y_stat, "航行日志   /   " + status, 17, col_top, "PingFang SC", 68)
 
             body_clean = (self.msg or "").replace("**", "").replace("###", "").strip()
-            ship_body = body_clean or ("已发送，正在等候深空回讯…" if self.running else "舱外安静。输入「流星」「紫色」「交战」或双撃星图引爆超新星")
+            ship_body = body_clean or ("已发送，正在等候深空回讯…" if self.running else "输入「流星雨」或「紫色」改变星空，双击星图引爆超新星。")
             size_b = 18 if short or W < 1080 else 23
             avail = int(max(270, min(W * 0.31, 450)))
             f_body = QFont("PingFang SC")
@@ -2962,9 +2966,6 @@ class Bridge(QWidget):
             alpha_i = max(0, min(160, int(self.flash_alpha * 255)))
             p.fillRect(self.rect(), QColor(190, 238, 255, alpha_i))
 
-        if self.failed:
-            p.fillRect(48, 108, W - 96, 76, QColor(18, 21, 31, 242))
-            txt(62, 152, self.failed[:72], 17, "#ffb495", "PingFang SC")
         p.end()
 
 

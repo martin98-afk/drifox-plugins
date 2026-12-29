@@ -2184,6 +2184,16 @@ class GitPanelCard(QWidget):
         except (RuntimeError, TypeError):
             pass
 
+        self._empty.setStyleSheet(
+            f"color: {tcs}; background: transparent; font-family: '{ff}'; font-size: {max(12, fs - 1)}px; padding: 8px;"
+        )
+        self._init_btn.setStyleSheet(
+            f"QPushButton {{ color: {tc}; background: {self._cached_panel}; border: 1px solid {border_c}; "
+            f"border-radius: 6px; font-family: '{ff}'; font-size: {max(12, fs - 1)}px; padding: 7px 16px; }}"
+            f"QPushButton:hover, QPushButton:pressed {{ background: {self._cached_hover}; }}"
+            f"QPushButton:focus {{ border-color: {self._cached_accent}; }}"
+        )
+
         # 状态标签
         self._status_lb.setStyleSheet(
             f"background: transparent; color: {tcs}; font-family: '{ff}'; font-size: {fs - 2}px;"
@@ -3008,15 +3018,14 @@ class GitPanelCard(QWidget):
         """空状态提示"""
         self._empty = QLabel("输入命令 /git-panel 打开 Git 控制面板", self)
         self._empty.setAlignment(Qt.AlignCenter)
-        self._empty.setStyleSheet(
-            f"color: {_text_color(secondary=True)}; background: transparent; "
-            "font-size: 13px; padding: 40px;"
-        )
+        self._empty.setWordWrap(True)
         self._empty.setVisible(False)
         empty_box = QWidget(self)
         controls = QVBoxLayout(empty_box)
         controls.addWidget(self._empty, 0, Qt.AlignCenter)
         self._init_btn = QPushButton("初始化仓库", empty_box)
+        self._init_btn.setCursor(Qt.PointingHandCursor)
+        self._init_btn.setToolTip("在当前文件夹创建本地 Git 仓库，不会上传文件")
         self._init_btn.clicked.connect(self._init_repository)
         self._init_btn.hide()
         controls.addWidget(self._init_btn, 0, Qt.AlignCenter)
