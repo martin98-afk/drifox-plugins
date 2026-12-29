@@ -6,7 +6,7 @@
         {
             "name": "algorithmic-art",
             "description": "程序化艺术生成 — p5.js 创意编码，种子随机 + 交互参数探索（流动场/粒子系统）。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -19,6 +19,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -41,7 +42,7 @@
         {
             "name": "amap",
             "description": "高德地图 — 地点搜索、路线规划、天气与周边查询。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -54,6 +55,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -63,7 +65,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "amap"
+                "amap",
+                "比较通勤路线",
+                "找步行可达地点",
+                "Web 服务 Key"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -76,7 +81,7 @@
         {
             "name": "anything2explainer",
             "description": "把任意主题做成一条黑底 MG 风格、有配音字幕与章节进度条的科普讲解视频（中文/英文，Remotion 代码动画）。含可编译模板、图元库、TTS/分镜/渲染工具、风格与动效规范、多 agent 分工协议与 QC 判据，以及《RAG 与知识库》完整样片作为质量标尺。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Vincentwei1021",
             "license": "MIT",
             "categories": [
@@ -89,6 +94,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -113,7 +119,7 @@
         {
             "name": "apify",
             "description": "Apify — 运行 Apify 上的爬虫与自动化 Actor，获取网页数据。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -126,6 +132,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -135,7 +142,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "apify"
+                "apify",
+                "筛选可用 Actor",
+                "预览采集参数",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -148,7 +158,7 @@
         {
             "name": "archify",
             "description": "把代码库/系统描述/纯语言需求/Mermaid 转成自包含交互式架构图 HTML（architecture/workflow/sequence/dataflow/lifecycle），内置 tt-a1i/archify 运行时，开箱即用。",
-            "version": "0.1.1",
+            "version": "0.1.3",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -162,7 +172,7 @@
             },
             "components": {
                 "tools": false,
-                "commands": false,
+                "commands": true,
                 "agents": false,
                 "skills": true,
                 "hooks": false,
@@ -196,7 +206,7 @@
         {
             "name": "autoloop",
             "description": "AutoLoop 自动循环模式 — 规划→执行→归档三阶段长任务自动执行（对话引擎插件化首例，经 UI 服务门面驱动自建 ConversationCore）",
-            "version": "1.2.1",
+            "version": "1.2.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -249,19 +259,12 @@
             "icon": {
                 "light": "icons/无限.svg",
                 "dark": "icons/无限_light.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-autoloop-v1.2.1/autoloop-1.2.1-all.tar.gz",
-                    "sha256": "f0cc68b981716d983859939938bad463bd34f348868c7ac9cefd02c07c3c3929",
-                    "size": 53484
-                }
             }
         },
         {
             "name": "aws-knowledge",
             "description": "AWS Knowledge — 检索 AWS 官方文档、最佳实践与区域可用性信息。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -274,6 +277,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -282,7 +286,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "aws-knowledge"
+                "aws-knowledge",
+                "查官方操作指南",
+                "核对区域可用性",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -295,7 +302,7 @@
         {
             "name": "baidu-ai-search",
             "description": "百度 AI 搜索 — 用百度搜索全网实时信息。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -308,6 +315,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -316,7 +324,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "baidu-ai-search"
+                "baidu-ai-search",
+                "追踪近期进展",
+                "核对来源说法",
+                "百度 API Key"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -329,7 +340,7 @@
         {
             "name": "baidu-map",
             "description": "百度地图 — 地点检索、路线规划、实时路况与天气查询。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -342,6 +353,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -351,7 +363,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "baidu-map"
+                "baidu-map",
+                "查看路况",
+                "规划出行",
+                "地图 AK"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -364,7 +379,7 @@
         {
             "name": "bailian-amap",
             "description": "高德地图（百炼） — 地点搜索、路线规划、天气与周边查询，经阿里云百炼接入。安装后填入百炼 API Key。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -377,6 +392,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -385,7 +401,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "bailian-amap"
+                "bailian-amap",
+                "筛选沿途地点",
+                "查出行天气",
+                "百炼 API Key"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -398,7 +417,7 @@
         {
             "name": "bailian-websearch",
             "description": "阿里云百炼 联网搜索 — 通过阿里云百炼进行实时联网搜索。安装后填入百炼 API Key。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -411,6 +430,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -420,7 +440,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "bailian-websearch"
+                "bailian-websearch",
+                "整理主题简报",
+                "对照资料",
+                "百炼 API Key"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -433,7 +456,7 @@
         {
             "name": "baldurs-gate-3",
             "description": "博德之门 3 — 浅动画主题，Wallpaper Engine 创意工坊 3005498072 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -470,7 +493,7 @@
         {
             "name": "baldurs-gate-3-alt",
             "description": "博德之门 3 · 暗夜 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 3005864018 完整一轮转制动画 WebP 整窗铺底，附 5 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -507,7 +530,7 @@
         {
             "name": "beautiful-article-skills",
             "description": "精美文章技能——将任意素材（URL/PDF/DOCX/Markdown/文本/截图）编辑设计成美丽的单文件 HTML 网页文章。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "ConardLi",
             "license": "MIT",
             "categories": [
@@ -520,6 +543,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -541,7 +565,7 @@
         {
             "name": "biaoqingbao",
             "description": "养成系表情包插件 — 助手按自己的情绪挑图发表情，带频率门控、偏好学习与图库养成。移植自 DSH 社区插件（MIT）。",
-            "version": "0.3.2",
+            "version": "0.3.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -595,7 +619,7 @@
         {
             "name": "bili-scroll",
             "description": "每天替你刷一轮 B站：按关键词或推荐流搜视频、逐条读字幕判断、挑出值得的写成日报，特别值得的经你授权后自动评论 @你。扫码登录、峰谷时段自动跑、判重防打扰。",
-            "version": "0.5.14",
+            "version": "0.5.16",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -685,24 +709,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.14/bili-scroll-0.5.14-linux.tar.gz",
-                    "sha256": "534791f1a9c6571d645c38452297ddcbc537152207d0f9b0ac5c5c64eae204ee",
-                    "size": 18370016
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.14/bili-scroll-0.5.14-win32.tar.gz",
-                    "sha256": "e7035a81e1461e3d7a1d081ba8024e0ec136e36a991f6b2b385cbdafc70a7eb1",
-                    "size": 15580943
-                }
             }
         },
         {
             "name": "bili-summary",
             "description": "B 站视频总结 — 通过弹幕、评论、官方 AI 总结与抽帧识别，概括一个视频到底讲了什么。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -715,6 +727,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -739,7 +752,7 @@
         {
             "name": "blender",
             "description": "把本机 Blender 接进对话：模型能看视口、跑 bpy 代码、读场景并迭代建模。随包带上游 addon，一条工具装好。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -779,7 +792,7 @@
         {
             "name": "breakout",
             "description": "经典打砖块游戏——在 DriFox 中直接玩的浮动卡片",
-            "version": "0.3.4",
+            "version": "0.3.6",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -804,19 +817,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-breakout-v0.3.4/breakout-0.3.4-all.tar.gz",
-                    "sha256": "cb3335ee38ba8e988b3b87c8f5819803063093434302dc5ab836e578c1928b9e",
-                    "size": 93988
-                }
             }
         },
         {
             "name": "calendar",
             "description": "日历插件：在欢迎卡片注入日历 tab，支持上/下月切换、今天高亮与圆形时钟",
-            "version": "1.1.6",
+            "version": "1.1.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -845,19 +851,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-calendar-v1.1.6/calendar-1.1.6-all.tar.gz",
-                    "sha256": "18d10b587261442fdbca74028ba1135e4d4acc2b83cbeb8a649808e1f0853108",
-                    "size": 6065
-                }
             }
         },
         {
             "name": "canva",
             "description": "无缝调用Canva可画的设计能力。一句话生成海报、演示文稿、小红书封面等设计，通过文字描述调整尺寸、填充品牌模板及检索已有内容",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Canva可画",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -870,6 +869,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true,
                 "skills": true
             },
@@ -880,7 +880,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "canva"
+                "canva",
+                "查找已有设计",
+                "预览尺寸调整方案",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -893,7 +896,7 @@
         {
             "name": "canvas-design",
             "description": "设计感海报生成 — 用设计哲学将需求变成 PNG/PDF 视觉作品（构图/字体/色彩体系）。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -906,6 +909,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -929,7 +933,7 @@
         {
             "name": "catppuccin-themes",
             "description": "Catppuccin 四套主题 — Latte / Frappé / Macchiato / Mocha，102 个颜色 token 全量映射，含窗口渐变与侧栏背景。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Catppuccin (palette) / DriFox 翻译",
             "license": "MIT",
             "categories": [
@@ -966,7 +970,7 @@
         {
             "name": "caveman",
             "description": "Ultra-compressed communication mode for AI agents. Cuts output tokens ~65% (measured) while keeping full technical accuracy. 含 caveman-compress 记忆文件压缩工具与 cavecrew 子智能体预设。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Julius Brussee",
             "license": "MIT",
             "categories": [
@@ -979,6 +983,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true,
                 "agents": true
             },
@@ -1002,7 +1007,7 @@
         {
             "name": "chat-companion",
             "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
-            "version": "0.6.0",
+            "version": "0.6.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later (code); pet artwork: see README.md",
             "categories": [
@@ -1053,19 +1058,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.6.0/chat-companion-0.6.0-all.tar.gz",
-                    "sha256": "fb0d1d2b993ad3efd0866f6f5b266227b2225555c452120f31181583f29ce848",
-                    "size": 14159097
-                }
             }
         },
         {
             "name": "chinese-chess",
             "description": "中国象棋 — 与大模型对弈的浮动卡片游戏",
-            "version": "0.4.8",
+            "version": "0.4.10",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1117,19 +1115,12 @@
                 "model.enumerate",
                 "plugin.config.read",
                 "plugin.config.write"
-            ],
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chinese-chess-v0.4.8/chinese-chess-0.4.8-all.tar.gz",
-                    "sha256": "bbb0cf4bbef854379b4ab409a2407a876b2a2da97fca80d787a2a016563eaf9a",
-                    "size": 61864
-                }
-            }
+            ]
         },
         {
             "name": "chrome-classics",
             "description": "Chrome 主题商店经典移植 — Slinky 中性灰 / AMOLED 纯黑 / Shaded Purple 紫雾 / Forest Sunset 森林日落，四套含背景图的 DriFox 主题。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1165,7 +1156,7 @@
         {
             "name": "claude-api",
             "description": "Claude API 最佳实践 — SDK 用法、prompt caching、streaming、tool use、batch API、prompt 工程、token 优化。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -1178,7 +1169,7 @@
                 "ref": "main"
             },
             "components": {
-                "commands": false,
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -1201,7 +1192,7 @@
         {
             "name": "clickup",
             "description": "ClickUp — 查看和管理 ClickUp 的任务、文档与空间。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1214,6 +1205,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -1222,7 +1214,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "clickup"
+                "clickup",
+                "整理即将到期任务",
+                "梳理任务依赖",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -1235,7 +1230,7 @@
         {
             "name": "cloudflare-bindings",
             "description": "Cloudflare Workers — 管理 Cloudflare Workers 与 KV、R2、D1 等存储资源。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1248,6 +1243,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -1256,7 +1252,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "cloudflare-bindings"
+                "cloudflare-bindings",
+                "核对 Worker 绑定",
+                "比较环境配置",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -1269,7 +1268,7 @@
         {
             "name": "cloudflare-docs",
             "description": "Cloudflare Docs — 检索 Cloudflare 开发者文档。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1282,6 +1281,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -1290,7 +1290,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "cloudflare-docs"
+                "cloudflare-docs",
+                "找接入步骤",
+                "比较产品限制",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -1303,7 +1306,7 @@
         {
             "name": "cloudflare-observability",
             "description": "Cloudflare Observability — 查询 Cloudflare Workers 的日志与分析数据。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1316,6 +1319,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -1324,7 +1328,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "cloudflare-observability"
+                "cloudflare-observability",
+                "定位错误时段",
+                "对比响应耗时",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -1337,7 +1344,7 @@
         {
             "name": "cn-academic-paper",
             "description": "中文论文从写到成稿：写作方法（摘要/引言/相关工作/方法/实验/结论七段式、润色规则、审稿回复）+ Word 排版（Markdown 转 docx、LaTeX 公式转 Word 原生公式、三线表、标题图表自动编号、GB/T 7714 参考文献）。适配课程论文、毕业设计、数模论文。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "zLanqing + Gostyan",
             "license": "MIT",
             "categories": [
@@ -1350,6 +1357,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -1376,7 +1384,7 @@
         {
             "name": "code-animation-styles",
             "description": "代码动画风格提示词库：341 种风格（代码样片、动态风格、卡通画风、中国风、版式、奥斯卡 98 部等十大类，193 种带静帧），附离线挑选页与 AI 检索工具，Opus / DeepSeek 通用，用于把内容做成代码动画。",
-            "version": "0.1.2",
+            "version": "0.1.4",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1389,6 +1397,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -1413,7 +1422,7 @@
         {
             "name": "code-reviewer",
             "description": "自动化代码审查 — 基于 checklist 的 PR 审查、代码质量评分、审查报告生成，提升代码质量保障效率。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1452,7 +1461,7 @@
         {
             "name": "code-simplifier",
             "description": "代码简化重构智能体 — 在不改变功能的前提下简化、精炼代码，提升清晰度、一致性、可维护性。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -1465,6 +1474,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -1489,7 +1499,7 @@
         {
             "name": "code-video-showcase",
             "description": "纯代码卡点视频制作技能：HTML/Canvas/SVG/Three.js 逐帧渲染画面 + numpy/scipy 合成 120BPM 配乐 + FFmpeg 合成 30-90 秒多风格展示短片，含 8 套主题配色、11 种风格配方、大字卡系统与质检模板，零视频/图像/音乐生成模型。做卡点/风格展示/程序化视频时使用。",
-            "version": "1.1.1",
+            "version": "1.1.3",
             "author": "Moessif",
             "license": "MIT",
             "categories": [
@@ -1502,6 +1512,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -1524,7 +1535,7 @@
         {
             "name": "codebuddy-intl",
             "description": "腾讯 CodeBuddy 国际版服务商（OAuth 登录制）— 浏览器授权登录，以订阅额度直连 www.codebuddy.ai 网关（craft 路由槽位 + 全表真实模型 ID 同选，槽位由网关按账号档位分配实际模型），无需 API Key",
-            "version": "0.5.4",
+            "version": "0.5.6",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1563,7 +1574,7 @@
         {
             "name": "codegraph-tools",
             "description": "CodeGraph 语义级代码智能工具（codegraph_explore）：搜索/调用链/影响分析/索引管理，依赖 codegraph-py 库",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -1602,7 +1613,7 @@
         {
             "name": "codex-acp",
             "description": "直接在对话中使用已登录的 Codex、Claude Code、Gemini 等本地助手，自动查找，支持指定助手。",
-            "version": "0.3.1",
+            "version": "0.3.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1655,24 +1666,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.1/codex-acp-0.3.1-linux.tar.gz",
-                    "sha256": "9fb7dc09c88163f367196b5f63c23fb4ecf29c1e3e79083e9265919712650e01",
-                    "size": 6095824
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.1/codex-acp-0.3.1-win32.tar.gz",
-                    "sha256": "5d7c47519530e52c01e39afa0048aff18cf1d83cadfe679c781a2463680be2a6",
-                    "size": 6140911
-                }
             }
         },
         {
             "name": "codex-proxy-provider",
             "description": "朗坤 Codex Proxy RS 中转站（cpr.朗坤.中国）服务商：7 个 GPT-6 系对话模型接入 Responses 通道，动态拉取可用模型，支持 API Key 直查今日剩余额度",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1711,19 +1710,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-proxy-provider-v1.0.0/codex-proxy-provider-1.0.0-all.tar.gz",
-                    "sha256": "99edecbe49e54b64d64d470bce9dab5a9484c7e44de2375dd9c66d85f048139d",
-                    "size": 10457
-                }
             }
         },
         {
             "name": "command-code",
             "description": "Command Code 服务商接入插件：聚合 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流模型，走 OpenAI 兼容协议（/provider/v1），Bearer 鉴权，按量付费无加价；内置官方用量查询（5小时/每周/每月三层 + 余额）",
-            "version": "0.2.1",
+            "version": "0.2.3",
             "author": "self-evolver",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1774,7 +1766,7 @@
         {
             "name": "computer-use",
             "description": "默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。",
-            "version": "0.2.3",
+            "version": "0.2.5",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1830,24 +1822,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.3/computer-use-0.2.3-linux.tar.gz",
-                    "sha256": "8251afc815a8b144c1a37df01d6f935676c5a366dd1f72eefb16842e1dfa9982",
-                    "size": 29668360
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.3/computer-use-0.2.3-win32.tar.gz",
-                    "sha256": "1922f579f9d902fa304645fb39e571fbc6c690a9c8286a1445d15c16231bd948",
-                    "size": 32211732
-                }
             }
         },
         {
             "name": "context-insight",
             "description": "上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令",
-            "version": "1.2.0",
+            "version": "1.2.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1893,19 +1873,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-insight-v1.2.0/context-insight-1.2.0-all.tar.gz",
-                    "sha256": "6574788fdc669ebdfb06d0e24c91a8b02859e767f3d99c68e83885151a9a4ae8",
-                    "size": 73173
-                }
             }
         },
         {
             "name": "context-stats",
             "description": "欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，展示近 14 天的会话、项目、压缩比例及上下文 Token 和消息量趋势",
-            "version": "0.2.0",
+            "version": "0.2.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1943,19 +1916,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.2.0/context-stats-0.2.0-all.tar.gz",
-                    "sha256": "3ad9e387ff2d8b78b49510350ceda9acfc509f920f90ac537dff68541e10bb63",
-                    "size": 105377
-                }
             }
         },
         {
             "name": "context7",
             "description": "Context7 — 实时拉取任意库的最新 API 文档与代码示例，省去贴文档链接。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "upstash",
             "license": "MIT",
             "categories": [
@@ -1993,7 +1959,7 @@
         {
             "name": "context7-remote",
             "description": "Context7 — 查询各类开源库与框架的最新文档和代码示例。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2006,6 +1972,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -2015,7 +1982,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "context7"
+                "context7",
+                "查用法示例",
+                "核对版本迁移",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -2028,7 +1998,7 @@
         {
             "name": "cozy-campfire",
             "description": "温暖营火 — 深动画主题，Wallpaper Engine 创意工坊 3582809467 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2065,7 +2035,7 @@
         {
             "name": "crema-leaves",
             "description": "奶油树影主题 — 奶油黄浅色与暖褐深色两套主题，共享 HanaAgent 树影动态背景（LeavesOverlay），叶隙光影在对话区缓慢流动。v1.1 起动态层改用动画 WebP（Qt 内置解码），不再依赖系统视频解码器。",
-            "version": "1.1.1",
+            "version": "1.1.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2105,7 +2075,7 @@
         {
             "name": "cron-tasks",
             "description": "定时任务中心 — 可视化配置 UI 定时任务（单次/间隔/Cron），到期自动驱动对话执行 prompt，带运行历史与可配置 hook 参与面（参考 openhanako desk cron 设计）",
-            "version": "0.5.14",
+            "version": "0.5.16",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2158,19 +2128,12 @@
             "icon": {
                 "light": "icons/clock.svg",
                 "dark": "icons/clock_light.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-cron-tasks-v0.5.14/cron-tasks-0.5.14-all.tar.gz",
-                    "sha256": "393cd941dfe14623b69b559b55abb8b8d1dfee85937643e6303d31e394643e97",
-                    "size": 56098
-                }
             }
         },
         {
             "name": "cyberpunk-2077-somi",
             "description": "赛博朋克 2077 · Somi — 深色动画主题，Wallpaper Engine 3244942566 全保真渲染转制动画 WebP 整窗铺底（雨丝/霓虹/人物层全保留），附三首官方 OST 背景音乐。切主题自动放歌，失焦暂停。",
-            "version": "1.1.1",
+            "version": "1.1.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2207,7 +2170,7 @@
         {
             "name": "dancing-frogs",
             "description": "跳舞青蛙 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 3317551372 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2244,7 +2207,7 @@
         {
             "name": "darktide-skills",
             "description": "战锤 40K：暗潮（Darktide）模组开发技能集——11 个技能覆盖模组脚手架、DML/DMF 框架、原生 UI、联机与后端、资源提取、日志诊断、本地化检索、Lua 源码检索与 dt-cli 实时调试。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "deluxghost",
             "license": "MIT",
             "categories": [
@@ -2257,6 +2220,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -2284,7 +2248,7 @@
         {
             "name": "darth-vader",
             "description": "达斯·维达 — 深动画主题，Wallpaper Engine 创意工坊 3726523866 完整一轮转制动画 WebP 整窗铺底。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2321,7 +2285,7 @@
         {
             "name": "deepseek-honeypot",
             "description": "DeepSeek 蜜罐 — 浅动画主题，Wallpaper Engine 创意工坊 3814696456 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2358,7 +2322,7 @@
         {
             "name": "diagnostics-pack",
             "description": "一键打包 DriFox 诊断信息：最近日志、崩溃现场（dump/堆栈）、系统与插件清单、脱敏后的配置，输出 zip 便于排查与回传。含 /diag 命令、AI 工具与设置卡。",
-            "version": "0.2.0",
+            "version": "0.2.2",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -2420,19 +2384,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-diagnostics-pack-v0.2.0/diagnostics-pack-0.2.0-all.tar.gz",
-                    "sha256": "e48b4d4e5ea6d3f6658e2d999ef43354ca15783e1b769892d4b6304ed2dd45b6",
-                    "size": 18643
-                }
             }
         },
         {
             "name": "dingtalk-ai-table",
             "description": "钉钉 AI 表格 — 读写钉钉 AI 表格中的数据。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2445,6 +2402,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -2454,7 +2412,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "dingtalk-ai-table"
+                "dingtalk-ai-table",
+                "查看字段结构",
+                "按列汇总",
+                "专属链接"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -2467,7 +2428,7 @@
         {
             "name": "dingtalk-calendar",
             "description": "钉钉日历 — 查看和创建钉钉日程。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2480,6 +2441,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -2489,7 +2451,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "dingtalk-calendar"
+                "dingtalk-calendar",
+                "整理当天日程",
+                "查找空闲时段",
+                "专属链接"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -2502,7 +2467,7 @@
         {
             "name": "dingtalk-contacts",
             "description": "钉钉通讯录 — 查询组织成员与部门。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2515,6 +2480,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -2524,7 +2490,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "dingtalk-contacts"
+                "dingtalk-contacts",
+                "按姓名查同事",
+                "定位部门",
+                "专属链接"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -2537,7 +2506,7 @@
         {
             "name": "dingtalk-docs",
             "description": "钉钉文档 — 搜索、阅读和编辑钉钉文档。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2550,6 +2519,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -2559,7 +2529,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "dingtalk-docs"
+                "dingtalk-docs",
+                "按主题找文档",
+                "从纪要提取待办",
+                "专属链接"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -2572,7 +2545,7 @@
         {
             "name": "dingtalk-todo",
             "description": "钉钉待办 — 查看、创建和完成钉钉待办。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2585,6 +2558,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -2594,7 +2568,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "dingtalk-todo"
+                "dingtalk-todo",
+                "查看今日待办",
+                "生成任务安排",
+                "专属链接"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -2607,7 +2584,7 @@
         {
             "name": "doc-coauthoring",
             "description": "文档协作写作助手 — 起草、迭代、定稿三阶段流程，结构化访谈、风格统一、决策追踪。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -2620,7 +2597,7 @@
                 "ref": "main"
             },
             "components": {
-                "commands": false,
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -2643,7 +2620,7 @@
         {
             "name": "downloader",
             "description": "任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。",
-            "version": "1.0.3",
+            "version": "1.0.5",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2684,19 +2661,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-downloader-v1.0.3/downloader-1.0.3-all.tar.gz",
-                    "sha256": "3da36eece537451279f7c3dbdb56772a69e4fa107fa878d70741e819f6e32cc2",
-                    "size": 13584
-                }
             }
         },
         {
             "name": "dream-view",
             "description": "梦境 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 3379798119 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2733,7 +2703,7 @@
         {
             "name": "dropbox",
             "description": "Dropbox — 搜索和读取你 Dropbox 里的文件。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2746,6 +2716,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -2754,7 +2725,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "dropbox"
+                "dropbox",
+                "定位文件",
+                "提炼文件要点",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -2767,7 +2741,7 @@
         {
             "name": "dsh-plugin-migrator",
             "description": "把 DeepSeek Harness（dsh）插件迁移成 DriFox 插件 — 解析 package.json 的 dsh 声明与 cordis patch，产出能力清单，按七条通道落盘（skills/agents/commands/tools/hooks/mcp/ui），不可映射的部分标 MIGRATION_TODO 并列入报告。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -2780,6 +2754,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -2804,7 +2779,7 @@
         {
             "name": "dsh-presets",
             "description": "DeepSeek Harness 三种 agent preset（standard/code/cordis）的 DriFox 适配 — 三个 Agent + 模式路由 hook + 切换/状态命令。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox 社区",
             "license": "MIT",
             "categories": [
@@ -2839,7 +2814,7 @@
         {
             "name": "dsh-router",
             "description": "dsh-routing-suite 路由预设的 DriFox 翻译版 — 确定性自动路由：关键词分类（build→react / fix→spec / 模糊→weak）+ persona 注入 + 每轮近场引导（实测 P1-P23 收敛提升）。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox 社区",
             "license": "MIT",
             "categories": [
@@ -2867,7 +2842,7 @@
         {
             "name": "dsh-super-injector",
             "description": "会话审计与插件状态管理（源自 dsh-super-injector 的 DriFox 重写版）— SessionStart/PostToolUse/PostAssistantMessage/Stop 审计落盘 memory/ + 插件状态查询/自检工具。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox 社区",
             "license": "MIT",
             "categories": [
@@ -2893,7 +2868,7 @@
         {
             "name": "ecc",
             "description": "Everything Claude Code (ECC) — 社区 25k★ 工程工作流全集：67 个专业智能体、284 个领域技能、94 个开发命令（TDD/代码审查/安全/架构等），适配 DriFox 提示词层。",
-            "version": "2.2.2",
+            "version": "2.2.4",
             "author": "Affaan Mustafa",
             "license": "MIT",
             "categories": [
@@ -2934,7 +2909,7 @@
         {
             "name": "edgeone-pages",
             "description": "腾讯云 EdgeOne Pages — 把网页一键部署到 EdgeOne Pages，生成可公开访问的链接。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2947,6 +2922,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -2955,7 +2931,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "edgeone-pages"
+                "edgeone-pages",
+                "检查发布条件",
+                "预览发布参数",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -2968,7 +2947,7 @@
         {
             "name": "event-deck",
             "description": "会接词变色、放流星雨、开偏导护盾、叫飞碟、打星际舰队，还会自动巡航与记忆星图的驾驶舱视图",
-            "version": "1.3.2",
+            "version": "1.3.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3019,29 +2998,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.2/event-deck-1.3.2-win32.tar.gz",
-                    "sha256": "ad4b806330b927a71b629c9a21e4646e00cf82718db85d84e55cae345beb6d86",
-                    "size": 12670907
-                },
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.2/event-deck-1.3.2-darwin.tar.gz",
-                    "sha256": "f7d4129f43f49bd48716e6152efb8bc1dec2c68d49eec25a75784f8d4ab834cf",
-                    "size": 10679709
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.2/event-deck-1.3.2-linux.tar.gz",
-                    "sha256": "59e3f34a3a249b6d6a073cb0206a0330428795a22ef117142cdcfc5bbdcd36a3",
-                    "size": 15873426
-                }
             }
         },
         {
             "name": "evolver",
             "description": "Evolver 自进化引擎集成插件 — 基于 GEP 协议的 AI Agent 进化能力。捕获会话经验，通过 Hook 自动触发进化循环，让 DriFox 越用越强。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "EvoMap",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3073,7 +3035,7 @@
         {
             "name": "exa",
             "description": "Exa — 面向 AI 的网页搜索与网页内容抓取。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3086,6 +3048,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -3094,7 +3057,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "exa"
+                "exa",
+                "寻找一手资料",
+                "提取页面要点",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -3107,7 +3073,7 @@
         {
             "name": "excalidraw-diagram",
             "description": "Excalidraw 手绘风格图表生成 — 流程图/时序图/ER 图/类图/思维导图，含视觉论证方法论与模板库。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "GitHub Awesome Copilot Contributors",
             "license": "MIT",
             "categories": [
@@ -3120,6 +3086,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -3142,7 +3109,7 @@
         {
             "name": "expert-teams",
             "description": "场景化专家团模板包：缺陷狩猎、深度调研、重构小队、发布指挥、文档工坊五个预设团队，12 个专属职业智能体（追因师、修复匠、谋篇师、测绘师等），提示词设计借鉴 WorkBuddy 专家团规范（人格化职业、误派预检、快速失败、邮箱回传），/team --load 一键拉起。",
-            "version": "0.2.1",
+            "version": "0.2.3",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3157,7 +3124,7 @@
             },
             "components": {
                 "tools": false,
-                "commands": false,
+                "commands": true,
                 "agents": true,
                 "skills": false,
                 "hooks": false,
@@ -3196,7 +3163,7 @@
         {
             "name": "experts-consulting",
             "description": "行业顾问专家智能体包 — 6 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3209,6 +3176,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3230,7 +3198,7 @@
         {
             "name": "experts-content",
             "description": "内容创作专家智能体包 — 27 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3243,6 +3211,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true,
                 "skills": true
             },
@@ -3266,7 +3235,7 @@
         {
             "name": "experts-data",
             "description": "数据智能专家智能体包 — 20 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3279,6 +3248,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3301,7 +3271,7 @@
         {
             "name": "experts-engineering",
             "description": "技术工程专家智能体包 — 28 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3314,6 +3284,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3336,7 +3307,7 @@
         {
             "name": "experts-finance",
             "description": "金融投资专家智能体包 — 23 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3349,6 +3320,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3370,7 +3342,7 @@
         {
             "name": "experts-game",
             "description": "游戏空间专家智能体包 — 24 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3383,6 +3355,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3405,7 +3378,7 @@
         {
             "name": "experts-legal",
             "description": "法务安全专家智能体包 — 14 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3418,6 +3391,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3439,7 +3413,7 @@
         {
             "name": "experts-marketing",
             "description": "营销增长专家智能体包 — 29 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3452,6 +3426,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3473,7 +3448,7 @@
         {
             "name": "experts-ops",
             "description": "运营人力专家智能体包 — 6 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3486,6 +3461,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3507,7 +3483,7 @@
         {
             "name": "experts-product",
             "description": "产品设计专家智能体包 — 17 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3520,6 +3496,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3542,7 +3519,7 @@
         {
             "name": "experts-quality",
             "description": "项目质量专家智能体包 — 22 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3555,6 +3532,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3577,7 +3555,7 @@
         {
             "name": "experts-sales",
             "description": "销售商务专家智能体包 — 10 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3590,6 +3568,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3611,7 +3590,7 @@
         {
             "name": "experts-tencent",
             "description": "腾讯专区专家智能体包 — 17 个 @智能体（源自 WorkBuddy 专家市场）",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "WorkBuddy Expert Market",
             "license": "MIT",
             "categories": [
@@ -3624,6 +3603,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "agents": true
             },
             "display_name": {
@@ -3645,7 +3625,7 @@
         {
             "name": "farming-frogs",
             "description": "农场青蛙 — 深动画主题，Wallpaper Engine 创意工坊 3352342968 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -3682,7 +3662,7 @@
         {
             "name": "fe-fw",
             "description": "银翼圣焰主题 — 火焰纹章 万缕千丝 灵感深色主题，火焰橙红 + 命运女神紫双色组合，银白救世主文字色。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -3720,7 +3700,7 @@
         {
             "name": "feature-dev",
             "description": "功能开发工作流 — 理解代码库、澄清需求、设计架构、实现与审查的完整流程，内置 code-explorer/code-architect/code-reviewer 三个专业智能体。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -3758,7 +3738,7 @@
         {
             "name": "ffmpeg-runtime",
             "description": "为没有安装 FFmpeg 的机器提供随包的 ffmpeg 与 ffprobe 静态二进制。插件加载时把它们注入进程 PATH，视频转码、抽帧、提取音频、剪辑拼接、字幕烧录等依赖 FFmpeg 的功能立即可用。系统已有 FFmpeg 时不覆盖。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -3801,7 +3781,7 @@
         {
             "name": "figma",
             "description": "Figma — 读取 Figma 设计稿的结构、样式与变量。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3814,6 +3794,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -3823,7 +3804,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "figma"
+                "figma",
+                "拆解画板层级",
+                "提取设计变量",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -3836,7 +3820,7 @@
         {
             "name": "file-designer",
             "description": "多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。",
-            "version": "0.7.6",
+            "version": "0.7.8",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3896,24 +3880,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.6/file-designer-0.7.6-linux.tar.gz",
-                    "sha256": "7522186cb0736ad4c5ee1cbc2c4776d8e523ba09443c0fa2021826bedec2975e",
-                    "size": 14450480
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.6/file-designer-0.7.6-win32.tar.gz",
-                    "sha256": "84563a847d3461b7cb5979cb3e18a4777e02216b892864e18b266150f8ff8c2b",
-                    "size": 13480534
-                }
             }
         },
         {
             "name": "fosunwealth",
-            "description": "从你关心的问题出发，获得更清晰的金融洞察。",
-            "version": "1.0.1",
+            "description": "查询公司动态、比较财报指标，按证券主体、报告期和币种整理公开资料。",
+            "version": "1.0.3",
             "author": "星财富AI",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3926,6 +3898,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true,
                 "skills": true
             },
@@ -3936,7 +3909,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "fosunwealth"
+                "fosunwealth",
+                "整理公司动态",
+                "对比披露指标",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -3949,7 +3925,7 @@
         {
             "name": "frog-picnic",
             "description": "青蛙野餐 — 浅动画主题，Wallpaper Engine 创意工坊 3219522309 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -3986,7 +3962,7 @@
         {
             "name": "frontend-design",
             "description": "Anthropic 官方前端设计 — 创作有辨识度的网页 UI：大胆配色、刻意字体、意图动效、风格统一。helloianneo 必装 Top 10 第 1 名。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -3999,6 +3975,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -4022,7 +3999,7 @@
         {
             "name": "frontend-pro",
             "description": "前端开发增强 — 组件设计规范、无障碍(a11y)检查、性能最佳实践注入，让前端代码兼顾质量与体验。",
-            "version": "1.2.2",
+            "version": "1.2.4",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4059,7 +4036,7 @@
         {
             "name": "futu-mcp",
             "description": "富途牛牛是股票交易与行情数据连接器。支持港股、美股、A股、新加坡、日本、加拿大等多市场行情查询与交易下单，提供K线、资金流向、期权链、财报、研报、机构持仓、经济日历等全方位金融数据服务。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "富途牛牛",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4072,6 +4049,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true,
                 "skills": true
             },
@@ -4082,7 +4060,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "futu"
+                "futu",
+                "查看行情快照",
+                "汇总历史行情",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -4095,7 +4076,7 @@
         {
             "name": "game2048",
             "description": "经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.4",
+            "version": "0.3.6",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4120,19 +4101,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-game2048-v0.3.4/game2048-0.3.4-all.tar.gz",
-                    "sha256": "872268713ac78a57c79349415f5ca06519ac1f38a9ef8aeee250111c2437fc29",
-                    "size": 98805
-                }
             }
         },
         {
             "name": "gateway-dingtalk",
             "description": "钉钉 (DingTalk) Stream 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，支持群/单聊/媒体；基于 dingtalk-stream SDK。设置卡支持扫码登录（官方设备注册接口，免开放平台配置）。",
-            "version": "1.6.5",
+            "version": "1.6.7",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -4168,12 +4142,12 @@
                         "charset-normalizer==3.5.1",
                         "dingtalk-stream==0.24.3",
                         "frozenlist==1.8.0",
-                        "idna==3.19",
+                        "idna==3.20",
                         "multidict==6.7.1",
                         "propcache==0.5.2",
                         "requests==2.34.2",
                         "urllib3==2.7.0",
-                        "websockets==17.0.1",
+                        "websockets==15.0.1",
                         "yarl==1.24.5",
                         "segno"
                     ]
@@ -4192,24 +4166,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.5/gateway-dingtalk-1.6.5-linux.tar.gz",
-                    "sha256": "165ad18259927ad8bdc9ab4371b0d34ecdd48f3749b58406bc757508099b6cbd",
-                    "size": 3387705
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.5/gateway-dingtalk-1.6.5-win32.tar.gz",
-                    "sha256": "9c5e002e704c4b1d3f6f24cc16844a781c54e3865aebec140e394d89944593ca",
-                    "size": 1651119
-                }
             }
         },
         {
             "name": "gateway-discord",
             "description": "Discord 机器人平台适配器（社区插件，万物即插件 Phase E）：频道/私聊/线程/Slash Command/媒体，基于 discord.py。",
-            "version": "1.6.3",
+            "version": "1.6.5",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [],
@@ -4235,13 +4197,13 @@
                 "pip": {
                     "default": [
                         "aiohappyeyeballs==2.7.1",
-                        "aiohttp==3.13.5",
+                        "aiohttp==3.14.3",
                         "aiosignal==1.4.0",
                         "attrs==26.1.0",
                         "audioop-lts==0.2.2",
                         "discord.py==2.7.1",
                         "frozenlist==1.8.0",
-                        "idna==3.19",
+                        "idna==3.20",
                         "multidict==6.7.1",
                         "propcache==0.5.2",
                         "yarl==1.24.5"
@@ -4260,24 +4222,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-discord-v1.6.3/gateway-discord-1.6.3-linux.tar.gz",
-                    "sha256": "9a8eacef6650b45362b24dfdb96a3066795712648aa61400aaf4738442d7ee5c",
-                    "size": 3670325
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-discord-v1.6.3/gateway-discord-1.6.3-win32.tar.gz",
-                    "sha256": "424388b3c97916410116e440481310508ff850a92de2bdfdf5af009bb5936dd9",
-                    "size": 1955018
-                }
             }
         },
         {
             "name": "gateway-feishu",
             "description": "飞书 (Feishu/Lark) WebSocket 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，基于 lark-oapi SDK。设置卡支持扫码创建/更新应用并自动申请消息权限（官方设备授权端点）。",
-            "version": "1.10.6",
+            "version": "1.10.8",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -4311,7 +4261,7 @@
                         "h11==0.16.0",
                         "httpcore==1.0.9",
                         "httpx==0.28.1",
-                        "idna==3.19",
+                        "idna==3.20",
                         "lark-oapi==1.7.3",
                         "pycryptodome==3.23.0",
                         "requests-toolbelt==1.0.0",
@@ -4336,24 +4286,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.6/gateway-feishu-1.10.6-linux.tar.gz",
-                    "sha256": "fff848dd1d1878e8d618fce7f8611f934158d0cb9172147e3a4052084daf8219",
-                    "size": 5808304
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.6/gateway-feishu-1.10.6-win32.tar.gz",
-                    "sha256": "bf4e6e9d29c32f88884d04e94f940259c19b0899bde604c793b57ed5fd423e60",
-                    "size": 5205300
-                }
             }
         },
         {
             "name": "gateway-qq",
             "description": "QQ 机器人适配器（QQ 开放平台）：WebSocket 长连接收发群聊/单聊消息；不依赖第三方 SDK，复用宿主 aiohttp/httpx。设置卡支持扫码绑定机器人（官方绑定任务接口，凭据本地解密）。",
-            "version": "1.6.5",
+            "version": "1.6.7",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -4396,24 +4334,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.5/gateway-qq-1.6.5-linux.tar.gz",
-                    "sha256": "fded445d1f33502fb816cb103120d417d57f19bd93b0cb944afd95964e09057d",
-                    "size": 7994724
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.5/gateway-qq-1.6.5-win32.tar.gz",
-                    "sha256": "785f7d215c506fbd29445ba918f0dee51a716bf0b4e58a3edeb4b95f94fded36",
-                    "size": 5540352
-                }
             }
         },
         {
             "name": "gateway-slack",
             "description": "Slack 平台适配器（社区插件，万物即插件 Phase E）：使用 Slack Web API 收发消息，支持 Block Kit 格式、长消息分片；基于 slack-sdk。",
-            "version": "1.3.3",
+            "version": "1.3.5",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [],
@@ -4448,24 +4374,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-slack-v1.3.3/gateway-slack-1.3.3-linux.tar.gz",
-                    "sha256": "e9d2021d6b001ed4270fc96769fcfb22bb819f1a9c67616d36ba5e990b91ff69",
-                    "size": 252692
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-slack-v1.3.3/gateway-slack-1.3.3-win32.tar.gz",
-                    "sha256": "9d0ed04f1cbae84c6978a0b9c9f12252af5be846810e7173947f9cd2671ad8d4",
-                    "size": 252760
-                }
             }
         },
         {
             "name": "gateway-telegram",
             "description": "Telegram 机器人平台适配器（社区插件，万物即插件 Phase E）：私聊/群组/论坛主题/媒体/命令，基于 python-telegram-bot 长轮询。",
-            "version": "1.6.4",
+            "version": "1.6.6",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [],
@@ -4490,7 +4404,7 @@
                         "h11==0.16.0",
                         "httpcore==1.0.9",
                         "httpx==0.28.1",
-                        "idna==3.19",
+                        "idna==3.20",
                         "python-telegram-bot==22.8"
                     ]
                 }
@@ -4507,24 +4421,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-telegram-v1.6.4/gateway-telegram-1.6.4-linux.tar.gz",
-                    "sha256": "81de6213b56de573a686aa0436f015f1a6d7823442157b9997be3f4e07f0b295",
-                    "size": 997825
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-telegram-v1.6.4/gateway-telegram-1.6.4-win32.tar.gz",
-                    "sha256": "5be63ef736785396cabba48f934df00db7d60d5b19ad45ed0fb23ef1c699d7eb",
-                    "size": 1006457
-                }
             }
         },
         {
             "name": "gateway-wechat",
             "description": "微信机器人适配器（iLink 官方接口）：设置卡扫码登录、长轮询收发单聊消息；无需公众号配置，复用宿主 httpx。",
-            "version": "0.9.6",
+            "version": "0.9.8",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -4564,24 +4466,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.6/gateway-wechat-0.9.6-linux.tar.gz",
-                    "sha256": "2c4a47c4c1bba9d269db8aa9d0b3cd82c8c8cc7ebea9c7b8ab0426e40c0be3bc",
-                    "size": 93441
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.6/gateway-wechat-0.9.6-win32.tar.gz",
-                    "sha256": "695e4a2fe08a492ce70f8c07dfa6f2d66fe8d640b920c253691a0228c9e0f198",
-                    "size": 94493
-                }
             }
         },
         {
             "name": "gateway-wecom",
             "description": "企业微信 (WeCom) AI Bot 适配器（社区插件，万物即插件 Phase E）：通过 WebSocket 长连接与 AI Bot Gateway 通信；不依赖第三方 SDK，复用宿主 aiohttp/httpx。",
-            "version": "1.4.3",
+            "version": "1.4.5",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [],
@@ -4618,24 +4508,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wecom-v1.4.3/gateway-wecom-1.4.3-linux.tar.gz",
-                    "sha256": "cbd329c09422c7bb0459d5b768333ff8d3a73a4fd78596e7bbac15f5df42c306",
-                    "size": 3302584
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wecom-v1.4.3/gateway-wecom-1.4.3-win32.tar.gz",
-                    "sha256": "18ae0f310621a0559ea7affdec2d42a69e6fa3d0c0e9ae44a5aff32326829157",
-                    "size": 1374491
-                }
             }
         },
         {
             "name": "git-dashboard",
             "description": "Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化",
-            "version": "0.1.6",
+            "version": "0.1.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -4667,19 +4545,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-dashboard-v0.1.6/git-dashboard-0.1.6-all.tar.gz",
-                    "sha256": "0b7b04c279d1a14192c52ce9446dbe7093a5539e6150ef045033dd995ec3fcdf",
-                    "size": 14286
-                }
             }
         },
         {
             "name": "git-panel",
             "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
-            "version": "2.10.5",
+            "version": "2.10.7",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -4723,19 +4594,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.10.5/git-panel-2.10.5-all.tar.gz",
-                    "sha256": "dbdc4ddc034a05dc0c4c721cd9a8a7e72e1c7c9477431039154009f211a67fec",
-                    "size": 149049
-                }
             }
         },
         {
             "name": "git-runtime",
             "description": "为没有安装 Git 的机器提供随包的 Git 运行时。插件加载时把自带 git 注入进程 PATH，工作树管理、回合改动、项目自动初始化等依赖 git 的功能立即可用，无需重启宿主。系统已有 git 时不覆盖。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -4777,7 +4641,7 @@
         {
             "name": "git-status",
             "description": "在每轮用户消息前注入当前 Git 仓库状态（分支/暂存/工作区/最近 commits），让 LLM 无需询问即可知道当前代码改动了什么",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "martin98-afk",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4805,7 +4669,7 @@
         {
             "name": "git-workflow",
             "description": "Git 工作流增强 — 分支命名检查、提交规范验证、PR 模板生成，让团队 Git 实践自动化。",
-            "version": "1.0.3",
+            "version": "1.0.5",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4843,7 +4707,7 @@
         {
             "name": "gitee",
             "description": "Gitee — 管理 Gitee 仓库、文件、Issue 与 PR。安装后填入私人令牌。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4856,6 +4720,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -4864,7 +4729,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "gitee"
+                "gitee",
+                "整理未解决问题",
+                "查看合并请求",
+                "私人令牌"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -4877,7 +4745,7 @@
         {
             "name": "github",
             "description": "GitHub — 管理 GitHub 仓库、Issue、PR 与 Actions。安装后填入个人访问令牌。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4890,6 +4758,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -4899,7 +4768,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "github"
+                "github",
+                "查待审 PR",
+                "定位失败工作流",
+                "个人访问令牌"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -4912,7 +4784,7 @@
         {
             "name": "gitlab",
             "description": "GitLab — 查看 GitLab.com 的项目、Issue、合并请求与流水线。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4925,6 +4797,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -4934,7 +4807,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "gitlab"
+                "gitlab",
+                "查看合并请求",
+                "查失败作业",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -4947,7 +4823,7 @@
         {
             "name": "goal",
             "description": "目标模式：主会话空闲时自动续跑，按服务商用量计入主任务和子代理消耗。需要会话事件扩展。",
-            "version": "0.3.0",
+            "version": "0.3.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -4988,19 +4864,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-goal-v0.3.0/goal-0.3.0-all.tar.gz",
-                    "sha256": "e760027a8594589e5d6c2e645677786ad8292027781700a5bfb525e0d82a3f6b",
-                    "size": 14632
-                }
             }
         },
         {
             "name": "gongwen",
             "description": "中文公文全流程处理 — 按 GB/T 9704 国家标准做格式检查与自动修复、Word 原生修订式内容优化、模板生成与样式学习、Markdown 转公文，覆盖 25 类公文。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "Jose AI",
             "license": "MIT",
             "categories": [
@@ -5038,7 +4907,7 @@
         {
             "name": "gpt-image-2",
             "description": "GPT Image 2 图像生成/编辑技能——18 大类 80+ 结构化模板，支持 Garden 本地生图/宿主委托/提示词顾问三种模式。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "ConardLi",
             "license": "MIT",
             "categories": [
@@ -5051,6 +4920,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5073,7 +4943,7 @@
         {
             "name": "graphflow",
             "description": "省 Token 的代码手术引擎技能。用 gf_read/gf_edit/gf_exec/gf_macro 四个 MCP 工具替代整文件读取与全量测试，六语言真 AST、爆炸半径守卫。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Roarpeng",
             "license": "Apache-2.0",
             "categories": [
@@ -5086,6 +4956,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5109,7 +4980,7 @@
         {
             "name": "grok-oauth",
             "description": "xAI Grok 服务商（OAuth 登录制）— 用 SuperGrok / X Premium+ 订阅账号浏览器授权登录，直连 Grok 系列模型，无需 API Key",
-            "version": "0.1.2",
+            "version": "0.1.4",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5145,7 +5016,7 @@
         {
             "name": "group-channel",
             "description": "与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。",
-            "version": "0.3.5",
+            "version": "0.3.7",
             "author": "black",
             "license": "MIT",
             "categories": [
@@ -5189,19 +5060,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-group-channel-v0.3.5/group-channel-0.3.5-all.tar.gz",
-                    "sha256": "86b70338876785b1e524e9e21c3bff86a157c4cf56cbc2622ec251ce9f437684",
-                    "size": 129159
-                }
             }
         },
         {
             "name": "guizang-ppt-skill",
             "description": "生成横向翻页网页 PPT（单 HTML 文件），含 WebGL 背景、章节幕封、数据大字报、图片网格等模板 + MiniMax TTS 逐页语音配音。两种风格可选：① 电子杂志 × 电子墨水 ② 瑞士国际主义。当用户需要制作分享/演讲/发布会风格的网页 PPT 时使用。",
-            "version": "2.0.1",
+            "version": "2.0.3",
             "author": "歸藏",
             "license": "MIT",
             "categories": [
@@ -5214,6 +5078,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5237,7 +5102,7 @@
         {
             "name": "guts-berserk",
             "description": "格斯 · 剑风传奇 — 深动画主题，Wallpaper Engine 创意工坊 3615895073 完整一轮转制动画 WebP 整窗铺底，附 7 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5274,7 +5139,7 @@
         {
             "name": "hallmark",
             "description": "让生成的网页看起来是设计过的，不是 AI 吐的：16 条不可协商底线、发牌式主题抽取、21 种页面形态与 20 套主题，附 sloplint 自动检查。源自 Nutlope/hallmark（61k★，MIT）。",
-            "version": "2.0.1",
+            "version": "2.0.3",
             "author": "Nutlope",
             "license": "MIT",
             "categories": [
@@ -5287,6 +5152,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5311,7 +5177,7 @@
         {
             "name": "hanabi-futari",
             "description": "二人花火 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 1143394477 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5348,7 +5214,7 @@
         {
             "name": "healing-forest",
             "description": "治愈森林 — 浅动画主题，Wallpaper Engine 创意工坊 3648098553 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5385,7 +5251,7 @@
         {
             "name": "hookify",
             "description": "Easily create hooks to prevent unwanted behaviors by analyzing conversation patterns",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5416,7 +5282,7 @@
         {
             "name": "huashu-art-motion",
             "description": "艺术与视频动画：36 种实做风格 + 16 种研究配方、9 种解说动画语法、镜头表模板、分镜 lint、逐帧质检、红灯不交付。用代码画画，导演方法论 + 三道门禁，uv + playwright + ffmpeg 出片，不需要 node。",
-            "version": "1.3.2",
+            "version": "1.3.4",
             "author": "花叔",
             "license": "MIT",
             "categories": [
@@ -5429,6 +5295,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5454,7 +5321,7 @@
         {
             "name": "huggingface",
             "description": "Hugging Face — 搜索 Hugging Face 上的模型、数据集、Space 与论文。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5467,6 +5334,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -5476,7 +5344,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "huggingface"
+                "huggingface",
+                "筛选模型",
+                "核对数据集",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -5489,7 +5360,7 @@
         {
             "name": "humanizer",
             "description": "把读起来像 AI 写的文字改回人写的，内容不变：6 大类 26 种痕迹，从「不是 X 而是 Y」、一句话收尾、硬凑三连，到夸大意义、借用权威、装饰性加粗与聊天机器人残留，每条给判据与改前改后。源自 blader/humanizer（73k★，MIT）。",
-            "version": "4.0.1",
+            "version": "4.0.3",
             "author": "blader",
             "license": "MIT",
             "categories": [
@@ -5502,6 +5373,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5525,7 +5397,7 @@
         {
             "name": "hyperframes",
             "description": "HTML 代码渲染视频 — HeyGen HyperFrames 官方技能全量移植，9 个技能覆盖渲染契约、剪辑时间线、450+ 预制组件库、媒体与配音、字幕、风格复刻、视频反解、Remotion 迁移与放映模式。",
-            "version": "0.9.45",
+            "version": "0.9.47",
             "author": "HeyGen",
             "license": "Apache-2.0",
             "categories": [
@@ -5538,6 +5410,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5561,7 +5434,7 @@
         {
             "name": "i-have-adhd",
             "description": "把输出塑造成 ADHD 读者能立刻行动的样子：第一行给下一步动作、多步任务编号、每轮复述进度、压掉跑题、给具体时间估计、让进展看得见。用 /adhd 开启，/adhd --off 关闭。源自 ayghri/i-have-adhd（62k★，MIT）。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Ayoub Ghriss",
             "license": "MIT",
             "categories": [
@@ -5598,7 +5471,7 @@
         {
             "name": "impeccable",
             "description": "前端设计手艺全套：四种界面模式 + 24 个设计动作（critique/audit/polish/bolder/quieter/distill/harden/animate/typeset/layout/clarify 等）+ 50 个参考文件，含质量底线与绝对禁令。源自 pbakaus/impeccable（117k★，Apache-2.0）。",
-            "version": "4.11.2",
+            "version": "4.11.4",
             "author": "Peter Bakaus",
             "license": "Apache-2.0",
             "categories": [
@@ -5611,6 +5484,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5636,7 +5510,7 @@
         {
             "name": "interactive-fiction",
             "description": "可选项驱动的互动小说：穿越/自创/创世/随机四种开局，内置视角一致性、字数区间、选项机制、存档系统与角色卡体系。用户想玩或想写互动小说、说「加载小说包」「开个互动小说」时使用。三种叙事模式：爽文、主线、沉浸。",
-            "version": "10.3.1",
+            "version": "10.3.3",
             "author": "Treasure-hub-agent",
             "license": "MIT",
             "categories": [
@@ -5649,6 +5523,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5672,7 +5547,7 @@
         {
             "name": "intercom",
             "description": "Intercom — 查询 Intercom 的会话、联系人与客服数据。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5685,6 +5560,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -5693,7 +5569,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "intercom"
+                "intercom",
+                "梳理待处理会话",
+                "统计反馈主题",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -5706,7 +5585,7 @@
         {
             "name": "internal-comms",
             "description": "内部沟通模板 — 3P 沟通（进度/计划/问题）、状态报告、事件复盘、决策通知、产品更新、客户邮件。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -5719,7 +5598,7 @@
                 "ref": "main"
             },
             "components": {
-                "commands": false,
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -5742,7 +5621,7 @@
         {
             "name": "ip-switcher",
             "description": "IP 切换监控 — 免费模型限流自动换 IP（429 检测 + 代理池轮换 + 仪表盘）。",
-            "version": "0.1.6",
+            "version": "0.1.8",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5771,19 +5650,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ip-switcher-v0.1.6/ip-switcher-0.1.6-all.tar.gz",
-                    "sha256": "f77cf719868ceee1cad6a64093fe6d4af6b7fc06dc9c4c696b8182028d34ea22",
-                    "size": 161161
-                }
             }
         },
         {
             "name": "j-space",
             "description": "J-Space 认知推理控制套件 — 将语言模型可访问的工作表征组织为可主动管理的工作空间，提供选择性工作集加载、广播枢纽、稠密轨、结论前桥接推理、元认知控制、经验逃逸与验证等推理时认知控制协议。模型不可知，不修改权重、不微调、无隐藏服务。",
-            "version": "3.6.1",
+            "version": "3.6.3",
             "author": "Tiger3807861189",
             "license": "Apache-2.0",
             "categories": [
@@ -5797,7 +5669,7 @@
             },
             "components": {
                 "tools": false,
-                "commands": false,
+                "commands": true,
                 "agents": false,
                 "skills": true,
                 "themes": false,
@@ -5828,7 +5700,7 @@
         {
             "name": "jam",
             "description": "Jam — 读取 Jam 缺陷报告里的录屏、日志与网络请求。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5841,6 +5713,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -5849,7 +5722,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "jam"
+                "jam",
+                "还原复现步骤",
+                "对齐故障时间线",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -5862,7 +5738,7 @@
         {
             "name": "jimeng",
             "description": "即梦（Dreamina）生图/生视频 — 封装官方 dreamina CLI，8 个生成命令 + 会话/额度/登录管理，成品落盘并回传成果栏",
-            "version": "1.2.2",
+            "version": "1.2.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5901,7 +5777,7 @@
         {
             "name": "jina",
             "description": "Jina AI — 读取网页正文、网页搜索与学术检索。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5914,6 +5790,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -5922,7 +5799,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "jina"
+                "jina",
+                "阅读公开网页",
+                "找学术资料",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -5935,7 +5815,7 @@
         {
             "name": "jsonl-storage",
             "description": "JSONL 存储引擎 — 会话以 jsonl 格式持久化（per-session 文件 + 辅助索引文件），行为对齐 system 的 sqlite 引擎，可作为并存可选引擎注册。",
-            "version": "0.2.1",
+            "version": "0.2.3",
             "author": "self-evolver",
             "license": "GPL-3.0-or-later",
             "categories": [],
@@ -5984,7 +5864,7 @@
         {
             "name": "kdocs",
             "description": "金山文档官方 Skill。对话即操作——知识一键存入、碎片内容整理、接龙转表格、文档转 Markdown、表格美化、收发表生成，全在一句话内完成。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "金山文档|WPS云文档",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5997,6 +5877,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true,
                 "skills": true
             },
@@ -6006,7 +5887,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "kdocs"
+                "kdocs",
+                "提取文档提纲",
+                "预览接龙转表格",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -6019,7 +5903,7 @@
         {
             "name": "kim-service",
             "description": "Kim Service — AI Hook 与 Agent Skills 合集：HookPrompt 提示词自动优化 + 8 个 Skill（Agent Teams / Memory 3-Layer / Find Skill / GoalPro / Kim Decision / Meta Skill Creator / Semgrep / Xiaohongshu）。",
-            "version": "0.1.1",
+            "version": "0.1.3",
             "author": "KimYx0207",
             "license": "MIT",
             "categories": [
@@ -6054,8 +5938,8 @@
         },
         {
             "name": "kling-ai-plugin",
-            "description": "一句话，让灵感从想法变成大片。可灵（Kling / Kling AI / 可灵AI）是面向创作者、设计师、视频制作人、电商卖家、广告营销和品牌团队的 AI 生图与 AI 生视频连接器，可在 WorkBuddy 中直接用自然语言完成图片生成和视频生成，包括文生图、图生图、文生视频、图生视频、参考图创作、单镜头与多分镜视频。适合制作海报、插画、人像、商品图、电商",
-            "version": "1.0.2",
+            "description": "使用可灵创作图片和视频，查询剩余额度、跟踪任务进度与管理主体。需 OAuth 授权，生成可能计费。",
+            "version": "1.0.4",
             "author": "可灵 AI",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6068,6 +5952,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true,
                 "skills": true
             },
@@ -6078,7 +5963,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "kling-ai"
+                "kling-ai",
+                "查看剩余额度",
+                "检查已有任务",
+                "OAuth"
             ],
             "min_host_version": "0.6.7",
             "capabilities": [],
@@ -6091,7 +5979,7 @@
         {
             "name": "knowledge-base-skills",
             "description": "本地知识库检索技能——面向本地知识库目录的分层检索和问答助手，支持 Markdown/PDF/Excel 渐进式检索。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "ConardLi",
             "license": "MIT",
             "categories": [
@@ -6104,6 +5992,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -6127,7 +6016,7 @@
         {
             "name": "laputa-fog",
             "description": "浮岛·雾青主题 — 宫崎骏《天空之城》灵感浅色主题，灰蓝主调、琥珀暖金点缀、呼吸感光晕。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -6164,7 +6053,7 @@
         {
             "name": "linear",
             "description": "Linear — 查看和管理 Linear 里的 Issue、项目与周期。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6177,6 +6066,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -6185,7 +6075,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "linear"
+                "linear",
+                "查看迭代进度",
+                "追踪阻塞关系",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -6198,7 +6091,7 @@
         {
             "name": "linksapi",
             "description": "LinksAPI 服务商 — 国内直连的 OpenAI 兼容中转网关，聚合 GPT 全系模型，微信/支付宝充值，按量计费",
-            "version": "0.1.1",
+            "version": "0.1.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6236,7 +6129,7 @@
         {
             "name": "lit-interactive-fiction",
             "description": "把任何一本书、剧本或故事（含有版权的作品，走内置的原创化路径）变成可玩的单文件 HTML 互动小说：有意义的选择、隐藏价值观轴、蝴蝶效应，结局读作性格判定而不是输赢。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "LindseyyZhang",
             "license": "MIT",
             "categories": [
@@ -6249,6 +6142,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -6272,7 +6166,7 @@
         {
             "name": "live-data",
             "description": "实时数据查询 — 汇率、A股、大盘指数、金价、npm/PyPI/GitHub 包信息、天气、B站视频数据、IP 归属地，8 个免密钥公开接口聚合为 4 个工具。",
-            "version": "0.1.3",
+            "version": "0.1.5",
             "author": "black",
             "license": "MIT",
             "categories": [
@@ -6318,7 +6212,7 @@
         {
             "name": "live2d-mascot",
             "description": "桌面看板：Qt 原生渲染 Live2D 模型（无边框透明悬浮窗），呼吸、眨眼、视线跟随、点击换表情全部实时。内置一个示例模型，放入任意 Cubism 3/4 模型目录即可替换。",
-            "version": "0.2.3",
+            "version": "0.2.5",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -6359,7 +6253,7 @@
         {
             "name": "lucy-edgerunner",
             "description": "露西 · 夜之城 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 2963605825 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -6396,7 +6290,7 @@
         {
             "name": "lunheng-article-pipeline",
             "description": "论衡深度长文流水线。9 个独立角色 T1-T9 加主控，三角验证、M 门、G 审计、修订回环，适用 2000 字以上证据可追溯的论文与行业分析。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "zuoyunlai",
             "license": "MIT",
             "categories": [
@@ -6409,6 +6303,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -6431,8 +6326,8 @@
         },
         {
             "name": "magpie",
-            "description": "magpie 本地网关 — 接入聚合后的全部订阅账号与路由组，一键启动 magpie web（自动固定 key），内嵌网页界面直接管理模型与配额，并让 magpie 认得 DriFox（Agents 页有身份、Usage 按会话分组）",
-            "version": "0.7.6",
+            "description": "内嵌 Magpie 管理账号、路由和用量，自动准备本机网关并同步模型。按 DriFox 会话查看调用，搜索本机历史并继续对话。",
+            "version": "0.7.8",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6466,7 +6361,12 @@
             "api_version": 2,
             "capabilities": [
                 "input.write",
-                "ui.notify",
+                "ui.provider.connect_local",
+                "ui.settings.open",
+                "model.set",
+                "session.history",
+                "session.manage",
+                "ui.card.hide",
                 "process.start",
                 "plugin.config.read",
                 "plugin.config.write"
@@ -6474,19 +6374,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-magpie-v0.7.6/magpie-0.7.6-all.tar.gz",
-                    "sha256": "20e9de82018f1aa29b94c67c832f5fbb2f3f1a08d8d40d94f396886a5696d254",
-                    "size": 41847
-                }
             }
         },
         {
             "name": "mapbox",
             "description": "Mapbox — 地点搜索、路线规划、等时圈与静态地图。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6499,6 +6392,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -6507,7 +6401,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "mapbox"
+                "mapbox",
+                "查地点坐标",
+                "估算可达范围",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -6520,7 +6417,7 @@
         {
             "name": "mattpocock-skills",
             "description": "mattpocock 工程技能中文版精选 11 个：TDD、代码审查、领域建模、缺陷诊断、原型、研究、写作等可直接调用的开发方法。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "mattpocock / FeatherHunter (中文版)",
             "license": "MIT",
             "categories": [
@@ -6533,6 +6430,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -6555,7 +6453,7 @@
         {
             "name": "mcp-builder",
             "description": "MCP 服务器构建助手 — 教用户从零创建 MCP（Model Context Protocol）服务器，连接任意工具/数据源到 DriFox / Claude Code / Cursor。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -6568,7 +6466,7 @@
                 "ref": "main"
             },
             "components": {
-                "commands": false,
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -6591,7 +6489,7 @@
         {
             "name": "meeting-notes",
             "description": "语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown",
-            "version": "0.4.8",
+            "version": "0.4.10",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -6659,19 +6557,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.4.8/meeting-notes-0.4.8-all.tar.gz",
-                    "sha256": "e1a514a5809119ce4b3ec54b79b459ccbb2934b49b95ef2ef7cdb74e2322e69e",
-                    "size": 169384
-                }
             }
         },
         {
             "name": "memory-match",
             "description": "经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.4",
+            "version": "0.3.6",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6696,19 +6587,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-memory-match-v0.3.4/memory-match-0.3.4-all.tar.gz",
-                    "sha256": "c3292752237995b3228c348bd948a2722bb22f498d8c4149d6f1293d55f366cd",
-                    "size": 169120
-                }
             }
         },
         {
             "name": "meteors-dawn",
             "description": "黎明流星 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 3413921910 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -6745,7 +6629,7 @@
         {
             "name": "microsoft-learn",
             "description": "Microsoft Learn — 检索微软官方技术文档与代码示例。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6758,6 +6642,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -6766,7 +6651,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "microsoft-learn"
+                "microsoft-learn",
+                "查官方代码示例",
+                "查版本兼容性",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -6779,7 +6667,7 @@
         {
             "name": "midnight-aurora",
             "description": "午夜极光主题 — 深紫底色 + 青绿/粉橙双色 accent + 极光侧栏与场景图，给 DriFox 主窗口换上极地夜空氛围。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -6816,7 +6704,7 @@
         {
             "name": "minesweeper",
             "description": "经典扫雷游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.1.4",
+            "version": "0.1.6",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6841,19 +6729,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-minesweeper-v0.1.4/minesweeper-0.1.4-all.tar.gz",
-                    "sha256": "2be2eb8b3e5b2150c90c33fd8fd2a0b34b9536985bab6d37851a63925ece1ff9",
-                    "size": 76505
-                }
             }
         },
         {
             "name": "minimax-h3",
             "description": "MiniMax H3 全模态视频生成 — 文本/图片/视频/音频转带立体声音频的视频（768P/2K，4-15s），含 H3 提示词编写技能。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -6889,7 +6770,7 @@
         {
             "name": "miro",
             "description": "Miro — 读取和创建 Miro 白板上的内容。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6902,6 +6783,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -6910,7 +6792,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "miro"
+                "miro",
+                "梳理白板结构",
+                "归纳便签主题",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -6923,7 +6808,7 @@
         {
             "name": "mobile-remote",
             "description": "手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问",
-            "version": "0.5.6",
+            "version": "0.5.8",
             "author": "dingma",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6988,24 +6873,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.6/mobile-remote-0.5.6-linux.tar.gz",
-                    "sha256": "e591a645da2a2f47e9b840a4f223f4cd215bb3d25f328eb7e89aaf364dd30c78",
-                    "size": 114312
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.6/mobile-remote-0.5.6-win32.tar.gz",
-                    "sha256": "ebc8cecf696e355f2e51e786da05c6209f1c0af5428e4b4fc22d5117d5fc0f7e",
-                    "size": 115549
-                }
             }
         },
         {
             "name": "modelscope",
             "description": "魔搭 MCP — 接入魔搭 MCP 广场上的托管服务。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7018,6 +6891,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -7027,7 +6901,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "modelscope"
+                "modelscope",
+                "查看当前服务能做什么",
+                "预览最小参数",
+                "专属链接"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -7040,7 +6917,7 @@
         {
             "name": "modlens",
             "description": "文本模型的视觉桥。把图片路径/URL 交给 modlens CLI，返回结构化 JSON 证据：逐字转写、版面区块、语义与视觉线索。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Leon Liu (liustack)",
             "license": "MIT",
             "categories": [
@@ -7053,6 +6930,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -7076,7 +6954,7 @@
         {
             "name": "modsearch",
             "description": "文本模型的联网搜索桥。返回结构化 JSON 证据：网页搜索、X(Twitter) 搜索、指定 URL 抓取，带来源链接。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Leon Liu (liustack)",
             "license": "MIT",
             "categories": [
@@ -7089,6 +6967,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -7112,7 +6991,7 @@
         {
             "name": "monday",
             "description": "monday.com — 查看和更新 monday.com 的看板、条目与更新。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7125,6 +7004,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -7133,7 +7013,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "monday"
+                "monday",
+                "概览看板进度",
+                "提炼条目动态",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -7145,8 +7028,8 @@
         },
         {
             "name": "moomoo-mcp",
-            "description": "Moomoo is a stock trading and market data connector. It supports multi-market (HK, US, CN, SG, JP, CA, etc.) quote queries and order execution, providing K-lines, capital flow, opt",
-            "version": "1.0.1",
+            "description": "通过 Moomoo 查多市场行情、财报和资金流向，也支持证券交易。快捷命令仅用于查询。",
+            "version": "1.0.3",
             "author": "Moomoo",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7159,6 +7042,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true,
                 "skills": true
             },
@@ -7168,7 +7052,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "moomoo"
+                "moomoo",
+                "核对证券报价",
+                "查看财报记录",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -7181,7 +7068,7 @@
         {
             "name": "multimodal-providers",
             "description": "多模态能力服务商：豆包 / 海螺 / MiniMax / 硅基流动 / OpenAI / 智谱的图像、视频、语音合成与语音识别定义",
-            "version": "0.2.1",
+            "version": "0.2.3",
             "author": "DriFoxx Team",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7218,7 +7105,7 @@
         {
             "name": "music-studio",
             "description": "工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听",
-            "version": "1.4.6",
+            "version": "1.4.8",
             "author": "DriFox",
             "license": "MIT",
             "categories": [
@@ -7258,19 +7145,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.6/music-studio-1.4.6-all.tar.gz",
-                    "sha256": "54adff449be361cdafa7364ca7ae642ac018f00fb6b87c781dde9ee0cc2f69cd",
-                    "size": 147138
-                }
             }
         },
         {
             "name": "mystical-landscape",
             "description": "秘境 — 深动画主题，Wallpaper Engine 创意工坊 3483582101 完整一轮转制动画 WebP 整窗铺底。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7307,7 +7187,7 @@
         {
             "name": "neon",
             "description": "Neon — 管理 Neon Postgres 项目、分支与数据库查询。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7320,6 +7200,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -7328,7 +7209,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "neon"
+                "neon",
+                "查看数据库分支",
+                "对比分支元数据",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -7341,7 +7225,7 @@
         {
             "name": "netlify",
             "description": "Netlify — 创建、部署和管理 Netlify 站点。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7354,6 +7238,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -7362,7 +7247,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "netlify"
+                "netlify",
+                "查看部署记录",
+                "定位失败阶段",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -7375,7 +7263,7 @@
         {
             "name": "node-runtime",
             "description": "为没有安装 Node.js 的机器提供随包的 Node.js、npm 与 npx。插件加载时把它们注入进程 PATH，MCP 服务的 npx 启动、前端工具链、插件脚本调用等依赖 Node 的功能立即可用。系统已有 Node 时不覆盖。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7418,7 +7306,7 @@
         {
             "name": "notch-chat",
             "description": "macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。",
-            "version": "0.1.5",
+            "version": "0.1.7",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7453,19 +7341,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notch-chat-v0.1.5/notch-chat-0.1.5-all.tar.gz",
-                    "sha256": "b51dfa549497af5f3dc98623d7bc835fb4d18c7ef24dc826ccd6eccbf9b157e5",
-                    "size": 20752
-                }
             }
         },
         {
             "name": "notes",
             "description": "项目隔离的 Markdown 笔记面板：项目/收件箱/全部、搜索、置顶、预览、自动保存、快照与项目记忆。基于 CodeFox 原版 sidebar-note（MIT）适配，需系统 Node.js。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "G1oow",
             "license": "MIT",
             "categories": [
@@ -7501,19 +7382,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notes-v1.0.1/notes-1.0.1-all.tar.gz",
-                    "sha256": "d7c77116f7ae1c63b4cb43d08fa75c2398d0d0b583670da7a46a0373ad039523",
-                    "size": 56303
-                }
             }
         },
         {
             "name": "notion",
             "description": "Notion — 搜索、阅读和编辑你的 Notion 页面与数据库。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7526,6 +7400,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -7535,7 +7410,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "notion"
+                "notion",
+                "查找相关页面",
+                "提炼决策与待办",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -7548,7 +7426,7 @@
         {
             "name": "novel-to-game",
             "description": "把任意语言的小说做成忠于原著的可玩游戏：通读拆书、玩法与美术策划、用本机工具构建、新玩家盲玩验收。支持网页、桌面与移动端、微信/抖音小游戏、TapTap 制造。5 个技能分级协作，quick/director/resume 三种模式。",
-            "version": "0.9.1",
+            "version": "0.9.3",
             "author": "zenstory-ai",
             "license": "MIT",
             "categories": [
@@ -7561,6 +7439,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -7586,7 +7465,7 @@
         {
             "name": "nuwa-skill",
             "description": "女娲·Skill造人术——输入人名自动深度调研并提炼出可运行的人物思维Skill，附14个已蒸馏人物视角。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Huashu (花叔)",
             "license": "MIT",
             "categories": [
@@ -7599,6 +7478,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -7621,7 +7501,7 @@
         {
             "name": "oaipro-provider",
             "description": "OAIPro（api.oaipro.com）中转站服务商：单条配置承载 GPT/Claude 全模型，按模型自动路由 chat/completions、responses 与 anthropic-messages 三通道；支持填网页 Cookie 查余额",
-            "version": "0.2.1",
+            "version": "0.2.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7662,7 +7542,7 @@
         {
             "name": "ocean-full-moon",
             "description": "海上明月 — 深动画主题，Wallpaper Engine 创意工坊 2956215523 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7699,7 +7579,7 @@
         {
             "name": "office-docs",
             "description": "Office 文档处理 — docx / pdf / pptx / xlsx 4 类文档读、写、转换、生成，Python 脚本 + LibreOffice 模板。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -7712,7 +7592,7 @@
                 "ref": "main"
             },
             "components": {
-                "commands": false,
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -7737,7 +7617,7 @@
         {
             "name": "ollama",
             "description": "Ollama 服务商插件 — 提供本地推理模型接入（llama3 / qwen2.5 / mistral 等）。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7769,7 +7649,7 @@
         {
             "name": "omml-docx",
             "description": "OMML 公式 docx 生成——用 Python 脚本生成规范 Word 数学公式并嵌入 .docx，附辅助函数库与结构验证，纯标准库零依赖。当用户需要在 Word 文档（专利交底书/论文/报告）插入数学公式或询问如何用 Python 写 Word 公式时使用。",
-            "version": "1.2.1",
+            "version": "1.2.3",
             "author": "马丁",
             "license": "MIT",
             "categories": [
@@ -7782,6 +7662,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -7810,7 +7691,7 @@
         {
             "name": "onetake",
             "description": "一镜到底的连贯动效短片：单个 HTML 合成 + 逐帧渲染带真实运动模糊，44 个镜头动作库、7 套 look、参考片数字拆解、节奏与承接验收 oracle。做产品发布片/预告/功能演示/UI reel，或诊断动效为什么像 PPT 时使用。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Patrick",
             "license": "PolyForm-Noncommercial-1.0.0",
             "categories": [
@@ -7823,6 +7704,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -7853,7 +7735,7 @@
         {
             "name": "openai",
             "description": "OpenAI 服务商插件 — 提供 GPT / ChatGPT 系列模型接入，含 API 用量查询。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7885,7 +7767,7 @@
         {
             "name": "openhanako-adapter",
             "description": "openhanako（HanaAgent）能力适配插件：内置技能、智能体人格、beautify HTML 美学、日记（/diary）、会话检索（/recall + sessions 工具）、会话转技能（/xing）、即梦 CLI 生图",
-            "version": "0.4.2",
+            "version": "0.4.4",
             "author": "mading",
             "license": "Apache-2.0",
             "categories": [
@@ -7937,7 +7819,7 @@
         {
             "name": "ori-de-silent",
             "description": "奥日 黑暗森林 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 837761056 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7974,7 +7856,7 @@
         {
             "name": "paypal",
             "description": "PayPal — 管理 PayPal 的发票、订单、交易与订阅。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7987,6 +7869,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -7995,7 +7878,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "paypal"
+                "paypal",
+                "核对发票状态",
+                "核对订单记录",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -8008,7 +7894,7 @@
         {
             "name": "pixel-team-studio",
             "description": "像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切会话/右键直接给成员发消息",
-            "version": "0.5.0",
+            "version": "0.5.2",
             "author": "马丁",
             "license": "MIT",
             "categories": [
@@ -8038,19 +7924,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-pixel-team-studio-v0.5.0/pixel-team-studio-0.5.0-all.tar.gz",
-                    "sha256": "bcaaff1d7a407a499d1f5dd947f32a4970305116d382cf9e1edf093678a9b7f9",
-                    "size": 34237
-                }
             }
         },
         {
             "name": "playground",
             "description": "交互式 HTML 练习场 — 单文件探索器：可视化控件 + 实时预览 + 提示词复制。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -8063,6 +7942,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -8085,7 +7965,7 @@
         {
             "name": "ponytail",
             "description": "Lazy senior dev 模式 — YAGNI/stdlib/原生优先的最简实现哲学，6 个命令 + 6 个技能（适配 DriFox 提示词层）。",
-            "version": "4.8.6",
+            "version": "4.8.8",
             "author": "Dietrich Gebert",
             "license": "MIT",
             "categories": [
@@ -8120,7 +8000,7 @@
         {
             "name": "post-apocalyptic",
             "description": "末日自然 — 深动画主题，Wallpaper Engine 创意工坊 917043694 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8157,7 +8037,7 @@
         {
             "name": "postman",
             "description": "Postman — 管理 Postman 的工作区、集合、环境与 API。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8170,6 +8050,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -8179,7 +8060,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "postman"
+                "postman",
+                "梳理接口集合",
+                "检查变量缺口",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -8192,7 +8076,7 @@
         {
             "name": "ppt-deck",
             "description": "演示文稿生成 — 一句话或一篇文档变成独立 HTML 网页放映加可编辑 PPTX，5 套视觉主题 + 16 套版式参考库（192 页预览），中英双语，支持数据溯源与逐页 PNG/PDF 渲染。",
-            "version": "1.1.2",
+            "version": "1.1.4",
             "author": "dsh-ppt",
             "license": "MIT",
             "categories": [
@@ -8230,7 +8114,7 @@
         {
             "name": "prisma",
             "description": "Prisma — 管理 Prisma Postgres 数据库、备份与连接。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8243,6 +8127,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -8251,7 +8136,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "prisma"
+                "prisma",
+                "核对数据库环境",
+                "查看备份时间线",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -8264,7 +8152,7 @@
         {
             "name": "project-dashboard",
             "description": "项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示",
-            "version": "0.2.8",
+            "version": "0.2.10",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8303,19 +8191,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-project-dashboard-v0.2.8/project-dashboard-0.2.8-all.tar.gz",
-                    "sha256": "6f040799c1671eafc0f03008c26aa0cab42d09be195faed36de019773219de02",
-                    "size": 98824
-                }
             }
         },
         {
             "name": "prompt-enhancer",
             "description": "在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。",
-            "version": "0.8.4",
+            "version": "0.8.6",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8372,19 +8253,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.8.4/prompt-enhancer-0.8.4-all.tar.gz",
-                    "sha256": "756b08a8419d3103cb759698bc62ce76428363aca956b4ab1cfd92d006e5aa0b",
-                    "size": 100251
-                }
             }
         },
         {
             "name": "python-pro",
             "description": "Python 开发增强 — 注入 PEP 8 / 类型标注 / 异步最佳实践，PostToolUse 自动 lint 检查，让 Python 代码质量持续达标。",
-            "version": "1.0.3",
+            "version": "1.0.5",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8419,7 +8293,7 @@
         {
             "name": "python-runtime",
             "description": "为没有安装 Python 的机器提供随包的 Python 解释器、uv 与 uvx。插件加载时把它们注入进程 PATH，MCP 服务的 uvx/python 启动、插件脚本调用等依赖 Python 的功能立即可用。系统已有 Python 时不覆盖。",
-            "version": "1.0.4",
+            "version": "1.0.6",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8462,7 +8336,7 @@
         {
             "name": "quick-screenshot",
             "description": "输入框工具栏一键选区截图：左键点按钮拖框选取屏幕区域，松手自动复制到系统剪贴板，Ctrl+V 进输入框即可作为附件发送；右键按钮先隐藏 DriFox 主窗再截图，可截身后的画面",
-            "version": "0.2.9",
+            "version": "0.2.11",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8513,19 +8387,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-quick-screenshot-v0.2.9/quick-screenshot-0.2.9-all.tar.gz",
-                    "sha256": "60b4dc0e8f929ab556199064c157448d842198d8a5fa2d78a7be4c5230a251a1",
-                    "size": 120597
-                }
             }
         },
         {
             "name": "rdr2",
             "description": "荒野大镖客主题 — Red Dead Redemption 2 灵感深色主题，血红主调、荒漠暖金点缀。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8562,7 +8429,7 @@
         {
             "name": "react-pro",
             "description": "React / Next.js 性能优化与最佳实践 — 45 条 RSC 边界、Server Components、App Router、缓存策略、Streaming、Bundle 优化。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Vercel Labs",
             "license": "MIT",
             "categories": [
@@ -8598,7 +8465,7 @@
         {
             "name": "relaxing-robot",
             "description": "放松机器人 — 浅动画主题，Wallpaper Engine 创意工坊 3715230438 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8635,7 +8502,7 @@
         {
             "name": "rjfw-provider",
             "description": "软件服务AI API中转站（s.rjfw.com）服务商：一条配置聚合 GPT / Claude / Gemini / Grok / DeepSeek / Kimi / 智谱全系模型，OpenAI 兼容协议，支持用 API Key 直接查钱包余额与今日/累计用量",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8678,7 +8545,7 @@
         {
             "name": "sag-wiki",
             "description": "随包内置 SAG2 检索运行时，把本地文档变成可检索知识库 — 免 Embedding、免向量库、免额外安装，直接在你的文件里定位原文并给出可核对引用。",
-            "version": "2.0.1",
+            "version": "2.0.3",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -8725,7 +8592,7 @@
         {
             "name": "security-guidance",
             "description": "AI 生成代码安全审查 — PostToolUse 静态模式检查，识别注入攻击、XSS、SQL 注入、硬编码密钥、不安全反序列化等 25+ 类漏洞风险。",
-            "version": "2.0.7",
+            "version": "2.0.9",
             "author": "David Dworken",
             "license": "MIT",
             "categories": [
@@ -8762,7 +8629,7 @@
         {
             "name": "see-now",
             "description": "看屏幕 — 按画面变化量给模型看屏幕：只把真正变了的几帧拼成一张宫格图，静止画面几乎不出图。动手自检、看用户在做什么都靠它。移植自 DSH dsh-see-now",
-            "version": "0.2.2",
+            "version": "0.2.4",
             "author": "DriFox Contributors",
             "license": "Apache-2.0",
             "categories": [
@@ -8810,7 +8677,7 @@
         {
             "name": "self-evolver",
             "description": "DriFox 自进化工具集 — AI 可调用的 7 个工具：生成插件骨架、校验插件结构、扫描分析插件、管理 MCP 服务器配置（含 credential 凭据声明）、记录进化审计日志、查询系统日志诊断、发布到市场，配合技能引导实现自我开发/优化/修复插件。",
-            "version": "0.10.3",
+            "version": "0.10.5",
             "author": "black",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8846,19 +8713,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-self-evolver-v0.10.3/self-evolver-0.10.3-all.tar.gz",
-                    "sha256": "833c769387b92b57adfc2de9fd161fbe01487edc278bee29a4ea3bb4687a0b7c",
-                    "size": 177657
-                }
             }
         },
         {
             "name": "semgrep",
             "description": "Semgrep — 扫描代码中的安全漏洞与问题。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8871,6 +8731,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -8879,7 +8740,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "semgrep"
+                "semgrep",
+                "汇总已有检查结果",
+                "对照两次报告",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -8892,7 +8756,7 @@
         {
             "name": "sentry",
             "description": "Sentry — 查看 Sentry 里的错误、性能问题与发布信息。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8905,6 +8769,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -8913,7 +8778,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "sentry"
+                "sentry",
+                "定位高频错误",
+                "核对版本回归",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -8926,7 +8794,7 @@
         {
             "name": "seo-audit",
             "description": "SEO 审计 + 落地页文案 — 五优先级 SEO 审查框架与高转化文案撰写方法论，覆盖主页/落地页/定价页。",
-            "version": "1.1.1",
+            "version": "1.1.3",
             "author": "Corey Haines",
             "license": "MIT",
             "categories": [
@@ -8963,7 +8831,7 @@
         {
             "name": "shadowheart",
             "description": "影心 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 2876343399 完整一轮转制动画 WebP 整窗铺底，附 2 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9000,7 +8868,7 @@
         {
             "name": "shidi",
             "description": "科研「师弟」— 把一句话想法拆成可交付成果：文献调研与评分、实验方案设计、科研作图、论文精读、数据整理，Pro 深度与 Flash 快速双流程。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "shidi-dsh-plugin",
             "license": "MIT",
             "categories": [
@@ -9013,6 +8881,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -9036,7 +8905,7 @@
         {
             "name": "showcase",
             "description": "递归收集目录中的图片、视频、网页和文本，合并显式指定的文件，去重后批量展示到成果栏。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9074,7 +8943,7 @@
         {
             "name": "silk-song",
             "description": "丝之歌 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 3599761711 完整一轮转制动画 WebP 整窗铺底。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9109,9 +8978,68 @@
             }
         },
         {
+            "name": "sillytavern",
+            "description": "在 DriFox 内打开 SillyTavern 原版酒馆，管理角色卡、世界书和聊天。使用 DriFox 模型流式对话，双向导入会话，选中文字带回主窗，按需同步模型。支持复用已有酒馆或独立安装。",
+            "version": "0.1.1",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/sillytavern",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "酒馆 · SillyTavern",
+                "en": "SillyTavern"
+            },
+            "keywords": [
+                "酒馆",
+                "SillyTavern",
+                "角色卡",
+                "世界书",
+                "角色扮演",
+                "聊天"
+            ],
+            "dependencies": {
+                "plugins": {
+                    "node-runtime": ">=1.0.2"
+                }
+            },
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [
+                "plugin.read",
+                "plugin.config.read",
+                "plugin.config.write",
+                "storage.data_dir",
+                "process.start",
+                "ui.settings.open",
+                "provider.list",
+                "model.enumerate",
+                "model.config",
+                "engine.session",
+                "window.current",
+                "model.set",
+                "input.write",
+                "session.read",
+                "session.history",
+                "session.persist",
+                "session.manage",
+                "ui.card.hide"
+            ],
+            "icon": "icon.svg"
+        },
+        {
             "name": "skill-creator",
             "description": "技能创作专家 — 从零创建技能、修改优化既有技能、评测技能性能。含基准测试、描述优化、性能方差分析完整方法论。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -9124,6 +9052,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -9146,7 +9075,7 @@
         {
             "name": "skillhub",
             "description": "SkillHub 技能工作流 — 内网技能注册中心（registry）的批量发布、搜索与安装。内置限流重试、断点续传与发布失败分类处理。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9159,6 +9088,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -9182,7 +9112,7 @@
         {
             "name": "sky-glide",
             "description": "欢迎卡片里的小游戏：按空格扇翅膀，从管道缝里挤过去，无限刷分。跟随深浅主题配色。",
-            "version": "0.1.6",
+            "version": "0.1.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9213,19 +9143,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sky-glide-v0.1.6/sky-glide-0.1.6-all.tar.gz",
-                    "sha256": "b9158e41446f7cb67e5a1e913804c7036816a441dfa10a2fc4464323625c69a8",
-                    "size": 10720
-                }
             }
         },
         {
             "name": "slack-gif-creator",
             "description": "动画 GIF 生成 — 面向 Slack 尺寸的动图制作，含约束校验与动画概念工具。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -9238,6 +9161,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -9260,7 +9184,7 @@
         {
             "name": "slack-mcp",
             "description": "跨频道和私信读写搜索 Slack 消息。用自然语言创建管理 Canvas 文档、定时发送消息、添加表情回应、查找用户信息。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Slack",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9273,6 +9197,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -9281,7 +9206,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "slack"
+                "slack",
+                "搜索频道消息",
+                "提炼讨论决定",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -9294,7 +9222,7 @@
         {
             "name": "sledding-game",
             "description": "Sledding Game · 初雪坡 — 浅色动画主题，仓鼠与青蛙坐雪橇滑下雪坡的 4K 手绘动画整窗铺底（Wallpaper Engine 创意工坊 3531878415 转制动画 WebP），配色取自河蓝滑痕、杉林墨绿与主角橙。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9335,7 +9263,7 @@
         {
             "name": "snake",
             "description": "经典贪吃蛇游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.4",
+            "version": "0.3.6",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9360,19 +9288,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-snake-v0.3.4/snake-0.3.4-all.tar.gz",
-                    "sha256": "ddbedcafa31afde75f10efbf53d0ad037d1cd4359c01cee3239149f195af52be",
-                    "size": 112283
-                }
             }
         },
         {
             "name": "solitaire",
             "description": "经典接龙纸牌游戏（Klondike）——拖拽移动、双击自动收牌，在 DriFox 中直接玩",
-            "version": "0.1.5",
+            "version": "0.1.7",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9397,19 +9318,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-solitaire-v0.1.5/solitaire-0.1.5-all.tar.gz",
-                    "sha256": "f5a3e7d6dcb467af62a52808f60d0c223ddca1b032de26f3c4d2547302703aac",
-                    "size": 116707
-                }
             }
         },
         {
             "name": "sometimes-happy",
             "description": "有时我很快乐 — 浅动画主题，Wallpaper Engine 创意工坊 3824642124 完整一轮转制动画 WebP 整窗铺底。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9446,7 +9360,7 @@
         {
             "name": "speak-up",
             "description": "主动搭话 — 没人跟 AI 说话时，它自己按命中线掷骰决定要不要先开口。峰谷分时、安静时段、攒加成、冷却全套可调；默认演练模式只记账不真发。移植自 DSH dsh-speak-up",
-            "version": "0.1.5",
+            "version": "0.1.7",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9491,19 +9405,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-speak-up-v0.1.5/speak-up-0.1.5-all.tar.gz",
-                    "sha256": "6ebf767c22058f8bd662b2738d46d2ea601601765b795b2464a49ed611d3a59d",
-                    "size": 19263
-                }
             }
         },
         {
             "name": "square",
             "description": "Square — 管理 Square 的商品、订单、付款与客户。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9516,6 +9423,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -9524,7 +9432,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "square"
+                "square",
+                "核对商品规格",
+                "汇总订单状态",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -9537,7 +9448,7 @@
         {
             "name": "ssh-toolkit",
             "description": "SSH 远程工具包：连接管理（AI 工具 + 系统设置页）、命令执行、文件传输(SFTP)、端口转发、目录浏览，基于 paramiko 实现，AI 自动调用。",
-            "version": "0.4.9",
+            "version": "0.4.11",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9581,24 +9492,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ssh-toolkit-v0.4.9/ssh-toolkit-0.4.9-linux.tar.gz",
-                    "sha256": "4b31e077dca7edcefc6c46af589a75b94f87617badb873ba743b40cfc62fa664",
-                    "size": 6931018
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ssh-toolkit-v0.4.9/ssh-toolkit-0.4.9-win32.tar.gz",
-                    "sha256": "ac70bcf1833d2ef64b5493ea72c12b637c0522fbc5b167f26f55a812e843d415",
-                    "size": 4766873
-                }
             }
         },
         {
             "name": "stripe",
             "description": "Stripe — 查询和管理 Stripe 的客户、付款、订阅与发票。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9611,6 +9510,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -9619,7 +9519,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "stripe"
+                "stripe",
+                "查付款状态",
+                "核对账单金额",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -9632,7 +9535,7 @@
         {
             "name": "sunny-shores",
             "description": "阳光海岸 — 浅动画主题，Wallpaper Engine 创意工坊 3276955573 完整一轮转制动画 WebP 整窗铺底。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9669,7 +9572,7 @@
         {
             "name": "sunset-glow",
             "description": "余霞成绮 — 浅动画主题，Wallpaper Engine 创意工坊 3035352006 完整一轮转制动画 WebP 整窗铺底，附 3 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9706,7 +9609,7 @@
         {
             "name": "supabase",
             "description": "Supabase — 管理 Supabase 项目、数据库、边缘函数与日志。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9719,6 +9622,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -9727,7 +9631,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "supabase"
+                "supabase",
+                "查看函数部署情况",
+                "梳理项目错误",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -9740,7 +9647,7 @@
         {
             "name": "superclaude",
             "description": "AI 增强开发框架 — 30 个命令、20 个智能体、7 种模式、置信度检查、并行执行与反思式学习（SuperClaude_Framework 适配 DriFox）。",
-            "version": "4.3.1",
+            "version": "4.3.3",
             "author": "SuperClaude Org",
             "license": "MIT",
             "categories": [
@@ -9778,7 +9685,7 @@
         {
             "name": "superpowers",
             "description": "Superpowers 核心技能库 — TDD、调试、头脑风暴、写计划、代码审查、子智能体驱动开发等 14 个工程工作流技能，让 AI 遵循资深工程师流程。",
-            "version": "6.2.1",
+            "version": "6.2.3",
             "author": "Jesse Vincent",
             "license": "MIT",
             "categories": [
@@ -9816,7 +9723,7 @@
         {
             "name": "tailwind-pro",
             "description": "Tailwind CSS v4 完整支持 — 类型/类名/任意值/设计系统/主题映射，配合 Tailwind LSP 实时校验。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "hairyf",
             "license": "MIT",
             "categories": [
@@ -9853,7 +9760,7 @@
         {
             "name": "taskboard",
             "description": "任务看板对话引擎 — todo/inprogress/review/done 四列流水线，每列绑定专属智能体并行处理任务，智能体自主决定任务去留",
-            "version": "0.4.1",
+            "version": "0.4.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -9898,19 +9805,12 @@
             "icon": {
                 "light": "icons/board.svg",
                 "dark": "icons/board_light.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-taskboard-v0.4.1/taskboard-0.4.1-all.tar.gz",
-                    "sha256": "7da181704d0f8ba4d9a7b7b4f45993ff52837087e9b81a9eb6e7939587920891",
-                    "size": 30908
-                }
             }
         },
         {
             "name": "teach",
             "description": "AI 私人教师技能——基于学习目标进行多轮交互式教学，跟踪学习进度，持续教会你任何知识。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -9923,6 +9823,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -9946,7 +9847,7 @@
         {
             "name": "tencent-docs",
             "description": "腾讯文档 — 创建、搜索、阅读和编辑腾讯文档，支持文档、表格、幻灯片与思维导图。",
-            "version": "1.0.4",
+            "version": "1.0.6",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9959,6 +9860,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -9968,7 +9870,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "tencent-docs"
+                "tencent-docs",
+                "在当前空间找文档",
+                "按列汇总表格",
+                "空间令牌"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -9981,7 +9886,7 @@
         {
             "name": "tencent-hunyuan",
             "description": "腾讯混元 Hy 系列服务商接入插件：经腾讯云 TokenHub 开放，OpenAI 兼容协议（/v1/chat/completions），Bearer 鉴权，按量付费。Hy4 preview 当前在 WorkBuddy/CodeBuddy 限免两周（约 2026-09-11 止），Hy3 免费延至 2026-09-30。",
-            "version": "0.1.1",
+            "version": "0.1.3",
             "author": "self-evolver",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10035,7 +9940,7 @@
         {
             "name": "tencent-map",
             "description": "腾讯位置服务 — 地点搜索、路线规划、周边与天气查询。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10048,6 +9953,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -10057,7 +9963,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "tencent-map"
+                "tencent-map",
+                "查周边服务",
+                "比较出行路线",
+                "位置服务 Key"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -10070,7 +9979,7 @@
         {
             "name": "test-scaffold",
             "description": "测试脚手架生成 — 自动生成测试用例骨架、分析覆盖率缺口、推荐边界测试场景，加速测试编写。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10106,7 +10015,7 @@
         {
             "name": "tetris",
             "description": "经典俄罗斯方块——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.4",
+            "version": "0.3.6",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10131,19 +10040,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-tetris-v0.3.4/tetris-0.3.4-all.tar.gz",
-                    "sha256": "b37ab49a64336ad317fa70873b05e87e284a05fe6e4b23f07b8b8481aaaf2f43",
-                    "size": 95526
-                }
             }
         },
         {
             "name": "the-last-of-us",
             "description": "最后生还者 — 深浅双模式主题，Ellie 林间弹吉他场景整窗铺底（ Wallpaper Engine 创意工坊 1998201410 原图），附四首 Gustavo Santaolalla OST 背景音乐循环播放。深色林间暮色 / 浅色林间晨光，配色取自画面枯木与透光。",
-            "version": "1.0.4",
+            "version": "1.0.6",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10185,7 +10087,7 @@
         {
             "name": "theme-factory",
             "description": "主题换肤工厂 — 10 套预设主题 + 即时生成新主题，给任何 HTML artifact 换肤。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -10198,6 +10100,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -10218,8 +10121,8 @@
         },
         {
             "name": "tiktok",
-            "description": "TikTok for Business MCP Server 是基于模型上下文协议（MCP）搭建的标准化桥梁，助力开发者与广告主将 AI 智能代理直接对接 TikTok 广告平台。它将广告核心能力⸺广告活动管理、效果报表、受众配置以及创意运营，封装为一套稳定、可投入生产环境使用的工具。AI智能代理仅通过简洁结构化指令，即可完成 TikTok 广告的管理、优化",
-            "version": "1.0.1",
+            "description": "连接 TikTok for Business，查广告报表、比较投放周期，也可管理广告活动和创意。需要广告账户授权。",
+            "version": "1.0.3",
             "author": "TikTok for Business",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10232,6 +10135,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -10240,7 +10144,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "tiktok"
+                "tiktok",
+                "汇总广告表现",
+                "比较投放周期",
+                "直连"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -10253,7 +10160,7 @@
         {
             "name": "tlou-hdr",
             "description": "最后生还者 HDR — 深动画主题，Wallpaper Engine 创意工坊 824558660 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10290,7 +10197,7 @@
         {
             "name": "todoist",
             "description": "Todoist — 查看、添加和整理 Todoist 里的任务与项目。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10303,6 +10210,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -10311,7 +10219,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "todoist"
+                "todoist",
+                "整理到期待办",
+                "梳理项目任务",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -10324,7 +10235,7 @@
         {
             "name": "token-usage",
             "description": "欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage",
-            "version": "0.2.0",
+            "version": "0.2.2",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10367,19 +10278,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-token-usage-v0.2.0/token-usage-0.2.0-all.tar.gz",
-                    "sha256": "777a0d6d2fac03a0a22ba482d8f4f1cd1d4088122f62030d6c2fcd325a6f6dbb",
-                    "size": 104980
-                }
             }
         },
         {
             "name": "tool-locator",
             "description": "开发期工具：查找可热重载工具插件的实现文件路径（tools/*.py），方便直接修改并热重载生效；工具不足时可加载 plugin-creator 技能自行开发新工具。",
-            "version": "0.2.2",
+            "version": "0.2.4",
             "author": "martin",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10413,8 +10317,8 @@
         },
         {
             "name": "tripo-3d",
-            "description": "Generate textured, rig-ready 3D models from text or images; export GLB/FBX/OBJ/STL/USDZ/3MF.",
-            "version": "1.0.1",
+            "description": "从文字或图片生成 3D 模型，查询任务进度并导出 GLB、FBX 等格式。需要 OAuth 授权，生成可能计费。",
+            "version": "1.0.3",
             "author": "Tripo 3D",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10427,6 +10331,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true,
                 "skills": true
             },
@@ -10436,7 +10341,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "tripo-3d"
+                "tripo-3d",
+                "查看模型生成进度",
+                "比较导出方案",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -10449,7 +10357,7 @@
         {
             "name": "ui-motion-skills",
             "description": "UI 动效设计技能集——源自 emilkowalski/skills（Emil Kowalski，前 Vercel/Linear），覆盖动画从零构建、严格评审、全库审计、动画词汇、Apple 设计原则、UI 库选型、原型对比与 Sonner 指南，让 AI 的动效品味达到一线水准。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "emilkowalski",
             "license": "MIT",
             "categories": [
@@ -10462,6 +10370,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -10485,7 +10394,7 @@
         {
             "name": "ui-ux-pro-max",
             "description": "本地可搜索的 UI/UX 设计智能：80 种风格、194 套产品配色、74 组字体搭配、141 条 UX 准则、25 类图表、23 个技术栈，7 个子技能一条命令出整套设计体系。源自 nextlevelbuilder/ui-ux-pro-max-skill（154k★，MIT）。",
-            "version": "2.0.3",
+            "version": "2.0.5",
             "author": "nextlevelbuilder",
             "license": "MIT",
             "categories": [
@@ -10498,6 +10407,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -10518,19 +10428,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ui-ux-pro-max-v2.0.3/ui-ux-pro-max-2.0.3-all.tar.gz",
-                    "sha256": "b9486f950e9d3d38af7d52f8afd1f74ee260920bf8331a8d0a04108c96f0e77c",
-                    "size": 822163
-                }
             }
         },
         {
             "name": "vercel",
             "description": "Vercel — 查看 Vercel 项目、部署与日志，并检索 Vercel 文档。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10543,6 +10446,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -10551,7 +10455,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "vercel"
+                "vercel",
+                "对照预览与生产部署",
+                "定位部署错误",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -10564,7 +10471,7 @@
         {
             "name": "video-pipeline",
             "description": "短视频生产与多平台发布流水线 — 火山方舟生图生视频、中文 TTS 读音校正、素材合成与封面、抖音/B站/小红书/视频号自动化投稿，19 个原子技能可组合。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "439436269-ctrl",
             "license": "MIT",
             "categories": [
@@ -10577,6 +10484,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -10602,7 +10510,7 @@
         {
             "name": "video-shotcraft",
             "description": "电影感产品宣传片：124 张镜头配方卡（附 demo 源码与动态样片）、Ink Press 完整可渲染模板、Freesound 音效选材与节拍同步、六阶段工作流、三种创作模式（套模板/自由创作/共同创作）。基于 Remotion，需 node 与 npm install。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Vincentwei1021",
             "license": "Apache-2.0",
             "categories": [
@@ -10615,6 +10523,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -10639,7 +10548,7 @@
         {
             "name": "vision-proxy",
             "description": "图片代理 — 当前模型不支持视觉时，把图片转发给配置的多模态模型，取回文字描述交给当前模型继续推理",
-            "version": "0.2.6",
+            "version": "0.2.8",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10681,19 +10590,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-vision-proxy-v0.2.6/vision-proxy-0.2.6-all.tar.gz",
-                    "sha256": "0b2532a765bf87002f2d0214d7a28af15b46539ac99bb0282eecc24515e72a9b",
-                    "size": 12306
-                }
             }
         },
         {
             "name": "voice-clone",
             "description": "MiniMax 语音克隆 — 上传 10s+ 音频样本，克隆指定音色 voice_id，用克隆音色朗读任意文本（含试听与 TTS 合成）。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10731,7 +10633,7 @@
         {
             "name": "voice-input",
             "description": "输入框工具栏语音听写按钮：点击开始录音，再次点击结束并把识别文字插入输入框光标处。纯云端识别：硅基流动（免费模型，默认）与 MiniMax 双引擎可配，云端失败自动互为备用",
-            "version": "0.7.7",
+            "version": "0.7.9",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10781,7 +10683,6 @@
             "min_host_version": "0.8.0",
             "api_version": 2,
             "capabilities": [
-                "ui.notify",
                 "provider.list",
                 "model.enumerate",
                 "model.config_for",
@@ -10792,19 +10693,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.7.7/voice-input-0.7.7-all.tar.gz",
-                    "sha256": "830c530d3b32ea3b5ec3003c9771602044d39f3dac741a5f5bcfc6e6f5515ce6",
-                    "size": 137064
-                }
             }
         },
         {
             "name": "voice-reply",
             "description": "消息卡片页脚「朗读」按钮：点击播报本条 AI 回复。双引擎：本地系统语音（Windows SAPI5 / macOS say，免费零配置，默认）+ OpenAI 兼容在线 TTS API（默认预填硅基流动 CosyVoice2，可指向任意兼容服务）",
-            "version": "1.8.7",
+            "version": "1.8.9",
             "author": "DriFox",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10854,7 +10748,6 @@
             ],
             "min_host_version": "0.8.0",
             "capabilities": [
-                "ui.notify",
                 "provider.list",
                 "model.enumerate",
                 "model.config_for",
@@ -10864,19 +10757,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-reply-v1.8.7/voice-reply-1.8.7-all.tar.gz",
-                    "sha256": "80755f92b1b81b838d988e385d87d2321c7b7d4ccc5f511f9fb4fd5e18928197",
-                    "size": 127307
-                }
             }
         },
         {
             "name": "waterfall-frog",
             "description": "瀑布青蛙 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 3238117266 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10913,7 +10799,7 @@
         {
             "name": "web-artifacts-builder",
             "description": "复杂交互式 HTML 页面构建 — React + Tailwind + shadcn/ui，含状态管理/路由。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -10926,6 +10812,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -10949,7 +10836,7 @@
         {
             "name": "web-design-skills",
             "description": "网页设计技能——使用 HTML/CSS/JavaScript/React 构建和重新设计高质量的视觉网页作品。",
-            "version": "1.3.1",
+            "version": "1.3.3",
             "author": "ConardLi",
             "license": "MIT",
             "categories": [
@@ -10962,6 +10849,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -10985,7 +10873,7 @@
         {
             "name": "webapp-testing",
             "description": "Web 应用 E2E 测试 — 浏览器自动化 + Playwright/Chrome DevTools MCP + 测试策略 + 截图验证 + 调试技巧。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "Anthropic",
             "license": "MIT",
             "categories": [
@@ -10998,7 +10886,7 @@
                 "ref": "main"
             },
             "components": {
-                "commands": false,
+                "commands": true,
                 "skills": true
             },
             "display_name": {
@@ -11022,7 +10910,7 @@
         {
             "name": "webdav-backup",
             "description": "WebDAV 备份 — 将 DriFox 数据（会话/配置/插件数据）全量备份到坚果云、Nextcloud 等 WebDAV 网盘，支持定时自动备份、可选 AES-256 加密、历史版本管理与一键恢复",
-            "version": "0.8.8",
+            "version": "0.8.10",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11062,19 +10950,12 @@
             "icon": {
                 "light": "icons/webdav.svg",
                 "dark": "icons/webdav_light.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-webdav-backup-v0.8.8/webdav-backup-0.8.8-all.tar.gz",
-                    "sha256": "29b18ca4259753556c8f7fa013e8d7e96e9d0fdb475e7d3604f7fae29f48bb28",
-                    "size": 38822
-                }
             }
         },
         {
             "name": "webflow",
             "description": "Webflow — 管理 Webflow 站点、页面与 CMS 内容。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11087,6 +10968,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -11095,7 +10977,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "webflow"
+                "webflow",
+                "梳理页面结构",
+                "核对集合字段",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -11108,7 +10993,7 @@
         {
             "name": "wicked-grace",
             "description": "邪恶恩典 — 深动画主题，Wallpaper Engine 创意工坊 3465281285 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11145,7 +11030,7 @@
         {
             "name": "win-powershell",
             "description": "专用 Windows PowerShell 执行工具——强制走 PowerShell 原生入口运行 PS 脚本/命令（cmdlet、管道对象、ConvertTo-Json），自动处理 UTF-8 编码与超时，区别于通用 bash 工具。",
-            "version": "1.0.10",
+            "version": "1.0.12",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11180,7 +11065,7 @@
         {
             "name": "witcher3-menu",
             "description": "巫师3 主菜单 — 深动画主题，Wallpaper Engine 创意工坊 818603284 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11217,7 +11102,7 @@
         {
             "name": "wix",
             "description": "Wix — 管理 Wix 站点、商品、预约与内容。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11230,6 +11115,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -11238,7 +11124,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "wix"
+                "wix",
+                "查找商品规格",
+                "整理预约时段",
+                "OAuth"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -11251,7 +11140,7 @@
         {
             "name": "workbuddy",
             "description": "把 WorkBuddy「专家全能模式」的问答体验完整搬进 DriFox：BuildSystemPrompt 钩子注入专家提示词；present_files 产物呈现 + Tab 式产物面板；Stop 钩子记忆更新提醒 + wb_memory 记忆读写工具，还原 WorkBuddy 的记忆与产物体验。",
-            "version": "1.4.7",
+            "version": "1.4.9",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11288,19 +11177,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-workbuddy-v1.4.7/workbuddy-1.4.7-all.tar.gz",
-                    "sha256": "eba16a4f41f4028339c486e6833912200e2ea5b624d47d1364ed2e2903148cbe",
-                    "size": 186062
-                }
             }
         },
         {
             "name": "workflow",
             "description": "受限 Python 脚本编排子智能体：条件/循环/并行扇出，默认后台立即返回 run_id，对话流实时卡片可见进度；支持 save/list/load/resume",
-            "version": "0.2.2",
+            "version": "0.2.4",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -11333,7 +11215,7 @@
         {
             "name": "world-of-warships",
             "description": "战舰世界 — 深动画主题，Wallpaper Engine 创意工坊 3614997336 完整一轮转制动画 WebP 整窗铺底。",
-            "version": "1.0.2",
+            "version": "1.0.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11370,7 +11252,7 @@
         {
             "name": "yimoyiyang",
             "description": "右侧工作台里的亿模亿样（ArenaGalleri）：浏览各题目的模型作品与截图，一键把提示词写入输入框或复制，支持榜单与在线预览",
-            "version": "1.2.1",
+            "version": "1.2.3",
             "author": "DriFox",
             "license": "MIT",
             "categories": [
@@ -11410,19 +11292,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-yimoyiyang-v1.2.1/yimoyiyang-1.2.1-all.tar.gz",
-                    "sha256": "ccd5f32d4679422060b707ac5921bed3a3474be6ee41be04b2c9be24bb169525",
-                    "size": 55238
-                }
             }
         },
         {
             "name": "zhipu-webreader",
             "description": "智谱 网页读取 — 抓取网页正文与结构化内容。安装后填入智谱 API Key。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11435,6 +11310,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -11444,7 +11320,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "zhipu-webreader"
+                "zhipu-webreader",
+                "提取文章提纲",
+                "按字段摘录网页",
+                "智谱 API Key"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -11457,7 +11336,7 @@
         {
             "name": "zhipu-websearch",
             "description": "智谱 联网搜索 — 通过智谱开放平台进行实时联网搜索。安装后填入智谱 API Key。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11470,6 +11349,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -11479,7 +11359,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "zhipu-websearch"
+                "zhipu-websearch",
+                "追踪近期公告",
+                "多源核对说法",
+                "智谱 API Key"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
@@ -11492,7 +11375,7 @@
         {
             "name": "zhipu-zread",
             "description": "智谱 开源仓库阅读 — 阅读 GitHub 开源仓库的文档、结构与代码。安装后填入智谱 API Key。",
-            "version": "1.0.1",
+            "version": "1.0.3",
             "author": "liliMozi",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11505,6 +11388,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true
             },
             "display_name": {
@@ -11514,7 +11398,10 @@
             "keywords": [
                 "mcp",
                 "connector",
-                "zhipu-zread"
+                "zhipu-zread",
+                "梳理仓库结构",
+                "追踪功能实现",
+                "智谱 API Key"
             ],
             "min_host_version": "0.5.0",
             "capabilities": [],
