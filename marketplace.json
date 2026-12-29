@@ -4,6 +4,52 @@
     "homepage": "https://github.com/martin98-afk/drifox-plugins",
     "plugins": [
         {
+            "name": "ai-town",
+            "description": "在原版 AI Town 观察居民、加入对话、暂停世界。可用 DriFox 当前模型驱动本机居民，查看小镇近况并带回主窗。",
+            "version": "0.1.1",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/ai-town",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "AI Town · 像素小镇"
+            },
+            "keywords": [
+                "AI 小镇",
+                "AI Town",
+                "ai-town",
+                "本机应用"
+            ],
+            "dependencies": {
+                "plugins": {
+                    "local-web-runtime": ">=0.1.0"
+                }
+            },
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [
+                "service.local-web-runtime:workspace",
+                "plugin.config.read",
+                "plugin.config.write",
+                "storage.data_dir",
+                "process.start",
+                "ui.settings.open",
+                "input.write",
+                "engine.session"
+            ],
+            "icon": "icon.svg"
+        },
+        {
             "name": "algorithmic-art",
             "description": "程序化艺术生成 — p5.js 创意编码，种子随机 + 交互参数探索（流动场/粒子系统）。",
             "version": "1.0.3",
@@ -2013,6 +2059,51 @@
                     "size": 10244
                 }
             }
+        },
+        {
+            "name": "comfyui",
+            "description": "在 DriFox 打开原版 ComfyUI 节点工作台，导入工作流，查看任务队列与多图结果，保存选图并将路径带回主窗。",
+            "version": "0.1.0",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/comfyui",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "ComfyUI · 图像工作台"
+            },
+            "keywords": [
+                "ComfyUI",
+                "图像工作流",
+                "comfyui",
+                "本机应用"
+            ],
+            "dependencies": {
+                "plugins": {
+                    "local-web-runtime": ">=0.1.0"
+                }
+            },
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [
+                "service.local-web-runtime:workspace",
+                "plugin.config.read",
+                "plugin.config.write",
+                "storage.data_dir",
+                "process.start",
+                "ui.settings.open",
+                "input.write"
+            ],
+            "icon": "icon.svg"
         },
         {
             "name": "command-code",
@@ -7515,6 +7606,34 @@
             }
         },
         {
+            "name": "local-web-runtime",
+            "description": "为 AI 小镇、ComfyUI 和虚拟伙伴提供本机服务探测、安装引导、原版网页容器及按需的模型转接。随依赖启用，不添加侧栏按钮。",
+            "version": "0.1.1",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/local-web-runtime",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "本机应用运行支持"
+            },
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [
+                "service.local-web-runtime:workspace"
+            ],
+            "icon": "icon.svg"
+        },
+        {
             "name": "lucy-edgerunner",
             "description": "露西 · 夜之城 — 深浅双模式动画主题，Wallpaper Engine 创意工坊 2963605825 完整一轮转制动画 WebP 整窗铺底，附 1 首原壁纸音乐。",
             "version": "1.0.4",
@@ -9264,6 +9383,52 @@
                     "size": 2763280
                 }
             }
+        },
+        {
+            "name": "open-llm-vtuber",
+            "description": "打开 Open-LLM-VTuber 原版 Live2D 互动页。支持本机服务、DriFox 当前模型、角色设置和对话引用。",
+            "version": "0.1.1",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/open-llm-vtuber",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "Open-LLM-VTuber · 虚拟伙伴"
+            },
+            "keywords": [
+                "虚拟伙伴",
+                "Open-LLM-VTuber",
+                "open-llm-vtuber",
+                "本机应用"
+            ],
+            "dependencies": {
+                "plugins": {
+                    "local-web-runtime": ">=0.1.1"
+                }
+            },
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [
+                "service.local-web-runtime:workspace",
+                "plugin.config.read",
+                "plugin.config.write",
+                "storage.data_dir",
+                "process.start",
+                "ui.settings.open",
+                "input.write",
+                "engine.session"
+            ],
+            "icon": "icon.svg"
         },
         {
             "name": "openai",
