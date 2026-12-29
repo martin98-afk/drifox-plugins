@@ -5,6 +5,35 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-product --role=` 可以从 17 项职责中筛选。例如 `/experts-product --role=反馈归纳 把这批差评归为可验证的问题并排优先级`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| 视觉设计 | `@adort-design-expert` |
+| 图片提示词 | `@ai-image-prompt-engineer` |
+| 行为引导 | `@behavioral-nudge-engine` |
+| 体验细节 | `@delightful-experience-designer` |
+| 设计团队 | `@design-engine-team-lead` |
+| 设计规范 | `@design-md-architect` |
+| 设计还原 | `@design-to-code-expert` |
+| 多元视觉 | `@diversity-visual-expert` |
+| 反馈归纳 | `@feedback-synthesis-analyst` |
+| 流程图 | `@mermaid-diagram-expert` |
+| 产品统筹 | `@product-director` |
+| 产品管理 | `@product-management-expert` |
+| 迭代优先级 | `@sprint-priority-manager` |
+| 界面设计 | `@ui-designer` |
+| 交互架构 | `@user-experience-architect` |
+| 用户研究 | `@user-experience-researcher` |
+| 视觉叙事 | `@visual-storytelling-expert` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

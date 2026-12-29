@@ -104,11 +104,12 @@ def read_manifest(plugin_dir: Path) -> Optional[dict]:
 def resolve_deps_dir(plugin_dir: Path, backup_root: Optional[Path]) -> Tuple[Optional[Path], str]:
     """定位该插件的 deps 目录：本地优先，其次备份。返回 (路径, 来源说明)"""
     local = plugin_dir / "deps"
-    if local.is_dir():
+    # 清理原生依赖后可能留下空目录或缓存文件，不能让它们挡住备份。
+    if local.is_dir() and next(iter_files(local), None):
         return local, "local"
     if backup_root is not None:
         cand = backup_root / plugin_dir.name / "deps"
-        if cand.is_dir():
+        if cand.is_dir() and next(iter_files(cand), None):
             return cand, "backup"
     return None, ""
 

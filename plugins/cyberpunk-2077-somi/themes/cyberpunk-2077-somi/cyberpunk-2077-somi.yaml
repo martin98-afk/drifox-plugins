@@ -30,11 +30,11 @@ backgrounds:
     enabled: true
 
   sidebar:
-    color: rgba(20, 12, 18, 145)
+    color: rgba(20, 12, 18, 149)
     enabled: true
 
   scene:
-    color: rgba(0, 0, 0, 0)
+    color: rgba(18, 14, 24, 96)
     enabled: true
 
   # 主题音乐：三首 Cyberpunk 2077 OST，跨主题共用
@@ -56,23 +56,23 @@ colors:
   border_accent: '#ff2e63'
   text_primary: '#e8e2f0'
   text_secondary: rgba(232, 226, 240, 0.66)
-  text_muted: '#8a7fa0'
-  accent: '#ff2e63'
-  search_highlight: '#ff5c8a'
+  text_muted: '#a79fb8'
+  accent: '#ff7aa4'
+  search_highlight: '#ffa8c1'
   accent_warm: '#00e5ff'
-  hover_bg: rgba(255, 46, 99, 0.12)
-  selected_bg: rgba(255, 46, 99, 0.26)
+  hover_bg: rgba(255, 122, 164, 0.1059)
+  selected_bg: rgba(255, 122, 164, 0.2392)
   capsule_bg: rgba(24, 18, 32, 190)
   capsule_border: rgba(90, 60, 110, 210)
 
   toolbar_bg: rgba(255, 46, 99, 0.06)
   divider_color: rgba(255, 255, 255, 0.06)
-  hover_bg_strong: rgba(255, 46, 99, 0.16)
-  scrollbar_handle_bg: rgba(255, 255, 255, 0.14)
-  scrollbar_handle_hover_bg: rgba(255, 46, 99, 0.45)
-  card_placeholder_text: '#6e6480'
+  hover_bg_strong: rgba(255, 122, 164, 0.1647)
+  scrollbar_handle_bg: rgba(232, 226, 240, 0.2667)
+  scrollbar_handle_hover_bg: rgba(248, 153, 187, 0.5529)
+  card_placeholder_text: '#a7a0b4'
 
-  button_text_on_accent: '#ffffff'
+  button_text_on_accent: '#170b0f'
   status_info: '#00e5ff'
   status_danger_bg: rgba(255, 46, 99, 0.85)
   status_archive_bg: rgba(120, 80, 140, 0.8)
@@ -93,16 +93,16 @@ colors:
   tag_orange: '#ffb347'
   tag_orange_text: '#ffd199'
   user_card_bg: rgba(30, 20, 38, 180)
-  user_card_accent: '#ff2e63'
+  user_card_accent: '#ff92ae'
   user_card_text: '#f0eaf8'
-  user_card_muted: '#948aa8'
+  user_card_muted: '#b6afc3'
   assistant_card_bg: rgba(20, 16, 28, 185)
   assistant_card_accent: '#00e5ff'
   assistant_card_text: '#e4ddf0'
-  assistant_card_muted: '#877d99'
-  agent_btn_text: '#8a7fa0'
-  agent_btn_text_active: '#ff2e63'
-  agent_btn_bg_active: rgba(255, 46, 99, 0.16)
+  assistant_card_muted: '#c5c0ce'
+  agent_btn_text: '#a79fb8'
+  agent_btn_text_active: '#ff3266'
+  agent_btn_bg_active: rgba(255, 122, 164, 0.1059)
   agent_btn_separator: rgba(90, 60, 110, 160)
 
   input_bg_start: rgba(20, 15, 28, 185)
@@ -111,9 +111,9 @@ colors:
   input_focus_bg_end: rgba(34, 24, 44, 235)
   input_text: '#e8e2f0'
   input_focus_text: '#ffffff'
-  input_border: '#3a2240'
+  input_border: '#70427c'
   input_focus_border: '#ff2e63'
-  input_placeholder: rgba(232, 226, 240, 0.36)
+  input_placeholder: rgba(232, 226, 240, 0.549)
   glow_primary_alpha: 165
   glow_primary_blur: 26
   glow_ambient_alpha: 90
@@ -134,11 +134,11 @@ colors:
   system_border: '#3a2240'
   system_accent: '#ff2e63'
   send_btn_start: '#ff2e63'
-  send_btn_end: '#c2185b'
+  send_btn_end: '#e6347a'
   send_btn_hover_start: '#ff5c8a'
   send_btn_hover_end: '#ff2e63'
   send_btn_radius: 17
-  timeline_node: '#5a3c6e'
+  timeline_node: '#7a5195'
   timeline_node_hover: '#ff2e63'
   timeline_node_visible: '#3ddc97'
   timeline_node_selected: '#ffb347'
@@ -153,9 +153,9 @@ colors:
   window_bg: rgba(255, 46, 99, 0.04)
   input_glow_preset: "ember"
   titlebar_scrim: rgba(0, 0, 0, 0.58)
-  tool_title: '#FFA500'
-  tool_title_mcp: '#00BCD4'
-  tool_title_subagent: '#9C27B0'
+  tool_title: '#ffb34e'
+  tool_title_mcp: '#43d4e4'
+  tool_title_subagent: '#d8b3fd'
   status_danger_bg_dark: '#8B4A4A'
   success_dark: '#3D7A5A'
   tag_green: '#34d399'

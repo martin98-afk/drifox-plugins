@@ -333,3 +333,8 @@ You know exactly why.
    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=DietrichGebert/ponytail&type=Date" />
  </picture>
 </a>
+
+
+## DriFox 模式选择
+
+/ponytail --level= 提供五个选项。reset 清除临时模式，恢复环境变量或配置文件中的默认值，off 直接关闭。旧的 /ponytail lite 等位置参数仍可用。无参数查询状态。

@@ -24,7 +24,7 @@ from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, h
 _UI_AVAILABLE = False
 try:  # 宿主提供 UI SDK；缺失时降级不注册卡
     from PyQt5.QtCore import Qt, QThread, pyqtSignal
-    from PyQt5.QtWidgets import QHBoxLayout, QWidget
+    from PyQt5.QtWidgets import QApplication, QHBoxLayout, QWidget
     from drifox_zero.sdk import (
         BodyLabel,
         ComboBox,
@@ -114,7 +114,8 @@ if _UI_AVAILABLE:
                     wav = make_probe_wav()
                     detail = probe_asr(url, model, key, wav)
                 except Exception as e:  # noqa: BLE001 — 逐条收集，最后合并展示
-                    errors.append(f"{name}：{e}")
+                    detail = str(e).replace(key, "••••") if key else str(e)
+                    errors.append(f"{name}：{detail}")
                     continue
                 finally:
                     if wav:
@@ -215,6 +216,13 @@ if _UI_AVAILABLE:
             self._test_btn.setFixedWidth(_TEST_BTN_WIDTH)
             self._test_btn.clicked.connect(self._on_test)
             self._test_result = BodyLabel("", action_row)
+            self._test_result.setTextFormat(Qt.PlainText)
+            self._test_result.setWordWrap(True)
+            self._test_result.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self._revision = 0
+            self._tested_revision = None
+            for control in (self._sf_key, self._mm_key):
+                control.textChanged.connect(self._invalidate_probe)
             self._reset_btn = PushButton("恢复默认", action_row)
             self._reset_btn.setFixedWidth(_RESET_BTN_WIDTH)
             self._reset_btn.clicked.connect(self._on_reset)
@@ -230,7 +238,7 @@ if _UI_AVAILABLE:
         def _echo(self) -> None:
             from drifox_zero.sdk import caps_for
 
-            read = caps_for("plugin.config.read")
+            read = caps_for("plugin.config.read", plugin="voice-input", surface="ui")
             provider = str(read("provider", "") or "auto")
             sf_key = str(read("siliconflow_api_key", "") or "")
             sf_model = str(read("siliconflow_model", "") or "") or _DEFAULT_MODEL
@@ -299,7 +307,6 @@ if _UI_AVAILABLE:
             self._source_model_combo.blockSignals(False)
             self._source_model_row.setEnabled(bool(config_id) and self._source_model_combo.count() > 0)
 
-        @staticmethod
         def _current_model(self) -> str:
             data = self._sf_model.currentData()
             return str(data) if data else _DEFAULT_MODEL
@@ -324,17 +331,15 @@ if _UI_AVAILABLE:
 
         def _on_source_changed(self, _index: int) -> None:
             config_id = str(self._source_combo.currentData() or "")
-            self._save(HOST_PROVIDER_KEY, config_id)
-            # 换实例后模型清单全变，清空实例模型避免指向别的实例
-            self._save(HOST_MODEL_KEY, "")
+            if not self._save_fields({HOST_PROVIDER_KEY: config_id, HOST_MODEL_KEY: ""}):
+                self._echo()
+                return
             self._refill_source_models(config_id)
-            self._test_result.clear()
             self._apply_engine_state()
 
         def _on_source_model_changed(self, _index: int) -> None:
             model = str(self._source_model_combo.currentData() or "")
             self._save(HOST_MODEL_KEY, model)
-            self._test_result.clear()
 
         def _on_provider_changed(self, _index: int) -> None:
             self._save("provider", str(self._provider_combo.currentData() or "auto"))
@@ -372,48 +377,74 @@ if _UI_AVAILABLE:
         def _on_test(self) -> None:
             chain = self._probe_chain()
             if not chain:
-                message = HOST_CONFIG_ERROR if self._source_combo.currentData() else "当前引擎未填写 API Key"
+                provider = self._provider_combo.currentData()
+                if self._source_combo.currentData():
+                    message = HOST_CONFIG_ERROR
+                elif provider == "minimax":
+                    message = "请先填写 MiniMax Key"
+                    self._mm_key.setFocus()
+                else:
+                    message = "请先填写硅基流动 Key" if provider == "siliconflow" else "请至少填写一个引擎的 Key"
+                    self._sf_key.setFocus()
                 self._show_probe(False, message)
                 return
+            self._tested_revision = self._revision
             self._test_btn.setEnabled(False)
             self._test_btn.setText("测试中…")
             self._test_result.setText("")
-            self._probe = _AsrProbeWorker(chain, self)
+            self._probe = _AsrProbeWorker(chain, QApplication.instance())
             self._probe.done.connect(self._on_probe_done)
+            self._probe.finished.connect(self._probe.deleteLater)
             self._probe.start()
 
         def _on_probe_done(self, ok: bool, message: str) -> None:
             self._test_btn.setEnabled(True)
             self._test_btn.setText("测试连接")
-            self._show_probe(ok, message)
+            if self._tested_revision == self._revision:
+                self._show_probe(ok, message)
+            elif not self._test_result.text():
+                self._test_result.setText("配置已变更，请重新测试")
+                self._adjustViewSize()
 
         def _show_probe(self, ok: bool, message: str) -> None:
             short = message if len(message) <= 44 else message[:44] + "…"
             self._test_result.setText(("✓ " if ok else "✗ ") + short)
             self._test_result.setToolTip(message)
-            self._test_result.setStyleSheet("color: #3ea76a;" if ok else "color: #e5484d;")
+            color = "35,168,113" if ok else "218,78,87"
+            self._test_result.setStyleSheet(
+                f"background: rgba({color},0.11); border-radius: 6px; padding: 7px 10px;"
+            )
+            self._adjustViewSize()
 
         # ── 恢复默认 / 存储 ─────────────────────────────────
 
+        def _invalidate_probe(self):
+            self._revision += 1
+            self._test_result.clear()
+            self._test_result.setToolTip("")
+            self._test_result.setStyleSheet("")
+
         def _on_reset(self) -> None:
-            from drifox_zero.sdk import caps_for
+            keys = ("provider", "siliconflow_model", "siliconflow_api_key", "minimax_api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY)
+            if self._save_fields(dict.fromkeys(keys, "")):
+                self._echo()
 
-            write = caps_for("plugin.config.write")
-            for key in ("provider", "siliconflow_model", "siliconflow_api_key", "minimax_api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY):
-                write(key, "")  # api_key 是 password 字段，存储层自动清密钥库
-            self._test_result.setText("")
-            self._echo()
+        def _save(self, key: str, value: str) -> bool:
+            return self._save_fields({key: value})
 
-        @staticmethod
-        def _save(key: str, value: str) -> None:
+        def _save_fields(self, values) -> bool:
+            self._invalidate_probe()
             try:
                 from drifox_zero.sdk import caps_for
 
-                caps_for("plugin.config.write")(key, value)
-            except Exception as e:  # noqa: BLE001 — 写盘失败不影响界面操作
-                logger.warning(f"[voice-input] 配置保存失败({key}): {e}")
-
-        # ── 折叠高度（对齐主程序 PluginConfigCard） ──
+                write = caps_for("plugin.config.write", plugin="voice-input", surface="ui")
+                if write and write(values):
+                    return True
+            except Exception:
+                logger.warning("[voice-input] 配置保存失败")
+            self._test_result.setVisible(True)
+            self._show_probe(False, "设置未保存，请检查配置写入授权后重试")
+            return False
 
 
 else:  # pragma: no cover — 仅在宿主缺少 UI SDK 时走到

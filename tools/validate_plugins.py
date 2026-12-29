@@ -545,12 +545,19 @@ def check_commands_dir(
         # body 中 prompt_sections 段必须存在
         if isinstance(ps, dict):
             body = content.split("---", 2)[-1] if content.count("---") >= 2 else content
-            for section_id in ps.values():
-                if f"<!-- section:{section_id} -->" not in body:
-                    warnings.append(
-                        f"{md.name} prompt_sections 引用了 {section_id!r} "
-                        f"但正文中未找到对应 <!-- section:{section_id} --> 标记"
-                    )
+            for param, mapping in ps.items():
+                # 宿主支持枚举参数按值选择不同的段，逐项检查，避免把字典拼成标记。
+                targets = mapping.values() if isinstance(mapping, dict) else (mapping,)
+                if not targets:
+                    errors.append(f"{md.name} prompt_sections.{param} 映射为空")
+                for section_id in targets:
+                    if not isinstance(section_id, str) or not section_id.strip():
+                        errors.append(f"{md.name} prompt_sections.{param} 需要非空字符串段名")
+                    elif f"<!-- section:{section_id} -->" not in body:
+                        warnings.append(
+                            f"{md.name} prompt_sections 引用了 {section_id!r} "
+                            f"但正文中未找到对应 <!-- section:{section_id} --> 标记"
+                        )
 
 
 def check_hooks_dir(

@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "tencent-map"
+    "tencent-map",
+    "查周边服务",
+    "比较出行路线",
+    "位置服务 Key"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://mcp.map.qq.com/mcp?format=0"

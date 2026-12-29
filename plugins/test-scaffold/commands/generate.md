@@ -11,24 +11,28 @@ parameters:
   - name: "--framework="
     description: "测试框架（pytest/jest/vitest/unittest）"
     param_type: value
+    required: false
+    value_options: ["pytest", "jest", "vitest", "unittest"]
   - name: "--style="
     description: "测试风格（unit/integration/e2e）"
     param_type: value
-mutex_groups:
-  scope: ["--function"]
+    required: false
+    value_options: ["unit", "integration", "e2e"]
 ---
 
-# /test-scaffold:generate 命令 — 测试脚手架生成
+# /generate 命令 — 测试脚手架生成
 
-你正在处理 `/test-scaffold:generate` 命令。根据用户指定的参数，自动生成测试用例骨架。
+你正在处理 `/generate` 命令。根据用户指定的参数，自动生成测试用例骨架。
 
 ## 执行规则
 
 1. **解析参数**：
    - `--file`（必填）：目标源文件路径
    - `--function`（可选）：指定函数名，默认为空则分析整个文件
-   - `--framework`（默认 pytest）：测试框架
+   - `--framework`（优先沿用目标项目已有的测试框架）：测试框架
    - `--style`（默认 unit）：测试风格
+
+未给文件时优先复用明确选中的目标，否则请求路径。找不到函数时列出同文件可选符号，不写入空测试。
 
 2. **读取目标文件**，分析：
    - 函数签名和参数类型
@@ -41,7 +45,7 @@ mutex_groups:
    - **integration 风格**：Given-When-Then 模式
    - **e2e 风格**：场景化测试，模拟用户操作
 
-4. **输出位置**：在目标文件同目录下创建 `tests/` 目录，生成对应测试文件
+4. **输出位置**：遵守项目已有发现规则和目录布局，已有测试先定位缺口并增补，不覆盖旧用例。只在无约定时创建同级 tests 目录。
 
 ## 测试框架映射
 
@@ -107,7 +111,7 @@ class TestFeatureName:
 
 ## 边界测试场景清单
 
-生成测试时必须包含以下边界场景：
+只选择与目标契约有关的边界。将模板占位符换成真实调用、输入和断言，隔离网络与持久化副作用。运行对应测试文件，确认至少一条测试被收集。失败时区分生成错误和真实业务缺陷，不能为了全绿删除断言。
 
 | 边界类型 | 测试内容 |
 |----------|----------|
@@ -126,4 +130,4 @@ class TestFeatureName:
 1. 创建的测试文件路径
 2. 包含的测试函数列表
 3. 建议补充的边界测试场景
-4. 下一步操作建议
+4. 实际测试命令、收集与通过数量、失败定位或阻塞原因

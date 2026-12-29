@@ -1,5 +1,8 @@
 # tailwind-pro
 
+/tailwind-init --check 只读检查现有环境。--framework= 提供七个选项，按项目已有的 PostCSS、Vite 或静态构建管线接入，迁移先保留原配置。
+
+
 > Tailwind CSS v4 完整支持 — 类型 / 类名 / 任意值 / 设计系统 / 主题映射。
 
 源自 [hairyf/skills](https://github.com/hairyf/skills)，helloianneo/awesome-claude-code-skills **必装 Top 10** 第 9 名。

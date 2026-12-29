@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "microsoft-learn"
+    "microsoft-learn",
+    "查官方代码示例",
+    "查版本兼容性",
+    "直连"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://learn.microsoft.com/api/mcp"

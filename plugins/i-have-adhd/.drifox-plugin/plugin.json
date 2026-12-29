@@ -5,7 +5,7 @@
     },
     "description": "把输出塑造成 ADHD 读者能立刻行动的样子：第一行给下一步动作、多步任务编号、每轮复述进度、压掉跑题、给具体时间估计、让进展看得见。用 /adhd 开启，/adhd --off 关闭。源自 ayghri/i-have-adhd（62k★，MIT）。",
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "type": "user",
     "license": "MIT",
     "author": {

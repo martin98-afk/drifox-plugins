@@ -54,6 +54,7 @@
       <button data-view="library">我的</button>
     </nav>
 
+    <div class="toast-host" id="toastHost" role="status" aria-live="polite"></div>
     <div class="content" id="content">
       <div class="view active" id="viewMarket"></div>
       <div class="view" id="viewSearch"></div>
@@ -69,7 +70,9 @@
         <div class="queue-head">
           <h3>播放队列</h3>
           <span class="count" id="queueCount">0 首</span>
+          <button class="queue-locate" id="queueLocate" disabled>定位当前</button>
           <button class="queue-clear" id="queueClear">清空</button>
+          <div class="queue-feedback" id="queueFeedback" role="status" aria-live="polite"></div>
         </div>
         <div id="queueList"></div>
       </div>
@@ -182,7 +185,6 @@
   </div>
 </div>
 
-<div class="toast-host" id="toastHost"></div>
 <div class="context-menu" id="contextMenu"></div>
 
 <!-- Chromium 87 不支持 type=module 的顶层 await，用普通脚本按依赖顺序加载 -->

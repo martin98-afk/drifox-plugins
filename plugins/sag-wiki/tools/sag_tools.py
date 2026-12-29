@@ -71,15 +71,15 @@ def _run(args: list[str], timeout: int, cwd: str | None = None) -> tuple[dict | 
         return None, out
 
 
-def _all_roots() -> list[str]:
+def _all_roots(cwd=None) -> list[str]:
     """取知识库里所有已索引目录。
 
     `sag` 的默认 scope 是**当前工作目录**：在不在索引里的目录下调用 search，
     会静默返回空结果。所以不传 paths 时必须显式把全部根目录喂给 --path。
     """
-    payload, _err = _run(["list", "--json"], timeout=60)
+    payload, err = _run(["list", "--json"], timeout=60, cwd=cwd)
     if not isinstance(payload, list):
-        return []
+        raise ValueError(err or "无法读取知识库列表，请先运行 sag_list")
     return [item["path"] for item in payload if isinstance(item, dict) and item.get("path")]
 
 
@@ -136,6 +136,34 @@ def _fmt_list(payload: list) -> str:
     return "\n".join(lines)
 
 
+def _cwd(tool_ctx):
+    return tool_ctx.get("workdir") if isinstance(tool_ctx, dict) else getattr(tool_ctx, "workdir", None)
+
+
+def _search_scope(tool_ctx, kwargs, default_limit):
+    raw_limit = kwargs.get("limit", default_limit)
+    args = []
+    if raw_limit is not None:
+        try:
+            limit = int(raw_limit)
+            if limit < 1:
+                raise ValueError
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError("limit 必须是正整数") from None
+        args += ["-m", str(limit)]
+    paths = kwargs.get("paths") or _all_roots(_cwd(tool_ctx))
+    if isinstance(paths, str):
+        paths = [paths]
+    if not isinstance(paths, (tuple, list)):
+        raise ValueError("paths 请传目录路径或目录列表")
+    paths = dict.fromkeys(str(path).strip() for path in paths if path and str(path).strip())
+    if not paths:
+        raise ValueError("知识库为空。先用 sag_add 把一个目录加入知识库。")
+    for path in paths:
+        args += ["--path", path]
+    return args
+
+
 def _sag_search(tool_ctx, **kwargs):
     query = (kwargs.get("query") or "").strip()
     if not query:
@@ -143,13 +171,11 @@ def _sag_search(tool_ctx, **kwargs):
     mode = kwargs.get("mode") or "fast"
     if mode not in ("fast", "deep"):
         return ToolResult(False, content="mode 只能是 fast 或 deep")
-    args = [query, "--mode", mode, "--json", "-m", str(int(kwargs.get("limit") or 10))]
-    paths = kwargs.get("paths") or _all_roots()
-    if not paths:
-        return ToolResult(False, content="知识库为空。先用 sag_add 把一个目录加入知识库。")
-    for path in paths:
-        args += ["--path", str(path)]
-    payload, err = _run(args, timeout=120, cwd=getattr(tool_ctx, "workdir", None))
+    try:
+        args = [query, "--mode", mode, "--json"] + _search_scope(tool_ctx, kwargs, 10)
+    except ValueError as exc:
+        return ToolResult(False, error=str(exc))
+    payload, err = _run(args, timeout=120, cwd=_cwd(tool_ctx))
     if payload is None:
         if "JEV" in err:
             return ToolResult(
@@ -168,16 +194,11 @@ def _sag_grep(tool_ctx, **kwargs):
     pattern = (kwargs.get("pattern") or "").strip()
     if not pattern:
         return ToolResult(False, content="pattern 不能为空")
-    args = ["-F", pattern, "-c", "--json"]
-    limit = kwargs.get("limit")
-    if limit:
-        args += ["-m", str(int(limit))]
-    paths = kwargs.get("paths") or _all_roots()
-    if not paths:
-        return ToolResult(False, content="知识库为空。先用 sag_add 把一个目录加入知识库。")
-    for path in paths:
-        args += ["--path", str(path)]
-    payload, err = _run(args, timeout=120, cwd=getattr(tool_ctx, "workdir", None))
+    try:
+        args = ["-F", pattern, "-c", "--json"] + _search_scope(tool_ctx, kwargs, None)
+    except ValueError as exc:
+        return ToolResult(False, error=str(exc))
+    payload, err = _run(args, timeout=120, cwd=_cwd(tool_ctx))
     if payload is None:
         return ToolResult(False, content=err)
     return ToolResult(True, content=_fmt_grep(payload))
@@ -187,21 +208,23 @@ def _sag_add(tool_ctx, **kwargs):
     path = (kwargs.get("path") or "").strip()
     if not path:
         return ToolResult(False, content="path 不能为空")
+    path = str((Path(_cwd(tool_ctx) or Path.cwd()) / Path(path).expanduser()).resolve())
     # `sag add` 在索引完成后不返回（等一个到不了的通知），实测会一直挂到超时。
     # 给一个较短超时，超时后回查 list 判断是否其实已经建好。
-    payload, err = _run(["add", path, "--json"], timeout=180, cwd=getattr(tool_ctx, "workdir", None))
+    payload, err = _run(["add", path, "--json"], timeout=180, cwd=_cwd(tool_ctx))
     if payload is None:
-        listed, _ = _run(["list", "--json"], timeout=60)
+        listed, _ = _run(["list", "--json"], timeout=60, cwd=_cwd(tool_ctx))
         if isinstance(listed, list):
             for item in listed:
-                if isinstance(item, dict) and item.get("status") == "ready" and str(item.get("path", "")).endswith(path.rstrip("\\/")):
+                if (isinstance(item, dict) and item.get("status") == "ready" and item.get("path")
+                        and Path(item["path"]).resolve() == Path(path)):
                     return ToolResult(True, content=f"已加入知识库并完成索引：\n{_fmt_list([item])}")
         return ToolResult(False, content=err)
     return ToolResult(True, content=f"已加入知识库并完成索引：\n{_fmt_list(payload if isinstance(payload, list) else [payload])}")
 
 
 def _sag_list(tool_ctx, **kwargs):
-    payload, err = _run(["list", "--json"], timeout=120, cwd=getattr(tool_ctx, "workdir", None))
+    payload, err = _run(["list", "--json"], timeout=120, cwd=_cwd(tool_ctx))
     if payload is None:
         return ToolResult(False, content=err)
     return ToolResult(True, content=_fmt_list(payload if isinstance(payload, list) else []))

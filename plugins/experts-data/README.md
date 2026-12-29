@@ -5,6 +5,38 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-data --role=` 可以从 20 项职责中筛选。例如 `/experts-data --role=数据探索 找出这张表的重复订单和缺失值`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| AI工程 | `@ai-engineer` |
+| AI热点 | `@aihot` |
+| 自动优化 | `@autonomous-optimization-architect` |
+| 数据助手 | `@copilot-team-lead` |
+| 数据分析 | `@data-analysis-expert` |
+| 分析报告 | `@data-analytics-reporter` |
+| 数据工程 | `@data-engineer` |
+| 数据探索 | `@data-exploration-expert` |
+| 数据集成 | `@data-integration-agent` |
+| 数据库性能 | `@database-optimization-expert` |
+| 深度调研 | `@deep-research-expert` |
+| 财务数据 | `@finance-data-expert` |
+| 专业数据团队 | `@huashu-data-pro-team-lead` |
+| 金山数据表 | `@kdocs-data-table` |
+| 知识库 | `@llm-wiki` |
+| 模型评测 | `@model-quality-assurance-expert` |
+| 研究主编 | `@research-chief-editor` |
+| 销售数据 | `@sales-data-extraction-agent` |
+| 趋势研究 | `@trend-researcher` |
+| 云智问答 | `@yunzhi-qa-assistant` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

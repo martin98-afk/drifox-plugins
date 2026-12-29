@@ -953,3 +953,16 @@ def test_fox_counts_are_optional_and_separate_from_billing(render_mod):
         raise PermissionError("服务已撤回")
 
     assert render_mod.render_html({"capabilities": {key: revoked}}, data) == base
+
+
+def test_cache_key_tracks_wal_only_write(collector_mod, data_mod, tmp_path, monkeypatch):
+    """单独写入 WAL 时，主库时间戳不变也要触发新鲜度检查。"""
+    db = tmp_path / "sessions.db"
+    db.write_bytes(b"test")
+    monkeypatch.setattr(data_mod, "find_db", lambda: db)
+    before = collector_mod.build_cache_key()
+    wal = tmp_path / "sessions.db-wal"
+    wal.write_bytes(b"updates")
+    assert collector_mod.build_cache_key() != before
+    wal.unlink()
+    assert collector_mod.build_cache_key() == before

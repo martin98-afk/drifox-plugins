@@ -13,6 +13,8 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import weakref
+from collections import deque
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -63,7 +65,24 @@ def _sem() -> threading.Semaphore:
         return _semaphore
 
 
+# 工作线程只向队列写入，不访问 Qt。卡片销毁或隐藏后队列随之释放。
+_panels = weakref.WeakValueDictionary()
+
+
+def panel_notices() -> deque:
+    channel = deque(maxlen=16)
+    with _lock:
+        _panels[id(channel)] = channel
+    return channel
+
+
 def _notify(title: str, body: str, kind: str = "info") -> None:
+    with _lock:
+        channels = list(_panels.values())
+        if channels:
+            for channel in channels:
+                channel.append((title, body, kind))
+            return
     try:
         from drifox_zero.sdk import caps_for
 

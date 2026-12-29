@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "baidu-map"
+    "baidu-map",
+    "查看路况",
+    "规划出行",
+    "地图 AK"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://mcp.map.baidu.com/mcp"

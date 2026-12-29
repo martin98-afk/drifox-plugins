@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """notes WebView 卡片：原版 views + SDK Servo WebView（QWebChannel noteHost）。
 
-原版 views/index.html、views/app.js、views/styles.css 原样使用，仅在加载时内联：
+插件的 views/index.html、views/app.js、views/styles.css 在加载时内联：
 - styles.css → <style>
 - 追加 qrc:///qtwebchannel/qwebchannel.js（setHtml 会替换为内联 QWebChannel 客户端）
 - 注入 web/bridge_shim.js（window.pluginBridge 适配层）

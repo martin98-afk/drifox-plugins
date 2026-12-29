@@ -3365,22 +3365,9 @@ def mount(ready, toggles):
 
     toggles[:] = [navigate]
 
-    def make(p, o):
-        b = key(p, "星际观测站   ↗", "goLive", show, True)
-        b.setFixedSize(195, 50)
-        b.setToolTip("领航员：星际观测站（快捷键 /orion）")
-        return b
-
-    off_star = layout(
-        "mount",
-        [dict(op="add", target="chat", kind="star", id="gate", place="float", x=24, y=54)],
-        widgets={"star": make},
-    )
-
     def clear():
         toggles.clear()
         exit_bridge()
-        off_star()
 
     return clear
 
@@ -3403,6 +3390,14 @@ def register_ui(registry):
         if toggles:
             toggles[0](_arg)
 
+    # 入口跟随宿主侧栏，避免聊天区收窄后浮层遮挡输入框和欢迎页签。
+    registry.register_sidebar_item(
+        plugin_name="event-deck",
+        item_id="event-deck:toggle",
+        label="星际观测站",
+        icon_path=str(Path(__file__).resolve().parents[1] / "icon.svg"),
+        on_click=lambda _context: toggle(),
+    )
     registry.register_ui_command("orion", "星际观测站 · 打开、关闭、巡航、下一星域、流星雨", toggle, owner="event-deck", override_external=False)
     handle = pool_for(surface="ui").inject([SERVICE, "session.active"], lambda ready: mount(ready, toggles))
     if not isinstance(_ACTIVE_CLEARERS, list):

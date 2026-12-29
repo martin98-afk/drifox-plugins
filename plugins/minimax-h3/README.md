@@ -2,6 +2,12 @@
 
 MiniMax H3 全模态音视频生成官方插件。通过 MiniMax 开放平台 API 生成带原生立体声音频的视频。
 
+## 离线预检与恢复
+
+`/minimax-h3 --action=check --ratio=16:9 猫在海边散步` 只预检。已有任务可用 `--action=query` 加任务 ID 查询，或用 `--action=download` 获取结果，不重新生成。
+
+在插件目录运行 `python scripts/h3_video.py create --prompt "海边" --ratio 16:9 --dry-run`。无需密钥，不提交任务。检查提示词、时长、首尾帧与参考素材互斥、文件可读性、数量和编码后的请求大小。远程素材可用性、媒体内容与时长仍需另行验证。
+
 ## 能力
 
 - **视频生成**：`/minimax-h3` 命令，支持

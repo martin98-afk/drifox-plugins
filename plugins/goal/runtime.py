@@ -106,6 +106,17 @@ def _budget(value):
     return value
 
 
+def _parse_limit(text):
+    """支持常用千分位格式，禁止错误分组或小数被悄悄放大。"""
+    value = text.strip().replace("，", ",")
+    if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:_[0-9]+)+)", value):
+        raise ValueError("总预算须为正整数，例如 50000 或 50,000")
+    digits = value.replace(",", "").replace("_", "").lstrip("0")
+    if len(digits) > 19:
+        raise ValueError("预算过大，请输入小于 2^63 的正整数")
+    return _budget(int(digits or "0"))
+
+
 def _create(state, sid, objective, budget):
     if state and state["status"] != "complete":
         raise ValueError("已有未完成目标，请先 /goal 查看或 /goal clear 清除")
@@ -137,7 +148,10 @@ def command(sid, args):
         if text == "clear":
             state.clear()
             return state, False
-        verb, _, arg = text.partition(" ")
+        parts = text.split(None, 1)
+        verb, arg = parts[0], parts[1] if len(parts) == 2 else ""
+        if verb in ("pause", "clear") and arg:
+            raise ValueError(f"用法：/goal {verb}（无需附加参数）")
         if verb == "edit":
             if not arg.strip() or not state or state["status"] == "complete":
                 raise ValueError("用法：/goal edit 新目标原文，需要未完成目标")
@@ -159,13 +173,13 @@ def command(sid, args):
                 return state, False
             if verb == "budget" or arg:
                 arg = arg.strip()
-                limit = None if arg == "none" else _budget(int(arg))
+                limit = None if arg == "none" else _parse_limit(arg)
                 if (
                     verb == "resume"
                     and limit is not None
                     and limit <= state["tokens_used"]
                 ):
-                    raise ValueError("新总预算必须大于已用量")
+                    raise ValueError(f"新总预算必须大于已用量 {state['tokens_used']}，请调整后重试")
                 state["token_budget"] = limit
                 if verb == "budget":
                     if (
@@ -194,14 +208,14 @@ def command(sid, args):
                 turn_id=None,
             )
         else:
-            match = re.fullmatch(r"--budget=(\d+)\s+(.+)", text, re.S)
-            if text.startswith("--budget=") and not match:
+            match = re.fullmatch(r"--budget(?:\s*=\s*|\s+)(\S+)\s+(.+)", text, re.S)
+            if (verb == "--budget" or text.startswith("--budget=")) and not match:
                 raise ValueError("用法：/goal --budget=正整数 目标")
             _create(
                 state,
                 sid,
                 match[2] if match else text,
-                int(match[1]) if match else None,
+                _parse_limit(match[1]) if match else None,
             )
         return state, True
 
@@ -256,6 +270,11 @@ def describe(state):
     note = state.get("reason", "")
     if state.get("missing_usage"):
         note += f"；{state['missing_usage']} 次请求未返回用量"
+    if state["status"] in ("paused", "blocked", "usage_limited", "budget_limited"):
+        if limit and used >= limit:
+            note += f"\n恢复时总预算须大于 {used}。使用 /goal resume 新总预算"
+        else:
+            note += "\n确认可以继续后输入 /goal resume"
     if state.get("turns"):
         try:
             from drifox_zero.sdk import caps_for

@@ -4,6 +4,12 @@
 
 源自 [anthropics/skills/mcp-builder](https://github.com/anthropics/skills/tree/main/skills/mcp-builder)。本插件教 AI 按 MCP 官方规范为本地工具/数据源造一个 server。
 
+## DriFox 快速命令
+
+`/build-mcp --stage=接口设计 在本地目录中按标题查找 Markdown`
+
+为已有数据源设计、实现或离线测试 MCP 服务。输入 `--stage=` 可选接口设计、实现、测试，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 何时触发
 
 - 用户："教我造一个 MCP server"、"包装工具为 MCP"

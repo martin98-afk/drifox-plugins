@@ -22,6 +22,7 @@ Evolver DriFox Hook Handler
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -71,35 +72,19 @@ def append_jsonl(path: Path, data: dict):
 
 
 def check_evolver_installed() -> bool:
-    """检查 evolver CLI 是否可用"""
-    try:
-        result = subprocess.run(
-            ["npx", "--yes", "@evomap/evolver", "--version"],
-            capture_output=True, text=True, timeout=15,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-        )
-        return result.returncode == 0
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-        pass
-
-    # 回退：检查全局 npm 安装
-    try:
-        result = subprocess.run(
-            ["evolver", "--version"],
-            capture_output=True, text=True, timeout=5,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-        )
-        return result.returncode == 0
-    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
-        return False
+    """只检查当前环境可执行文件，创建会话时不下载或启动 CLI。"""
+    return shutil.which("evolver") is not None
 
 
 def run_evolver(project_root: Path) -> str:
     """运行 evolver CLI，返回 GEP prompt 输出"""
+    executable = shutil.which("evolver")
+    if not executable:
+        return "[Evolver] 未安装 CLI，可用 /evolver --install 安装"
     try:
         result = subprocess.run(
-            ["npx", "--yes", "@evomap/evolver"],
-            capture_output=True, text=True, timeout=60,
+            [executable],
+            capture_output=True, text=True, timeout=25,
             cwd=str(project_root),
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
@@ -107,7 +92,7 @@ def run_evolver(project_root: Path) -> str:
             return result.stdout
         return f"[Evolver] CLI failed (exit {result.returncode}): {result.stderr[:200]}"
     except subprocess.TimeoutExpired:
-        return "[Evolver] CLI timed out after 60s"
+        return "[Evolver] CLI 执行超时（25 秒）"
     except FileNotFoundError:
         return "[Evolver] CLI not found (run: npm install -g @evomap/evolver)"
     except Exception as e:
@@ -134,7 +119,11 @@ def handle_session_start(ctx: dict):
     """SessionStart: 初始化检查"""
     project_root = get_project_root(ctx)
     memory_dir = ensure_memory_dir(project_root)
-    get_plugin_dir()  # 触发插件目录检查（即使返回值未使用）
+    try:
+        manifest = get_plugin_dir() / ".drifox-plugin" / "plugin.json"
+        version = json.loads(manifest.read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError):
+        version = None
 
     # 检查 evolver 是否可用
     evolver_ok = check_evolver_installed()
@@ -148,7 +137,7 @@ def handle_session_start(ctx: dict):
             "datetime": datetime.now().isoformat(),
             "project_root": str(project_root),
             "evolver_installed": evolver_ok,
-            "plugin_version": "1.0.0",
+            "plugin_version": version,
         }
     )
 
@@ -213,7 +202,8 @@ def handle_post_assistant_message(ctx: dict):
     # 每累计 N 条 assistant 消息，自动触发 evolver 检查
     log_path = get_memory_log_path(memory_dir, "assistant")
     if log_path.exists():
-        line_count = sum(1 for _ in open(log_path, "r", encoding="utf-8"))
+        with log_path.open(encoding="utf-8") as log:
+            line_count = sum(1 for _ in log)
         # 每 10 轮触发一次进化检查
         if line_count > 0 and line_count % 10 == 0:
             if check_evolver_installed():

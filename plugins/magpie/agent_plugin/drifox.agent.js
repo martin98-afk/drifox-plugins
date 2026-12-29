@@ -1,17 +1,5 @@
-// DriFox 在 magpie 的 agent 条目。
-//
-// magpie 靠这个文件在 Agents 页给 DriFox 一行（图标、名字），并让 Usage /
-// Requests 把这些调用记成 DriFox。它不接管 DriFox 的模型配置：
-// connect 只把网关地址与专属 key 写进 DriFox 自己的标记文件，
-// 永远不碰 ~/.drifox/app.config。
-//
-// 为什么不做「在 magpie 里给 DriFox 选模型」：
-//   1. DriFox 的模型名在 app.config 的 LLM.SavedProviders[config_id].模型名称，
-//      config_id 是 (API_URL, API_KEY) 的 sha256 前 8 位，随 Key 变化；
-//      magpie 的 connect 只能返回固定的 dotted key path，算不出这个 hash。
-//   2. 该文件里的 API_KEY 是 enc:v2 密文，外部重写 JSON 有损坏风险。
-//   3. DriFox 运行时把配置缓存在内存，保存时整文件覆盖，外部改动会被写回。
-// 所以这一行不声明 model，模型只在 DriFox 自己的设置里选。
+// 由 Magpie 维护独立的候选模型。DriFox 只在用户明确点击后切换当前对话。
+// 此文件不能修改 app.config 或指定 DriFox 的实际连接地址和密钥。
 export const agent = {
   id: "drifox",
   name: "DriFox",
@@ -23,15 +11,16 @@ export const agent = {
   // 自己的 plugin_data，不碰 ~/.drifox/app.config。
   config: "~/.drifox/plugin_data/magpie/agent-link.json",
   format: "json",
+  model: "drifoxGateway.model",
   dir: "~/.drifox",
   // 无网关 key 时 magpie 按 User-Agent 首词归属，这里兜住这种情形
   ua: ["drifox"],
-  notice: "这一行只让 magpie 认得 DriFox：模型仍在 DriFox 自己的设置里选。",
+  notice: "选好后点上方「同步模型」和「用于当前对话」。展开会话后点「DriFox 会话」可继续聊天。",
 }
 
 // magpie 的 agent 插件在 UI 点“连接”时会调用它，且要求返回非空键值对
 // （空对象会被拒绝：connect returned no keys to write）。这里把网关地址与
-// 专属 key 写进上面的标记文件，供 DriFox 侧读取；不涉及 app.config。
+// 专属标识写入独立标记文件。DriFox 不会从这里导入密钥。
 export function connect({ gateway }) {
   return {
     "drifoxGateway.url": gateway.v1,

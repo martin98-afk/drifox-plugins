@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "netlify"
+    "netlify",
+    "查看部署记录",
+    "定位失败阶段",
+    "OAuth"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://netlify-mcp.netlify.app/mcp"

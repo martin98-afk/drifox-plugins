@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "zhipu-zread"
+    "zhipu-zread",
+    "梳理仓库结构",
+    "追踪功能实现",
+    "智谱 API Key"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://open.bigmodel.cn/api/mcp/zread/mcp"

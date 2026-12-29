@@ -10,7 +10,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PyQt5")
 from PyQt5.QtCore import QPoint, QSettings, Qt
-from PyQt5.QtTest import QTest
+from PyQt5.QtTest import QSignalSpy, QTest
 from PyQt5.QtWidgets import QApplication
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -518,9 +518,13 @@ def test_compact_bubble_uses_text_width_until_hover_or_keyboard_focus(pet):
     assert row.stop.isVisible() and row.close_button.isHidden()
     assert stack.width() == width and row.body.width() < text_width
     assert len(row.detail.text()) < len(compact_text)
+    # 离开后保留 140ms。等实际定时信号，避免并行运行时事件队列繁忙导致误判。
+    timeout = QSignalSpy(row.leave_timer.timeout)
     app.sendEvent(row, QEvent(QEvent.Leave))
-    # 离开后按钮保留 140ms，等延时收起与布局事件都完成再核对文本。
-    QTest.qWait(row.leave_timer.interval() + 60)
+    assert row.stop.isVisible() and row.leave_timer.isActive()
+    assert timeout.wait(2000)
+    app.processEvents()
+    assert all(button.isHidden() for button in row.actions)
     assert row.detail.text() == compact_text
     stack.activateWindow()
     row.body.setFocus(Qt.TabFocusReason)

@@ -1,7 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const TOKEN_KEY = 'mobile_remote_token';
-let token = localStorage.getItem(TOKEN_KEY) || '';
+let token = '';
+try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch { /* 隐私模式下仅保留在内存。 */ }
 let chosen = '', windowId = '', sessionId = '', windows = [], messages = [];
 let leftEdge = null;
 let pendingKey = '', busy = false, sending = false, generation = 0, revision = 0;
@@ -24,6 +25,14 @@ function notify(text) {
   box.hidden = false;
   clearTimeout(notify.timeout);
   notify.timeout = setTimeout(() => { box.hidden = true; }, 3500);
+}
+// 操作结果留在发起操作的会话选择面板。面板关掉后丢弃迟到的反馈。
+let sheetRevision = 0;
+function sheetStatus(message = '') {
+  const box = $('sheetStatus');
+  box.textContent = message;
+  box.hidden = !message;
+  if (message && $('sheet').open) box.scrollIntoView({block:'nearest'});
 }
 function status(text, kind) {
   $('dot').className = kind || '';
@@ -241,6 +250,7 @@ async function refresh() {
     windowId = data.window_id || '';
     sessionId = snap.session_id || data.session_id || '';
     online = true;
+    $('offline').hidden = true;
     switching = false;
     if (changed && $('modelSheet').open) $('modelSheet').close();
     $('currentProject').textContent = snap.project || (windowId ? '项目名暂不可用' : '等待电脑窗口');
@@ -275,7 +285,8 @@ async function refresh() {
   } catch (err) {
     if (request === revision && token) {
       online = false;
-      status('连接中断 · 正在重试', '');
+      $('offline').hidden = false;
+      status('离线', '');
       $('activity').title = err.message;
       controls();
     }
@@ -283,19 +294,22 @@ async function refresh() {
 }
 
 async function submitAction(button, path, body) {
+  const fromSheet = $('sheet').contains(button);
+  const revision = sheetRevision;
   button.disabled = true;
   try {
     const data = await api(path, body);
     if (path === '/api/session/select') chosen = data.session_id || '';
     if (path.startsWith('/api/session/')) {
       if (path === '/api/session/new' && body.project) chosen = '';
-      $('sheet').close();
+      if (revision === sheetRevision && $('sheet').open) $('sheet').close();
     }
     await refresh();
     return true;
   } catch (err) {
-    notify(err.message);
-    if ($('sheet').open) $('historyList').prepend(node('p', err.message));
+    if (fromSheet) {
+      if (revision === sheetRevision && $('sheet').open) sheetStatus(err.message);
+    } else notify(err.message);
     await refresh();
     return false;
   } finally { button.disabled = false; controls(); }
@@ -352,14 +366,16 @@ function logout(message = '') {
   stream?.abort();
   stream = null;
   connected = false;
-  localStorage.removeItem(TOKEN_KEY);
+  try { localStorage.removeItem(TOKEN_KEY); } catch { /* 存储受限，仍清理内存。 */ }
+  online = false;
+  $('offline').hidden = true;
   token = chosen = windowId = sessionId = pendingKey = '';
   drafts.clear();
   fileDrafts.clear();
   pickerSession = '';
   $('files').value = '';
   renderFiles();
-  sessionStorage.removeItem(DRAFTS_KEY);
+  try { sessionStorage.removeItem(DRAFTS_KEY); } catch { /* 草稿已从内存清除。 */ }
   $('input').value = '';
   $('sheet').close();
   $('modelSheet').close();
@@ -389,19 +405,49 @@ function enter() {
   }
   tick();
 }
+function updateCode() {
+  const field = $('pairCode');
+  const code = field.value.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replace(/[\s-]/g, '');
+  if (code !== field.value) field.value = code;
+  $('pairCount').textContent = /^\d{0,6}$/.test(code) ? code.length + ' / 6' : '需要 6 位数字';
+  field.removeAttribute('aria-invalid');
+  $('pairMsg').textContent = '';
+  return code;
+}
+$('pairCode').oninput = event => { if (!event.isComposing) updateCode(); };
+$('pairCode').oncompositionend = updateCode;
+
 async function pair() {
-  const code = $('pairCode').value.trim();
-  if (!/^\d{6}$/.test(code)) { $('pairMsg').textContent = '请输入 6 位数字'; return; }
-  $('pairBtn').disabled = true;
-  $('pairMsg').textContent = '正在连接电脑…';
+  const field = $('pairCode');
+  if ($('pairBtn').disabled) return;
+  const code = updateCode();
+  if (!/^\d{6}$/.test(code)) {
+    $('pairMsg').textContent = '请输入完整的 6 位数字配对码。';
+    field.setAttribute('aria-invalid', 'true');
+    field.focus();
+    return;
+  }
+  $('pairBtn').disabled = field.readOnly = $('pairName').readOnly = true;
+  $('pairBtn').textContent = '正在连接电脑…';
   try {
     const data = await api('/api/pair', {code, device_name:$('pairName').value.trim() || (/iPhone/i.test(navigator.userAgent) ? 'iPhone' : '手机浏览器')});
     token = data.token;
-    localStorage.setItem(TOKEN_KEY, token);
-    $('pairCode').value = '';
+    try { localStorage.setItem(TOKEN_KEY, token); }
+    catch { notify('浏览器限制了存储，刷新后需重新配对'); }
+    field.value = '';
+    updateCode();
     enter();
-  } catch (err) { $('pairMsg').textContent = err.message; }
-  finally { $('pairBtn').disabled = false; }
+  } catch (err) {
+    const expired = err.message.includes('配对码');
+    $('pairMsg').textContent = expired ? err.message + '。请在电脑上点「重新生成」后再输入。' : err.message;
+    if (expired) {
+      field.setAttribute('aria-invalid', 'true');
+      field.select();
+    }
+  } finally {
+    $('pairBtn').disabled = field.readOnly = $('pairName').readOnly = false;
+    $('pairBtn').textContent = '连接 DriFox';
+  }
 }
 
 let libraryRequest = 0, projectRequest = 0, historyCount = 0, searchTimer;
@@ -414,7 +460,7 @@ async function loadProjects() {
     $('projectSel').replaceChildren(new Option('全部项目', ''), ...data.projects.map(p => new Option(p,p)));
     if (data.projects.includes(selected)) $('projectSel').value = selected;
     updateNewLabel();
-  } catch (err) { if ($('sheet').open) notify(err.message); }
+  } catch (err) { if (request === projectRequest && $('sheet').open) sheetStatus(err.message); }
 }
 function updateNewLabel() {
   const project = $('projectSel').value;
@@ -423,6 +469,7 @@ function updateNewLabel() {
 async function historyList(append = false) {
   clearTimeout(searchTimer);
   const request = ++libraryRequest;
+  sheetStatus();
   const list = $('historyList');
   if (!append) { list.textContent = '正在读取会话…'; historyCount = 0; }
   $('moreBtn').hidden = true;
@@ -444,8 +491,8 @@ async function historyList(append = false) {
     if (!historyCount) list.textContent = $('historySearch').value ? '没有匹配的会话，试试其他标题。' :
       $('projectSel').value ? '这个项目还没有历史会话。' : '暂无历史会话。';
   } catch (err) {
-    if (request !== libraryRequest) return;
-    if (append) { $('moreBtn').hidden = false; notify(err.message); }
+    if (request !== libraryRequest || !$('sheet').open) return;
+    if (append) { $('moreBtn').hidden = false; sheetStatus(err.message); }
     else list.textContent = err.message;
   }
 }
@@ -503,7 +550,7 @@ $('modelApply').onclick = async () => {
 
 $('pairForm').onsubmit = e => { e.preventDefault(); pair(); };
 $('winSel').onchange = e => { chosen = e.target.value; switching = true; controls(); refresh(); };
-$('menuBtn').onclick = () => { $('sheet').showModal(); loadProjects(); historyList(); };
+$('menuBtn').onclick = () => { sheetRevision++; $('sheet').showModal(); loadProjects(); historyList(); };
 $('closeBtn').onclick = () => $('sheet').close();
 $('refreshBtn').onclick = () => { refresh(); loadProjects(); historyList(); };
 $('projectSel').onchange = () => { projectRequest++; updateNewLabel(); historyList(); };
@@ -534,15 +581,20 @@ $('earlierBtn').onclick = async () => {
 };
 $('messages').onscroll = syncJump;
 $('jumpBtn').onclick = () => { $('messages').scrollTop = $('messages').scrollHeight; };
-$('sheet').addEventListener('close', () => { libraryRequest++; projectRequest++; clearTimeout(searchTimer); });
+$('sheet').addEventListener('close', () => { sheetRevision++; sheetStatus(); libraryRequest++; projectRequest++; clearTimeout(searchTimer); });
+$('retryBtn').onclick = async () => {
+  $('retryBtn').disabled = true;
+  try { await refresh(); } finally { $('retryBtn').disabled = false; }
+};
 window.addEventListener('online', refresh);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 $('newSessionBtn').onclick = () => submitAction($('newSessionBtn'), '/api/session/new', {window_id:windowId, session_id:sessionId, project:$('projectSel').value});
 $('logoutBtn').onclick = async () => {
   const btn = $('logoutBtn');
+  const revision = sheetRevision;
   btn.disabled = true;
   try { await api('/api/unpair', {}); logout('此设备已断开。'); }
-  catch (err) { if (token) $('historyList').prepend(node('p', err.message)); }
+  catch (err) { if (token && revision === sheetRevision && $('sheet').open) sheetStatus(err.message); }
   finally { btn.disabled = false; }
 };
 $('stopBtn').onclick = () => submitAction($('stopBtn'), '/api/interrupt', {window_id:windowId, session_id:sessionId});

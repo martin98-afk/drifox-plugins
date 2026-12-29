@@ -1,29 +1,29 @@
 ---
-description: 开启 ADHD 输出模式 — 结论先行、多步编号、每轮复述进度、压掉跑题
+description: 切换 ADHD 输出模式，或仅将当前任务拆成可行动的步骤
 type: prompt
 parameters:
   - name: "--off"
-    description: "关闭 ADHD 模式，恢复正常输出风格"
+    description: "关闭模式，保留当前任务进度"
     param_type: flag
-prompt_sections:
-  --off: "off"
+    required: false
+    mutex: mode
+  - name: "--once"
+    description: "只整理这一条，不改变后续回复习惯"
+    param_type: flag
+    required: false
+    mutex: mode
+  - name: "<task>"
+    description: "想从哪里开始？可直接粘贴任务或长文"
+    param_type: positional
+    required: false
 ---
 
-# /adhd 命令
+# /adhd
 
-用户要求进入 ADHD 输出模式。参数：`$ARGUMENTS`
+按参数只执行一个分支。两个开关同时出现时优先关闭。
 
-## 行为
+- `--off` 立即恢复默认风格，不加载技能，不重置工作进度。有附带任务则按默认风格继续处理，否则只用一行确认关闭。
+- `--once` 仅按技能组织本次回复，之后恢复先前模式。没有指定内容时优先整理上一轮未完成事项，仍无内容再询问要拆解的任务。
+- 不带开关时在本会话开启，直到明确关闭。仅开启时用一行确认，已提供任务时直接处理。
 
-1. 先用 `skill` 工具加载 `i-have-adhd` 技能；工具不可用时直接读 `$PLUGIN_DIR/skills/i-have-adhd/SKILL.md`。
-2. 从本条回复起严格执行该技能的 10 条规则，直到用户说关闭或再次执行 `/adhd --off`。
-3. 用一行确认已开启，不要复述规则，不要解释这个模式是干什么的。
-
-<!-- section:off -->
-## 关闭模式
-
-用户要求退出 ADHD 输出模式。
-
-1. 用一行确认已恢复正常风格。
-2. 从本条回复起回到默认输出方式，不再套用该技能的规则。
-<!-- end -->
+仅在需要使用该风格且未加载正文时调用 `skill` 加载 `i-have-adhd:i-have-adhd`。首行给出能立刻做的动作，多步工作标出当前进度。缺少信息时只问决定下一步的那一项。执行结果与待做任务分开，不宣称更改了全局设置。

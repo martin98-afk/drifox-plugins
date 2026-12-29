@@ -3,13 +3,13 @@
   "display_name": {
       "zh": "复星财富洞察"
   },
-  "description": "从你关心的问题出发，获得更清晰的金融洞察。",
+  "description": "查询公司动态、比较财报指标，按证券主体、报告期和币种整理公开资料。",
   "icon": {
     "light": "icon.svg",
     "dark": "icon.svg"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "星财富AI",
     "url": "https://aiapi.fosunhanig.com"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "fosunwealth"
+    "fosunwealth",
+    "整理公司动态",
+    "对比披露指标",
+    "直连"
   ],
   "components": {
+    "commands": true,
     "mcp": true,
     "skills": true
   },

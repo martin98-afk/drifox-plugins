@@ -10,7 +10,7 @@
         "dark": "icon_dark.svg"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "deluxghost",
         "url": "https://github.com/deluxghost"
@@ -30,6 +30,7 @@
     ],
     "min_host_version": "0.5.0",
     "components": {
+        "commands": true,
         "skills": true
     }
 }

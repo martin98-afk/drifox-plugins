@@ -33,3 +33,7 @@ window 里，等于把一个浏览器小游戏原样搬进卡片。
 ## 许可
 
 代码 MIT。图标取自 [Lucide](https://lucide.dev) 的 `bird`，ISC License，© Lucide Contributors。
+
+## 操作提示
+
+飞行中按 P 暂停。切走窗口或隐藏页面也会暂停，返回时保留当前画面和得分，按空格、P 或点击画面继续。右键不会意外起飞。

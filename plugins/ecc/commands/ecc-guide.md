@@ -1,7 +1,52 @@
 ---
-description: Navigate ECC's current agents, skills, commands, hooks, install profiles, and docs from the live repository surface.
+description: "按任务找 ECC 命令，检查当前安装实际能用的入口"
 type: prompt
+parameters:
+  - name: "--task="
+    param_type: value
+    description: "选择处理方式，留空时按任务判断"
+    required: false
+    value_options: ["规划", "构建失败", "审查", "测试", "续做", "检索"]
+  - name: "<task>"
+    description: "目标、范围或材料"
+    param_type: positional
+    required: false
+prompt_sections:
+  --task=:
+    规划: choice-0
+    构建失败: choice-1
+    审查: choice-2
+    测试: choice-3
+    续做: choice-4
+    检索: choice-5
 ---
+
+在已启用的 ECC 命令、技能和智能体中按需求找入口。优先检查实际可用列表。先给最合适的一条完整命令，再给所需输入、预期产物和一个备选。保留原有 find: 和话题查询语义，不批量执行命令。
+
+可选项为 规划、构建失败、审查、测试、续做、检索。未提供任务且无法从上下文确定目标时，给出一条可复制示例。选项无法识别时请用户从列表中选择。
+
+<!-- section:choice-0 -->
+选择「规划」时，优先推荐 /plan，给出目标、约束、验收样例和首个可交付切片。
+<!-- end -->
+
+<!-- section:choice-1 -->
+选择「构建失败」时，推荐 /build-fix，附失败命令、首个错误和可复跑的检查。按语言优先匹配对应的修复命令。
+<!-- end -->
+
+<!-- section:choice-2 -->
+选择「审查」时，按当前语言在 /python-review、/go-review、/react-review、/code-review 中选一项，明确文件边界。
+<!-- end -->
+
+<!-- section:choice-3 -->
+选择「测试」时，从 /test-coverage 或语言专属测试命令开始，给出需要覆盖的行为和可重复输入。
+<!-- end -->
+
+<!-- section:choice-4 -->
+选择「续做」时，从 /checkpoint 开始，先列明已有成果和待验证项，不覆盖或暂存当前工作。
+<!-- end -->
+
+<!-- section:choice-5 -->
+选择「检索」时，使用下列原始导航流程检索已安装项目，未随包分发的路径必须标注。
 
 # /ecc-guide
 
@@ -92,3 +137,4 @@ For a specific feature name:
 - `/skill-health` for skill quality checks
 - `/skill-create` for extracting a new skill from local git history
 - `/security-scan` for Claude/OpenCode configuration security review
+<!-- end -->

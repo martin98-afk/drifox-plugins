@@ -6,7 +6,7 @@ type: prompt
 
 # List Hookify Rules
 
-**Load hookify:writing-rules skill first** to understand rule format.
+**Load hookify:writing-hookify-rules skill first** to understand rule format.
 
 Show all configured hookify rules in the project.
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PyQt5.QtCore import QPoint, QSize, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QFontMetrics, QPainter, QPainterPath, QPixmap, QRegion, QTextCursor
 from PyQt5.QtWidgets import (
     QApplication,
@@ -16,7 +16,6 @@ from PyQt5.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
-    QMenu,
     QPushButton,
     QToolButton,
     QSizePolicy,
@@ -144,6 +143,31 @@ class MessageBubble(QWidget):
         self._avatar_path = avatar_path
         self._build()
 
+    def _toggle_tools(self, bubble, inner):
+        if getattr(self, "_tools", None) is not None:
+            self._tools.setVisible(self._tools.isHidden())
+            return
+        tools = QWidget(bubble)
+        self._tools = tools
+        bar = QHBoxLayout(tools)
+        bar.setContentsMargins(0, 0, 0, 0)
+        bar.setSpacing(2)
+        quote_button = QPushButton("引用", tools)
+        quote_button.clicked.connect(tools.hide)
+        quote_button.clicked.connect(lambda: self.quote_requested.emit(self._message_id))
+        bar.addWidget(quote_button)
+        for emoji in ("👍", "😂", "❤️", "👏", "👀", "🎉"):
+            button = QToolButton(tools)
+            button.setText(emoji)
+            button.setAutoRaise(True)
+            button.setAccessibleName("回应 " + emoji)
+            button.clicked.connect(tools.hide)
+            button.clicked.connect(
+                lambda _checked, value=emoji: self.reaction_requested.emit(self._message_id, value)
+            )
+            bar.addWidget(button)
+        inner.insertWidget(1, tools)
+
     def _build(self) -> None:
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 2, 0, 2)
@@ -172,20 +196,11 @@ class MessageBubble(QWidget):
         more.setText("⋯")
         more.setAccessibleName("消息操作")
         more.setToolTip("引用或回应这条消息")
-        menu = QMenu(more)
-        menu.addAction("引用消息", lambda: self.quote_requested.emit(self._message_id))
-        reaction_menu = menu.addMenu("表情回应")
-        for emoji in ("👍", "😂", "❤️", "👏", "👀", "🎉"):
-            action = reaction_menu.addAction(emoji)
-            action.triggered.connect(
-                lambda _checked, value=emoji: self.reaction_requested.emit(
-                    self._message_id, value
-                )
-            )
-        more.setMenu(menu)
-        more.setPopupMode(QToolButton.InstantPopup)
         actions.addWidget(more)
         inner.addLayout(actions)
+
+        # 折叠时无需为每条历史消息预建一组按钮。
+        more.clicked.connect(lambda: self._toggle_tools(bubble, inner))
 
         if self._quote:
             quote = QLabel(self._quote, bubble)
@@ -334,14 +349,14 @@ class _MentionItem(QWidget):
 
 
 class MemberPopup(QFrame):
-    """输入框上方的成员选择弹层（Qt.Popup，失焦自动关闭）。"""
+    """输入区内的成员选择列表，不创建独立窗口。"""
 
     selected = pyqtSignal(object)
 
     def __init__(self, parent: Optional[QWidget] = None):
-        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint)
+        super().__init__(parent)
+        self.hide()
         self.setObjectName("gcMentionPopup")
-        # 独立 Popup 窗口不继承主窗口 palette，不设会落到默认深色白字
         self.setPalette(QApplication.palette())
         # 不抢输入框焦点，否则弹层打开后无法继续输入过滤
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
@@ -353,6 +368,7 @@ class MemberPopup(QFrame):
         layout.setSpacing(0)
         self.list = QListWidget(self)
         self.list.setObjectName("gcMentionList")
+        self.list.setFocusPolicy(Qt.NoFocus)
         self.list.setFrameShape(QFrame.NoFrame)
         self.list.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -395,14 +411,7 @@ class MemberPopup(QFrame):
             self.hide()
             return False
 
-        width = min(320, max(240, anchor.width()))
-        height = min(320, rows_height + 18)
-        self.setFixedSize(width, height)
-        origin = anchor.mapToGlobal(QPoint(0, 0))
-        y = origin.y() - height - 6
-        if y < 0:
-            y = origin.y() + anchor.height() + 6
-        self.move(origin.x(), y)
+        self.setFixedHeight(min(184, rows_height + 18))
         self.list.setCurrentRow(0)
         self.show()
         anchor.setFocus()
@@ -435,12 +444,13 @@ EMOJIS = [
 
 
 class EmojiPopup(QFrame):
-    """输入框旁的 emoji 面板（Qt.Popup，向上弹出）。"""
+    """输入区内的表情选择面板。"""
 
     selected = pyqtSignal(str)
 
     def __init__(self, parent: Optional[QWidget] = None):
-        super().__init__(parent, Qt.Popup | Qt.FramelessWindowHint)
+        super().__init__(parent)
+        self.hide()
         self.setObjectName("gcEmojiPopup")
         self.setPalette(QApplication.palette())
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
@@ -451,22 +461,20 @@ class EmojiPopup(QFrame):
         for index, emoji in enumerate(EMOJIS):
             btn = QPushButton(emoji, self)
             btn.setObjectName("gcEmojiBtn")
-            btn.setFixedSize(32, 32)
+            btn.setFixedHeight(32)
+            btn.setMinimumWidth(22)
+            btn.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            btn.setFocusPolicy(Qt.NoFocus)
             btn.setFlat(True)
             btn.clicked.connect(lambda _checked, value=emoji: self._pick(value))
             layout.addWidget(btn, index // 8, index % 8)
-        self.setFixedSize(8 * 36 + 12, 4 * 36 + 12)
+        self.setMaximumWidth(360)
 
     def _pick(self, emoji: str) -> None:
         self.hide()
         self.selected.emit(emoji)
 
     def show_at(self, anchor: QWidget) -> None:
-        origin = anchor.mapToGlobal(QPoint(0, 0))
-        y = origin.y() - self.height() - 6
-        if y < 0:
-            y = origin.y() + anchor.height() + 6
-        self.move(origin.x(), y)
         self.show()
         anchor.setFocus()
 
@@ -500,8 +508,11 @@ class ChatInput(QFrame):
         self._members = []
         self._theme: Theme = from_ctx({"is_dark": True})
         self._mention_start = -1
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 4, 6, 4)
+        body = QVBoxLayout(self)
+        body.setContentsMargins(12, 4, 6, 4)
+        body.setSpacing(5)
+        layout = QHBoxLayout()
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
         self.edit = _InputBox(self, self)
@@ -530,8 +541,18 @@ class ChatInput(QFrame):
         self._popup.selected.connect(self._insert_member)
         self._emoji_popup = EmojiPopup(self)
         self._emoji_popup.selected.connect(self._insert_emoji)
+        body.addWidget(self._popup)
+        body.addWidget(self._emoji_popup)
+        body.addLayout(layout)
+
+    def hideEvent(self, event):
+        self._popup.hide()
+        self._emoji_popup.hide()
+        super().hideEvent(event)
 
     def set_members(self, members) -> None:
+        self._popup.hide()
+        self._emoji_popup.hide()
         self._members = list(members or [])
 
     def set_theme(self, theme: Theme) -> None:
@@ -548,7 +569,8 @@ class ChatInput(QFrame):
     def _mention_context(self):
         cursor = self.edit.textCursor()
         pos = cursor.position()
-        prefix = self.edit.toPlainText()[:pos]
+        # Qt 使用 UTF-16 偏移；表情后面输入 @ 时不应以 Python 字符数切断。
+        prefix = self.edit.toPlainText().encode("utf-16-le")[:pos * 2].decode("utf-16-le", "ignore")
         index = prefix.rfind("@")
         if index < 0:
             return None
@@ -557,9 +579,10 @@ class ChatInput(QFrame):
         token = prefix[index + 1 :]
         if any(ch.isspace() for ch in token):
             return None
-        return index, token
+        return len(prefix[:index].encode("utf-16-le")) // 2, token
 
     def _on_text_changed(self) -> None:
+        self._emoji_popup.hide()
         if not self._members:
             self._popup.hide()
             return
@@ -577,7 +600,8 @@ class ChatInput(QFrame):
             self._emoji_popup.hide()
             return
         self._emoji_popup.setStyleSheet(emoji_qss(self._theme))
-        self._emoji_popup.show_at(self.emoji_btn)
+        self._popup.hide()
+        self._emoji_popup.show_at(self.edit)
 
     def _insert_emoji(self, emoji: str) -> None:
         cursor = self.edit.textCursor()
@@ -588,9 +612,8 @@ class ChatInput(QFrame):
     def _insert_member(self, member) -> None:
         cursor = self.edit.textCursor()
         end = cursor.position()
-        text = self.edit.toPlainText()
         start = self._mention_start
-        if start < 0 or start > end or start > len(text):
+        if start < 0 or start > end:
             return
         cursor.setPosition(start)
         cursor.setPosition(end, QTextCursor.KeepAnchor)
@@ -599,6 +622,9 @@ class ChatInput(QFrame):
         self.edit.setFocus()
 
     def handle_mention_key(self, event) -> bool:
+        if self._emoji_popup.isVisible() and event.key() == Qt.Key_Escape:
+            self._emoji_popup.hide()
+            return True
         if not self._popup.isVisible():
             return False
         key = event.key()

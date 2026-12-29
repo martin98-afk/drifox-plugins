@@ -33,8 +33,6 @@ from PyQt5.QtWidgets import (
 from loguru import logger
 from drifox_zero.sdk import (
     AppIcon,
-    InfoBar,
-    InfoBarPosition,
     PrimaryPushButton,
     TransparentToolButton,
     isDarkTheme,
@@ -139,7 +137,10 @@ class BiliScrollCard(QWidget):
         self._border_color = border
         self.setObjectName("biliDutyCard")
         self.setStyleSheet(f"""
-            QWidget#biliDutyCard {{ background: transparent; color: {text}; }}
+            QWidget#biliDutyCard {{ background: {"#181a20" if dark else "#f6f7fb"}; color: {text}; }}
+            QFrame#biliStatus {{ background: {surface}; border-top: 1px solid {border}; }}
+            QFrame#biliStatus QLabel {{ color: {text}; font-size: {base - 1}px; }}
+            QFrame#biliStatus QLabel[error="true"] {{ color: {"#ffac95" if dark else "#ae3622"}; }}
             QWidget#biliDutyPage, QScrollArea#biliDutyScroll {{ background: transparent; border: none; }}
             QWidget#biliDutyPage QLabel {{ color: {text}; background: transparent; border: none; }}
             QWidget#biliDutyPage QLabel[role="muted"] {{ color: {secondary}; font-size: {base - 2}px; }}
@@ -147,6 +148,12 @@ class BiliScrollCard(QWidget):
             QWidget#biliDutyPage QLabel[role="section"] {{ font-size: {base + 1}px; font-weight: 600; }}
             QWidget#biliDutyPage QLabel[role="value"] {{ font-size: {base + 4}px; font-weight: 600; }}
             QWidget#biliDutyPage QLabel[role="empty-title"] {{ font-size: {base + 1}px; font-weight: 600; }}
+            QComboBox#reportDates {{
+                border: 1px solid {border}; border-radius: 7px; padding: 5px 8px;
+                background: {soft}; color: {text}; font-size: {base - 1}px;
+            }}
+            QComboBox#reportDates:focus {{ border-color: {accent}; }}
+            QFrame#dailyQuota {{ border-top: 3px solid {accent}; }}
             QFrame[role="metric"] {{ background: {soft}; border: 1px solid {border}; border-radius: 10px; }}
             QFrame[role="panel"] {{ background: {surface}; border: 1px solid {border}; border-radius: 12px; }}
             QTextBrowser {{ color: {text}; background: transparent; border: none; padding: 0; selection-background-color: {accent}; }}
@@ -213,18 +220,12 @@ class BiliScrollCard(QWidget):
             block = block.next()
 
     def _notify(self, text: str, ok: bool = False):
-        """顶部悬浮提示：失败原因不能只写在底部小字里（用户会以为没反应）。"""
-        try:
-            show = InfoBar.success if ok else InfoBar.error
-            show(
-                "B站值班",
-                text,
-                parent=self.window(),
-                position=InfoBarPosition.BOTTOM,
-                duration=4000 if ok else 8000,
-            )
-        except Exception:  # noqa: BLE001 — 提示失败不影响主流程
-            pass
+        """状态固定在发起卡片底部，滚动、切换会话或后台返回均不创建浮窗。"""
+        self._hint_lb.setText(text if len(text) <= 140 else text[:139] + "…")
+        self._hint_lb.setToolTip(escape(text) if len(text) > 140 else "")
+        self._hint_lb.setProperty("error", not ok)
+        self._hint_lb.style().unpolish(self._hint_lb)
+        self._hint_lb.style().polish(self._hint_lb)
 
     def _worker_alive(self) -> bool:
         """后台线程是否真的还在跑。
@@ -251,7 +252,6 @@ class BiliScrollCard(QWidget):
         self._thread = None
         self._run_btn.setEnabled(True)
         self._refresh_btn.setEnabled(True)
-        self._hint_lb.setText(message)
         self._notify(message)
         return False
 
@@ -352,6 +352,8 @@ class BiliScrollCard(QWidget):
         ):
             box = QFrame(self._page)
             box.setProperty("role", "metric")
+            if key == "quota":
+                box.setObjectName("dailyQuota")
             column = QVBoxLayout(box)
             column.setContentsMargins(14, 12, 14, 12)
             column.setSpacing(5)
@@ -370,7 +372,10 @@ class BiliScrollCard(QWidget):
         )
         # 历史日报：标题右侧日期下拉，切换即换内容（数据随快照一次性带回，切换不再读盘）
         self._report_picker = QComboBox(self._report_panel)
-        self._report_picker.setFixedWidth(150)
+        self._report_picker.setObjectName("reportDates")
+        self._report_picker.setAccessibleName("选择日报日期")
+        self._report_picker.setFixedWidth(164)
+        self._chosen_day = None
         self._report_picker.setVisible(False)
         self._report_picker.currentIndexChanged.connect(self._on_report_picked)
         self._report_meta.setVisible(False)
@@ -382,7 +387,10 @@ class BiliScrollCard(QWidget):
         self._body_layout.addWidget(self._seen_panel, 2)
         lay.addLayout(self._body_layout, 1)
 
-        footer = QHBoxLayout()
+        status = QFrame(self)
+        status.setObjectName("biliStatus")
+        footer = QHBoxLayout(status)
+        footer.setContentsMargins(18, 8, 18, 8)
         footer.setSpacing(8)
         self._hint_lb = self._label("关键词、时段与评论授权可在插件设置中调整", "muted")
         self._hint_lb.setWordWrap(True)
@@ -392,7 +400,7 @@ class BiliScrollCard(QWidget):
         self._open_btn.setToolTip("打开值班数据目录：日报、判重表、归档")
         self._open_btn.clicked.connect(self._open_data_dir)
         footer.addWidget(self._open_btn)
-        lay.addLayout(footer)
+        root.addWidget(status)
 
         self._details_btn = QToolButton(self._page)
         self._details_btn.setObjectName("biliDetails")
@@ -442,7 +450,8 @@ class BiliScrollCard(QWidget):
             return
         self._refresh_btn.setEnabled(False)
         self._run_btn.setEnabled(False)
-        self._hint_lb.setText("正在刷新状态与日报…")
+        if not getattr(self, "_round_result", None):
+            self._notify("正在刷新状态与日报…", ok=True)
         self._start_worker(self._load_snapshot)
 
     def _load_snapshot(self) -> dict:
@@ -492,6 +501,9 @@ class BiliScrollCard(QWidget):
             self._metric_values[key].setToolTip(text)
         self._metric_values["credential"].setToolTip(f"{credential or '未读取到凭证信息'}；未校验登录有效性")
         self._metric_values["comment"].setToolTip(comment or "未读取到评论设置")
+        current = self._report_picker.currentData()
+        scroll = self._report_view.verticalScrollBar()
+        offset = scroll.value()
         self._reports = snap.get("reports") or []
         self._report_picker.blockSignals(True)
         self._report_picker.clear()
@@ -499,16 +511,28 @@ class BiliScrollCard(QWidget):
             day = item.get("day", "")
             label = f"{day}（今天）" if item.get("today") else day
             self._report_picker.addItem(label, userData=day)
+        index = self._report_picker.findData(self._chosen_day) if self._chosen_day else -1
+        if index < 0:
+            self._chosen_day = None
+            index = next((i for i, item in enumerate(self._reports) if item.get("today")), 0)
+        selected = self._reports[index] if self._reports else {}
+        self._report_picker.setCurrentIndex(index if selected else -1)
         self._report_picker.blockSignals(False)
-        self._report_picker.setVisible(len(self._reports) > 1)
-        report = snap.get("report") or ""
-        self._show_report(report)
+        multiple = len(self._reports) > 1
+        self._report_picker.setVisible(multiple)
+        self._report_meta.setVisible(bool(selected) and not multiple)
+        self._report_meta.setText(self._report_picker.currentText())
+        self._show_report((selected.get("text") if selected else snap.get("report")) or "")
+        if current and current == selected.get("day"):
+            scroll.setValue(offset)
         self._seen_rows = snap.get("seen_rows") or []
         self._render_seen()
         self._diagnostics.setPlainText("\n\n".join(
             f"{key}：{value}" for key, value in status.items() if key != "最近判重"
         ) or "暂未读取到环境信息")
-        self._hint_lb.setText(f"{dt.datetime.now():%H:%M} 已更新 · 设置：插件 → bili-scroll")
+        self._notify(getattr(self, "_round_result", None) or
+                     f"{dt.datetime.now():%H:%M} 已更新 · 设置 → 插件 → bili-scroll", ok=True)
+        self._round_result = None
         self._refresh_btn.setEnabled(True)
         self._run_btn.setEnabled(not self._round_running)
 
@@ -521,7 +545,9 @@ class BiliScrollCard(QWidget):
         day = self._report_picker.currentData()
         for item in getattr(self, "_reports", []):
             if item.get("day") == day:
+                self._chosen_day = day
                 self._show_report(item.get("text") or "")
+                self._report_view.verticalScrollBar().setValue(0)
                 return
 
     def _render_seen(self):
@@ -547,18 +573,17 @@ class BiliScrollCard(QWidget):
     def _on_run_round(self):
         alive = self._worker_alive()
         if self._round_running or alive:
-            self._notify("上一轮还在跑，完成会通知你" if self._round_running else "正在读取状态，稍等一两秒再点")
+            self._notify("上一轮还在跑，请稍后查看" if self._round_running else "正在读取状态，稍等一两秒再点")
             return
         if not self._credential_present():
             message = "B站还没登录：到 设置 → 插件 → B站日报 点「扫码登录」，或在对话里喊「扫码登录B站」"
-            self._hint_lb.setText(message)
             self._notify(message)
             return
         self._round_running = True
         self._run_btn.setText("值班中…")
         self._run_btn.setEnabled(False)
         self._refresh_btn.setEnabled(False)
-        self._hint_lb.setText("正在搜视频、读字幕并整理日报，约 5–20 分钟，完成后会通知你")
+        self._notify("正在搜视频、读字幕并整理日报，约 5–20 分钟。完成后可在这里查看结果", ok=True)
         self._start_worker(self._run_round, self._render_round)
 
     def _run_round(self) -> dict:
@@ -590,24 +615,22 @@ class BiliScrollCard(QWidget):
         error = str(result.get("error") or "").strip()
         text = str(result.get("text") or "").strip()
         if status == "success":
-            self._hint_lb.setText(
+            self._round_result = (
                 f"上一轮已完成 ✓（模型：{result.get('model') or '跟随当前对话模型'}，" + (f"输出 {len(text)} 字" if text else "无文字输出") + "）"
             )
-            self._hint_lb.setToolTip(text[:2000])
+            self._notify(self._round_result, ok=True)
+            self._hint_lb.setToolTip(escape(text[:2000]))
             self._async_load()
         elif status == "need_login":
             message = error or "B站未登录：先扫码登录再跑一轮"
-            self._hint_lb.setText(message)
             self._notify(message)
         elif status == "busy":
-            self._hint_lb.setText("已有一轮值班在运行，完成后会通知你；可稍后刷新查看日报")
+            self._notify("已有一轮值班在运行，可稍后刷新查看日报", ok=True)
         elif status == "timeout":
             message = f"本轮超时已取消：{error or '模型长时间无响应'}"
-            self._hint_lb.setText(message)
             self._notify(message)
         else:
             message = f"值班轮未完成（{status}）：{error or '无错误信息'}"
-            self._hint_lb.setText(message)
             self._notify(message)
 
     def _open_data_dir(self):
@@ -616,6 +639,7 @@ class BiliScrollCard(QWidget):
 
             root = plugin_data_root()
             if root is None:
+                self._notify("值班数据目录暂不可用，请检查插件设置")
                 return
             if sys.platform == "win32":
                 os_startfile = __import__("os").startfile  # noqa: S310 - 用户主动点开自己的数据目录
@@ -626,6 +650,7 @@ class BiliScrollCard(QWidget):
                 subprocess.Popen(["xdg-open", str(root)])
         except Exception as e:
             logger.warning(f"[bili-scroll] 打开数据目录失败: {e}")
+            self._notify(f"打开值班数据目录失败：{e}")
 
     def _on_close(self):
         self.closed.emit()
@@ -663,7 +688,8 @@ class BiliScrollCard(QWidget):
         self._round_running = False
         self._run_btn.setText("跑一轮")
         self._run_btn.setEnabled(True)
-        self._hint_lb.setText(f"读取或执行失败：{err.splitlines()[0] if err else '未知错误'}")
+        self._round_result = None
+        self._notify(f"读取或执行失败：{err.splitlines()[0] if err else '未知错误'}")
 
     def deleteLater(self):
         self._thread = None

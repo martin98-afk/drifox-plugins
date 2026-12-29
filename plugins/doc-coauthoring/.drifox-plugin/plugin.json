@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "Anthropic",
         "url": "https://github.com/anthropics/skills/tree/main/skills/doc-coauthoring"
@@ -23,7 +23,7 @@
         "collaboration"
     ],
     "components": {
-        "commands": false,
+        "commands": true,
         "skills": true
     },
     "homepage": "https://github.com/anthropics/skills"

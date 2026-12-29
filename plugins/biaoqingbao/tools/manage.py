@@ -31,7 +31,7 @@ _SCHEMA = {
     "function": {
         "name": "biaoqingbao_manage",
         "description": (
-            "图库管理。action：list 列全部；search 按词搜(query)；add 导本地图(path)；"
+            "图库管理。action：list 分页列出；search 按词搜(query)；add 导本地图(path)；"
             "update_tags 改标签(id)；feedback 记喜欢/不喜欢(id+context)；import_starter 导内置 39 张。"
         ),
         "parameters": {
@@ -43,7 +43,8 @@ _SCHEMA = {
                     "description": "要做的事",
                 },
                 "query": {"type": "string", "description": "search：搜索词"},
-                "limit": {"type": "integer", "description": "search：返回条数，默认 10"},
+                "limit": {"type": "integer", "description": "list 默认 50，search 默认 10，每页最多 50"},
+                "offset": {"type": "integer", "description": "list 或 search 跳过的结果数，默认 0"},
                 "path": {"type": "string", "description": "add：本地图片绝对路径，8MB 内"},
                 "description": {"type": "string", "description": "add/update_tags：一句话描述"},
                 "id": {"type": "string", "description": "update_tags/feedback：表情包 ID"},
@@ -68,12 +69,20 @@ _SCHEMA = {
 }
 
 
-def _list(data_dir: Path) -> ToolResult:
+def _page(total, offset, limit):
+    end = min(offset + limit, total)
+    if offset >= total:
+        return f"共 {total} 张，本页为空。用 offset=0 返回首页。"
+    more = f"。下一页 offset={end}" if end < total else ""
+    return f"共 {total} 张，显示第 {offset + 1}–{end} 张{more}"
+
+
+def _list(data_dir: Path, offset: int = 0, limit: int = 50) -> ToolResult:
     stickers = store.load_stickers(data_dir)
     if not stickers:
         return ToolResult(True, content="图库是空的。可以用 action=add 导入图片，或 action=import_starter 导入内置图库。")
-    lines = [f"图库共 {len(stickers)} 张："]
-    for s in stickers:
+    lines = ["图库" + _page(len(stickers), offset, limit)]
+    for s in stickers[offset:offset + limit]:
         tags = s.get("tags") or {}
         parts = []
         for key in ("emotion", "scene", "keywords"):
@@ -84,7 +93,7 @@ def _list(data_dir: Path) -> ToolResult:
     return ToolResult(True, content="\n".join(lines))
 
 
-def _search(data_dir: Path, query, limit) -> ToolResult:
+def _search(data_dir: Path, query, limit, offset=0) -> ToolResult:
     q = sanitize_tag(query, 60)
     if not q:
         return ToolResult(False, error="search 需要 query")
@@ -99,8 +108,8 @@ def _search(data_dir: Path, query, limit) -> ToolResult:
     if not hits:
         return ToolResult(True, content=f"没有找到匹配「{q}」的表情包。")
 
-    lines = [f"找到 {min(len(hits), n)} 张（共 {len(hits)}）："]
-    for s in hits[:n]:
+    lines = [_page(len(hits), offset, n)]
+    for s in hits[offset:offset + n]:
         tags = s.get("tags") or {}
         emo = "/".join(tags.get("emotion") or []) or "-"
         lines.append(f"- {s.get('id')}｜{s.get('description') or '-'}｜情绪 {emo}｜分数 {s['_score']}")
@@ -158,6 +167,10 @@ def _feedback(data_dir: Path, kwargs: dict) -> ToolResult:
         ctx_emotion = emos[0] if emos else ""
     if not sid or not ctx_emotion:
         return ToolResult(False, error="feedback 需要 id 与 context（当时情绪）")
+    if not isinstance(kwargs.get("positive"), bool):
+        return ToolResult(False, error="feedback 需要明确的 positive=true（喜欢）或 false（不喜欢）")
+    if not any(item.get("id") == sid for item in store.load_stickers(data_dir)):
+        return ToolResult(False, error=f"未找到表情包 {sid}，请用 list 或 search 确认 ID")
     store.record_feedback(data_dir, emotion=ctx_emotion, sticker_id=sid, positive=bool(kwargs.get("positive")))
     verdict = "喜欢" if kwargs.get("positive") else "不喜欢"
     return ToolResult(True, content=f"已记录：{sid} 在「{ctx_emotion}」情境下标记为{verdict}。")
@@ -182,10 +195,15 @@ def _impl(tool_ctx, **kwargs):
     if action not in ACTIONS:
         return ToolResult(False, error=f"action 需为 {'/'.join(ACTIONS)} 之一")
     data_dir = store.resolve_data_dir(tool_ctx)
-    if action == "list":
-        return _list(data_dir)
-    if action == "search":
-        return _search(data_dir, kwargs.get("query"), kwargs.get("limit"))
+    if action in ("list", "search"):
+        try:
+            offset = max(0, int(kwargs.get("offset") or 0))
+            limit = max(1, min(50, int(kwargs.get("limit", 10 if action == "search" else 50))))
+        except (TypeError, ValueError, OverflowError):
+            return ToolResult(False, error="请用整数设置 offset 和 limit，例如 offset=0, limit=10")
+        if action == "list":
+            return _list(data_dir, offset, limit)
+        return _search(data_dir, kwargs.get("query"), limit, offset)
     if action == "add":
         return _add(data_dir, kwargs)
     if action == "update_tags":

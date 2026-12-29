@@ -49,7 +49,8 @@ ADDON_SRC = PLUGIN_DIR / "addon" / "blender_mcp_addon.py"
 
 def _port() -> int:
     try:
-        return int(os.environ.get("BLENDER_PORT") or DEFAULT_PORT)
+        port = int(os.environ.get("BLENDER_PORT") or DEFAULT_PORT)
+        return port if 1 <= port <= 65535 else DEFAULT_PORT
     except ValueError:
         return DEFAULT_PORT
 
@@ -95,8 +96,15 @@ def _version_key(path: Path) -> tuple:
 def _find_blender(explicit: str = "") -> Path | None:
     """按 显式参数 → 环境变量 → PATH → 常见安装目录 的顺序找 blender.exe。"""
     for raw in (explicit, os.environ.get("BLENDER_EXE", "")):
-        if raw and Path(raw).exists():
-            return Path(raw)
+        if not raw:
+            continue
+        candidate = Path(raw.strip().strip('"')).expanduser()
+        if candidate.suffix.lower() == ".app":
+            candidate = candidate / "Contents" / "MacOS" / "Blender"
+        if candidate.is_file():
+            return candidate
+        if explicit:
+            return None
 
     found = shutil.which("blender")
     if found:
@@ -110,6 +118,9 @@ def _find_blender(explicit: str = "") -> Path | None:
         (Path("D:/tools/blender"), "blender-*/blender.exe"),
         (Path("C:/tools/blender"), "blender-*/blender.exe"),
     ]
+    if sys.platform == "darwin":
+        roots = [(base, "Blender*.app/Contents/MacOS/Blender")
+                 for base in (Path("/Applications"), home / "Applications")]
     hits: list[Path] = []
     for root, pattern in roots:
         if root.exists():
@@ -123,13 +134,19 @@ def _user_addons_dir(blender: Path) -> Path:
     import re
 
     hit = re.search(r"(\d+)\.(\d+)", blender.parent.name)
+    if sys.platform == "darwin":
+        resources = blender.parent.parent / "Resources"
+        versions = sorted((p for p in resources.glob("*") if re.fullmatch(r"\d+\.\d+", p.name)),
+                          key=_version_key, reverse=True)
+        if versions:
+            hit = re.match(r"(\d+)\.(\d+)", versions[0].name)
     version = f"{hit.group(1)}.{hit.group(2)}" if hit else "4.2"
     if sys.platform == "win32":
         root = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
     elif sys.platform == "darwin":
-        root = Path.home() / "Library" / "Application Support"
+        return Path.home() / "Library" / "Application Support" / "Blender" / version / "scripts" / "addons"
     else:
-        root = Path.home() / ".config"
+        return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "blender" / version / "scripts" / "addons"
     return root / "Blender Foundation" / "Blender" / version / "scripts" / "addons"
 
 
@@ -142,14 +159,15 @@ def _setup(tool_ctx, blender_path: str = "", **kwargs):
         return ToolResult(
             False,
             error=(
-                "没找到 blender.exe。装 Blender 后重试，或用 blender_path 参数指定，"
+                "没找到 Blender 程序。装 Blender 后重试，或用 blender_path 参数指定，"
                 "或设环境变量 BLENDER_EXE。"
             ),
         )
     if not ADDON_SRC.exists():
         return ToolResult(False, error=f"随包 addon 缺失：{ADDON_SRC}")
 
-    script = Path(tempfile.gettempdir()) / f"drifox_blender_setup_{os.getpid()}.py"
+    with tempfile.NamedTemporaryFile(prefix="drifox_blender_", suffix=".py", delete=False) as handle:
+        script = Path(handle.name)
     script.write_text(
         "import bpy, json\n"
         f"src = {str(ADDON_SRC)!r}\n"
@@ -172,6 +190,8 @@ def _setup(tool_ctx, blender_path: str = "", **kwargs):
             errors="replace",
             timeout=180,
         )
+    except OSError as exc:
+        return ToolResult(False, error=f"无法启动 Blender，请核对程序路径和执行权限：{exc}")
     except subprocess.TimeoutExpired:
         return ToolResult(False, error=f"Blender 装 addon 超时（{blob}）")
     finally:
@@ -204,7 +224,7 @@ def _doctor(tool_ctx, blender_path: str = "", **kwargs):
 
     blob = _find_blender(blender_path)
     addons_dir = _user_addons_dir(blob) if blob else None
-    lines.append(f"[0] blender.exe  {'✓ ' + str(blob) if blob else '✗ 未找到（设 BLENDER_EXE 或传 blender_path）'}")
+    lines.append(f"[0] Blender  {'✓ ' + str(blob) if blob else '✗ 未找到（设 BLENDER_EXE 或传 blender_path）'}")
     if addons_dir:
         installed = (addons_dir / f"{ADDON_MODULE}.py").exists()
         lines.append(f"[0] addon 文件    {'✓ ' + str(addons_dir / (ADDON_MODULE + '.py')) if installed else '✗ 未安装，先跑 blender_setup'}")
@@ -258,11 +278,12 @@ def _view(tool_ctx, max_size: int = 900, **kwargs):
         max_size = max(120, min(int(max_size or 900), 1600))
     except (TypeError, ValueError):
         max_size = 900
-    tmp = Path(tempfile.gettempdir()) / f"drifox_blender_view_{os.getpid()}.png"
+    folder = tempfile.TemporaryDirectory(prefix="drifox_blender_view_")
+    tmp = Path(folder.name) / "view.png"
     try:
         info = _ok(_rpc("get_viewport_screenshot",
                         {"filepath": str(tmp), "max_size": max_size}, timeout=60))
-        if not tmp.exists():
+        if not tmp.is_file() or not tmp.stat().st_size:
             return ToolResult(False, error="addon 说拍到了，但文件没落盘")
         data = tmp.read_bytes()
         return ToolResult(
@@ -273,7 +294,7 @@ def _view(tool_ctx, max_size: int = 900, **kwargs):
     except Exception as exc:  # noqa: BLE001
         return ToolResult(False, error=f"截图失败：{exc}")
     finally:
-        tmp.unlink(missing_ok=True)
+        folder.cleanup()
 
 
 # ---------------------------------------------------------------- 注册
@@ -290,7 +311,7 @@ def register(registry):
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "blender_path": {"type": "string", "description": "可选的 blender.exe 全路径；不填则自动探测"},
+                        "blender_path": {"type": "string", "description": "可选的 Blender 可执行文件或 .app 路径；不填则自动探测"},
                     },
                 },
             },
@@ -313,7 +334,7 @@ def register(registry):
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "blender_path": {"type": "string", "description": "可选的 blender.exe 全路径"},
+                        "blender_path": {"type": "string", "description": "可选的 Blender 可执行文件或 .app 路径"},
                     },
                 },
             },

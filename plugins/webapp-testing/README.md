@@ -4,6 +4,12 @@
 
 源自 [anthropics/skills/webapp-testing](https://github.com/anthropics/skills/tree/main/skills/webapp-testing)。本插件帮 AI 用浏览器自动化测试 Web 应用。
 
+## DriFox 快速命令
+
+`/test-browser --scope=回归 http://localhost:3000，筛选后清空并恢复全量列表`
+
+在浏览器复现问题、回归关键路径或检查响应式布局。输入 `--scope=` 可选复现、回归、多尺寸，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 何时使用
 
 - AI 写完 web 应用后，需要自动截图验证

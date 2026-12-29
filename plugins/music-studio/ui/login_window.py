@@ -81,47 +81,63 @@ def clear_profile() -> List[str]:
     return removed
 
 
-def open_login_window(parent=None, on_done=None):  # noqa: ANN001
-    """弹出网易云网页登录窗（非阻塞）。
-
-    为什么不用 exec_()：
-        模态 exec_() 会在 GUI 线程里开一个嵌套事件循环。QWebChannel 把
-        同步 slot 的返回值送回 JS 依赖主事件循环，嵌套循环期间返回值
-        可能送不出去，JS 侧就永远等不到——表现为「点了没反应」。
-        这里改成 show() + 完成回调，主循环不被占用。
-    """
+def open_login_window(player, on_done=None):
+    """用当前播放器的布局承载登录页，不启动额外窗口或嵌套事件循环。"""
     try:
-        from PyQt5.QtCore import QTimer, QUrl
-        from PyQt5.QtWidgets import (
-            QDialog,
-            QHBoxLayout,
-            QLabel,
-            QPushButton,
-            QVBoxLayout,
-        )
+        from PyQt5.QtCore import Qt, QTimer, QUrl
+        from PyQt5.QtGui import QKeySequence
+        from PyQt5.QtWidgets import QHBoxLayout, QLabel, QPushButton, QShortcut, QVBoxLayout, QWidget
         from PyQt5.QtWebEngineWidgets import QWebEngineView
-    except ImportError as e:  # noqa: BLE001
-        logger.warning(f"[music-studio] 无法创建登录窗: {e}")
+    except ImportError as e:
         raise RuntimeError("当前宿主无法加载内嵌浏览器") from e
 
-    dialog = QDialog(parent)
-    dialog.setWindowTitle("登录网易云音乐")
-    # 网易云登录页是固定宽度布局，窗口太窄会把登录卡片裁掉右半边
-    dialog.resize(900, 760)
-    dialog.setModal(True)
+    owner = player.parentWidget()
+    if owner is None or owner.layout() is None or not player.isVisible():
+        raise RuntimeError("播放器页面不可用")
 
+    class LoginPanel(QWidget):
+        def reject(self):
+            on_finished()
+
+        def hideEvent(self, event):
+            super().hideEvent(event)
+            # 切走页签就取消轮询，避免完成后在另一个窗口显示结果。
+            self.reject()
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            # 登录网站为固定宽度，窄卡片按可用宽度适配。
+            view.setZoomFactor(min(1.0, max(0.35, self.width() / 900)))
+
+    dialog = LoginPanel(owner)
+    dialog.setObjectName("musicLoginPanel")
+    dialog.setAccessibleName("登录网易云音乐")
     layout = QVBoxLayout(dialog)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(0)
 
     bar = QHBoxLayout()
-    bar.setContentsMargins(12, 8, 12, 8)
-    instruction = "用网易云音乐 App 扫码，并在手机上确认登录。完成后窗口会自动关闭。"
+    bar.setContentsMargins(12, 10, 12, 10)
+    dialog.setStyleSheet("""
+        QWidget#musicLoginPanel { background: palette(window); }
+        QLabel { color: palette(window-text); font-size: 13px; }
+        QPushButton { background: #e2edff; color: #173c76; border-radius: 6px; padding: 6px; }
+        QPushButton:hover, QPushButton:focus { background: #cddfff; }
+    """)
+    instruction = "在本页登录或用网易云音乐 App 扫码，完成后会自动返回播放器。"
     tip = QLabel(instruction)
     tip.setWordWrap(True)
     bar.addWidget(tip, 1)
+    retry_btn = QPushButton("重试")
+    retry_btn.setFixedWidth(64)
+    retry_btn.hide()
+    bar.addWidget(retry_btn, 0)
     cancel_btn = QPushButton("取消")
     cancel_btn.setFixedWidth(64)
+    cancel_btn.setToolTip("取消并返回播放器 (Esc)")
+    escape = QShortcut(QKeySequence(Qt.Key_Escape), dialog)
+    escape.setContext(Qt.WidgetWithChildrenShortcut)
+    escape.activated.connect(dialog.reject)
     bar.addWidget(cancel_btn, 0)
     layout.addLayout(bar)
 
@@ -139,7 +155,7 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
         if merge_login_cookies(cookies, items):
             result["cookie"] = _cookie_text(cookies)
             logger.info(f"[music-studio] 网页登录成功，Cookie 键: {list(cookies.keys())}")
-            dialog.accept()
+            on_finished()
 
     poll = QTimer(dialog)
     poll.setInterval(_POLL_INTERVAL_MS)
@@ -161,27 +177,41 @@ def open_login_window(parent=None, on_done=None):  # noqa: ANN001
 
     cancel_btn.clicked.connect(dialog.reject)
 
-    def on_finished(_code: int) -> None:
+    def on_finished() -> None:
+        if finished["done"]:
+            return
         finished["done"] = True
         poll.stop()
         # 先隐藏页面，再交给父级回收：可见状态直接销毁曾是崩溃点。
         view.hide()
         view.setParent(None)
         view.deleteLater()
+        dialog.hide()
+        owner.layout().removeWidget(dialog)
         dialog.deleteLater()
+        player.show()
         if callable(on_done):
             on_done(result["cookie"])
 
-    dialog.finished.connect(on_finished)
-
     def on_loaded(ok: bool) -> None:
-        tip.setText(instruction if ok else "网易云登录页加载失败，请检查网络后关闭窗口并重试。")
+        if finished["done"]:
+            return
+        retry_btn.setVisible(not ok)
+        tip.setText(instruction if ok else "登录页加载失败，请检查网络后重试。")
         if ok:
             poll.start()
 
+    def retry():
+        poll.stop()
+        retry_btn.hide()
+        tip.setText("正在加载登录页…")
+        view.setUrl(QUrl(LOGIN_URL))
+
+    retry_btn.clicked.connect(retry)
     view.loadFinished.connect(on_loaded)
     view.setUrl(QUrl(LOGIN_URL))
+    owner.layout().addWidget(dialog, 1)
+    player.hide()
     dialog.show()
-    dialog.raise_()
-    dialog.activateWindow()
+    cancel_btn.setFocus()
     return dialog

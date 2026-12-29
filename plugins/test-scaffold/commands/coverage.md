@@ -8,16 +8,20 @@ parameters:
   - name: "--format="
     description: "输出格式（table/json/markdown）"
     param_type: value
+    required: false
+    value_options: ["table", "json", "markdown"]
   - name: "--ignore="
     description: "忽略的目录或文件（逗号分隔）"
     param_type: value
 ---
 
-# /test-scaffold:coverage 命令 — 覆盖率分析
+# /coverage 命令 — 覆盖率分析
 
-你正在处理 `/test-scaffold:coverage` 命令。分析项目测试覆盖情况，识别测试缺口。
+你正在处理 `/coverage` 命令。分析项目测试覆盖情况，识别测试缺口。
 
 ## 执行规则
+
+先解析 --ignore= 的逗号分隔路径，统一应用于统计与缺口清单。--min= 只接受 0 到 100 的百分数。优先使用当前代码对应的覆盖率报告，记录来源、测量类型和分母。没有报告时尝试运行项目已有覆盖率任务，无测量条件只给静态匹配结果，不把文件配对比例写成行覆盖率。未测百分比写“未测”，JSON 用 null，不能判定达标。
 
 1. **扫描项目结构**：
    - 识别源代码目录（`src/`、`lib/`、`app/` 等）
@@ -34,7 +38,7 @@ parameters:
    - 中风险：辅助功能无测试
    - 低风险：工具类无测试
 
-4. **输出覆盖率报告**
+4. **输出覆盖率报告**。table 只给列表与摘要，markdown 给完整报告，json 只给可解析对象。每个缺口附一条可落地的断言和运行命令。
 
 ## 覆盖率优先级矩阵
 
@@ -90,13 +94,13 @@ parameters:
   "summary": {
     "total_files": 10,
     "tested_files": 7,
-    "coverage_percent": 70,
+    "coverage_percent": null,
     "gaps": 3
   },
   "modules": [
     {
       "path": "src/core/engine.py",
-      "coverage": 0,
+      "coverage": null,
       "priority": "P0",
       "missing_functions": ["process", "validate"]
     }

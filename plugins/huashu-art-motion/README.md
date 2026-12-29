@@ -4,6 +4,12 @@
 
 迁移自 [alchaincyf/huashu-art-motion](https://github.com/alchaincyf/huashu-art-motion)（7.7k★，MIT，v1.3.1），正文为上游中文原文。
 
+## DriFox 快速命令
+
+`/shot-audit --stage=分镜检查 解说稿.md，核对画面里的数值`
+
+制作镜头表、检查分镜或验收艺术动画。输入 `--stage=` 可选镜头表、分镜检查、成片检查，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 它补的是什么
 
 本仓原有的视频技能（`hyperframes`、`code-video-showcase`、`anything2explainer`）都是「怎么渲」，缺「怎么拍、怎么验」。这个插件补的正是后者：

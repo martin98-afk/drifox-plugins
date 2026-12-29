@@ -77,7 +77,8 @@ class SnakeGame:
         # 当前方向
         self._direction: Direction = Direction.RIGHT
         # 下一个方向（防止一帧内连续变向）
-        self._next_direction: Direction = Direction.RIGHT
+        self._next_direction = Direction.RIGHT
+        self._queued_turn = None
         # 食物坐标
         self._food: Tuple[int, int] = (-1, -1)
         # 游戏状态
@@ -108,6 +109,7 @@ class SnakeGame:
 
         self._direction = Direction.RIGHT
         self._next_direction = Direction.RIGHT
+        self._queued_turn = None
         self.score = 0
         self._food_eaten = 0
         self._interval = self.BASE_INTERVAL
@@ -140,10 +142,14 @@ class SnakeGame:
             Direction.RIGHT: Direction.LEFT,
         }
 
-        if direction == opposites.get(self._next_direction):
+        previous = self._next_direction
+        if direction == previous or direction == opposites[previous] or self._queued_turn is not None:
             return {"success": False, "state": self.state}
 
-        self._next_direction = direction
+        if self._direction == previous:
+            self._next_direction = direction
+        else:
+            self._queued_turn = direction
         return {"success": True, "state": self.state}
 
     def pause(self) -> dict:
@@ -178,6 +184,8 @@ class SnakeGame:
 
         # 应用方向
         self._direction = self._next_direction
+        if self._queued_turn is not None:
+            self._next_direction, self._queued_turn = self._queued_turn, None
 
         # 计算新蛇头位置
         head_x, head_y = self._snake[0]
@@ -306,6 +314,7 @@ class SnakeGame:
         self._snake = []
         self._direction = Direction.RIGHT
         self._next_direction = Direction.RIGHT
+        self._queued_turn = None
         self._food = (-1, -1)
         self.state = GameState.READY
         self.score = 0

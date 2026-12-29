@@ -128,6 +128,8 @@ if __name__ == "__main__":
 
 ## 批量验证：validate_hooks.py
 
+支持带有 conversation_engine 的 DriFox Zero 宿主和原有两种 HookManager 目录结构。使用宿主虚拟环境的 Python，建议将 DRIFOX_DATA_DIR 指向临时目录。默认关闭的钩子可能只注册而不执行，检查输出中的事件警告。
+
 仓库提供 `tools/validate_hooks.py`，用 **DriFox 真实 HookManager** 加载并执行
 所有插件的 hooks，验证插件 hooks 能否被 DriFox 实际使用（比静态校验更接近真实）：
 
@@ -150,7 +152,7 @@ python tools/validate_hooks.py plugins/ponytail
 
 行为约定：
 
-- 注册在临时目录副本上进行，**不会写回**源 `hooks.json`（避免 id 补写污染）
+- 注册在临时目录副本上进行，事件的 project_root 指向单独的临时项目，**不会写回**源 `hooks.json`（避免 id 补写污染）
 - 每个插件验证后注销，避免 HookManager 类级共享状态串扰
 - 退出码：0=全部通过，1=存在失败，2=无法定位 DriFox / 缺依赖
 

@@ -8,6 +8,10 @@ parameters:
   - name: "--topic="
     description: "可选，仅拉取指定主题（如 useInfiniteQuery、server actions）"
     param_type: value
+  - name: "--version="
+    description: "对应项目已安装版本，例如 3.5"
+    param_type: value
+    required: false
   - name: "--tokens="
     description: "可选，上限 token 数（默认 5000）"
     param_type: value
@@ -28,32 +32,9 @@ hidden: false
    - 取出 `<library>`、`--topic=`、`--tokens=`（缺省 5000）
    - 库名去掉无意义修饰词（"the" / "latest" / "documentation for" / "how to use"）
 
-2. **调用 MCP 工具**：
-
-   **Step 1 — resolve-library-id**：
-   ```
-   mcp__context7__resolve-library-id(libraryName="<library>")
-   ```
-   返回类似 `/reactjs/react.dev` 或 `/tailwindlabs/tailwindcss.com` 的 ID。
-
-   **Step 2 — get-library-docs**：
-   ```
-   mcp__context7__get-library-docs(
-       context7CompatibleLibraryID="<id>",
-       topic="<topic>",            # 可选
-       tokens=<tokens>             # 默认 5000
-   )
-   ```
-
-3. **格式化输出**：
-   - 顶部：`📚 <library> 文档（来自 Context7）`
-   - 主体：MCP 返回的文档原文（Markdown）
-   - 底部：列出 3-5 条最相关的代码示例（含 import / 完整 API 签名）
-
-4. **错误处理**：
-   - 库名未找到：建议 2-3 个最接近的库名
-   - 主题无结果：降级为全量文档
-   - token 超限：自动切到 3000 重试
+2. 版本优先用 --version=，否则检查当前项目锁文件中的实际版本。只发送库名、版本和查询主题，不上传源码或密钥。--tokens= 应为正整数，作为回答预算；只有当前工具支持该字段时才传入。
+3. 检查当前 Context7 连接实际提供的工具及参数，先解析库 ID，再使用可用的文档查询工具。用户给出明确 ID 时可以直接查询。重名库按维护者、版本和主题筛选，无法判断时先列两个候选。连接失败时提示检查能力管理中的 context7 服务，不臆造查询结果。
+4. 先给与当前版本匹配的最小示例、必要 import 和原始文档链接，再解释版本差异。不确定版本或没有对应主题时明确说明，保留查询条件并给一个更具体的替代关键词。不要用无关的全量文档刷屏。
 
 ## 子行为
 

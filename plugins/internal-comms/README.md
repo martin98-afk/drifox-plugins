@@ -4,6 +4,12 @@
 
 源自 [anthropics/skills/internal-comms](https://github.com/anthropics/skills/tree/main/skills/internal-comms)。
 
+## DriFox 快速命令
+
+`/team-update --format=产品更新 周五升级完成，周一由客服汇总反馈`
+
+把零散进展整理成可直接使用的内部沟通稿。输入 `--format=` 可选周报、复盘、决策通知、产品更新，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 何时使用
 
 - 团队周报 / 状态更新

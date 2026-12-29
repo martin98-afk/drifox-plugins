@@ -352,7 +352,7 @@ _cache: dict = {"key": None, "ts": 0.0, "data": None}
 def get_stats() -> dict:
     """带模块级缓存的统计读取（主线程安全、轻量）
 
-    缓存 key = (db 文件 mtime_ns, 当天日期)：
+    缓存 key = (主库及 WAL 修改时间, 当天日期)：
     - key 相同（db 未变化）→ 永远命中
     - key 变化但 TTL 内（60s）→ 用旧数据，避免快速切 tab 反复查询
     - key 变化且超过 TTL → 重查
@@ -365,13 +365,16 @@ def get_stats() -> dict:
     if db_path is None:
         return _empty_stats("无法连接到数据库")
 
-    try:
-        mtime_ns = db_path.stat().st_mtime_ns
-    except OSError:
-        mtime_ns = 0
-
+    # SQLite 写入可先落到 WAL，主库时间戳可能数分钟保持不变。
+    revisions = []
+    for path in (db_path, db_path.with_name(db_path.name + "-wal")) if db_path else ():
+        try:
+            revisions.append(path.stat().st_mtime_ns)
+        except OSError:
+            revisions.append(0)
+    revision = tuple(revisions)
     day_key = datetime.now().strftime("%Y-%m-%d")
-    cache_key = (mtime_ns, day_key)
+    cache_key = (revision, day_key)
 
     # 1) db 未变化 → 永远命中（get 防御：缓存可能被测试/热重载置空）
     if _cache.get("key") == cache_key:

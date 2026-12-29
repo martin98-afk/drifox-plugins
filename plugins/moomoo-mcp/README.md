@@ -1,14 +1,21 @@
 # Moomoo
 
-Moomoo is a stock trading and market data connector. It supports multi-market (HK, US, CN, SG, JP, CA, etc.) quote queries and order execution, providing K-lines, capital flow, option chains, financial statements, research reports, institutional holdings, economic calendar, and comprehensive financial data services.
+通过 Moomoo 查多市场行情、财报和资金流向，也支持证券交易。快捷命令仅用于查询。
 
-## 启用
+## 首次连接
 
-设置 → MCP 连接器 → 找到本插件 → 启用。工具名前缀 `mcp__moomoo-mcp__`。
+打开「能力管理 → MCP」，确认总开关已开启，搜索并展开 `moomoo-mcp`。连接器没有预填密钥的步骤。使用行情功能时按服务提示确认账号与市场权限。交易涉及真实资金。选择「按需连接」或「始终连接」。
 
-## 认证
+## 快捷命令
 
-无需预置密钥，启用后直连。moomoo 证券行情与交易。交易下单涉及真实资金，请谨慎确认。
+输入 `/mcp-moomoo` 可让助手查看连接状态。加 `--setup` 只看设置步骤。下面两种任务任选一个，把示例换成自己的查询内容。
+
+- **核对证券报价**  `/mcp-moomoo --quote 美股 AAPL`
+- **查看财报记录**  `/mcp-moomoo --report 美股 AAPL 最近两个财季`
+
+这些提示词命令按只读方式设计，仍使用当前会话的工具权限。实际支持的操作以连接后列出的 `mcp__moomoo-mcp__` 工具为准。
+
+「按需连接」等待调用时无需重连。行情与财报覆盖范围可能不同。检查证券市场和账号授权，不通过下单测试连接。
 
 ## 上游
 
@@ -19,7 +26,6 @@ Moomoo is a stock trading and market data connector. It supports multi-market (H
 ## 示例
 
 - 查一下腾讯(00700)最新的股价和成交量
-- 帮我下单买入100股苹果(AAPL)
 - 查看我的港股持仓盈亏情况
 - 分析一下比亚迪最近的资金流入流出情况
 

@@ -53,14 +53,24 @@ def run(args: str = "") -> None:
     from drifox_diag_pack.host_env import resolve_data_dir
 
     data_dir = resolve_data_dir("ui")
-    open_after = "--open" in (args or "")
+    flags = set((args or "").split())
+    if flags - {"--open", "--light"}:
+        _notify("未导出诊断包", "仅支持 --light 精简导出和 --open 打开目录", kind="error")
+        return
+    if _RECEIVERS:
+        _notify("正在打包", "本次导出尚未结束，请稍候", kind="info")
+        return
+    options = load_settings(data_dir)
+    if "--light" in flags:
+        options.update(include_crash_dumps=False, max_mb=min(10, options["max_mb"]))
+    open_after = "--open" in flags
     receiver = _DoneReceiver(data_dir, open_after)
     _RECEIVERS.append(receiver)
     try:
         start_export(
             None,
             data_dir=data_dir,
-            options=load_settings(data_dir),
+            options=options,
             on_done=receiver.handle,
         )
         _notify("诊断包", "正在打包…", kind="info")

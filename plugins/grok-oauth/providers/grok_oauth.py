@@ -37,6 +37,8 @@ _CACHE_DIR.mkdir(parents=True, exist_ok=True)
 _REFRESH_SKEW_SEC = 5 * 60  # 剩 5 分钟视为临期
 
 _CACHE_LOCK = threading.Lock()
+# 同一账号并发刷新时只轮换一次，其他账号不必等待网络。
+_REFRESH_LOCKS: dict = {}
 _CACHE: dict = {}  # refresh_token -> {"access_token", "refresh_token", "expires_at"}
 
 
@@ -84,11 +86,18 @@ def _exchange_access_token(refresh_token: str) -> dict:
     刷新后 refresh_token 可能轮换，缓存以新值为准（配置里旧 rt 仅作冷启动兜底，
     轮换后若缓存丢失需重新登录——与 CodeBuddy rt 轮换同款已知权衡）。
     """
+    with _CACHE_LOCK:
+        lock = _REFRESH_LOCKS.setdefault(refresh_token, threading.Lock())
+    with lock:
+        return _refresh_if_due(refresh_token)
+
+
+def _refresh_if_due(refresh_token: str) -> dict:
     entry = _cache_get(refresh_token)
     if entry.get("access_token") and entry.get("expires_at", 0) > time.time() + _REFRESH_SKEW_SEC:
         return entry
     ca = _load_auth_module()
-    tokens = ca.refresh_tokens(refresh_token)
+    tokens = ca.refresh_tokens(entry.get("refresh_token") or refresh_token)
     new_entry = {
         "access_token": tokens["access_token"],
         "refresh_token": tokens["refresh_token"],
@@ -189,7 +198,10 @@ def _fetch_models(config):
     )
     with ca._OPENER.open(req, timeout=30) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
-    return _extract_model_ids(payload) or list(_MODELS)
+    models = _extract_model_ids(payload)
+    if not models:
+        raise RuntimeError("账号未返回 Grok 模型，请核对登录账号与订阅，或手动选择预置模型")
+    return models
 
 
 def _extract_model_ids(payload) -> list:
@@ -202,9 +214,9 @@ def _extract_model_ids(payload) -> list:
     out = []
     for x in items if isinstance(items, list) else []:
         mid = x.get("id") if isinstance(x, dict) else x
-        if isinstance(mid, str) and mid.startswith("grok"):
-            out.append(mid)
-    return out
+        if isinstance(mid, str) and mid.strip().startswith("grok"):
+            out.append(mid.strip())
+    return list(dict.fromkeys(out))
 
 
 # 内置兜底（权威池以 models_hook 拉取的账号绑定目录为准）

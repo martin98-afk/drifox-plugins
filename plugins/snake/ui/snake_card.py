@@ -248,8 +248,14 @@ class SnakeCard(QWidget):
         self._canvas.set_game_data(result["snake"], result["food"])
         self._status_bar.set_score(result["score"])
         self._status_bar.set_speed(result["interval"])
-        self._status_bar.set_paused(state == "paused")
-        if state == "playing":
+        self._status_bar.set_state(state)
+        if state in ("ready", "playing", "paused"):
+            self._hint_label.setText({
+                "ready": "按方向键或空格开始",
+                "playing": "方向键 / WASD 转向 · 空格暂停",
+                "paused": "已暂停 · 按空格继续",
+            }[state])
+        if state == "playing" and self.isVisible():
             if not self._timer.isActive() or result["interval"] != self._timer.interval():
                 self._timer.start(result["interval"])
         else:
@@ -285,6 +291,12 @@ class SnakeCard(QWidget):
             self._hint_label.setText(f"{message} 按「重开」再来一局！")
 
     # ── 关闭 ──
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        if hasattr(self, "_port"):
+            self._send(["suspend"])
+        super().hideEvent(event)
 
     def _on_close(self):
         self.setVisible(False)

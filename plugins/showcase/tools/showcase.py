@@ -69,7 +69,7 @@ def _resolve(raw: str, workdir: str) -> Path:
     return p.resolve()
 
 
-def _collect(raw_paths: List[str], workdir: str) -> Tuple[List[Path], List[str]]:
+def _collect(raw_paths: List[str], workdir: str, offset: int = 0) -> Tuple[List[Path], List[str]]:
     """按传入顺序去重。多取一项判断是否截断，避免为计数遍历整棵目录。"""
     files: dict[Path, None] = {}
     missing: List[str] = []
@@ -78,7 +78,7 @@ def _collect(raw_paths: List[str], workdir: str) -> Tuple[List[Path], List[str]]
             path = _resolve(raw, workdir)
             if path.is_file():
                 files[path] = None
-                if len(files) > MAX_ITEMS:
+                if len(files) > MAX_ITEMS + offset:
                     break
                 continue
             if not path.is_dir():
@@ -99,14 +99,14 @@ def _collect(raw_paths: List[str], workdir: str) -> Tuple[List[Path], List[str]]
                     continue
                 found = True
                 files[item] = None
-                if len(files) > MAX_ITEMS:
-                    return list(files), missing
+                if len(files) > MAX_ITEMS + offset:
+                    return list(files)[offset:], missing
         if not found:
             missing.append(f"{raw}（目录内无可展示文件）")
-    return list(files), missing
+    return list(files)[offset:], missing
 
 
-def _showcase_impl(tool_ctx, paths=None, caption: str = "", **_ignored) -> ToolResult:
+def _showcase_impl(tool_ctx, paths=None, caption: str = "", offset: int = 0, **_ignored) -> ToolResult:
     workdir = (tool_ctx or {}).get("workdir") or os.getcwd()
     raws = _as_list(paths)
     if not raws:
@@ -115,7 +115,15 @@ def _showcase_impl(tool_ctx, paths=None, caption: str = "", **_ignored) -> ToolR
             error="paths 不能为空：给要展示的文件或目录路径（相对工作目录或绝对路径）",
         )
 
-    files, missing = _collect(raws, workdir)
+    try:
+        offset = int(offset)
+        if offset < 0:
+            raise ValueError
+    except (ValueError, TypeError, OverflowError):
+        return ToolResult(False, error="offset 请填写非负整数，首页使用 0")
+    files, missing = _collect(raws, workdir, offset)
+    if not files and offset and not missing:
+        return ToolResult(True, content="已展示到最后一页，可用 offset=0 从头查看")
     if not files:
         detail = "、".join(missing) if missing else "参数为空"
         return ToolResult(False, error=f"没有找到可展示的文件：{detail}")
@@ -142,7 +150,7 @@ def _showcase_impl(tool_ctx, paths=None, caption: str = "", **_ignored) -> ToolR
 
     lines = [f"已展示 {len(items)} 个成果到成果栏"]
     if truncated:
-        lines.append(f"超过单次上限（{MAX_ITEMS}），已停止收集。请指定其余文件或子目录")
+        lines.append(f"超过单次上限（{MAX_ITEMS}），已停止收集。保持 paths 不变，传 offset={offset + MAX_ITEMS} 展示下一页")
     if caption.strip():
         lines.append(caption.strip())
     lines.extend(f"- [{it['kind']}] {it['path']}" for it in items)
@@ -195,6 +203,7 @@ _SCHEMA = {
                     "items": {"type": "string"},
                     "description": "要展示的文件路径列表；也可以传目录（递归收集可预览文件）",
                 },
+                "offset": {"type": "integer", "minimum": 0, "description": "跳过已收集的文件数，按上一次提示翻页"},
                 "caption": {
                     "type": "string",
                     "description": (

@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import html
+import re
 from typing import Any, Dict, List, Optional
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (
+    QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QListWidget,
     QListWidgetItem,
     QSplitter,
@@ -40,6 +42,30 @@ class ContextBrowser(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
+        self._page = 0  # 从最新一页向前浏览
+        self._rows = []
+        self._search = QLineEdit(self)
+        self._search.setPlaceholderText("查找本次请求的消息、角色或分类")
+        self._search.setClearButtonEnabled(True)
+        self._search.setMaxLength(256)
+        self._search_delay = QTimer(self)
+        self._search_delay.setSingleShot(True)
+        self._search_delay.timeout.connect(self._filter)
+        self._search.textChanged.connect(lambda: self._search_delay.start(150))
+        self._search.returnPressed.connect(self._filter)
+        self._count = QLabel(self)
+        self._older = QPushButton("较早", self)
+        self._newer = QPushButton("较新", self)
+        bar = QHBoxLayout()
+        bar.addWidget(self._search, 1)
+        bar.addWidget(self._count)
+        for button, delta in ((self._older, 1), (self._newer, -1)):
+            button.setEnabled(False)
+            button.setCursor(Qt.PointingHandCursor)
+            button.clicked.connect(lambda _, d=delta: self._change_page(d))
+            bar.addWidget(button)
+        layout.addLayout(bar)
+
         self._splitter = QSplitter(Qt.Horizontal, self)
         self._splitter.setChildrenCollapsible(False)
 
@@ -71,6 +97,19 @@ class ContextBrowser(QWidget):
         selected_fg = "#1f1f1f" if p.is_dark else "#ffffff"
         # hover 用文字色的低透明度，明暗主题都可见且不会是实黑/实白
         hover_bg = p.alpha(p.text_primary, 18)
+        self._search.setStyleSheet(
+            f"QLineEdit {{ background: {css(hover_bg)}; color: {css(p.text_primary)};"
+            f" border: 1px solid {css(p.border)}; border-radius: 7px; padding: 6px 9px; }}"
+            f"QLineEdit:focus {{ border-color: {css(p.accent)}; }}"
+        )
+        self._count.setStyleSheet(f"color: {css(p.text_secondary)}; font-size: {p.fs(-2)}px;")
+        for button in (self._newer, self._older):
+            button.setStyleSheet(
+                f"QPushButton {{ background: {css(hover_bg)}; color: {css(p.text_primary)};"
+                " padding: 6px 10px; border-radius: 7px; }"
+                f"QPushButton:hover {{ background: {css(p.accent)}; color: {selected_fg}; }}"
+                f"QPushButton:disabled {{ color: {css(p.alpha(p.text_primary, 105))}; }}"
+            )
         self._list.setStyleSheet(
             f"QListWidget {{ background: transparent; border: none; outline: none; }}"
             f"QListWidget::item {{ color: {css(p.text_secondary)}; padding: 5px 6px; border-radius: 6px;"
@@ -88,6 +127,10 @@ class ContextBrowser(QWidget):
     def set_analysis(self, analysis: SessionAnalysis) -> None:
         same_session = analysis.meta.session_id == self._session_id
         keep = self._selected if same_session and 0 <= self._selected < len(analysis.steps) else -1
+        if not same_session:
+            self._search.clear()
+        if keep < 0:
+            self._page = 0
         self._session_id = analysis.meta.session_id
         self._analysis = analysis
         self._selected = keep if keep >= 0 else (len(analysis.steps) - 1 if analysis.steps else -1)
@@ -106,19 +149,34 @@ class ContextBrowser(QWidget):
             text = f"#{i + 1}  {fmt_k(step.input_tokens)}{delta_text}\n{fmt_ts(step.ts, False)} · {step.model[:18]}"
             item = QListWidgetItem(text)
             self._list.addItem(item)
+        self._list.setCurrentRow(self._selected)
         self._list.blockSignals(False)
-        if analysis.steps:
-            row = self._selected if 0 <= self._selected < len(analysis.steps) else len(analysis.steps) - 1
-            self._list.setCurrentRow(row)
-            self._render_detail(row)
+        self._render_detail(self._selected)
 
     def _on_row(self, row: int) -> None:
         self._selected = row
+        self._page = 0
         self._render_detail(row)
 
+    def _change_page(self, delta):
+        if self._search_delay.isActive():
+            self._filter()
+            return
+        self._page = max(0, self._page + delta)
+        self._show_page()
+
+    def _filter(self):
+        self._page = 0
+        self._show_page()
+
     def _render_detail(self, row: int) -> None:
+        self._rows = []
+        self._search_delay.stop()
         analysis = self._analysis
         if analysis is None or not analysis.steps or not (0 <= row < len(analysis.steps)):
+            self._count.clear()
+            self._older.setEnabled(False)
+            self._newer.setEnabled(False)
             self._detail.setHtml(
                 f"<div style='color:{css_html(self._palette.text_secondary)}; padding:12px'>选择一个请求查看组成</div>"
             )
@@ -183,20 +241,50 @@ class ContextBrowser(QWidget):
                     "ts": str(msg.get("timestamp") or ""),
                 }
             )
-        # 消息多时折叠中段，保留头部 system 与尾部
-        display = rows
-        folded = 0
-        if len(rows) > 160:
-            display = rows[:20] + rows[-130:]
-            folded = len(rows) - len(display)
-        for n, item in enumerate(display):
-            if folded and n == 20:
-                parts.append(
-                    f"<div style='color:{css_html(p.text_secondary)};padding:6px 0'>… 省略 {folded} 条较早消息 …</div>"
-                )
+        self._rows = rows
+        self._heading = "".join(parts)
+        self._show_page()
+
+    def _show_page(self):
+        self._search_delay.stop()
+        if self._selected < 0 or self._analysis is None:
+            return
+        p = self._palette
+        parts = [self._heading]
+        query = self._search.text().strip()
+        match = re.compile(re.escape(query), re.I) if query else None
+        rows = self._rows
+        if match:
+            rows = [
+                item for item in rows
+                if match.search(item["text"] or "") or match.search(item["role"])
+                or match.search(CATEGORY_LABELS.get(item["category"], item["category"]))
+            ]
+        size = 80
+        self._page = min(self._page, max(0, (len(rows) - 1) // size))
+        end = len(rows) - size * self._page
+        start = max(0, end - size)
+        self._count.setText(f"{start + 1}–{end} / {len(rows)}" if end else "0 条")
+        self._older.setEnabled(start > 0)
+        self._newer.setEnabled(self._page > 0)
+        if not rows:
+            hint = "没有匹配的消息，试试其他关键词" if query else "本次请求暂无消息"
+            parts.append(f"<p>{hint}</p>")
+        for item in rows[start:end]:
             color = CATEGORY_COLORS.get(item["category"], "#888888")
             text = (item["text"] or "").replace("\n", " ")
-            preview = html.escape(text[:180]) + ("…" if len(text) > 180 else "")
+            hit = match.search(text) if match else None
+            if hit:
+                begin = max(0, hit.start() - 60)
+                finish = max(begin + 180, hit.end() + 40)
+                preview = (
+                    ("…" if begin else "") + html.escape(text[begin:hit.start()])
+                    + '<span style="background-color:#ffe39c;color:#352408">'
+                    + html.escape(hit.group()) + "</span>" + html.escape(text[hit.end():finish])
+                    + ("…" if len(text) > finish else "")
+                )
+            else:
+                preview = html.escape(text[:180]) + ("…" if len(text) > 180 else "")
             role = html.escape(item["role"])
             cat = html.escape(CATEGORY_LABELS.get(item["category"], item["category"]))
             ts = html.escape(fmt_ts(item["ts"], False)) if item["ts"] else ""

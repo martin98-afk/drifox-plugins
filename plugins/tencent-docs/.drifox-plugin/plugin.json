@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.4",
+  "version": "1.0.6",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "tencent-docs"
+    "tencent-docs",
+    "在当前空间找文档",
+    "按列汇总表格",
+    "空间令牌"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://docs.qq.com/openapi/mcp"

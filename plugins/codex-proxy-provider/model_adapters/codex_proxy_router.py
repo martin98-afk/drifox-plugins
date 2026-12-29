@@ -18,10 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-try:
-    from drifox_zero.sdk import ProtocolFlags
-except ImportError:  # 兼容 app.plugins.contracts 路径
-    from app.plugins.contracts.model_adapter import ProtocolFlags
+from drifox_zero.sdk import ProtocolFlags
 
 # 本站域名（punycode 与 Unicode 两种形态；api_url 字符串匹配覆盖常见大小写）
 _SITE_HOST_MARKERS = ("cpr.xn--tfs387a.xn--fiqs8s", "cpr.朗坤.中国")

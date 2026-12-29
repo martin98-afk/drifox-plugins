@@ -4,6 +4,12 @@
 
 源自 [anthropics/skills](https://github.com/anthropics/skills/tree/main/skills/frontend-design) 的 frontend-design，helloianneo/awesome-claude-code-skills **必装 Top 10 第 1 名**。
 
+## DriFox 快速命令
+
+`/design-page --surface=落地页 为本地书店做一个可筛选的新书列表`
+
+把页面需求落成与现有项目一致的可交互界面。输入 `--surface=` 可选落地页、工作台、移动页，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 核心立场
 
 Anthropic 反对"AI 味"前端：无个性的紫色渐变、JetBrains Mono、Mecha 阴影、emoji 装饰。  

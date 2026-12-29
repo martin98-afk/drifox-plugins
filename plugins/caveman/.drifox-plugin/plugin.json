@@ -5,7 +5,7 @@
     },
     "description": "Ultra-compressed communication mode for AI agents. Cuts output tokens ~65% (measured) while keeping full technical accuracy. 含 caveman-compress 记忆文件压缩工具与 cavecrew 子智能体预设。",
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "Julius Brussee",
         "url": "https://github.com/JuliusBrussee"
@@ -24,6 +24,7 @@
     ],
     "min_host_version": "0.5.0",
     "components": {
+        "commands": true,
         "skills": true,
         "agents": true
     },

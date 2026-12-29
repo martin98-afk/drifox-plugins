@@ -9,7 +9,7 @@
         "dark": "icon_dark.svg"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "Roarpeng"
     },
@@ -24,6 +24,7 @@
         "graphflow"
     ],
     "components": {
+        "commands": true,
         "skills": true
     }
 }

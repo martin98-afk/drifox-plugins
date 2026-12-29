@@ -1,5 +1,8 @@
 # dsh-presets
 
+修复宿主找不到两个 Python 钩子入口的问题。/dsh-mode --preset= 可以直接选预设，旧的 /dsh-mode code 仍支持。/dsh-mode back 恢复当前会话的上一次预设，重复选择同一项不会覆盖返回目标。
+
+
 DeepSeek Harness 三种 `agent preset`（`standard` / `code` / `cordis`）的 **DriFox 适配插件**。源自对真实 DSH 会话 JSONL 的逆向整理（`session-72ced1af-*` / `session-ebc0fc2e-*` / `session-2f28127a-*`），将三种 preset 的差异化 system prompt 翻译为 DriFox 的三个 Agent，并配套一个状态化路由 Hook。
 
 > **定位**：DSH 模式适配器 —— 让用户在 DriFox 中**直接获得** DSH standard/code/cordis 三种模式的工作流能力，附 `/dsh-mode` 切换与 `/dsh-status` 查询。

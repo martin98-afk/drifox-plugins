@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "ConardLi"
     },
@@ -23,6 +23,7 @@
         "提示词工程"
     ],
     "components": {
+        "commands": true,
         "skills": true
     }
 }

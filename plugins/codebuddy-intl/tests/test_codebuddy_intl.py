@@ -220,12 +220,14 @@ def test_fetch_models_slots_fallback_from_details(monkeypatch, tmp_path, auth):
 
 
 def test_fetch_models_fallback_without_config(monkeypatch, tmp_path, auth):
-    """空目录 / 全被过滤 → 真机校准兜底清单"""
+    """空目录时显示账号提示，保留手动选择的预置模型。"""
     mod = _install_provider(monkeypatch, tmp_path)
     monkeypatch.setattr(mod, "_load_auth_module", lambda: auth)
     monkeypatch.setattr(mod, "_exchange_access_token", lambda rt: "at")
     monkeypatch.setattr(auth, "fetch_config", lambda at: {"models": [], "agents": []})
-    assert mod._fetch_models({"API_KEY": "rt"}) == mod._MODELS
+    with pytest.raises(RuntimeError, match="订阅与团队权限"):
+        mod._fetch_models({"API_KEY": "rt"})
+    assert mod._MODELS == ["default-model", "fast-model", "balanced-model", "primary-model"]
 
 
 def test_fetch_models_requires_login(monkeypatch, tmp_path):

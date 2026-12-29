@@ -15,22 +15,43 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .project-heading { min-width:0; line-height:1.3; letter-spacing:0 }
 .project-heading small { display:block; color:#c9decd; font-size:12px; font-weight:500 }
 #currentProject { display:block; font-size:18px; overflow-wrap:anywhere; max-height:3.9em; overflow:auto }
-#pair { width:min(calc(100% - 32px),420px); margin:clamp(28px,10vh,120px) auto; padding:clamp(22px,5vw,38px); border:1px solid var(--line); border-top:5px solid #609b68; background:var(--surface); border-radius:6px 6px 24px 24px }
+#pair { width:min(calc(100% - 32px),436px); margin:clamp(16px,7vh,100px) auto; background:var(--surface); border-radius:24px; box-shadow:0 12px 40px #12281812; overflow:hidden }
+.pair-hero { position:relative; padding:24px 26px; background:var(--pine); color:#f0f6ea }
+.pair-hero svg { position:absolute; width:clamp(86px,27vw,122px); right:6%; bottom:22px; color:var(--mint) }
+.pair-hero .brand { font-size:18px; gap:5px }
+.pair-hero img { width:27px; height:27px }
 h1,h2,p { margin:0 }
-h1 { font:600 34px/1.25 "STIX Two Text","Songti SC",serif; margin:32px 0 8px }
+h1 { font:650 32px/1.2 "PingFang SC","Microsoft YaHei",sans-serif; margin-top:20px }
 p,small { color:var(--muted) }
-#pairForm { display:grid; gap:8px; margin-top:24px }
-#pairForm label { margin-top:8px; font-weight:600 }
-#pairForm input,#pending input[type=text] { width:100%; min-width:0; border:1px solid var(--line); border-radius:8px; background:var(--paper); padding:10px 12px }
-#pairCode { font:24px/1.4 "IBM Plex Mono",monospace; letter-spacing:.26em }
-#pairBtn { margin-top:10px }
-#pairMsg { color:var(--alert) }
+#pairForm { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:22px clamp(18px,6vw,32px) 13px }
+#pairForm p { font-size:15px; line-height:1.75 }
+#pairForm label { display:flex; align-items:center; justify-content:space-between; margin-top:10px; font-weight:600 }
+#pairForm small { font-size:13px; font-weight:500; font-variant-numeric:tabular-nums }
+#pairForm input,#pending input[type=text] { width:100%; min-width:0; border:1px solid var(--line); border-radius:10px; background:var(--paper); padding:10px 12px }
+#pairCode { font:600 26px/1.4 "IBM Plex Mono",monospace; text-align:center; text-indent:.36em; letter-spacing:.36em }
+#pairCode[aria-invalid=true] { border-color:var(--alert); outline-color:var(--alert) }
+#pairBtn { margin-top:10px; min-height:50px; color:var(--surface); background:var(--ink) }
+#pairMsg { color:var(--alert); font-size:14px; overflow-wrap:anywhere }
+#pairMsg:empty { display:none }
+#pairForm summary { cursor:pointer; padding:11px 0; color:var(--muted); font-size:14px }
+#pairForm details p { padding-bottom:12px; font-size:14px }
+#offline { display:flex; align-items:center; justify-content:space-between; padding:6px 14px; color:var(--alert); background:var(--paper); font-size:14px; border-bottom:1px solid var(--line) }
+#retryBtn { font-weight:600; padding-inline:12px }
+@media (max-height:640px) {
+  #pair { margin:12px auto }
+  .pair-hero { padding:16px 21px }
+  .pair-hero svg { bottom:16px }
+  h1 { margin-top:10px; font-size:28px }
+  #pairForm { padding-top:14px }
+}
 .sr { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden }
 #app { width:min(100%,820px); margin:auto; height:100vh; height:100dvh; display:flex; flex-direction:column; background:var(--surface); border-inline:1px solid var(--line) }
 header { flex:none; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 16px; align-items:center; padding:calc(12px + env(safe-area-inset-top)) clamp(14px,4vw,30px) 14px; background:var(--pine); color:#f0f6ea }
 header button { justify-self:end; color:#f0f6ea; background:transparent; border-color:#5c796d }
 select { width:100%; min-height:44px; border:0; border-bottom:1px solid #658779; border-radius:0; color:#fff; background:var(--pine); font-size:17px }
 .status { display:flex; align-items:center; justify-content:flex-end; gap:7px; max-width:min(35vw,190px); color:#dcebdc; font-size:12px }
+#winSel { min-width:0; text-overflow:ellipsis; padding-right:4px }
+@media (max-width:360px) { #winSel { font-size:15px } header { gap:8px } }
 #activity { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 #dot { width:8px; height:8px; background:#c8a975; border-radius:50%; flex:none }
 #dot.on { background:#b2e6a4 } #dot.busy { background:#f4c875 }
@@ -56,7 +77,7 @@ dialog::backdrop { background:#102a2590 }
 #historyList { margin:14px 0; overflow-wrap:anywhere }
 .item { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:12px 4px }
 .item small { display:block; font-size:12px }
-#toast { position:fixed; bottom:calc(76px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:max-content; max-width:90vw; padding:9px 14px; border-radius:10px; color:white; background:#143e38; pointer-events:none }
+#toast,#sheetStatus { padding:8px 16px; max-height:16dvh; overflow:auto; overflow-wrap:anywhere; font-size:14px; color:#153831; background:var(--mint) }
 .timeline { display:flex; position:relative; flex:1; min-height:0 }
 #messages { gap:22px; padding-block:24px; scrollbar-gutter:stable }
 .msg { max-width:100%; min-width:0 }
@@ -105,6 +126,7 @@ dialog select { appearance:none; height:46px; padding:0 36px 0 12px; line-height
 @media (min-width:700px) {
   #sheet { margin:auto; max-height:min(84dvh,780px); border-radius:18px }
 }
+#sheetStatus { border-radius:10px; white-space:pre-wrap }
 #sheet #historyList:empty { border:0 }
 #sheet .actions .primary { flex:1 }
 #sheet .actions button { border-radius:9px }

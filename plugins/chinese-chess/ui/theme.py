@@ -235,7 +235,7 @@ def get_full_qss(card_bg: Optional[str] = None) -> str:
         f"}}"
         f"QLabel {{ color: #2c2c2c; font-family: {FONT_FAMILY}; }}"
         f"QLabel#chessHintLabel {{ color: rgba(0,0,0,0.55); font-size: {LABEL_FONT_PX}px; }}"
-        f"QLabel#chessStatusLabel {{ color: {USER_PRIMARY}; font-size: {STATUS_FONT_PX}px; font-weight: bold; }}"
+        f"QLabel#chessStatusLabel {{ background: #E5EFFA; color: #234662; padding: 4px 8px; border-radius: 6px; font-size: {STATUS_FONT_PX}px; font-weight: bold; }}"
         f"QWidget#chessStatusBar {{"
         f"background: qlineargradient(x1:0, y1:0, x2:1, y2:0,"
         f" stop:0 {bg}, stop:1 #ffffff);"

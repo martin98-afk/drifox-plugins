@@ -1,45 +1,17 @@
 ---
-description: 切换 DeepSeek Harness agent preset — standard / code / cordis 三选一，写入会话状态
+description: 切换当前会话预设，或回到上次使用的预设
 type: prompt
 parameters:
+  - name: "--preset="
+    description: "通用、编码、Cordis 开发或返回上一预设"
+    param_type: value
+    value_options: [standard, code, cordis, back]
+    required: false
   - name: "<preset>"
-    description: "目标 preset：standard（通用）/ code（纯写代码）/ cordis（Cordis 框架开发）"
+    description: "兼容直接输入预设名称"
     param_type: positional
-prompt_sections:
-  preset: "preset"
+    required: false
 ---
 
-# /dsh-mode — 切换 DSH agent preset
-
-你正在处理 `/dsh-mode` 命令。解析 `$ARGUMENTS` 中的 preset 名，为当前会话切换到对应的 DeepSeek Harness preset 工作流。
-
-## 参数解析
-
-- `$ARGUMENTS` = preset 名（standard / code / cordis 之一）
-
-## preset 总览
-
-<!-- section:preset -->
-| preset | 中文 | 工具集 | 步骤预算 | 温度 | 触发词 |
-|--------|------|--------|---------|------|--------|
-| `standard` | 标准编码 | 全工具 + goal/subagent/workflow/ralph | 25 | 0.4 | 默认、通用、standard |
-| `code` | 纯写代码 | 全工具（同 standard） | 35 | 0.3 | code、纯写、专注编码 |
-| `cordis` | Cordis 框架开发 | 全工具 + cordis_*（仅 DSH GUI） | 30 | 0.5 | cordis、cordis 插件、cordis_define、@pluginId |
-<!-- end -->
-
-## 切换流程
-
-1. 调用 `dsh-presets` Hook 的 `UserPromptSubmit` 事件：发送 `/dsh-mode <preset>`，Hook 会更新 `~/.drifox/memory/dsh-presets-state.json`
-2. 下一次 BuildSystemPrompt 时，Hook 会按新 preset 注入对应的声明文本
-3. 你应采用新 preset 的工作流约束（如 cordis 必须加载 `editing-cordis-compositions` skill，code 必须禁止中途切到计划模式）
-
-## 注意事项
-
-- cordis 的 cordis_* 工具仅在 DeepSeek Harness GUI 中可用；DriFox 这边执行 cordis 任务时需明确告知用户工具不可用，建议在 DSH 中操作
-- preset 切换仅影响当前会话；重启后回到默认 `standard`
-- 用户输入 `/dsh-mode` 后无 preset 名 → 列出三选项并询问
-
-## 模板变量
-
-- `$ARGUMENTS`：preset 名
-- `$PLUGIN_NAME`：当前插件名（dsh-presets）
+读取本轮 /dsh-mode 的参数和钩子反馈。standard 用于通用任务，code 用于专注编码，cordis 用于 Cordis 组件，back 恢复本会话上一次选择。接受位置参数和 --preset= 两种形式，不能混用。
+未指定时用一句话介绍四个选项并给出示例 /dsh-mode --preset=code。只有收到成功反馈才能确认已保存，若看不到反馈则提示用 /dsh-status 核对。不代写状态文件、不重复发送切换命令。切换只影响工作方式，不会授予额外的工具。

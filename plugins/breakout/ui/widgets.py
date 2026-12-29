@@ -191,7 +191,9 @@ class GameCanvas(QWidget):
             return
 
         if self._game_state == "ready":
-            text = "点击开始"
+            text = "点击或按空格发球"
+        elif self._game_state == "paused":
+            text = "已暂停 · 点击或按空格继续"
         elif self._game_state == "won":
             text = "🎉 胜利！"
         elif self._game_state == "lost":
@@ -241,8 +243,8 @@ class StatusBar(QWidget):
         score_label = QLabel("分数", self)
         score_label.setStyleSheet("""
             QLabel {
-                color: rgba(255, 255, 255, 0.5);
-                font-size: 11px;
+                color: palette(window-text);
+                font-size: 12px;
                 background: transparent;
             }
         """)
@@ -251,11 +253,12 @@ class StatusBar(QWidget):
         self._score_value = QLabel("0", self)
         self._score_value.setStyleSheet("""
             QLabel {
-                color: #FFCA28;
+                color: #DAF2FF;
+                padding: 2px 9px; border-radius: 6px;
                 font-family: 'Courier New', monospace;
                 font-size: 22px;
                 font-weight: bold;
-                background: transparent;
+                background: #223C56;
             }
         """)
         score_layout.addWidget(self._score_value)
@@ -270,8 +273,8 @@ class StatusBar(QWidget):
         lives_label = QLabel("生命", self)
         lives_label.setStyleSheet("""
             QLabel {
-                color: rgba(255, 255, 255, 0.5);
-                font-size: 11px;
+                color: palette(window-text);
+                font-size: 12px;
                 background: transparent;
             }
         """)
@@ -281,7 +284,8 @@ class StatusBar(QWidget):
         self._lives_value.setStyleSheet("""
             QLabel {
                 font-size: 18px;
-                background: transparent;
+                color: #A62946;
+                padding: 2px 9px; border-radius: 6px; background: #FFE5EC;
             }
         """)
         lives_layout.addWidget(self._lives_value)
@@ -296,7 +300,7 @@ class StatusBar(QWidget):
         self._start_btn.clicked.connect(self._on_start_clicked)
         self._start_btn.setStyleSheet("""
             QPushButton {
-                background: rgba(66, 165, 245, 0.8);
+                background: #165DAB;
                 border: none;
                 border-radius: 16px;
                 color: white;
@@ -305,7 +309,7 @@ class StatusBar(QWidget):
                 padding: 0 20px;
             }
             QPushButton:hover {
-                background: rgba(66, 165, 245, 1);
+                background: #124887;
             }
             QPushButton:pressed {
                 background: rgba(66, 165, 245, 0.9);
@@ -321,7 +325,7 @@ class StatusBar(QWidget):
         self._restart_btn.hide()
         self._restart_btn.setStyleSheet("""
             QPushButton {
-                background: rgba(233, 69, 96, 0.8);
+                background: #A62946;
                 border: none;
                 border-radius: 16px;
                 color: white;
@@ -330,15 +334,20 @@ class StatusBar(QWidget):
                 padding: 0 16px;
             }
             QPushButton:hover {
-                background: rgba(233, 69, 96, 1);
+                background: #842139;
             }
         """)
         layout.addWidget(self._restart_btn)
 
     def _on_start_clicked(self):
         self.start_clicked.emit()
-        # 点击后隐藏开始按钮
-        self._start_btn.hide()
+
+    def set_state(self, state):
+        if state in ("won", "lost"):
+            self.show_restart_button()
+            return
+        self.show_start_button()
+        self._start_btn.setText({"paused": "继续", "playing": "暂停"}.get(state, "发球"))
 
     def set_score(self, score: int):
         """更新分数显示"""
@@ -380,7 +389,7 @@ class ControlHint(QWidget):
 
         hints = [
             ("🖱️", "鼠标控制挡板"),
-            ("🎯", "击碎砖块得分"),
+            ("空格", "发球 / 暂停"),
             ("❤️", "3条生命"),
         ]
 
@@ -388,7 +397,7 @@ class ControlHint(QWidget):
             hint_widget = QLabel(f"{icon} {text}", self)
             hint_widget.setStyleSheet("""
                 QLabel {
-                    color: rgba(255, 255, 255, 0.4);
+                    color: palette(window-text);
                     font-size: 11px;
                     background: transparent;
                 }

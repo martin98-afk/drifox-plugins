@@ -21,11 +21,11 @@ backgrounds:
     enabled: true
 
   sidebar:
-    color: rgba(224, 238, 240, 145)
+    color: rgba(224, 238, 240, 161)
     enabled: true
 
   scene:
-    color: rgba(240, 246, 247, 40)
+    color: rgba(240, 246, 247, 112)
     enabled: true
 
 colors:
@@ -35,27 +35,27 @@ colors:
   border: '#b7c7ca'
   border_accent: '#3e86ad'
   text_primary: '#22333a'
-  text_secondary: rgba(34, 51, 58, 0.75)
-  text_muted: '#64797f'
-  accent: '#3e86ad'
-  search_highlight: '#2e7ba6'
-  accent_warm: '#c8783a'
-  hover_bg: rgba(62, 134, 173, 0.10)
-  selected_bg: rgba(62, 134, 173, 0.20)
+  text_secondary: rgba(34, 51, 58, 0.7725)
+  text_muted: '#48575b'
+  accent: '#28566f'
+  search_highlight: '#1e516e'
+  accent_warm: '#9b5c2b'
+  hover_bg: rgba(40, 86, 111, 0.0863)
+  selected_bg: rgba(40, 86, 111, 0.1922)
   capsule_bg: rgba(236, 244, 245, 220)
   capsule_border: rgba(183, 199, 202, 210)
 
   # ── 全局 UI 基底 ──────────────────────────────────
   toolbar_bg: rgba(62, 134, 173, 0.06)
   divider_color: rgba(34, 51, 58, 0.08)
-  hover_bg_strong: rgba(62, 134, 173, 0.12)
-  scrollbar_handle_bg: rgba(34, 51, 58, 0.15)
-  scrollbar_handle_hover_bg: rgba(62, 134, 173, 0.40)
-  card_placeholder_text: '#7d8f94'
+  hover_bg_strong: rgba(40, 86, 111, 0.1412)
+  scrollbar_handle_bg: rgba(34, 51, 58, 0.3765)
+  scrollbar_handle_hover_bg: rgba(38, 76, 95, 0.6627)
+  card_placeholder_text: '#4a575b'
 
   # ── 卡片级语义色 ──────────────────────────────────
   button_text_on_accent: '#f2f8fa'
-  status_info: '#2e7d8f'
+  status_info: '#2b7586'
   status_danger_bg: rgba(180, 60, 50, 0.82)
   status_archive_bg: rgba(150, 110, 50, 0.82)
   card_bg_dim: rgba(62, 134, 173, 0.05)
@@ -63,9 +63,9 @@ colors:
   archived_card_border: rgba(100, 121, 127, 0.20)
 
   # ── 语法高亮色（浅底深字保证对比） ────────────────
-  syntax_step: '#2e7d5b'
+  syntax_step: '#2d7a59'
   syntax_tool: '#8a6428'
-  syntax_success: '#3e7a50'
+  syntax_success: '#3d774e'
   syntax_error: '#a03d33'
   syntax_result: '#4a6572'
 
@@ -77,16 +77,16 @@ colors:
   tag_orange: '#c8783a'
   tag_orange_text: '#8a5424'
   user_card_bg: rgba(228, 240, 242, 215)
-  user_card_accent: '#2e6b8f'
+  user_card_accent: '#2a6283'
   user_card_text: '#22333a'
-  user_card_muted: '#64797f'
+  user_card_muted: '#4f5f64'
   assistant_card_bg: rgba(243, 249, 250, 160)
-  assistant_card_accent: '#3e7a5a'
+  assistant_card_accent: '#2a523d'
   assistant_card_text: '#2a3a40'
-  assistant_card_muted: '#64797f'
-  agent_btn_text: '#64797f'
-  agent_btn_text_active: '#3e86ad'
-  agent_btn_bg_active: rgba(62, 134, 173, 0.12)
+  assistant_card_muted: '#414e52'
+  agent_btn_text: '#48575b'
+  agent_btn_text_active: '#316b8a'
+  agent_btn_bg_active: rgba(40, 86, 111, 0.0863)
   agent_btn_separator: rgba(183, 199, 202, 160)
 
   input_bg_start: rgba(244, 249, 250, 238)
@@ -95,9 +95,9 @@ colors:
   input_focus_bg_end: rgba(240, 247, 248, 244)
   input_text: '#22333a'
   input_focus_text: '#14232a'
-  input_border: '#b7c7ca'
-  input_focus_border: '#3e86ad'
-  input_placeholder: rgba(34, 51, 58, 0.35)
+  input_border: '#9bb1b6'
+  input_focus_border: '#3d84aa'
+  input_placeholder: rgba(34, 51, 58, 0.702)
   # 河蓝微光，显式 token 不写 preset（preset 会覆盖单键强度）
   glow_primary_alpha: 120
   glow_primary_blur: 22
@@ -108,8 +108,8 @@ colors:
   toolbar_strip_bg: rgba(236, 244, 245, 225)
   toolbar_strip_border: '#b7c7ca'
   realtime_border: '#3e86ad'
-  realtime_accent: '#3e86ad'
-  realtime_accent_warm: '#c8783a'
+  realtime_accent: '#367495'
+  realtime_accent_warm: '#9e5e2c'
   realtime_success: '#3e7a50'
   realtime_error: '#a03d33'
   realtime_bg: rgba(242, 248, 249, 250)
@@ -118,30 +118,31 @@ colors:
   realtime_tag_bg: rgba(62, 134, 173, 0.10)
   realtime_tag_border: rgba(62, 134, 173, 0.24)
   system_border: '#b7c7ca'
-  system_accent: '#3e86ad'
-  send_btn_start: '#3e86ad'
-  send_btn_end: '#2e6b8f'
-  send_btn_hover_start: '#4a94ba'
-  send_btn_hover_end: '#35799e'
+  system_accent: '#357192'
+  send_btn_start: '#28566f'
+  send_btn_end: '#316988'
+  send_btn_hover_start: '#1e4052'
+  send_btn_hover_end: '#28556f'
   send_btn_radius: 17
-  timeline_node: '#b9c9cc'
+  timeline_node: '#6d8e94'
   timeline_node_hover: '#3e86ad'
   timeline_node_visible: '#3e86ad'
   timeline_node_selected: '#2e6b8f'
   timeline_line: '#ccd9db'
   timeline_line_progress: '#3e86ad'
   ring_normal: '#3e86ad'
-  ring_warning: '#c8783a'
+  ring_warning: '#c37437'
   ring_danger: '#a03d33'
   ring_compacted: '#6b4fa0'
   branch_label_bg: rgba(62, 134, 173, 0.10)
   branch_label_border: rgba(62, 134, 173, 0.24)
   window_bg: rgba(62, 134, 173, 0.04)
   titlebar_scrim: rgba(255, 255, 255, 0.60)
-  tool_title: '#FFA500'
-  tool_title_mcp: '#00BCD4'
-  tool_title_subagent: '#9C27B0'
+  tool_title: '#882e10'
+  tool_title_mcp: '#135367'
+  tool_title_subagent: '#7d208b'
   status_danger_bg_dark: '#8B4A4A'
   success_dark: '#10b981'
   tag_green: '#10b981'
-  tag_green_text: '#059669'
+  tag_green_text: '#047b56'
+  input_glow_preset: subtle

@@ -88,6 +88,15 @@ class WeComAdapter(BasePlatformAdapter):
         self._backoff_idx = 0
 
     async def connect(self) -> bool:
+        if not await self._subscribe():
+            return False
+        # 仅首次连接创建任务。重连复用原监听和心跳，避免同一连接出现多个读取者。
+        self._running = True
+        self._listen_task = asyncio.create_task(self._listen_loop())
+        self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
+        return True
+
+    async def _subscribe(self) -> bool:
         """连接到企业微信 WebSocket Gateway"""
         try:
             import aiohttp
@@ -139,26 +148,23 @@ class WeComAdapter(BasePlatformAdapter):
             # 等待订阅确认
             response = await self._wait_response(req_id, timeout=CONNECT_TIMEOUT)
             if not response:
-                raise RuntimeError("Subscription timeout")
+                raise asyncio.TimeoutError
 
             errcode = response.get("errcode", 0)
             if errcode not in {0, None}:
-                raise RuntimeError(f"Subscription failed: {response.get('errmsg', 'unknown')}")
-
-            logger.info("[WeCom] Connected successfully")
-
-            # 标记为已连接
+                self._last_error = "企业微信订阅被拒绝，请核对 Bot ID 与 Secret"
+                await self._cleanup()
+                return False
             self._connected = True
-
-            # 启动监听和心跳
-            self._listen_task = asyncio.create_task(self._listen_loop())
-            self._heartbeat_task = asyncio.create_task(self._heartbeat_loop())
-
+            self._last_error = None
+            self._backoff_idx = 0
             return True
-
-        except Exception as e:
-            logger.error("[WeCom] Connection failed: {}", e, exc_info=True)
-            self._last_error = f"连接失败: {e}"
+        except asyncio.CancelledError:
+            await self._cleanup()
+            raise
+        except Exception as exc:
+            self._last_error = f"企业微信订阅失败（{type(exc).__name__}），请检查网关地址和网络"
+            logger.warning("[WeCom] {}", self._last_error)
             await self._cleanup()
             return False
 
@@ -180,6 +186,10 @@ class WeComAdapter(BasePlatformAdapter):
 
     async def _cleanup(self) -> None:
         """清理资源"""
+        self._connected = False
+        for future in self._pending_responses.values():
+            if not future.done():
+                future.set_exception(ConnectionError("企业微信连接中断，请稍后重试"))
         self._pending_responses.clear()
 
         if self._ws and not self._ws.closed:
@@ -243,30 +253,24 @@ class WeComAdapter(BasePlatformAdapter):
                 return None
 
     async def _listen_loop(self) -> None:
-        """监听消息循环"""
-        self._backoff_idx = 0
-
+        """断线后立即释放旧连接，退避重试，失败时不空转。"""
         while self._running:
             try:
                 await self._read_messages()
-                self._backoff_idx = 0
             except asyncio.CancelledError:
                 return
-            except Exception as e:
-                if not self._running:
-                    return
-                logger.warning("[WeCom] WebSocket error: {}", e)
-
+            except Exception as exc:
+                logger.warning("[WeCom] 连接已断开（{}）", type(exc).__name__)
+            if not self._running:
+                return
+            self._last_error = "企业微信连接中断，正在重连"
+            await self._cleanup()
+            while self._running:
                 delay = RECONNECT_BACKOFF[min(self._backoff_idx, len(RECONNECT_BACKOFF) - 1)]
                 self._backoff_idx += 1
-
-                logger.info("[WeCom] Reconnecting in {}s...", delay)
                 await asyncio.sleep(delay)
-
-                try:
-                    await self._reconnect()
-                except Exception as e:
-                    logger.warning("[WeCom] Reconnect failed: {}", e)
+                if self._running and await self._subscribe():
+                    break
 
     async def _read_messages(self) -> None:
         """读取 WebSocket 消息"""
@@ -448,7 +452,7 @@ class WeComAdapter(BasePlatformAdapter):
         try:
             while self._running:
                 await asyncio.sleep(HEARTBEAT_INTERVAL)
-                if self._ws and not self._ws.closed:
+                if self._connected and self._ws and not self._ws.closed:
                     try:
                         await self._send_json(
                             {"cmd": CMD_PING, "headers": {"req_id": self._new_req_id("ping")}, "body": {}}
@@ -457,14 +461,6 @@ class WeComAdapter(BasePlatformAdapter):
                         logger.debug("[WeCom] Heartbeat failed: {}", e)
         except asyncio.CancelledError:
             pass
-
-    async def _reconnect(self) -> None:
-        """重新连接"""
-        await self._cleanup()
-        success = await self.connect()
-        if success:
-            logger.info("[WeCom] Reconnected successfully")
-            self._connected = True
 
     def _split_message(self, content: str) -> list[str]:
         """分片长消息：优先按空行切段，单段超限再硬切
@@ -825,14 +821,31 @@ def _config(read=None) -> dict:
     values = (read() if read else {}) or {}
     return {
         "enabled": bool(values.get("enabled")),
-        "bot_id": values.get("bot_id") or "",
-        "secret": values.get("secret") or "",
-        "websocket_url": values.get("websocket_url") or "",
+        "bot_id": str(values.get("bot_id") or "").strip(),
+        "secret": str(values.get("secret") or "").strip(),
+        "websocket_url": str(values.get("websocket_url") or "").strip(),
     }
 
 
 def _validate(cfg: dict) -> tuple:
-    return bool(cfg["bot_id"] and cfg["secret"]), "BotID/Secret 未配置"
+    if not cfg["bot_id"]:
+        return False, "缺少 Bot ID，请在插件设置中填写"
+    if any(ch.isspace() for ch in cfg["bot_id"]):
+        return False, "Bot ID 中含空格或换行，请在插件设置中填写"
+    if not cfg["secret"]:
+        return False, "缺少 Secret，请在插件设置中填写"
+    if any(ch.isspace() for ch in cfg["secret"]):
+        return False, "Secret 中含空格或换行，请在插件设置中填写"
+    if cfg["websocket_url"]:
+        from urllib.parse import urlsplit
+
+        try:
+            url = urlsplit(cfg["websocket_url"])
+            if url.scheme not in ("ws", "wss") or not url.hostname or url.port == 0:
+                raise ValueError
+        except ValueError:
+            return False, "WebSocket 地址格式有误，请填写完整的 wss:// 地址或留空使用默认值"
+    return True, ""
 
 
 def definition(read, write):

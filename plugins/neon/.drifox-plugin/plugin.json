@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "neon"
+    "neon",
+    "查看数据库分支",
+    "对比分支元数据",
+    "OAuth"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://mcp.neon.tech/mcp"

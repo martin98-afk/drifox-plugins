@@ -38,6 +38,7 @@ from PyQt5.QtWidgets import (
 )
 from drifox_zero.sdk import (
     AppIcon,
+    CheckBox,
     IconWidget,
     StrongBodyLabel,
     TransparentToolButton,
@@ -45,9 +46,9 @@ from drifox_zero.sdk import (
 )
 from loguru import logger
 
-from config import get_config
-from proxy_pool import get_manager
-from state import SwitchEvent, get_state
+from .config import get_config
+from .proxy_pool import get_manager
+from .state import SwitchEvent, get_state
 
 
 # ── 主题色/字体辅助（对齐 system-cleaner 模式） ────────────
@@ -96,6 +97,7 @@ def _adjust_color(hex_color: str, amount: int) -> str:
 _BADGE = {
     "ok": ("正常", "#22c55e"),
     "switching": ("限流切换中", "#eab308"),
+    "starting": ("启动中", "#eab308"),
     "error": ("代理池异常", "#ef4444"),
     "paused": ("已暂停", "#6b7280"),
     "stopped": ("代理池未启动", "#9ca3af"),
@@ -289,6 +291,8 @@ class IPSwitcherCard(QWidget):
 
     def _badge_state(self):
         pool = self._state.pool_state()
+        if pool == "starting":
+            return _BADGE["starting"]
         if pool == "error":
             return _BADGE["error"]
         if pool == "stopped":
@@ -301,7 +305,7 @@ class IPSwitcherCard(QWidget):
         _, color = self._badge_state()
         ff, fs = self._cached_ff, self._cached_fs
         return (
-            f"color: {color}; background: {color}22; border: 1px solid {color}55;"
+            f"color: {color}; background: #22{color[1:]}; border: 1px solid #55{color[1:]};"
             f" border-radius: 11px; padding: 0 10px; font-family: '{ff}';"
             f" font-size: {max(10, fs - 2)}px;"
         )
@@ -421,6 +425,8 @@ class IPSwitcherCard(QWidget):
         )
         ily.addWidget(self._ip_hint)
         self._ip_label = QLabel("未使用", ip_wrap)
+        self._ip_label.setTextFormat(Qt.PlainText)
+        self._ip_label.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
         self._ip_label.setStyleSheet(
             f"color: {self._cached_tc}; background: transparent;"
             f" font-size: {self._cached_fs + 6}px; font-weight: 600;"
@@ -529,12 +535,19 @@ class IPSwitcherCard(QWidget):
     def _build_history_section(self, root: QVBoxLayout):
         """换绑历史（占满剩余空间：ScrollArea + stretch）"""
         self._hist_hint = QLabel("换绑历史", self)
+        self._hist_hint.setWordWrap(True)
         self._hist_hint.setStyleSheet(
             f"color: {self._cached_tcs}; background: transparent;"
             f" font-size: {max(10, self._cached_fs - 3)}px; letter-spacing: 2px;"
             f" padding: 10px 16px 2px;"
         )
-        root.addWidget(self._hist_hint)
+        head = QHBoxLayout()
+        head.setContentsMargins(0, 0, 16, 0)
+        head.addWidget(self._hist_hint, 1)
+        self._only_failed = CheckBox("只看失败", self)
+        self._only_failed.toggled.connect(lambda _: self._render_history(self._state.history()))
+        head.addWidget(self._only_failed)
+        root.addLayout(head)
 
         self._scroll = QScrollArea(self)
         self._scroll.setWidgetResizable(True)
@@ -621,12 +634,15 @@ class IPSwitcherCard(QWidget):
         self._switch_btn.setEnabled(running and not self._is_busy)
         # 白名单
         self._refresh_opencode()
-        # 历史（最近 8 条，占满区域可滚动）
-        self._render_history(st.history()[:8])
+        # 只从本地事件历史取数，筛选不会触发请求。
+        self._render_history(st.history())
         # 按钮
         self._auto_btn.setText("恢复自动" if not st.is_auto_switch() else "暂停自动")
         # 代理池大小：HTTP 请求异步抓取（不阻塞主线程）
-        self._fetch_pool_size_async()
+        if running:
+            self._fetch_pool_size_async()
+        else:
+            self._stat_labels["pool_size"].setText("—")
 
     def _fetch_pool_size_async(self):
         """后台线程取 /stats 的 pool_size，回主线程更新标签（节流防堆积）"""
@@ -659,7 +675,7 @@ class IPSwitcherCard(QWidget):
 
     def _refresh_opencode(self):
         """展示系统内置 opencode 免费模型列表（只读）"""
-        from config import get_opencode_free_models
+        from .config import get_opencode_free_models
 
         models = get_opencode_free_models()
         if models:
@@ -680,8 +696,13 @@ class IPSwitcherCard(QWidget):
             if item.widget():
                 item.widget().deleteLater()
         self._history_labels = []
+        total = len(events)
+        failures = [ev for ev in events if not ev.success]
+        self._hist_hint.setText(f"换绑历史 · {total} 次 · {len(failures)} 次失败")
+        if self._only_failed.isChecked():
+            events = failures
         if not events:
-            empty = QLabel("暂无换绑记录", self._history_box)
+            empty = QLabel("暂无失败记录" if total else "暂无换绑记录", self._history_box)
             empty.setAlignment(Qt.AlignCenter)
             empty.setStyleSheet(
                 f"color: {self._cached_tcs}; background: transparent;"
@@ -696,8 +717,8 @@ class IPSwitcherCard(QWidget):
 
     def _make_history_row(self, ev: SwitchEvent) -> QWidget:
         t = time.strftime("%H:%M", time.localtime(ev.timestamp))
-        trigger = "限流触发" if ev.trigger == "ratelimit" else "手动切换"
-        color = _TRIGGER_COLOR.get(ev.trigger, "#9ca3af")
+        trigger = {"ratelimit": "限流触发", "startup": "启动", "manual": "手动切换"}.get(ev.trigger, "自动切换")
+        color = _TRIGGER_COLOR.get(ev.trigger, "#9ca3af") if ev.success else "#e5484d"
 
         row = QWidget(self._history_box)
         row.setStyleSheet("background: transparent;")
@@ -711,8 +732,13 @@ class IPSwitcherCard(QWidget):
         dot.setFixedWidth(10)
         rly.addWidget(dot)
 
-        text = f"{t}  {trigger}  ·  {ev.old_ip} → {ev.new_ip}"
-        lb = QLabel(text, row)
+        result = f"{ev.old_ip} → {ev.new_ip}" if ev.success else f"失败 · {ev.note or '未获得新地址'}"
+        text = f"{t}  {trigger}  ·  {result}"
+        lb = QLabel(row)
+        lb.setTextFormat(Qt.PlainText)
+        lb.setText(text)
+        lb.setWordWrap(True)
+        lb.setTextInteractionFlags(Qt.TextSelectableByMouse | Qt.TextSelectableByKeyboard)
         lb.setStyleSheet(
             f"color: {self._cached_tcs}; background: transparent;"
             f" font-family: '{self._cached_ff}'; font-size: {max(10, self._cached_fs - 2)}px;"
@@ -721,8 +747,7 @@ class IPSwitcherCard(QWidget):
             f"时间: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ev.timestamp))}\n"
             f"触发: {trigger}\n{ev.note or ''}"
         )
-        rly.addWidget(lb)
-        rly.addStretch(1)
+        rly.addWidget(lb, 1)
         return row
 
     # ── 操作 ──
@@ -739,7 +764,7 @@ class IPSwitcherCard(QWidget):
             new_ip = None
             try:
                 # 后台线程直接执行（不再经 _switch_ip_threadsafe 派发主线程）
-                from ip_redirect import _do_switch_ip
+                from .ip_redirect import _do_switch_ip
 
                 new_ip = _do_switch_ip(trigger="manual")
             except Exception:

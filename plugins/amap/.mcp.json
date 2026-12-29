@@ -9,8 +9,8 @@
       "env": {},
       "headers": {},
       "credential": {
-        "label": "Key",
-        "placeholder": "高德地图 Web 服务 Key",
+        "label": "Web 服务 Key",
+        "placeholder": "高德 Web 服务 Key，只填 Key，不含 key=",
         "getUrl": "https://console.amap.com/dev/key/app",
         "inject": {
           "type": "query",

@@ -7,7 +7,7 @@ type: prompt
 
 # Hookify - Create Hooks from Unwanted Behaviors
 
-**FIRST: Load the hookify:writing-rules skill** using the Skill tool to understand rule file format and syntax.
+**FIRST: Load the hookify:writing-hookify-rules skill** using the Skill tool to understand rule file format and syntax.
 
 Create hook rules to prevent problematic behaviors by analyzing the conversation or from explicit user instructions.
 

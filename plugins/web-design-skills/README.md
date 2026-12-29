@@ -10,6 +10,12 @@
 
 ---
 
+## DriFox 快速命令
+
+`/web-refresh --task=评审 检查首页导航和移动端菜单是否易用`
+
+重做网页、检查设计或统一已有品牌元素。输入 `--task=` 可选重做、评审、品牌统一，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## What Is This?
 
 This is a reusable **Skill** (structured system prompt) for AI coding agents — such as [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Cursor](https://cursor.com), and other tools that support the `SKILL.md` format — that dramatically improves the design quality of AI-generated HTML/CSS/JavaScript artifacts.

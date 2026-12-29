@@ -4,13 +4,14 @@
 模拟 DriFox 运行时加载方式：
 - 把 plugins/context-stats/ui 加入 sys.path
 - 以 ui_plugin_context_stats 包名从文件加载（与 UIPluginRegistry.load_plugin 一致）
-- 测试 data.py 聚合 / 缓存 / render.py echarts option 生成
+- 测试 data.py 聚合 / 缓存 / render.py 欢迎卡片 HTML 和 SVG 输出
 """
 
 import importlib.util
 import json
 import sqlite3
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -73,7 +74,15 @@ def mock_db(tmp_path, monkeypatch):
         conn.execute(
             "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (f"legacy-{i}", "test-proj", f"{day} 10:00:00", 5, 1000, '[{"role":"user"}]', None),
+            (
+                f"legacy-{i}",
+                "test-proj",
+                f"{day} 10:00:00",
+                5,
+                1000,
+                '[{"role":"user"}]',
+                None,
+            ),
         )
     # 5 天前：context_usage 缺失 → 走 messages 估算
     day5 = (today - timedelta(days=5)).strftime("%Y-%m-%d")
@@ -157,6 +166,34 @@ def test_fetch_stats_cache_hit(mock_db, monkeypatch):
     assert stats3["total_messages"] == 26
 
 
+def test_render_detects_uncheckpointed_wal_rows(mock_db, monkeypatch):
+    """主库时间戳不变时，超过缓存期也要读到仅写入 WAL 的会话。"""
+    data_mod = sys.modules["ui_plugin_context_stats.data"]
+    monkeypatch.setattr(data_mod, "_CACHE_TTL_SECONDS", 0.0)
+    writer = sqlite3.connect(str(mock_db))
+    try:
+        assert writer.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        assert data_mod.get_stats()["total_messages"] == 23
+        modified = mock_db.stat().st_mtime_ns
+        writer.execute(
+            "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("new-wal", "新项目", datetime.now().isoformat(), 3, 500),
+        )
+        writer.commit()
+        assert mock_db.stat().st_mtime_ns == modified
+        card = _render_card()
+        assert [cell.text for cell in card.find(".//tfoot/tr")][-2:] == ["26", "5"]
+        assert [cell.text for cell in card.find(".//tbody/tr")][-3:] == [
+            "500",
+            "3",
+            "1",
+        ]
+    finally:
+        writer.close()
+
+
 def test_fetch_stats_no_db(tmp_path, monkeypatch):
     """无数据库 → 返回 error"""
     _load_plugin_package()
@@ -172,53 +209,75 @@ def test_fetch_stats_no_db(tmp_path, monkeypatch):
 # ── render.py ─────────────────────────────────────────────
 
 
-def test_render_welcome_tab_html(mock_db):
-    """输出 markdown 片段：单个合并 echarts 代码块（单坐标系双 Y 轴），JSON 可解析"""
-    _load_plugin_package()
+def _render_card(dark=True):
     render_mod = sys.modules["ui_plugin_context_stats.render"]
+    output = render_mod.render_welcome_tab({"is_dark": dark})
+    assert "```" not in output and "**" not in output
+    assert "<script" not in output and "echarts" not in output
+    # 宿主直接设置 innerHTML，独立片段无需脚本即可提供图形和读数。
+    root = ET.fromstring(f"<root>{output}</root>")
+    assert root.find("style") is not None
+    return root.find("section")
 
-    html = render_mod.render_welcome_tab({"is_dark": True})
-    assert "```echarts" in html
-    assert "会话 **4**" in html and "项目 **1**" in html
-    assert "每会话 5.8 条" in html and "已压缩" in html
-    assert html.count("```echarts") == 1  # 合并单图（token + 消息双 Y 轴）
 
-    # 提取 echarts JSON 并验证可解析
-    import re
-
-    blocks = re.findall(r"```echarts\n(.*?)\n```", html, re.DOTALL)
-    assert len(blocks) == 1
-    opt = json.loads(blocks[0])
-    assert opt["backgroundColor"] == "transparent"
-    # 单坐标系：1 个 grid / 1 条 x 轴 / 2 条 y 轴（左右）/ 2 个 series / 1 个标题
-    assert len(opt["grid"]) == 1
-    assert len(opt["xAxis"]) == 1
-    assert len(opt["yAxis"]) == 2
-    assert len(opt["series"]) == 2
-    assert len(opt["title"]) == 1
-    assert len(opt["xAxis"][0]["data"]) == 14
-    assert opt["yAxis"][0]["position"] == "left"
-    assert opt["yAxis"][1]["position"] == "right"
-    # x 轴显示日期标签（单图共享轴）
-    assert opt["xAxis"][0]["axisLabel"]["show"] is True
+def test_render_welcome_tab_html(mock_db):
+    """单图共享横轴，双纵轴、折线、柱和逐日明细均能直接解析。"""
+    card = _render_card()
+    text = "".join(card.find(".//div[@class='cs-row cs-summary']").itertext())
+    assert "会话 4" in text and "项目 1" in text
+    assert "每会话 5.8 条" in text and "已压缩 0 个（0%）" in text
+    assert len(card.findall(".//div[@class='cs-heading']")) == 1
+    assert len(card.findall(".//div[@class='cs-scale']")) == 1
+    assert len(card.findall(".//div[@class='cs-days']")) == 1
+    assert len(card.findall(".//div[@class='cs-day']")) == 14
+    assert "今天" in "".join(card.find(".//div[@class='cs-days']").itertext())
+    assert len(card.findall(".//span[@class='cs-axis cs-left']")) == 5
+    assert len(card.findall(".//span[@class='cs-axis cs-right']")) == 5
+    assert len(card.findall(".//{*}svg")) == 1
+    line = card.find(".//{*}polyline")
+    assert len(line.get("points").split()) == 14 and line.get("fill") == "none"
+    assert card.find(".//{*}polygon") is not None
+    assert len(card.findall(".//div[@class='cs-dot']")) == 14
+    assert len(card.findall(".//div[@class='cs-bar']")) == 13
+    assert len(card.findall(".//div[@class='cs-bar cs-peak']")) == 1
+    assert len(card.findall(".//div[@tabindex='0']")) == 14
+    assert len(card.findall(".//details/table/tbody/tr")) == 14
+    stats = sys.modules["ui_plugin_context_stats.data"].get_stats()
+    for i, row in enumerate(reversed(card.findall(".//tbody/tr"))):
+        day, tokens = stats["daily_tokens"][i]
+        messages = stats["daily_messages"][i][1]
+        sessions = stats["daily_sessions"][i][1]
+        assert [cell.text for cell in row] == [
+            day,
+            f"{tokens:,}",
+            str(messages),
+            str(sessions),
+        ]
+    assert [cell.text for cell in card.find(".//tfoot/tr")] == [
+        "合计",
+        f"{stats['total_tokens']:,}",
+        "23",
+        "4",
+    ]
+    assert (
+        stats["daily_messages"][-6][0]
+        in card.find(".//span[@class='cs-peak-mark']").text
+    )
+    assert [n.text for n in card.findall(".//span[@class='cs-change']")] == [
+        "前 7 天无记录"
+    ] * 2
 
 
 def test_render_number_abbreviation(mock_db):
-    """数字缩写：概要行 8M 形式；y 轴 formatter 带单位后缀，数据按单位缩放"""
-    _load_plugin_package()
-    render_mod = sys.modules["ui_plugin_context_stats.render"]
-
-    # mock 数据 token 单日最大 1000+ → k 单位
-    html = render_mod.render_welcome_tab({"is_dark": True})
-    import re
-
-    opt = json.loads(re.findall(r"```echarts\n(.*?)\n```", html, re.DOTALL)[0])
-    assert opt["yAxis"][0]["axisLabel"]["formatter"] == "{value}k"
-    # 3/2/1 天前 context_usage=1000 → 缩放后 1.0（k 单位），今天为 0
-    assert opt["series"][0]["data"][-4:-1] == [1.0, 1.0, 1.0]
-    assert opt["series"][0]["data"][-1] == 0.0
-    # 消息量 < 1000 → 原值显示
-    assert opt["yAxis"][1]["axisLabel"]["formatter"] == "{value}"
+    """原库三天 1000 Token，缩写仅影响显示，坐标按独立上限定位。"""
+    card = _render_card()
+    ticks = card.findall(".//span[@class='cs-axis cs-left']/span")
+    assert [t.text for t in ticks] == ["1k", "0.75k", "0.5k", "0.25k", "0"]
+    ticks = card.findall(".//span[@class='cs-axis cs-right']/span")
+    assert [t.text for t in ticks] == ["8", "6", "4", "2", "0"]
+    points = card.find(".//{*}polyline").get("points").split()
+    assert [float(p.split(",")[1]) for p in points[-4:]] == [0, 0, 0, 100]
+    assert card.find(".//span[@class='cs-total']").text.endswith("k")
 
 
 def test_fmt_k_abbreviation(plugin):
@@ -239,21 +298,56 @@ def test_scale_unit(plugin):
     assert render_mod._scale_unit([500, 100]) == (1, "")
 
 
-def test_combined_option_big_numbers(plugin):
-    """大 token 数（≥1M）→ 左轴 M 缩写，series 数据按 1e6 缩放；tooltip 后缀联动"""
+def test_combined_option_big_numbers(plugin, monkeypatch):
+    """数百万用 M 缩写，消息仍按条计，悬停或聚焦读数保留完整整数。"""
     render_mod = sys.modules["ui_plugin_context_stats.render"]
-    p = render_mod._palette(True)
-    tokens = [("01-01", 8_000_000), ("01-02", 1_200_000)]
-    msgs = [("01-01", 300), ("01-02", 150)]
-    opt = render_mod._combined_option(tokens, msgs, p)
+    tokens = [(f"01-{i:02}", 0) for i in range(1, 15)]
+    messages = tokens.copy()
+    tokens[0], tokens[-1] = ("01-01", 8_000_000), ("01-14", 1_200_000)
+    messages[0], messages[-1] = ("01-01", 300), ("01-14", 150)
+    monkeypatch.setattr(
+        render_mod,
+        "get_stats",
+        lambda: dict(daily_tokens=tokens, daily_messages=messages),
+    )
+    card = _render_card()
+    assert card.find(".//span[@class='cs-axis cs-left']/span").text == "8M"
+    assert card.find(".//span[@class='cs-axis cs-right']/span").text == "320"
+    points = card.find(".//{*}polyline").get("points").split()
+    assert points[0].endswith(",0.000") and points[-1].endswith(",85.000")
+    assert [n.text for n in card.findall(".//span[@class='cs-change']")] == [
+        "-85.0%",
+        "-50.0%",
+    ]
+    for i, reading in [
+        (0, "8,000,000 Token　300 条消息"),
+        (-1, "1,200,000 Token　150 条消息"),
+    ]:
+        hit = card.findall(".//div[@class='cs-hit']")[i]
+        assert reading in hit.get("aria-label")
+        assert hit.find("div").text == hit.get("aria-label")
 
-    assert opt["yAxis"][0]["axisLabel"]["formatter"] == "{value}M"
-    assert opt["series"][0]["data"] == [8.0, 1.2]
-    assert opt["yAxis"][1]["axisLabel"]["formatter"] == "{value}"
-    assert opt["series"][1]["data"] == [300, 150]
-    # tooltip 缩写后缀与缩放联动
-    assert "M tokens" in opt["tooltip"]["formatter"]
-    assert " 条" in opt["tooltip"]["formatter"]
+
+def test_render_zero_usage_and_escaped_error(plugin, monkeypatch):
+    render_mod = sys.modules["ui_plugin_context_stats.render"]
+    days = [(f"03-{i:02}", 0) for i in range(1, 15)]
+    monkeypatch.setattr(
+        render_mod,
+        "get_stats",
+        lambda: dict(daily_tokens=days, daily_messages=days, total_sessions=1),
+    )
+    card = _render_card()
+    assert "暂无消息" in card.find(".//span[@class='cs-peak-mark']").text
+    assert not card.findall(".//div[@class='cs-bar cs-peak']")
+    assert all(
+        p.endswith(",100.000")
+        for p in card.find(".//{*}polyline").get("points").split()
+    )
+    reason = '<img src="x" onerror="bad()"> & 无法访问'
+    monkeypatch.setattr(render_mod, "get_stats", lambda: {"error": reason})
+    card = _render_card(False)
+    assert card.find(".//img") is None
+    assert reason in "".join(card.itertext())
 
 
 def test_render_dark_light_palette(mock_db):
@@ -264,12 +358,12 @@ def test_render_dark_light_palette(mock_db):
     html_dark = render_mod.render_welcome_tab({"is_dark": True})
     html_light = render_mod.render_welcome_tab({"is_dark": False})
 
-    assert "#62a0ea" in html_dark
-    assert "#2878dc" in html_light
+    assert 'data-mode="dark"' in html_dark and 'stroke="#62a0ea"' in html_dark
+    assert 'data-mode="light"' in html_light and 'stroke="#2878dc"' in html_light
 
 
 def test_render_no_data(tmp_path, monkeypatch):
-    """空库 → 提示文案，无 echarts 代码块"""
+    """空库显示提示文案，不绘制零值图表"""
     _load_plugin_package()
     render_mod = sys.modules["ui_plugin_context_stats.render"]
     data_mod = sys.modules["ui_plugin_context_stats.data"]
@@ -288,7 +382,7 @@ def test_render_no_data(tmp_path, monkeypatch):
     monkeypatch.setattr(data_mod, "_cache", {})
     html = render_mod.render_welcome_tab({"is_dark": True})
     assert "暂无会话数据" in html
-    assert "```echarts" not in html
+    assert "```echarts" not in html and "<svg" not in html
 
 
 # ── append-only（df-log-v1）消息格式 ──────────────────────
@@ -356,27 +450,46 @@ def test_fetch_stats_append_only(mock_db, monkeypatch):
         (sid_a, "test-proj", f"{day2} 10:00:00", 1, 5000, b"df-log-v1:2", None),
     )
     # rev1 追加 2 条；rev2 把第 2 条替换成 d2（净 2 条）
-    conn.execute("INSERT INTO session_message_events VALUES (?,?,?,?,?)", (sid_a, 1, 0, 0, d1 + d2))
-    conn.execute("INSERT INTO session_message_events VALUES (?,?,?,?,?)", (sid_a, 2, 1, 1, d2))
+    conn.execute(
+        "INSERT INTO session_message_events VALUES (?,?,?,?,?)",
+        (sid_a, 1, 0, 0, d1 + d2),
+    )
+    conn.execute(
+        "INSERT INTO session_message_events VALUES (?,?,?,?,?)", (sid_a, 2, 1, 1, d2)
+    )
 
     # 会话 B：context_usage=0 → 重放 objects 正文估算 token
     sid_b = "log-b"
     d3 = _digest("b1")
-    body = _zstd_blob(json.dumps({"role": "user", "content": "中文内容" * 100}, ensure_ascii=False))
+    body = _zstd_blob(
+        json.dumps({"role": "user", "content": "中文内容" * 100}, ensure_ascii=False)
+    )
     conn.execute(
         "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
         (sid_b, "test-proj", f"{day2} 11:00:00", 0, 0, b"df-log-v1:1", None),
     )
-    conn.execute("INSERT INTO session_message_events VALUES (?,?,?,?,?)", (sid_b, 1, 0, 0, d3))
-    conn.execute("INSERT INTO session_message_objects VALUES (?,?,?,?)", (sid_b, d3, body, None))
+    conn.execute(
+        "INSERT INTO session_message_events VALUES (?,?,?,?,?)", (sid_b, 1, 0, 0, d3)
+    )
+    conn.execute(
+        "INSERT INTO session_message_objects VALUES (?,?,?,?)", (sid_b, d3, body, None)
+    )
 
     # 会话 C：旧格式 zstd BLOB，context_usage=0 → 解压后估算
     sid_c = "legacy-zstd"
     conn.execute(
         "INSERT INTO sessions (session_id, project, created_at, message_count, context_usage, messages, compaction_state) "
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (sid_c, "test-proj", f"{day4} 09:00:00", 2, 0, _zstd_blob("中文内容" * 100), None),
+        (
+            sid_c,
+            "test-proj",
+            f"{day4} 09:00:00",
+            2,
+            0,
+            _zstd_blob("中文内容" * 100),
+            None,
+        ),
     )
     conn.commit()
     conn.close()

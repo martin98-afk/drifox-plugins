@@ -12,9 +12,9 @@ parameters:
     description: "全项目审查（审查所有已跟踪文件）"
     param_type: flag
 mutex_groups:
-  scope: ["--file", "--staged", "--full"]
+  scope: ["--file=", "--staged", "--full"]
 prompt_sections:
-  --file: "file_review"
+  --file=: "file_review"
   --staged: "staged_review"
   --full: "full_review"
 ---
@@ -22,6 +22,10 @@ prompt_sections:
 # /review 命令 — 代码审查
 
 你正在处理 `/review` 命令。用户输入的参数（`$ARGUMENTS`）包含审查范围和选项。
+
+## 先核实范围
+
+默认分别检查暂存、未暂存和新增文件，注明哪些实际读过。多个范围互斥，未指定文件、目标不存在或差异为空时先说明，避免误报已完成全仓审查。优先列出可复现的问题及文件行号、触发条件、影响和最小修复建议。未发现明确缺陷时直接说明，并列出测试盲区。评分与风格意见放在实际问题之后。
 
 ## 执行规则
 
@@ -52,6 +56,8 @@ prompt_sections:
 3. 如果是已存在文件，使用 `git diff HEAD -- <path>` 查看变更
 4. 如果文件不存在，提示用户检查路径
 
+<!-- end -->
+
 <!-- section:staged_review -->
 
 ## --staged 模式：暂存区审查
@@ -61,6 +67,8 @@ prompt_sections:
 1. 执行 `git diff --cached` 获取暂存区变更
 2. 如果没有暂存内容，提示用户
 3. 审查所有暂存的文件变更
+
+<!-- end -->
 
 <!-- section:full_review -->
 
@@ -78,13 +86,15 @@ prompt_sections:
    - .git/、__pycache__/
    - 第三方依赖
 
+<!-- end -->
+
 ## 默认行为
 
 如果用户未指定任何参数，默认执行：
 
-1. 尝试 `git diff` 获取未提交变更
-2. 如果没有变更，提示用户使用 `--full`
-3. 如果有变更，审查变更内容
+1. 从 `git status --short` 识别新增、已暂存和未暂存文件
+2. 分别用 `git diff --cached` 与 `git diff` 审查变更，单独读取相关新增文件
+3. 工作区干净时说明没有变更，可用 `--full` 进行全项目审查
 
 ## 审查报告格式
 

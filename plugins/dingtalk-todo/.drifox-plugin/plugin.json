@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "dingtalk-todo"
+    "dingtalk-todo",
+    "查看今日待办",
+    "生成任务安排",
+    "专属链接"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://mcp-gw.dingtalk.com"

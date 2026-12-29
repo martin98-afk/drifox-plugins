@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "prisma"
+    "prisma",
+    "核对数据库环境",
+    "查看备份时间线",
+    "OAuth"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://mcp.prisma.io/mcp"

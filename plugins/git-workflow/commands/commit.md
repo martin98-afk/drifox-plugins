@@ -11,6 +11,7 @@ parameters:
   - name: "--type="
     description: "指定提交类型：feat（新功能）、fix（修复）、docs（文档）、style（格式）、refactor（重构）、perf（性能）、test（测试）、chore（杂务）、ci（CI）、revert（回退）"
     param_type: value
+    value_options: ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]
 mutex_groups:
   mode: ["--amend"]
 prompt_sections:
@@ -100,7 +101,7 @@ prompt_sections:
 ## 默认行为（无 --amend）
 
 1. **执行 `git diff --cached`** — 获取已暂存的变更内容
-2. **如果没有 staged 内容**，提示用户先 `git add` 需要提交的文件
+2. **如果没有 staged 内容**，只读检查工作区差异，给出按主题分组的暂存建议和候选提交信息。注明尚未暂存，不自动执行提交
 3. **分析 diff 内容**，推断 type 和 scope
 4. **生成提交消息**，输出完整命令供用户确认
 
@@ -123,5 +124,5 @@ git commit -m "feat(auth): add OAuth2 login with Google provider" -m "Closes #42
 ## 注意事项
 
 - 如果 diff 涉及多个不相关的变更，提示用户拆分成多个 commit
-- 如果无法推断 type，默认为 `feat`
+- 无法确定类型时标明待确认，避免把维护改动误报为功能
 - Scope 应基于受影响最多的模块，而非最小模块

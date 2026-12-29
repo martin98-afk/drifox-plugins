@@ -21,14 +21,14 @@ from PyQt5.QtWidgets import (
 
 # ── 数字颜色映射（经典扫雷配色）──
 NUMBER_COLORS = {
-    1: "#4FC3F7",   # 蓝
-    2: "#81C784",   # 绿
-    3: "#E94560",   # 红
-    4: "#BA68C8",   # 紫
-    5: "#E53935",   # 深红
-    6: "#00BCD4",   # 青
+    1: "#1859AD",   # 蓝
+    2: "#116239",   # 绿
+    3: "#A7313C",   # 红
+    4: "#672E96",   # 紫
+    5: "#822323",   # 深红
+    6: "#036778",   # 青
     7: "#424242",   # 黑
-    8: "#9E9E9E",   # 灰
+    8: "#565F73",   # 灰
 }
 
 
@@ -101,7 +101,7 @@ class MineCellButton(QPushButton):
                 self.setText("")
                 self.setStyleSheet("""
                     QPushButton {
-                        background: rgba(128, 128, 128, 0.08);
+                        background: #EAF0F8;
                         border: 1px solid rgba(128, 128, 128, 0.05);
                         border-radius: 3px;
                     }
@@ -113,7 +113,7 @@ class MineCellButton(QPushButton):
                 self.setText(str(self._value))
                 self.setStyleSheet(f"""
                     QPushButton {{
-                        background: rgba(128, 128, 128, 0.08);
+                        background: #EAF0F8;
                         border: 1px solid rgba(128, 128, 128, 0.05);
                         border-radius: 3px;
                         color: {color};
@@ -125,7 +125,7 @@ class MineCellButton(QPushButton):
             self.setText("🚩")
             self.setStyleSheet("""
                 QPushButton {
-                    background: rgba(233, 69, 96, 0.15);
+                    background: #FFDDDE;
                     border: 1px solid rgba(233, 69, 96, 0.3);
                     border-radius: 3px;
                     font-size: 14px;
@@ -136,20 +136,22 @@ class MineCellButton(QPushButton):
             self.setText("")
             self.setStyleSheet("""
                 QPushButton {
-                    background: rgba(128, 128, 128, 0.15);
+                    background: #7D90A7;
                     border: 1px solid rgba(128, 128, 128, 0.1);
                     border-radius: 3px;
                 }
                 QPushButton:hover {
-                    background: rgba(128, 128, 128, 0.25);
+                    background: #9BB9D9;
                 }
                 QPushButton:pressed {
-                    background: rgba(128, 128, 128, 0.35);
+                    background: #5D7792;
                 }
             """)
 
     def mouseReleaseEvent(self, event: QMouseEvent):
         """拦截鼠标事件，发送自定义信号"""
+        if not self.rect().contains(event.pos()):
+            return super().mouseReleaseEvent(event)
         if event.button() == Qt.LeftButton:
             self.left_clicked.emit(self._x, self._y)
         elif event.button() == Qt.RightButton:
@@ -177,8 +179,8 @@ class StatusBar(QWidget):
         self._mine_counter = QLabel("000", self)
         self._mine_counter.setStyleSheet("""
             QLabel {
-                color: #E94560;
-                background: rgba(0, 0, 0, 0.6);
+                color: #FFAAB7;
+                background: #242C40;
                 padding: 2px 8px;
                 border-radius: 4px;
                 font-family: 'Courier New', monospace;
@@ -218,8 +220,8 @@ class StatusBar(QWidget):
         self._timer_label = QLabel("000", self)
         self._timer_label.setStyleSheet("""
             QLabel {
-                color: #E94560;
-                background: rgba(0, 0, 0, 0.6);
+                color: #FFAAB7;
+                background: #242C40;
                 padding: 2px 8px;
                 border-radius: 4px;
                 font-family: 'Courier New', monospace;
@@ -290,32 +292,16 @@ class DifficultySelector(QWidget):
         layout.addStretch(1)
 
     def _btn_style(self, active: bool) -> str:
-        if active:
-            return """
-                QPushButton {
-                    background: rgba(233, 69, 96, 0.3);
-                    border: 1px solid rgba(233, 69, 96, 0.6);
-                    border-radius: 12px;
-                    padding: 4px 12px;
-                    color: #FFFFFF;
-                    font-size: 12px;
-                }
-            """
-        else:
-            return """
-                QPushButton {
-                    background: rgba(128, 128, 128, 0.1);
-                    border: 1px solid transparent;
-                    border-radius: 12px;
-                    padding: 4px 12px;
-                    color: rgba(255, 255, 255, 0.6);
-                    font-size: 12px;
-                }
-                QPushButton:hover {
-                    background: rgba(128, 128, 128, 0.2);
-                    color: rgba(255, 255, 255, 0.9);
-                }
-            """
+        background = "#A8314B" if active else "#E4E8F2"
+        foreground = "#FFFFFF" if active else "#354157"
+        return f"""
+            QPushButton {{
+                background: {background}; color: {foreground};
+                border: 1px solid transparent; border-radius: 8px;
+                padding: 5px 12px; font-size: 12px; font-weight: bold;
+            }}
+            QPushButton:hover, QPushButton:focus {{ border-color: #5377AE; }}
+        """
 
     def _on_difficulty_clicked(self, key: str):
         if key != self._selected:

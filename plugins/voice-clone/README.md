@@ -1,6 +1,12 @@
 # Voice Clone — MiniMax 语音克隆
 
-基于 MiniMax 开放平台 `voice_clone` API 的语音克隆插件：上传 10 秒+ 音频样本，克隆音色为永久的 `voice_id`，再用该音色把任意文本合成为语音。
+基于 MiniMax 开放平台 `voice_clone` API 的语音克隆插件：上传 10 秒+ 音频样本，克隆音色为可复用的 `voice_id`，再用该音色把任意文本合成为语音。
+
+## 离线检查与复用
+
+`/voice-clone --action=check sample.wav` 仅检查样本，`/voice-clone --action=tts --voice-id=myvoice2026 欢迎使用` 直接复用已有音色。
+
+在插件目录运行 `python scripts/voice_clone.py check --audio sample.wav`。无需密钥，不上传文件。检查扩展名、大小和 WAV 头部时长，MP3、M4A 的时长需要另行核实。合成时会创建输出目录，语速超界或文本为空时在请求前提示。
 
 ## 功能
 
@@ -18,7 +24,7 @@
 set MINIMAX_API_KEY=your_key_here
 echo your_key > %USERPROFILE%\.minimax\api_key
 
-# 2. 克隆音色（一次，永久有效）
+# 2. 克隆音色（已创建的音色可复用）
 python plugins/voice-clone/scripts/voice_clone.py clone \
   --audio sample.wav --voice-id myvoice2026 --text "试听文本"
 

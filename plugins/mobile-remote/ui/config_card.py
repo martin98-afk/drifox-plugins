@@ -23,7 +23,6 @@ from PyQt5.QtWidgets import (
     QSizePolicy,
     QApplication,
     QHBoxLayout,
-    QMessageBox,
     QWidget,
     QWIDGETSIZE_MAX,
 )
@@ -90,7 +89,9 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._tunnel_row = self._row("公网隧道", self._tunnel_status, self._tunnel_btn)
         self.viewLayout.addWidget(self._tunnel_row)
         self._apply_error = ""
+        self._applying = False
         self._status = CaptionLabel("未启用", self.view)
+        self._status.setStyleSheet("background: rgba(62,135,210,0.10); border-radius: 6px; padding: 7px 10px;")
         self.viewLayout.addWidget(self._row("状态", self._status))
 
         self._addresses = ComboBox(self.view)
@@ -137,6 +138,10 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._devices_label.setWordWrap(True)
         self._devices_label.setTextFormat(Qt.PlainText)
         self._devices_layout.addWidget(self._devices_label, 1)
+        self._pending_revoke = ()
+        self._confirm_revoke = PushButton("确认吊销", self._devices_box)
+        self._confirm_revoke.clicked.connect(self._commit_revoke)
+        self._devices_layout.addWidget(self._confirm_revoke, 0)
         self._revoke_btn = PushButton("全部吊销", self._devices_box)
         self._revoke_btn.setFixedWidth(120)
         self._revoke_btn.clicked.connect(self._on_revoke_all)
@@ -169,7 +174,14 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         save_row = QWidget(self.view)
         save_layout = QHBoxLayout(save_row)
         save_layout.setContentsMargins(0, 4, 0, 0)
-        save_layout.addStretch(1)
+        self._draft = CaptionLabel("", save_row)
+        self._draft.setWordWrap(True)
+        self._draft.setTextFormat(Qt.PlainText)
+        save_layout.addWidget(self._draft, 1)
+        self._discard = PushButton("撤销编辑", save_row)
+        self._discard.setFixedWidth(104)
+        self._discard.clicked.connect(self._discard_changes)
+        save_layout.addWidget(self._discard)
         self._save_btn = PushButton("保存并应用", save_row)
         self._save_btn.setFixedWidth(140)
         self._save_btn.clicked.connect(self._on_save)
@@ -177,6 +189,9 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self.viewLayout.addWidget(save_row)
 
         self._applied.connect(self._on_applied)
+        self._port.valueChanged.connect(self._show_draft)
+        self._poll.valueChanged.connect(self._show_draft)
+        self._public_url.textChanged.connect(self._show_draft)
 
         self._timer = QTimer(self)
         self._timer.setInterval(2000)
@@ -233,12 +248,30 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._public_url.setCursorPosition(0)
         self._port.setValue(int(cfg["port"]))
         self._poll.setValue(int(cfg["poll_ms"]))
+        self._baseline = self._edited_values()
+        self._show_draft()
+
+    def _edited_values(self):
+        return self._port.value(), self._poll.value(), self._public_url.text().strip()
+
+    def _show_draft(self):
+        dirty = self._edited_values() != getattr(self, "_baseline", None)
+        self._discard.setEnabled(dirty and not self._applying)
+        self._draft.setText("有未应用的修改，扫码仍使用当前地址" if dirty else "开关即时生效，其他修改需保存")
+
+    def _discard_changes(self):
+        self._port.setValue(self._baseline[0])
+        self._poll.setValue(self._baseline[1])
+        self._public_url.setText(self._baseline[2])
+        self._public_url.setCursorPosition(0)
+        self._apply_error = ""
+        self._refresh()
 
     def _refresh(self) -> None:
         svc = self._get_service()
         running = svc.running()
         opened, quick_url, tunnel_status = svc.tunnel.snapshot()
-        self._tunnel_row.setEnabled(running)
+        self._tunnel_row.setEnabled(running and not self._applying)
         self._tunnel_status.setText(tunnel_status or "使用 Cloudflare 临时地址")
         self._tunnel_btn.setText("关闭临时公网" if opened else "开启临时公网")
         self._new_code_btn.parentWidget().setEnabled(running)
@@ -263,11 +296,20 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             if selected in urls and urls[0] in old:
                 self._addresses.setCurrentText(selected)
             self._addresses.blockSignals(False)
-        self._addresses.parentWidget().setEnabled(running)
+        self._addresses.parentWidget().setEnabled(running and bool(urls) and not self._applying)
+        if self._applying:
+            self._status.setText("正在应用设置，完成后将更新配对地址…")
         self._addresses.setToolTip(self._addresses.currentText())
         self._show_qr()
         devices = svc.auth.devices()
-        if devices:
+        if self._pending_revoke != self._device_ids(devices):
+            self._pending_revoke = ()
+        pending = bool(self._pending_revoke)
+        self._confirm_revoke.setVisible(pending)
+        self._revoke_btn.setText("取消" if pending else "全部吊销")
+        if pending:
+            self._devices_label.setText(f"吊销 {len(devices)} 台设备的访问凭证后，手机需重新配对。")
+        elif devices:
             names = "、".join(d["name"] for d in devices[:4])
             more = f" 等 {len(devices)} 台" if len(devices) > 4 else ""
             self._devices_label.setText(names + more)
@@ -341,6 +383,9 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             public_url = https_origin(self._public_url.text())
         except ValueError as exc:
             self._apply_error = str(exc)
+            self._draft.setText(self._apply_error)
+            self._public_url.setFocus()
+            self._public_url.selectAll()
             self._refresh()
             return
         fields = {
@@ -348,17 +393,31 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             "lan_access": bool(self._lan.isChecked()), "poll_ms": int(self._poll.value()),
             "enabled": bool(self._switch.isChecked()),
         }
-        for key, value in fields.items():
-            if not svc.write_config(key, value):
-                self._apply_error = f"设置项 {key} 保存失败，请重试"
-                self._echo()
-                self._refresh()
-                return
+        if not svc.write_fields(fields):
+            self._apply_error = "保存失败，已保留本次编辑。请检查插件配置授权后重试"
+            self._draft.setText(self._apply_error)
+            self._refresh()
+            return
+        self._public_url.setText(public_url)
+        self._public_url.setCursorPosition(0)
         self._fixed_url = public_url
+        self._baseline = self._edited_values()
         self._apply_async()
 
+    def _set_applying(self, busy: bool):
+        self._applying = busy
+        self._switch.setEnabled(not busy)
+        self._save_btn.setEnabled(not busy)
+        self._save_btn.setText("应用中…" if busy else "保存并应用")
+        for control in (self._lan, self._port, self._public_url, self._poll):
+            control.parentWidget().setEnabled(not busy)
+        self._show_draft()
+        self._refresh()
+
     def _apply_async(self) -> None:
-        self._status.setText("应用中…")
+        if self._applying:
+            return
+        self._set_applying(True)
         threading.Thread(target=self._apply_worker, name="mobile-remote-apply", daemon=True).start()
 
     def _apply_worker(self) -> None:
@@ -367,11 +426,15 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         except Exception as exc:  # noqa: BLE001
             logger.warning(f"[{PLUGIN_NAME}] 应用配置失败: {exc}")
             ok, message = False, str(exc)
-        self._applied.emit(ok, message)
+        try:
+            self._applied.emit(ok, message)
+        except RuntimeError:
+            pass  # 设置页已关闭
 
     def _on_applied(self, ok: bool, message: str) -> None:
         self._apply_error = "" if ok else message
-        self._refresh()
+        self._set_applying(False)
+        self._draft.setText("设置已应用" if ok else message or "应用失败，请重试")
 
     def _on_new_code(self) -> None:
         svc = self._get_service()
@@ -388,19 +451,32 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         QApplication.clipboard().setText(text)
         self._status.setText("地址已复制")
 
+    @staticmethod
+    def _device_ids(devices):
+        return tuple(sorted(d["device_id"] for d in devices))
+
     def _on_revoke_all(self) -> None:
-        svc = self._get_service()
-        count = len(svc.auth.devices())
-        if not count:
-            return
-        answer = QMessageBox.question(
-            self,
-            "吊销全部设备",
-            f"将清除 {count} 台设备的访问凭证，手机端需重新配对才能访问。确定继续？",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if answer != QMessageBox.Yes:
-            return
-        svc.auth.revoke_all()
+        devices = self._get_service().auth.devices()
+        self._pending_revoke = () if self._pending_revoke else self._device_ids(devices)
         self._refresh()
+
+    def _commit_revoke(self) -> None:
+        svc = self._get_service()
+        expected, self._pending_revoke = self._pending_revoke, ()
+        # 配对列表在确认期间可能变化，不能把新加入的设备一起吊销。
+        if expected and self._confirm_revoke.isVisible() and expected == self._device_ids(svc.auth.devices()):
+            svc.auth.revoke_all()
+        self._refresh()
+
+    def setExpand(self, isExpand):
+        if not isExpand:
+            self._pending_revoke = ()
+        super().setExpand(isExpand)
+        if isExpand:
+            self._refresh()
+
+    def hideEvent(self, event):
+        self._pending_revoke = ()
+        self._confirm_revoke.hide()
+        self._revoke_btn.setText("全部吊销")
+        super().hideEvent(event)

@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "Vincentwei1021",
         "url": "https://github.com/Vincentwei1021/anything2explainer"
@@ -26,6 +26,7 @@
         "education"
     ],
     "components": {
+        "commands": true,
         "skills": true
     }
 }

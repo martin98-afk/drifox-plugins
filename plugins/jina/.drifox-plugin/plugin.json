@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "jina"
+    "jina",
+    "阅读公开网页",
+    "找学术资料",
+    "直连"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://mcp.jina.ai/v1"

@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "金山文档|WPS云文档",
         "url": "https://www.kdocs.cn"
@@ -20,9 +20,13 @@
     "keywords": [
         "mcp",
         "connector",
-        "kdocs"
+        "kdocs",
+        "提取文档提纲",
+        "预览接龙转表格",
+        "OAuth"
     ],
     "components": {
+        "commands": true,
         "mcp": true,
         "skills": true
     },

@@ -1,5 +1,8 @@
 # git-workflow 插件 — DriFox 官方插件
 
+/pr --template=、/branch --type= 和 /commit --type= 可直接筛选参数。PR 先检查真实基线与共同起点，再比较净改动。提交区为空时也会按工作区内容草拟分组，不自动暂存。
+
+
 将 Git 工作流最佳实践集成到 DriFox，覆盖分支命名、提交规范、PR 描述生成三大场景，让团队协作自动化。
 
 ## 功能

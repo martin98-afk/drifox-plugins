@@ -1,267 +1,190 @@
-# -*- coding: utf-8 -*-
-"""渲染层 — 欢迎卡片「📊 用量」tab 的 HTML 片段生成
+"""会话统计欢迎卡片。直接生成 HTML 和 SVG，日期交互与明细表无需脚本。"""
 
-render_func 返回 markdown 片段（含 ```echarts 代码块），
-拼进欢迎卡片 body 后走主程序 markdown 管线渲染：
-- ```echarts 代码块 → _wrap_code_blocks_with_copy_button_web
-  转成 echarts-container div（data-echarts-json=base64）
-- 骨架 JS `if (window.echarts)` → echarts.init 渲染
-
-设计约束：
-- 不导入 app.core 或 app.widgets 内部的任何模块
-- 主线程同步调用，只做轻量 JSON 组装（数据来自 data.get_stats() 缓存）
-- 明暗适配读 ctx["is_dark"]（跟随 Qt 主题），ctx 缺失时回退 OS
-- 两曲线合并为单个 echarts 实例（单坐标系 + 双 Y 轴：左 token / 右 消息）
-- 数字缩写 8M/1.2k：Python 侧缩放数据 + 字符串模板 formatter（JSON 无法携带函数）
-"""
-
-import json
+from html import escape
 from typing import Optional
 
 from .data import get_stats
-
-
-# ── 明暗色板 ─────────────────────────────────────────────
-
-
-def _palette(is_dark: bool) -> dict:
-    """按明暗返回 echarts option 色板"""
-    if is_dark:
-        return {
-            "text": "#e6e6e6",
-            "text_muted": "#8a8a8a",
-            "grid": "rgba(255,255,255,0.12)",
-            "split": "rgba(255,255,255,0.08)",
-            "accent": "#62a0ea",
-            "accent_gradient": ["rgba(98,160,234,0.35)", "rgba(98,160,234,0)"],
-            "success": "#50e3c2",
-            "tooltip_bg": "rgba(30,34,42,0.92)",
-            "tooltip_border": "rgba(98,160,234,0.5)",
-        }
-    return {
-        "text": "#333333",
-        "text_muted": "#999999",
-        "grid": "rgba(0,0,0,0.10)",
-        "split": "rgba(0,0,0,0.06)",
-        "accent": "#2878dc",
-        "accent_gradient": ["rgba(40,120,220,0.30)", "rgba(40,120,220,0)"],
-        "success": "#00a888",
-        "tooltip_bg": "rgba(255,255,255,0.96)",
-        "tooltip_border": "rgba(40,120,220,0.45)",
-    }
+from .style import STYLE
 
 
 def _fmt_k(n: int) -> str:
-    """数字缩写：8000000 → '8M'，1234 → '1.2k'（整数去尾 .0）"""
-    if n >= 1_000_000:
-        v = n / 1_000_000
-        return f"{v:.1f}M" if v != int(v) else f"{int(v)}M"
-    if n >= 1_000:
-        v = n / 1_000
-        return f"{v:.1f}k" if v != int(v) else f"{int(v)}k"
-    return str(n)
+    """概要显示紧凑数字，精确值保留在明细与单日读数中。"""
+    factor, unit = _scale_unit([n])
+    if factor == 1:
+        return str(n)
+    if unit == "M" and n >= 999_950_000:
+        return "1B"
+    if unit == "k" and n >= 999_950:
+        return "1M"
+    return f"{n / factor:.1f}".removesuffix(".0") + unit
 
 
 def _scale_unit(values: list) -> tuple:
-    """按数据最大值选择显示单位，返回 (缩放因子, 单位后缀)
-
-    8000000 → (1_000_000, 'M')；8000 → (1_000, 'k')；800 → (1, '')
-    供 y 轴刻度与 tooltip 共用：数据除以因子后配字符串模板 formatter。
-    """
-    mx = max(values, default=0)
-    if mx >= 1_000_000:
+    maximum = max(values, default=0)
+    if maximum >= 1_000_000_000:
+        return 1_000_000_000, "B"
+    if maximum >= 1_000_000:
         return 1_000_000, "M"
-    if mx >= 1_000:
+    if maximum >= 1_000:
         return 1_000, "k"
     return 1, ""
 
 
-def _axis_style(p: dict, show_label: bool) -> dict:
-    """xAxis 公共样式"""
-    return {
-        "type": "category",
-        "axisLine": {"lineStyle": {"color": p["split"]}},
-        "axisTick": {"show": False},
-        "axisLabel": {
-            "color": p["text_muted"],
-            "fontSize": 11,
-            "show": show_label,
-        },
-    }
+def _axis(values):
+    """两条轴共用四等分水平线，步长分别向上取整，避免一条消息变成小数。"""
+    peak = max(values, default=0)
+    minimum = max(1, (peak + 3) // 4)
+    base = 10 ** (len(str(minimum)) - 1)
+    step = next(
+        int(n * base)
+        for n in (1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10)
+        if int(n * base) >= minimum
+    )
+    factor, unit = _scale_unit(values)
+    labels = [f"{i * step / factor:g}{unit}" for i in range(4, 0, -1)] + ["0"]
+    return step * 4, labels
 
 
-def _combined_option(daily_tokens: list, daily_messages: list, p: dict) -> dict:
-    """合并图表 — 单坐标系双 Y 轴（左 token 面积图 + 右 消息柱状图）
-
-    单个 echarts 实例、共享 x 轴，两条曲线在同一坐标系：
-    - yAxis[0] 左轴：token 用量（line 面积图）
-    - yAxis[1] 右轴：消息量（bar 柱状图）
-    - 数字缩写：数据在 Python 侧按各自单位缩放（echarts JSON 走 base64 +
-      JSON.parse，无法携带 JS 函数），axisLabel/tooltip 用字符串模板补后缀
-      （8000000 → 8M / 8000 → 8k）
-    """
-    days = [label for label, _ in daily_tokens]
-    token_vals = [v for _, v in daily_tokens]
-    msg_vals = [v for _, v in daily_messages]
-
-    tok_factor, tok_unit = _scale_unit(token_vals)
-    msg_factor, msg_unit = _scale_unit(msg_vals)
-
-    return {
-        "backgroundColor": "transparent",
-        "textStyle": {"fontFamily": "inherit", "color": p["text"]},
-        "tooltip": {
-            "trigger": "axis",
-            "backgroundColor": p["tooltip_bg"],
-            "borderColor": p["tooltip_border"],
-            "borderWidth": 1,
-            "textStyle": {"color": p["text"], "fontSize": 12},
-            "axisPointer": {"type": "line", "lineStyle": {"color": p["grid"]}},
-            # {a0}/{a1} = series 名，{c0}/{c1} = 缩放后值（已除 tok_factor/msg_factor）
-            "formatter": (
-                "{b}<br/>{a0}: {c0}"
-                + tok_unit
-                + " tokens<br/>{a1}: {c1}"
-                + msg_unit
-                + " 条"
-            ),
-        },
-        "grid": [
-            {"left": 10, "right": 16, "top": 34, "bottom": 20, "containLabel": True}
-        ],
-        "title": [
-            {
-                "text": "📊 上下文用量 · 消息量",
-                "left": 10,
-                "top": 6,
-                "textStyle": {"fontSize": 12, "color": p["text"], "fontWeight": "bold"},
-            }
-        ],
-        "xAxis": [
-            {
-                **_axis_style(p, show_label=True),
-                "data": days,
-                "boundaryGap": False,
-            }
-        ],
-        "yAxis": [
-            {
-                "type": "value",
-                "position": "left",
-                "min": 0,
-                "splitLine": {"lineStyle": {"color": p["split"]}},
-                "axisLabel": {
-                    "color": p["text_muted"],
-                    "fontSize": 10,
-                    "formatter": "{value}" + tok_unit,
-                },
-            },
-            {
-                "type": "value",
-                "position": "right",
-                "min": 0,
-                # 右轴关闭网格线，避免与左轴重叠
-                "splitLine": {"show": False},
-                "axisLabel": {
-                    "color": p["text_muted"],
-                    "fontSize": 10,
-                    "formatter": "{value}" + msg_unit,
-                },
-            },
-        ],
-        "series": [
-            {
-                "name": "Token 用量",
-                "type": "line",
-                "yAxisIndex": 0,
-                "smooth": True,
-                "symbol": "circle",
-                "symbolSize": 6,
-                "showSymbol": False,
-                "lineStyle": {"color": p["accent"], "width": 2},
-                "itemStyle": {"color": p["accent"]},
-                "areaStyle": {
-                    "color": {
-                        "type": "linear",
-                        "x": 0,
-                        "y": 0,
-                        "x2": 0,
-                        "y2": 1,
-                        "colorStops": [
-                            {"offset": 0, "color": p["accent_gradient"][0]},
-                            {"offset": 1, "color": p["accent_gradient"][1]},
-                        ],
-                    }
-                },
-                "data": [v / tok_factor for v in token_vals],
-            },
-            {
-                "name": "消息数",
-                "type": "bar",
-                "yAxisIndex": 1,
-                "barWidth": "45%",
-                "itemStyle": {"color": p["success"], "borderRadius": [4, 4, 0, 0]},
-                "data": [v / msg_factor for v in msg_vals],
-            },
-        ],
-    }
-
-
-def _build_html(ctx: Optional[dict]) -> str:
-    """组装欢迎 tab 的 markdown 片段（含单个合并 echarts 代码块）"""
-    data = get_stats()
-    if data.get("error"):
-        return f"> ⚠️ 用量数据加载失败：{data['error'][:80]}\n"
-
-    # 明暗判断：is_dark is not None 区分「未注入」与「浅色」
-    is_dark = ctx.get("is_dark") if isinstance(ctx, dict) else None
-    if is_dark is None:
-        # ctx 缺失（旧主程序）→ 默认暗色（DriFox 默认深色主题）
-        is_dark = True
-    p = _palette(is_dark)
-
-    daily_tokens = data.get("daily_tokens", [])
-    daily_messages = data.get("daily_messages", [])
-    total_tokens = data.get("total_tokens", 0)
-    total_messages = data.get("total_messages", 0)
-
-    sessions = data.get("total_sessions", 0)
-    if not sessions and not any(v for _, v in daily_tokens) and not any(v for _, v in daily_messages):
-        return "📊 暂无会话数据，开始对话后将自动生成用量统计。\n"
-
-    parts = []
-
-    # 概要行（纯 markdown，无 echarts 依赖）
-    parts.append(
-        f"**近 14 天** · 估算 Token **{_fmt_k(total_tokens)}** · 消息 **{_fmt_k(total_messages)}** 条\n"
+def _metric(label, total, values, messages=False):
+    change = ""
+    if len(values) == 14:
+        before, after = sum(values[:7]), sum(values[7:])
+        change = f"{after / before - 1:+.1%}" if before else "前 7 天无记录"
+    key = "cs-key cs-msg" if messages else "cs-key"
+    return (
+        '<div class="cs-metric">'
+        f'<div class="cs-label"><span class="{key}"></span>{label}</div>'
+        f'<span class="cs-total">{_fmt_k(total)}</span>'
+        f'<span class="cs-change">{change}</span></div>'
     )
 
-    if sessions:
-        parts.append(
-            f"会话 **{sessions}** · 项目 **{len(data['sessions_per_project'])}** · "
-            f"每会话 {data['avg_messages_per_session']:.1f} 条 · "
-            f"已压缩 {data['total_compacted']} 个（{data['compaction_rate']:.0%}）\n"
-        )
 
-    # 单个合并 echarts 实例
-    # separators 压缩 JSON 空白 → 减小 base64 体积与渲染管线处理量
-    parts.append(
-        "```echarts\n"
-        + json.dumps(
-            _combined_option(daily_tokens, daily_messages, p),
-            ensure_ascii=False,
-            separators=(",", ":"),
+def _chart(rows, dark):
+    tokens = [r[1] for r in rows]
+    messages = [r[2] for r in rows]
+    left_max, left_ticks = _axis(tokens)
+    right_max, right_ticks = _axis(messages)
+    grid = "".join(
+        f'<div class="cs-grid" style="top:{i * 25}%">'
+        f'<span class="cs-axis cs-left"><span>{left}</span></span>'
+        f'<span class="cs-axis cs-right"><span>{right}</span></span></div>'
+        for i, (left, right) in enumerate(zip(left_ticks, right_ticks))
+    )
+    count = len(rows)
+    peak = max(messages)
+    bars, points, dots, days, hits = [], [], [], [], []
+    for i, (day, token, message, sessions) in enumerate(rows):
+        height = message / right_max * 100
+        y = 100 - token / left_max * 100
+        points.append(f"{i * 100 + 50},{y:.3f}")
+        cls = "cs-bar cs-peak" if message and message == peak else "cs-bar"
+        bars.append(
+            f'<div class="cs-col"><div class="{cls}" style="height:{height:.3f}%"></div></div>'
         )
-        + "\n```\n"
+        dots.append(
+            f'<div class="cs-col"><div class="cs-dot" style="top:{y:.3f}%"></div></div>'
+        )
+        stamp = ""
+        if i in (0, 3, 6, 9, count - 1):
+            stamp = "今天" if i == count - 1 else day.replace("-", "/")
+        days.append(f'<div class="cs-day"><span>{stamp}</span></div>')
+        reading = f"{day}　{token:,} Token　{message:,} 条消息　{sessions:,} 个会话"
+        hits.append(
+            f'<div class="cs-hit" role="group" tabindex="0" aria-label="{reading}">'
+            f'<div class="cs-tip" aria-hidden="true">{reading}</div></div>'
+        )
+    color = "#62a0ea" if dark else "#2878dc"
+    path = " ".join(points)
+    peak_day = rows[messages.index(peak)][0]
+    note = f"消息最多　{peak_day} · {peak:,} 条" if peak else "近 14 天暂无消息"
+    return (
+        '<div class="cs-chart" role="group" aria-label="每日用量，左轴估算 Token，右轴消息条数">'
+        '<div class="cs-scale" aria-hidden="true">'
+        f'{grid}<div class="cs-layers">{"".join(bars)}</div>'
+        f'<svg class="cs-line" viewBox="0 0 {count * 100} 100" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+        f'<polygon points="50,100 {path} {count * 100 - 50},100" fill="{color}" fill-opacity=".09"/>'
+        f'<polyline points="{path}" fill="none" stroke="{color}" stroke-width="2.5" '
+        'stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'
+        f'</svg><div class="cs-layers">{"".join(dots)}</div></div>'
+        f'<div class="cs-days" aria-hidden="true">{"".join(days)}</div>'
+        f'<div class="cs-hits">{"".join(hits)}</div>'
+        f'<div class="cs-row cs-info"><span class="cs-peak-mark">{note}</span>'
+        '<span class="cs-caption">悬停或按 Tab 查看单日数据</span></div></div>'
     )
 
-    return "\n".join(parts)
+
+def _details(rows, totals):
+    def cells(day, token, message, sessions):
+        return (
+            f'<tr><th scope="row">{day}</th><td>{token:,}</td>'
+            f"<td>{message:,}</td><td>{sessions:,}</td></tr>"
+        )
+
+    records = "".join(cells(*row) for row in reversed(rows))
+    return (
+        "<details><summary>逐日明细</summary>"
+        '<table aria-label="按会话创建日期统计"><thead><tr>'
+        '<th scope="col">日期</th><th scope="col">估算 Token</th>'
+        '<th scope="col">消息</th><th scope="col">会话</th></tr></thead>'
+        f"<tbody>{records}</tbody><tfoot>{cells('合计', *totals)}</tfoot></table>"
+        '<div class="cs-caption">按会话创建日归集，排除归档项目。上下文用量含估算值。</div>'
+        "</details>"
+    )
 
 
 def render_welcome_tab(ctx: Optional[dict] = None) -> str:
-    """register_welcome_tab 的 render_func 实现
+    """欢迎页直接写入 innerHTML，保留注入的主题模式和全部统计口径。"""
+    mode_value = ctx.get("is_dark") if isinstance(ctx, dict) else None
+    dark = True if mode_value is None else bool(mode_value)
+    mode = "dark" if dark else "light"
+    shell = f'<style>{STYLE}</style><section class="dfcs" data-mode="{mode}" aria-label="会话统计">'
+    data = get_stats()
+    if data.get("error"):
+        reason = escape(str(data["error"])[:100])
+        return (
+            shell
+            + f'<div class="cs-message" role="status">用量数据加载失败，稍后请重新打开统计页。<br/>{reason}</div></section>'
+        )
 
-    Args:
-        ctx: 主程序注入的上下文（含 is_dark），签名必须接收 ctx
-    """
-    return _build_html(ctx)
+    messages = dict(data.get("daily_messages", []))
+    daily_sessions = dict(data.get("daily_sessions", []))
+    rows = [
+        (
+            escape(day),
+            int(value),
+            int(messages.get(day, 0)),
+            int(daily_sessions.get(day, 0)),
+        )
+        for day, value in data.get("daily_tokens", [])
+    ]
+    total_sessions = data.get("total_sessions", 0)
+    used = total_sessions or any(token or msg for _, token, msg, _ in rows)
+    if not rows or not used:
+        return (
+            shell
+            + '<div class="cs-message">暂无会话数据，开始对话后将自动生成用量统计。</div></section>'
+        )
+
+    total_tokens = data.get("total_tokens", sum(r[1] for r in rows))
+    total_messages = data.get("total_messages", sum(r[2] for r in rows))
+    dates = f"{rows[0][0]} — {rows[-1][0]}"
+    projects = len(data.get("sessions_per_project", {}))
+    average = data.get("avg_messages_per_session", 0)
+    compacted, rate = data.get("total_compacted", 0), data.get("compaction_rate", 0)
+    return (
+        shell
+        + '<div class="cs-row"><div class="cs-heading">近 14 天'
+        + f' <span class="cs-caption">{dates}</span></div>'
+        + '<span class="cs-caption">变化幅度为近 7 天对比前 7 天</span></div>'
+        + '<div class="cs-metrics">'
+        + _metric("估算 Token · 左轴", total_tokens, [r[1] for r in rows])
+        + _metric("消息条数 · 右轴", total_messages, [r[2] for r in rows], True)
+        + "</div>"
+        + _chart(rows, dark)
+        + '<div class="cs-row cs-summary">'
+        + f"<span>会话 <b>{total_sessions:,}</b></span><span>项目 <b>{projects:,}</b></span>"
+        + f"<span>每会话 <b>{average:.1f}</b> 条</span>"
+        + f"<span>已压缩 <b>{compacted:,}</b> 个（{rate:.0%}）</span></div>"
+        + _details(rows, (total_tokens, total_messages, total_sessions))
+        + "</section>"
+    )

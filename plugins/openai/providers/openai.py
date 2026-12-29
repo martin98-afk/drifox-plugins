@@ -6,7 +6,7 @@
 用量：OpenAI dashboard/billing API（Pay-as-you-go，需设置月度消费上限）。
 """
 
-import calendar
+import math
 import datetime
 import json
 import time
@@ -26,7 +26,7 @@ def _fetch_openai_coding_plan(config: Dict[str, Any]) -> Optional[Dict[str, Any]
     if not api_key:
         return None
 
-    now = int(time.time())
+    now = datetime.datetime.fromtimestamp(time.time(), datetime.timezone.utc)
 
     # ── 1. 获取订阅信息（总额度） ──
     sub_url = "https://api.openai.com/v1/dashboard/billing/subscription"
@@ -53,14 +53,14 @@ def _fetch_openai_coding_plan(config: Dict[str, Any]) -> Optional[Dict[str, Any]
     except json.JSONDecodeError:
         return None
 
-    hard_limit_usd = sub_data.get("hard_limit_usd")
-    if not hard_limit_usd or hard_limit_usd <= 0:
-        # 没有设置月度消费上限，无法计算百分比
+    hard_limit_usd = _amount(sub_data, "hard_limit_usd")
+    if not hard_limit_usd:
         return None
 
-    # ── 2. 获取过去 ~30 天的用量 ──
-    end_date = datetime.date.today() + datetime.timedelta(days=1)
-    start_date = end_date - datetime.timedelta(days=30)
+    # 按同一 UTC 自然月查询用量和计算倒计时，避免月初混入上月开销。
+    today = now.date()
+    start_date = today.replace(day=1)
+    end_date = today + datetime.timedelta(days=1)
 
     usage_url = (
         f"https://api.openai.com/v1/dashboard/billing/usage"
@@ -81,30 +81,29 @@ def _fetch_openai_coding_plan(config: Dict[str, Any]) -> Optional[Dict[str, Any]
         return None
 
     # total_usage 以美分为单位，需转为美元
-    total_usage_cents = usage_data.get("total_usage", 0)
+    total_usage_cents = _amount(usage_data, "total_usage")
     if total_usage_cents is None:
         return None
-
-    total_usage_usd = total_usage_cents / 100.0
-
-    # ── 3. 计算使用百分比 ──
-    usage_pct = max(0, min(100, round(total_usage_usd / hard_limit_usd * 100)))
-
-    # ── 4. 计算到月底的秒数作为重置时间 ──
-    today = datetime.date.today()
-    last_day = calendar.monthrange(today.year, today.month)[1]
-    end_of_month = datetime.datetime(
-        today.year, today.month, last_day, 23, 59, 59,
-        tzinfo=datetime.timezone.utc,
+    usage_pct = round(min(100, total_usage_cents / hard_limit_usd))
+    next_month = (now.replace(day=1) + datetime.timedelta(days=32)).replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0,
     )
-    reset_sec = max(0, int(end_of_month.timestamp() - now))
+    return {
+        "rolling": None,
+        "weekly": None,
+        "monthly": {"percent": usage_pct, "reset_sec": int((next_month - now).total_seconds())},
+    }
 
-    result = {"rolling": None, "weekly": None, "monthly": None}
-    result["monthly"] = {"percent": usage_pct, "reset_sec": reset_sec}
 
-    if any(v is not None for v in result.values()):
-        return result
-    return None
+def _amount(data, key):
+    """区分接口未提供用量与真实的零用量。"""
+    if not isinstance(data, dict) or isinstance(data.get(key), bool):
+        return None
+    try:
+        value = float(data.get(key))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return value if math.isfinite(value) and value >= 0 else None
 
 
 def register(registry):
@@ -131,6 +130,7 @@ def register(registry):
             models_dev_id="openai",
             family="openai",
             capabilities={
+                "list_group": "API",
                 "context_limit": 200000,
                 "max_output_tokens": 16384,
                 "absolute_limit": 65536,

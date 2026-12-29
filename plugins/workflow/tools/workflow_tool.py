@@ -866,7 +866,12 @@ def save_workflow(root: Path, name: str, meta: dict, script: str, args: dict | N
     path = _saved_path(root, name)
     path.parent.mkdir(parents=True, exist_ok=True)
     header = orjson.dumps({"meta": meta, "args": args}).decode()
-    path.write_text(f"# workflow-meta: {header}\n{script}", encoding="utf-8")
+    temporary = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+    try:
+        temporary.write_text(f"# workflow-meta: {header}\n{script}", encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
     return path
 
 
@@ -910,8 +915,12 @@ def load_workflow(root: Path, name: str) -> dict:
     if first.startswith("# workflow-meta:"):
         try:
             envelope = orjson.loads(first[len("# workflow-meta:") :].strip())
-        except orjson.JSONDecodeError:
-            envelope = {}
+        except orjson.JSONDecodeError as exc:
+            raise ValueError(f"存档 {name} 的元数据已损坏，请修复首行后重试") from exc
+        if not isinstance(envelope, dict):
+            raise ValueError(f"存档 {name} 的元数据必须是对象")
+    else:
+        body = text
     return {"name": name, "meta": envelope.get("meta") or {}, "args": envelope.get("args"), "script": body}
 
 
@@ -1264,7 +1273,7 @@ def _workflow_impl(tool_ctx, **kwargs):
                 return ToolResult(False, error="action=load 需要 name 参数")
             try:
                 wf = load_workflow(root, name)
-            except KeyError as e:
+            except (KeyError, OSError, ValueError) as e:
                 return ToolResult(False, error=str(e).strip("'\""))
             return ToolResult(True, content=_dump_content(wf))
         if action == "save":
@@ -1272,7 +1281,10 @@ def _workflow_impl(tool_ctx, **kwargs):
             script_str = str(kwargs.get("script") or "")
             if not save_as or not script_str:
                 return ToolResult(False, error="action=save 需要 save_as 与 script 参数")
-            save_workflow(root, save_as, meta if isinstance(meta, dict) else {}, script_str, kwargs.get("args"))
+            try:
+                save_workflow(root, save_as, meta if isinstance(meta, dict) else {}, script_str, kwargs.get("args"))
+            except (ValueError, TypeError, OSError) as exc:
+                return ToolResult(False, error=f"保存未完成，旧存档未替换：{exc}")
             return ToolResult(True, content={"saved": save_as})
         run_id = str(kwargs.get("run_id") or "")
         if not run_id:
@@ -1300,7 +1312,10 @@ def _workflow_impl(tool_ctx, **kwargs):
                 ),
             )
         if sf.exists():
-            payload_status = orjson.loads(sf.read_bytes())
+            try:
+                payload_status = orjson.loads(sf.read_bytes())
+            except (OSError, orjson.JSONDecodeError) as exc:
+                return ToolResult(False, error=f"状态暂不可读，请用同一 run_id={run_id} 稍后查询：{exc}")
             # 磁盘是事实源：终态已落盘则注册表不再需要驻留，防 _ACTIVE_RUNS 无限增长
             with _RUNS_LOCK:
                 _ACTIVE_RUNS.pop(run_id, None)
@@ -1318,7 +1333,7 @@ def _workflow_impl(tool_ctx, **kwargs):
     if from_saved:
         try:
             wf_saved = load_workflow(wf_root(), from_saved)
-        except KeyError as e:
+        except (KeyError, OSError, ValueError) as e:
             return ToolResult(False, error=str(e).strip("'\""))
         if not (isinstance(meta, dict) and meta):
             meta = wf_saved["meta"] or {"name": from_saved, "description": f"已存 workflow: {from_saved}"}

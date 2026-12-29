@@ -10,7 +10,7 @@
 
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QFont, QPainter, QPen, QBrush, QColor, QKeyEvent
-from PyQt5.QtWidgets import QWidget, QHBoxLayout, QLabel, QVBoxLayout, QSizePolicy
+from PyQt5.QtWidgets import QWidget, QLabel, QVBoxLayout, QSizePolicy
 
 
 
@@ -210,13 +210,18 @@ class TetrisBoardCanvas(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent):
         key = event.key()
-        if key == Qt.Key_Left:
+        if event.modifiers():
+            return super().keyPressEvent(event)
+        if event.isAutoRepeat() and key in (Qt.Key_P, Qt.Key_Space, Qt.Key_Up, Qt.Key_W):
+            event.accept()
+            return
+        if key in (Qt.Key_Left, Qt.Key_A):
             self.left_pressed.emit()
-        elif key == Qt.Key_Right:
+        elif key in (Qt.Key_Right, Qt.Key_D):
             self.right_pressed.emit()
-        elif key == Qt.Key_Up:
+        elif key in (Qt.Key_Up, Qt.Key_W):
             self.up_pressed.emit()
-        elif key == Qt.Key_Down:
+        elif key in (Qt.Key_Down, Qt.Key_S):
             self.down_pressed.emit()
         elif key == Qt.Key_Space:
             self.space_pressed.emit()
@@ -287,17 +292,17 @@ class StatusBar(QWidget):
         self._setup_ui()
 
     def _setup_ui(self):
-        layout = QHBoxLayout(self)
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 4, 8, 4)
-        layout.setSpacing(16)
+        layout.setSpacing(6)
 
         def make_label(title: str) -> QLabel:
             lbl = QLabel(f"<b>{title}</b>: <span>0</span>", self)
             lbl.setStyleSheet("""
                 QLabel {
-                    color: rgba(255,255,255,0.75);
+                    color: #D9E7FF;
                     font-size: 13px;
-                    background: transparent;
+                    background: #25304A; padding: 6px 12px; border-radius: 6px;
                 }
                 QLabel span {
                     color: #4FC3F7;
@@ -341,23 +346,23 @@ class ControlHints(QWidget):
         self._setup_ui()
 
     def _setup_ui(self):
-        layout = QHBoxLayout(self)
+        layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 2, 8, 2)
         layout.setSpacing(12)
 
         hints = [
-            ("←→", "移动"),
-            ("↑", "旋转"),
-            ("↓", "软降"),
-            ("空格", "硬降"),
+            ("←→ / AD", "移动"),
+            ("↑ / W", "旋转"),
+            ("↓ / S", "软降"),
+            ("空格", "开始 / 硬降"),
             ("P", "暂停"),
         ]
         for key, desc in hints:
             lbl = QLabel(f"<b>{key}</b> {desc}", self)
             lbl.setStyleSheet("""
                 QLabel {
-                    color: rgba(255,255,255,0.35);
-                    font-size: 11px;
+                    color: palette(window-text);
+                    font-size: 12px;
                     background: transparent;
                 }
             """)

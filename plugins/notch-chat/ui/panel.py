@@ -99,6 +99,14 @@ class Panel(QWidget):
         self.badge = QLabel(objectName="badge")
         header.addWidget(self.badge)
         header.addStretch()
+        self.retry_prompt = ""
+        self.retry = QPushButton("编辑重试", objectName="action")
+        self.retry.clicked.connect(self.edit_again)
+        self.copy = QPushButton("复制回复", objectName="action")
+        self.copy.clicked.connect(self.copy_reply)
+        for action in (self.retry, self.copy):
+            action.setCursor(Qt.PointingHandCursor)
+            header.addWidget(action)
         collapse = QPushButton("收起  ⌃", objectName="quiet")
         collapse.clicked.connect(self.collapse)
         header.addWidget(collapse)
@@ -151,6 +159,7 @@ class Panel(QWidget):
             surface, ink, muted, line, field, accent, tint = (
                 "#fcfdfd", "#202c33", "#52616d", "#dbe5e8", "#f1f6f6", "#12675a", "#d7ece6",
             )
+        warning_ink, warning_bg = ("#FFD1C9", "#5A302C") if dark else ("#922C27", "#FFE6E2")
         self.ink, self.muted, self.tint, self.surface = ink, muted, tint, surface
         self.setStyleSheet(f"""
             QWidget {{ color: {ink}; font-size: 13px; }}
@@ -158,7 +167,12 @@ class Panel(QWidget):
             QPushButton#capsule {{ font-weight: 600; color: {accent}; }}
             QLabel#title {{ font-size: 15px; font-weight: 650; }}
             QLabel#badge, QPushButton#send {{ background: {tint}; color: {accent}; border: 0; border-radius: 8px; padding: 5px 9px; }}
+            QLabel#badge[failed="true"] {{ color: {warning_ink}; background: {warning_bg}; }}
+            QPushButton#capsule[failed="true"] {{ color: {warning_ink}; background: {warning_bg}; }}
             QLabel#hints, QPushButton#quiet {{ color: {muted}; font-size: 11px; }}
+            QPushButton#action {{ color: {accent}; background: {field}; border-radius: 6px;
+                border: 1px solid {line}; font-size: 12px; padding: 4px 8px; }}
+            QPushButton#action:hover {{ background: {tint}; }}
             QPushButton#quiet {{ background: transparent; border: 0; padding: 5px; }}
             QPushButton:focus {{ outline: none; border: 1px solid {accent}; }}
             QPushButton#capsule:hover, QPushButton#quiet:hover {{ background: {tint}; }}
@@ -267,6 +281,7 @@ class Panel(QWidget):
 
     def new_session(self):
         self.chat.shutdown()
+        self.retry_prompt = ""
         self.transcript = []
         self.current_prompt = ""
         self.partial = ""
@@ -362,6 +377,10 @@ class Panel(QWidget):
         label = STATUS[state]
         self.capsule.setText(f"{MARK[state]}  {label}    ⌄")
         self.badge.setText(label)
+        for widget in (self.badge, self.capsule):
+            widget.setProperty("failed", state == "failed")
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
         self.send.setEnabled(state != "stopping")
         self.send.setText("停止  ■" if state in BUSY else "发送  ↑")
         self.hints.setText(f"↵ 发送   ⇧↵ 换行   ·   {self.hotkey_hint}")
@@ -377,23 +396,40 @@ class Panel(QWidget):
                 self._tool_schema = []
         return self._tool_schema
 
+    def edit_again(self):
+        if not self.retry_prompt or self.state in BUSY:
+            return
+        if self.input.toPlainText().strip():
+            self.hints.setText("输入框已有草稿，请先保留或清空")
+        else:
+            self.input.setPlainText(self.retry_prompt)
+            self.input.moveCursor(QTextCursor.End)
+            self.retry.hide()
+        self.input.setFocus()
+
+    def copy_reply(self):
+        if self.transcript:
+            QApplication.clipboard().setText(self.transcript[-1][1])
+            self.hints.setText("已复制最近回复")
+
     def submit(self):
         if self.state in BUSY:
             if self.sender() is self.send:
                 self.chat.stop()
+            else:
+                self.hints.setText("回复中，草稿已保留")
             return
         text = self.input.toPlainText().strip()
         if not text:
             return
         if self.chat.send(text, tools=self.tools()):
+            self.retry_prompt = ""
             self.current_prompt = text
             self.partial = ""
             self.input.clear()
-            self.render()
+            self.render(follow=True)
 
     def append_delta(self, piece):
-        if not self.partial:
-            self.reply.moveCursor(QTextCursor.End)
         bar = self.reply.verticalScrollBar()
         follow = bar.value() >= bar.maximum() - 4
         self.partial += piece
@@ -404,6 +440,7 @@ class Panel(QWidget):
             bar.setValue(bar.maximum())
 
     def finish(self, state, text):
+        self.retry_prompt = self.current_prompt if state in ("stopped", "failed") else ""
         if self.current_prompt:
             answer = text or self.partial
             if state == "stopped":
@@ -415,7 +452,12 @@ class Panel(QWidget):
         self.partial = ""
         self.render()
 
-    def render(self):
+    def render(self, follow=False):
+        self.retry.setVisible(bool(self.retry_prompt) and self.state not in BUSY)
+        self.copy.setVisible(bool(self.transcript and self.transcript[-1][1]) and self.state not in BUSY)
+        bar = self.reply.verticalScrollBar()
+        position = bar.value()
+        follow = follow or position >= bar.maximum() - 4
         turns = list(self.transcript)
         if self.current_prompt:
             turns.append((self.current_prompt, self.partial))
@@ -427,12 +469,10 @@ class Panel(QWidget):
                     f'<p align="right" style="margin:0 0 10px 0"><span style="background-color:{self.tint}; color:{self.ink}">'
                     f"&nbsp;&nbsp;{bubble}&nbsp;&nbsp;</span></p>"
                 )
-            if answer == self.partial and self.state in BUSY:
-                answer += "▍"
             for para in answer.split("\n\n"):
                 if para.strip():
                     body = markdown_html(para).replace(chr(10), "<br>")
                     blocks.append(f'<p style="margin:0 0 9px 0">{body}</p>')
         empty = f'<p style="margin:0; color:{self.muted}">从一个问题开始。<br>这条对话与主窗口分开。</p>'
         self.reply.setHtml(f'<body style="color:{self.ink}">{"".join(blocks) or empty}</body>')
-        self.reply.verticalScrollBar().setValue(self.reply.verticalScrollBar().maximum())
+        bar.setValue(bar.maximum() if follow else position)

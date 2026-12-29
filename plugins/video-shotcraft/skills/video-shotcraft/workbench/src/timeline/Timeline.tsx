@@ -18,7 +18,9 @@ const PlayheadLine: React.FC = () => {
   );
 };
 
-export const Timeline: React.FC = () => {
+export const Timeline: React.FC<{
+  ask: (message: string, label: string, apply: () => void) => void;
+}> = ({ ask }) => {
   const t = useT();
   const tx = useTx();
   const project = useStore((s) => s.project);
@@ -206,11 +208,12 @@ export const Timeline: React.FC = () => {
                     className="mini"
                     title={t("tl.deleteTrack")}
                     onClick={() => {
-                      if (
-                        track.clips.length === 0 ||
-                        window.confirm(t("tl.deleteTrack.confirm", { name: tx(track.name), n: track.clips.length }))
-                      )
-                        removeTrack(track.id);
+                      if (!track.clips.length) return removeTrack(track.id);
+                      ask(
+                        t("tl.deleteTrack.confirm", { name: tx(track.name), n: track.clips.length }),
+                        t("tl.deleteTrack"),
+                        () => removeTrack(track.id),
+                      );
                     }}
                   >
                     ✕

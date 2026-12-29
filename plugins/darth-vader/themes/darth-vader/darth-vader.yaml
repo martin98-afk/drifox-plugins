@@ -19,11 +19,11 @@ backgrounds:
     enabled: true
 
   sidebar:
-    color: rgba(52, 6, 7, 140)
+    color: rgba(52, 6, 7, 152)
     enabled: true
 
   scene:
-    color: rgba(0, 0, 0, 0)
+    color: rgba(25, 9, 9, 92)
     enabled: true
 
 colors:
@@ -31,24 +31,24 @@ colors:
   card_bg_solid: rgba(25, 9, 9, 248)
   content_bg: '#130909'
   border: '#300a0b'
-  border_accent: '#731315'
+  border_accent: '#bf1f23'
   text_primary: '#edd1d1'
-  text_secondary: rgba(237, 209, 209, 168)
-  text_muted: '#9e8282'
-  accent: '#730e10'
-  search_highlight: '#842b2d'
-  accent_warm: '#755825'
-  hover_bg: rgba(115, 14, 16, 0.12)
-  selected_bg: rgba(115, 14, 16, 0.26)
+  text_secondary: rgba(237, 209, 209, 0.6824)
+  text_muted: '#b59f9f'
+  accent: '#ff8083'
+  search_highlight: '#e7b4b5'
+  accent_warm: '#9d7631'
+  hover_bg: rgba(255, 128, 131, 0.1059)
+  selected_bg: rgba(255, 128, 131, 0.2353)
   capsule_bg: rgba(25, 9, 9, 190)
   capsule_border: rgba(48, 10, 11, 210)
   toolbar_bg: rgba(115, 14, 16, 15)
   divider_color: rgba(255, 255, 255, 15)
-  hover_bg_strong: rgba(115, 14, 16, 41)
-  scrollbar_handle_bg: rgba(255, 255, 255, 36)
-  scrollbar_handle_hover_bg: rgba(115, 14, 16, 115)
-  card_placeholder_text: '#9e8282'
-  button_text_on_accent: '#ffffff'
+  hover_bg_strong: rgba(255, 128, 131, 0.1608)
+  scrollbar_handle_bg: rgba(237, 209, 209, 0.2902)
+  scrollbar_handle_hover_bg: rgba(250, 152, 154, 0.5569)
+  card_placeholder_text: '#b59f9f'
+  button_text_on_accent: '#170c0c'
   status_info: '#3fcde0'
   status_danger_bg: rgba(224, 68, 63, 217)
   status_archive_bg: rgba(224, 145, 63, 204)
@@ -59,24 +59,24 @@ colors:
   syntax_tool: '#e0913f'
   syntax_success: '#3fe04f'
   syntax_error: '#e0443f'
-  syntax_result: '#993fe0'
+  syntax_result: '#a657e4'
   tag_accent: '#730e10'
-  tag_accent_text: '#a46264'
+  tag_accent_text: '#aa6c6e'
   tag_purple: '#993fe0'
   tag_purple_text: '#b879e9'
   tag_orange: '#e0913f'
   tag_orange_text: '#e9b279'
   user_card_bg: rgba(39, 10, 10, 180)
-  user_card_accent: '#650c0e'
+  user_card_accent: '#f39698'
   user_card_text: '#edd1d1'
-  user_card_muted: '#9e8282'
+  user_card_muted: '#bdabab'
   assistant_card_bg: rgba(29, 9, 9, 185)
   assistant_card_accent: '#3fe04f'
   assistant_card_text: '#eed4d4'
-  assistant_card_muted: '#9e8282'
-  agent_btn_text: '#9e8282'
-  agent_btn_text_active: '#730e10'
-  agent_btn_bg_active: rgba(115, 14, 16, 41)
+  assistant_card_muted: '#cbbdbd'
+  agent_btn_text: '#b59f9f'
+  agent_btn_text_active: '#ea5356'
+  agent_btn_bg_active: rgba(255, 128, 131, 0.1059)
   agent_btn_separator: rgba(48, 10, 11, 160)
   input_bg_start: rgba(23, 9, 9, 185)
   input_bg_end: rgba(25, 9, 9, 185)
@@ -84,9 +84,9 @@ colors:
   input_focus_bg_end: rgba(29, 9, 9, 235)
   input_text: '#edd1d1'
   input_focus_text: '#efd6d6'
-  input_border: '#300a0b'
-  input_focus_border: '#730e10'
-  input_placeholder: rgba(237, 209, 209, 92)
+  input_border: '#971f23'
+  input_focus_border: '#e42528'
+  input_placeholder: rgba(237, 209, 209, 0.5725)
   glow_primary_alpha: 165
   glow_primary_blur: 26
   glow_ambient_alpha: 90
@@ -94,29 +94,29 @@ colors:
   toolbar_strip_bg: rgba(23, 9, 9, 215)
   toolbar_strip_border: '#300a0b'
   realtime_border: '#730e10'
-  realtime_accent: '#730e10'
-  realtime_accent_warm: '#755825'
+  realtime_accent: '#e73e41'
+  realtime_accent_warm: '#a07832'
   realtime_success: '#3fe04f'
-  realtime_error: '#e0443f'
+  realtime_error: '#e14742'
   realtime_bg: rgba(25, 9, 9, 246)
   realtime_text: '#edd1d1'
-  realtime_text_secondary: rgba(237, 209, 209, 173)
+  realtime_text_secondary: rgba(237, 209, 209, 0.6784)
   realtime_tag_bg: rgba(115, 14, 16, 36)
   realtime_tag_border: rgba(115, 14, 16, 76)
   system_border: '#300a0b'
-  system_accent: '#730e10'
-  send_btn_start: '#730e10'
-  send_btn_end: '#5a0b0c'
-  send_btn_hover_start: '#873031'
-  send_btn_hover_end: '#730e10'
+  system_accent: '#e73a3d'
+  send_btn_start: '#ff8083'
+  send_btn_end: '#ff5e62'
+  send_btn_hover_start: '#ffa7a9'
+  send_btn_hover_end: '#ff8184'
   send_btn_radius: 17
-  timeline_node: '#5f4f4f'
-  timeline_node_hover: '#730e10'
+  timeline_node: '#705e5e'
+  timeline_node_hover: '#c1181b'
   timeline_node_visible: '#3fe04f'
-  timeline_node_selected: '#755825'
+  timeline_node_selected: '#7b5d27'
   timeline_line: '#3a2d2d'
   timeline_line_progress: '#3fe04f'
-  ring_normal: '#730e10'
+  ring_normal: '#c1181b'
   ring_warning: '#e0913f'
   ring_danger: '#e0443f'
   ring_compacted: '#993fe0'
@@ -124,10 +124,11 @@ colors:
   branch_label_border: rgba(115, 14, 16, 76)
   window_bg: rgba(115, 14, 16, 10)
   titlebar_scrim: rgba(0, 0, 0, 0.58)
-  tool_title: '#FFA500'
-  tool_title_mcp: '#00BCD4'
-  tool_title_subagent: '#9C27B0'
+  tool_title: '#ffb34e'
+  tool_title_mcp: '#43d4e4'
+  tool_title_subagent: '#d8b3fd'
   status_danger_bg_dark: '#8B4A4A'
   success_dark: '#3D7A5A'
   tag_green: '#34d399'
   tag_green_text: '#6ee7b7'
+  input_glow_preset: platinum

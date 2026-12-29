@@ -153,6 +153,13 @@ footer .small {display:flex;align-items:center;gap:6px}
 #card.low #comparison, #card.low .split {min-height:50px}
 #card.low #catalog {padding:3px 6px;gap:3px}
 #card.low #catalog input, #card.low #catalog button.link {height:26px}
+#draftCount {font-variant-numeric:tabular-nums;color:var(--mut)}
+#draftBox {border-radius:11px}
+#draft:focus {border-color:var(--rim);box-shadow:0 0 0 2px var(--tint)}
+#card:not(.tiny) #styles button {border-radius:16px}
+#card:not(.low) #draft {padding:13px 15px}
+#undoRestore {color:var(--ac);font-weight:600}
+#card.tiny #draftCount {display:none}
 </style>
 </head>
 <body>
@@ -173,6 +180,7 @@ footer .small {display:flex;align-items:center;gap:6px}
         <label for="draft" class="label">提示词草稿</label>
         <span class="fill ellipsis" id="origin"></span>
         <button id="restore" class="link" hidden>恢复输入框原文</button>
+        <button id="undoRestore" class="link" hidden>撤销恢复</button>
         <span id="draftCount"></span>
       </div>
       <textarea class="fill" id="draft" placeholder="写下你想让 AI 做的事，或从原题库选一份草稿。"></textarea>
@@ -323,6 +331,7 @@ function receive(raw) {
     value('extra',data.runExtra);
   }
   if (data.runId !== S.runId || reset) {
+    clearRestore();
     edits.clear();
     current = '';
     $('refine').value = '';
@@ -387,7 +396,7 @@ function render() {
 }
 function draftInfo() {
   const text = $('draft').value;
-  $('draftCount').textContent = size(text);
+  $('draftCount').textContent = (text.includes('\n') ? text.split('\n').length + ' 行 · ' : '') + size(text);
   $('origin').textContent = edited && baseline !== S.draft ? '输入框原文有变化' : edited ? '仅在工坊中编辑' : '';
   show('restore', edited && text !== S.draft);
   $('meta').textContent = (S.attachCount ? S.attachCount + ' 个附件 · ' : '') + S.modelLabel;
@@ -672,12 +681,25 @@ $('site').onclick = () => {
 };
 $('ymText').oninput = () => { Y.edits.set(Y.id + '/' + Y.variant, $('ymText').value); libraryInfo(); };
 $('borrow').onclick = () => {
-  const borrow = () => { setDraft($('ymText').value); home(); };
+  const borrow = () => { clearRestore(); setDraft($('ymText').value); home(); };
   if (edited && $('draft').value.trim()) ask('替换工坊中编辑的草稿？','对话输入框保持原样。',borrow);
   else borrow();
 };
-$('restore').onclick = () => setDraft(S.draft);
-$('draft').oninput = () => setDraft($('draft').value);
+let beforeRestore = null;
+function clearRestore() {beforeRestore = null; show('undoRestore',false);}
+$('restore').onclick = () => {
+  beforeRestore = {text:$('draft').value, baseline};
+  setDraft(S.draft);
+  show('undoRestore',true);
+};
+$('undoRestore').onclick = () => {
+  if (!beforeRestore) return;
+  baseline = beforeRestore.baseline;
+  setDraft(beforeRestore.text);
+  clearRestore();
+  $('draft').focus();
+};
+$('draft').oninput = () => {clearRestore(); setDraft($('draft').value);};
 $('mode').onchange = async () => {
   const r = await rpc('set_mode', {mode:$('mode').value});
   if (r) S.execMode = r.execMode;
@@ -688,7 +710,7 @@ $('start').onclick = () => run();
 $('stop').onclick = () => rpc('cancel_run');
 $('reply').oninput = () => { edits.set(current, $('reply').value); resultInfo(); };
 $('continue').onclick = () => run('continue');
-$('use').onclick = () => { baseline = S.runBaseline; setDraft($('reply').value); $('extra').value = ''; home(); };
+$('use').onclick = () => { clearRestore(); baseline = S.runBaseline; setDraft($('reply').value); $('extra').value = ''; home(); };
 $('retry').onclick = () => run('retry');
 $('compare').onclick = () => { solo = !solo; renderResult(); };
 $('insert').onclick = $('replace').onclick = () => apply('replace');
@@ -751,6 +773,7 @@ new QWebChannel(window.qt.webChannelTransport, channel => {
   host = channel.objects.workshopHost;
   host.stateChanged.connect(receive);
   host.draftChanged.connect((text,count) => {
+    clearRestore();
     S.draft = text;
     S.attachCount = count;
     if (!edited) { baseline = text; value('draft',text); }

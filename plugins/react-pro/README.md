@@ -90,7 +90,9 @@
 | 命令 | 用途 |
 |------|------|
 | `/react-review [path]` | 对指定路径跑 45 条规则审查 |
-| `/react-migrate` | Pages Router → App Router 迁移助手 |
+| `/react-review ./src --category=bundle --severity=warning` | 只看打包相关的警告与错误 |
+
+类别和严重度可在输入框选择。检查会结合路由与导入边界筛选适用规则，静态发现和真实测量分开列出。
 
 ## 提示
 

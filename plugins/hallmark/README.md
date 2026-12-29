@@ -4,6 +4,12 @@
 
 迁移自 [Nutlope/hallmark](https://github.com/Nutlope/hallmark)（61k★，MIT，上游 commit `04977e1`），技能正文译写为中文，`references/` 与 `scripts/` 保留上游英文原文。
 
+## DriFox 快速命令
+
+`/page-character --page=首页 独立陶艺工作室，主推周末体验课`
+
+为新页面建立可识别的视觉方向并检查模板化问题。输入 `--page=` 可选首页、定价页、作品集，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 它治什么
 
 模型在没有约束时会收敛到同一套默认：紫蓝渐变、卡里套卡、emoji 当图标、eyebrow 小标签、三栏「数字+图标+说明」、编造的客户 logo 墙、居中堆叠的 hero。Hallmark 用三层机制压住它：

@@ -8,7 +8,7 @@ from PyQt5 import sip
 from PyQt5.QtCore import (QEasingCurve, QEvent, QPoint, QPropertyAnimation, QRect, QSettings, Qt,
                             QTimer, pyqtSignal)
 from PyQt5.QtGui import QCursor, QPainter, QPixmap
-from PyQt5.QtWidgets import QApplication, QWidget
+from PyQt5.QtWidgets import QApplication, QLabel, QWidget
 
 from .activity import Activity, PLUGIN, capability
 from .stack import NotificationStack
@@ -83,6 +83,18 @@ class NullSignalWindow(QWidget):
         if self.sprite.width() != CELL_WIDTH * 8 or self.sprite.height() != CELL_HEIGHT * 11:
             raise RuntimeError("Null Signal 精灵表缺失或无法解码")
         self.default_sprite = self.sprite
+        self.notice = QLabel(self)
+        self.notice.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.notice.setAlignment(Qt.AlignCenter)
+        self.notice.setTextFormat(Qt.PlainText)
+        self.notice.setWordWrap(True)
+        self.notice.setStyleSheet(
+            "background: rgba(25,36,51,238); color: white; font-size: 11px;"
+            "border-radius: 6px; padding: 3px;"
+        )
+        self.notice.hide()
+        self._notice_timer = QTimer(self, singleShot=True)
+        self._notice_timer.timeout.connect(self.notice.hide)
         values = config_snapshot()
         self.visibility_mode = values.get("visibility_mode", "always")
         self.apply_sprite(values.get("sprite_path", ""))
@@ -171,7 +183,7 @@ class NullSignalWindow(QWidget):
                     screen.availableGeometryChanged.disconnect(self.screens_changed)
                 except TypeError:
                     pass
-        for timer in (self.timer, self.gaze_timer, self.reconnect_timer, self.click_timer):
+        for timer in (self.timer, self.gaze_timer, self.reconnect_timer, self.click_timer, self._notice_timer):
             timer.stop()
         for panel in (getattr(self, "bubble", None), getattr(self, "chat", None)):
             if panel is not None:
@@ -189,14 +201,29 @@ class NullSignalWindow(QWidget):
             if window is not None and window.isVisible():
                 native.pin(window, on_top)
 
+    def _show_notice(self, text):
+        self.notice.setText(text)
+        self._position_notice()
+        self.notice.show()
+        self._notice_timer.start(3600)
+
+    def _position_notice(self):
+        width = max(1, self.width() - 4)
+        height = min(max(23, self.notice.heightForWidth(width)), max(1, self.height() - 2))
+        self.notice.setGeometry(2, self.height() - height - 2, width, height)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "notice"):
+            self._position_notice()
+
     def apply_sprite(self, path):
         self.sprite_path = path
         try:
             title, pixmap = load_character(path) if path else ("Null Signal", self.default_sprite)
         except (OSError, KeyError, TypeError, ValueError) as exc:
-            notify = capability("ui.notify")
-            if notify:
-                notify("伙伴加载失败", f"{exc}。已显示 Null Signal。", kind="warning")
+            self._show_notice("加载失败，已切回默认伙伴")
+            self.notice.setAccessibleDescription(str(exc))
             title, pixmap = "Null Signal", self.default_sprite
         self.setWindowTitle(title)
         self.gaze = None
@@ -442,9 +469,7 @@ class NullSignalWindow(QWidget):
         if not self.isVisible():
             self.summon()
         if not self.activity.cards or not self.notifications:
-            notify = capability("ui.notify")
-            if notify:
-                notify("智能伙伴", "当前没有会话通知", kind="info")
+            self._show_notice("暂无会话通知" if self.notifications else "通知已关闭")
             return
         self.bubble.toggle_stack()
 
@@ -461,6 +486,8 @@ class NullSignalWindow(QWidget):
 
     def hideEvent(self, event):
         self.timer.stop()
+        self._notice_timer.stop()
+        self.notice.hide()
         self.gaze_timer.stop()
         self.reconnect_timer.stop()
         self.click_timer.stop()

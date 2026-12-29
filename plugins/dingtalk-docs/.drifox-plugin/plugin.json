@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "dingtalk-docs"
+    "dingtalk-docs",
+    "按主题找文档",
+    "从纪要提取待办",
+    "专属链接"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://mcp-gw.dingtalk.com"

@@ -135,7 +135,7 @@ class TaskBoardController(QObject):
     def processing_count(self) -> int:
         return sum(1 for w in self._workers.values() if w.isRunning())
 
-    def add_task(self, title: str, detail: str = "") -> Optional[Task]:
+    def add_task(self, title: str, detail: str = "", *, origin=None) -> Optional[Task]:
         """发布新任务到 todo 列；自动模式下立即触发待办列智能体"""
         if not title or not title.strip():
             return None
@@ -144,9 +144,9 @@ class TaskBoardController(QObject):
             self._tasks[task.id] = task
         self._persist()
         self.tasks_changed.emit()
-        self._notify("任务已发布", f"「{task.title}」进入待办列")
+        self._notify(origin, "任务已发布", f"「{task.title}」进入待办列")
         if self._auto_mode:
-            self.start_task(task.id, by="auto")
+            self.start_task(task.id, by="auto", origin=origin)
         return task
 
     def remove_task(self, task_id: str) -> None:
@@ -173,7 +173,7 @@ class TaskBoardController(QObject):
     #  任务移动（按钮 / 拖拽）
     # ================================================================
 
-    def move_task(self, task_id: str, new_status: str, by: str = "user") -> bool:
+    def move_task(self, task_id: str, new_status: str, by: str = "user", *, origin=None) -> bool:
         """移动任务到指定列
 
         自动模式语义：任务状态变化后，对应列智能体立即开始处理该任务
@@ -183,7 +183,7 @@ class TaskBoardController(QObject):
         if task is None or new_status not in COLUMNS or new_status == task.status:
             return False
         if self.is_processing(task_id):
-            self._notify("任务处理中", "请先停止当前处理再移动")
+            self._notify(origin, "任务处理中", "请先停止当前处理再移动")
             return False
 
         task.move_to(new_status, by=by)
@@ -191,23 +191,23 @@ class TaskBoardController(QObject):
         self._persist()
         self.tasks_changed.emit()
         if self._auto_mode and by != "auto":
-            self.start_task(task_id, by="auto")
+            self.start_task(task_id, by="auto", origin=origin)
         return True
 
     # ================================================================
     #  任务处理（开始 / 停止）
     # ================================================================
 
-    def start_task(self, task_id: str, by: str = "user") -> bool:
+    def start_task(self, task_id: str, by: str = "user", *, origin=None) -> bool:
         """触发该任务当前列绑定的智能体处理"""
         task = self._tasks.get(task_id)
         if task is None:
             return False
         if self.is_processing(task_id):
-            self._notify("任务处理中", f"「{task.title}」已在处理")
+            self._notify(origin, "任务处理中", f"「{task.title}」已在处理")
             return False
         if not self._capabilities:
-            self._notify("看板未就绪", "请先打开任务看板卡片再触发处理")
+            self._notify(origin, "看板未就绪", "请先打开任务看板卡片再触发处理")
             return False
 
         column = task.status
@@ -227,7 +227,7 @@ class TaskBoardController(QObject):
             task.error = f"启动失败: {e}"
             self._persist()
             self.task_changed.emit(task_id)
-            self._notify("启动失败", str(e))
+            self._notify(origin, "启动失败", str(e))
             return False
 
         with self._lock:
@@ -241,7 +241,7 @@ class TaskBoardController(QObject):
         task.stream_preview = ""
         self.task_changed.emit(task_id)
         self._notify(
-            "开始处理",
+            origin, "开始处理",
             f"「{task.title}」→ @{agent}（{COLUMN_META.get(column, {}).get('title', column)}）",
         )
 
@@ -258,14 +258,17 @@ class TaskBoardController(QObject):
             lambda tid, rounds: self._on_worker_progress(tid, rounds), Qt.QueuedConnection
         )
         worker.task_finished.connect(
-            lambda tid, sig, summary, report, w=worker: self._on_worker_finished(tid, sig, summary, report),
+            lambda tid, sig, summary, report, w=worker: (
+                self._on_worker_finished(tid, sig, summary, report, origin=origin)
+                if self._workers.get(tid) is w else None
+            ),
             Qt.QueuedConnection,
         )
         worker.finished.connect(lambda w=worker: self._reap_worker(w), Qt.QueuedConnection)
         worker.start()
         return True
 
-    def stop_task(self, task_id: str) -> None:
+    def stop_task(self, task_id: str, *, origin=None) -> None:
         """停止运行中的处理（任务保留当前列；不污染 context_log）
 
         取消时显式断开 worker.task_finished 信号，避免 worker.run() 取消后仍
@@ -286,7 +289,7 @@ class TaskBoardController(QObject):
                 task.started_at = 0.0
                 task.error = task.error or "已手动停止"
                 self.task_changed.emit(task_id)
-                self._notify("已停止", f"「{task.title}」处理已终止（保留在当前列）")
+                self._notify(origin, "已停止", f"「{task.title}」处理已终止（保留在当前列）")
 
     def stop_all(self) -> None:
         for tid in list(self._workers.keys()):
@@ -319,7 +322,7 @@ class TaskBoardController(QObject):
             task.tool_rounds = rounds
             self.task_changed.emit(task_id)
 
-    def _on_worker_finished(self, task_id: str, signal: str, summary: str, report: str) -> None:
+    def _on_worker_finished(self, task_id: str, signal: str, summary: str, report: str, *, origin=None) -> None:
         """处理完成 — 应用去留信号并联动后续"""
         task = self._tasks.get(task_id)
         if task is None:
@@ -339,18 +342,18 @@ class TaskBoardController(QObject):
         if signal == SIGNAL_DROP:
             self._tasks.pop(task_id, None)
             dropped = True
-            self._notify("任务已删除", f"「{task.title}」被 @{agent} 判定废弃")
+            self._notify(origin, "任务已删除", f"「{task.title}」被 @{agent} 判定废弃")
         elif signal == SIGNAL_ADVANCE:
             nxt = next_column(column)
             task.move_to(nxt, by=f"agent:{agent}")
-            self._notify("任务推进", f"「{task.title}」→ {COLUMN_META.get(nxt, {}).get('title', nxt)}")
+            self._notify(origin, "任务推进", f"「{task.title}」→ {COLUMN_META.get(nxt, {}).get('title', nxt)}")
 
         self._persist()
         self.tasks_changed.emit()
 
         # 自动模式：推进后的新列继续触发（done 列也触发总结归档）
         if not dropped and signal == SIGNAL_ADVANCE and self._auto_mode and not self._shutting_down:
-            self.start_task(task_id, by="auto")
+            self.start_task(task_id, by="auto", origin=origin)
 
     def _reap_worker(self, worker: TaskWorker) -> None:
         """worker 线程结束后清理引用"""
@@ -380,13 +383,15 @@ class TaskBoardController(QObject):
         if self._store is not None:
             self._store.save(self._auto_mode, list(self._tasks.values()))
 
-    def _notify(self, title: str, message: str) -> None:
-        notify = (self._capabilities or {}).get("ui.notify")
-        if notify:
+    @staticmethod
+    def _notify(origin, title: str, message: str) -> None:
+        """只回送给触发操作的看板。切换窗口、卡片隐藏或销毁时不另找接收者。"""
+        card = origin() if origin else None
+        if card is not None:
             try:
-                notify(title, message)
-            except Exception:
-                pass
+                card.show_notice(title, message)
+            except RuntimeError:
+                pass  # Qt 控件已经释放
 
     def shutdown(self) -> None:
         """卸载/热重载收尾：停全部 worker、持久化、归零单例"""

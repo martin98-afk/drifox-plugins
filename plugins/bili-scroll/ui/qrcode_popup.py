@@ -27,11 +27,24 @@ def _post(callback):
         submit(lambda: callback() if _submit is submit else None)
 
 
+def decode_qrcode(data_url: str):
+    """主线程解码二维码，仅接受登录接口约定的 PNG。"""
+    from PyQt5.QtGui import QPixmap
+
+    if not isinstance(data_url, str) or not data_url.startswith("data:image/png;base64,"):
+        return None
+    try:
+        png = base64.b64decode(data_url.split(",", 1)[1], validate=True)
+    except ValueError:
+        return None
+    pix = QPixmap()
+    return pix if pix.loadFromData(png, "PNG") else None
+
+
 def show_qrcode(data_url: str):
     """显示二维码弹窗。data_url: data:image/png;base64,..."""
     def _create():
         from PyQt5.QtCore import Qt
-        from PyQt5.QtGui import QPixmap
         from PyQt5.QtWidgets import QLabel, QVBoxLayout, QWidget
 
         old = _POPUP.pop("widget", None)
@@ -41,9 +54,8 @@ def show_qrcode(data_url: str):
             except RuntimeError:
                 pass  # 已随窗口关闭析构
 
-        payload = data_url.split(",", 1)[-1]
-        pix = QPixmap()
-        if not pix.loadFromData(base64.b64decode(payload), "PNG"):
+        pix = decode_qrcode(data_url)
+        if pix is None:
             logger.warning("[bili-scroll] 二维码图片解码失败")
             return
         img = QLabel()

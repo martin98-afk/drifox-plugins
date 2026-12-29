@@ -1,13 +1,31 @@
 ---
 description: 手动触发 Evolver 自进化引擎，扫描 memory 日志生成 GEP 进化 prompt
 type: prompt
-argument-hint:
-  "[--status]": "查看 Evolver 运行状态"
-  "[--run]": "立即运行一次进化循环"
-  "[--review]": "审查模式（人工确认后应用）"
-  "[--loop]": "启动持续进化守护循环"
-  "[--install]": "检查并安装 Evolver CLI"
-  "[--log]": "查看最近进化日志"
+parameters:
+  - name: "--status"
+    description: "查看 Evolver 运行状态"
+    param_type: flag
+    required: false
+  - name: "--run"
+    description: "立即运行一次进化循环"
+    param_type: flag
+    required: false
+  - name: "--review"
+    description: "审查模式（人工确认后应用）"
+    param_type: flag
+    required: false
+  - name: "--loop"
+    description: "启动持续进化守护循环"
+    param_type: flag
+    required: false
+  - name: "--install"
+    description: "检查并安装 Evolver CLI"
+    param_type: flag
+    required: false
+  - name: "--log"
+    description: "查看最近进化日志"
+    param_type: flag
+    required: false
 mutex_groups:
   mode: ["--status", "--run", "--review", "--loop", "--install", "--log"]
 prompt_sections:
@@ -22,6 +40,8 @@ prompt_sections:
 # /evolver 命令 — Evolver 自进化引擎
 
 你正在处理 `/evolver` 命令。用户输入的参数（`$ARGUMENTS`）是 `/evolver` 后的所有文本。
+
+无参数时仅做只读状态检查，列出 CLI 是否可用、是否找到当前项目的 memory 和最近一条记录时间。不启动循环，不安装依赖。多个操作同时出现时先明确本轮只选哪一个。日志只展示脱敏后的时间、动作和结果，不输出对话原文。启动循环前核对已有实例，避免重复启动。只在实际执行并取得证据后报告成功。
 
 ## 📋 执行规则
 

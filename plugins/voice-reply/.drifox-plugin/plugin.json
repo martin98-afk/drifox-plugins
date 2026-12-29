@@ -8,7 +8,7 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "1.8.7",
+    "version": "1.8.9",
     "type": "user",
     "platforms": [
         "windows",
@@ -16,7 +16,6 @@
     ],
     "min_host_version": "0.8.0",
     "capabilities": [
-        "ui.notify",
         "provider.list",
         "model.enumerate",
         "model.config_for",

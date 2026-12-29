@@ -10,6 +10,7 @@
 """
 
 import os
+import weakref
 from typing import Any, Dict, Optional
 
 from loguru import logger
@@ -61,8 +62,16 @@ class AutoLoopController:
         session.window_id = window_id
         session.running_card = card
         # 窗口关闭 / 插件卸载：卡片销毁时清理该窗口会话
+        reference = weakref.ref(self)
+        card_id = id(card)
+
+        def release(_=None):
+            controller = reference()
+            if controller is not None and id(controller._running_cards.get(window_id)) == card_id:
+                controller._on_card_destroyed(window_id)
+
         try:
-            card.destroyed.connect(lambda _=None, wid=window_id: self._on_card_destroyed(wid))
+            card.destroyed.connect(release)
         except (TypeError, RuntimeError):
             pass
 
@@ -102,21 +111,17 @@ class AutoLoopController:
         window_id = str(ctx.get("window_id") or "")
         pool = ctx.get("capabilities") or {}
         if not window_id or not pool:
-            logger.warning("[AutoLoop] start rejected: no window context")
-            return
+            return "当前窗口上下文未就绪，请重新打开配置卡"
         if any(self.is_running(w) for w in self._sessions):
-            pool.get("ui.notify", lambda *_: None)("AutoLoop", "已有 AutoLoop 在运行，请先停止")
-            return
+            return "已有 AutoLoop 在运行，请先停止"
 
         required = ("engine.stack", "ui.exclusive", "model.config", "agent.read", "model.schema",
                     "tool.execute", "ui.card.show", "ui.card.hide", "workdir.read", "workdir.write")
         if any(cap not in pool for cap in required):
-            pool.get("ui.notify", lambda *_: None)("AutoLoop", "当前窗口缺少运行所需的能力")
-            return
+            return "当前窗口缺少运行所需的能力"
         stack = pool["engine.stack"]()
         if not callable(getattr(stack, "create_config", None)):
-            pool.get("ui.notify", lambda *_: None)("AutoLoop", "宿主未提供完整的对话执行栈")
-            return
+            return "宿主未提供完整的对话执行栈"
         manager = pool["agent.read"]
 
         project_path = (config.project_path or "").strip()
@@ -130,9 +135,7 @@ class AutoLoopController:
             config.project_path = abs_path
             logger.info(f"[AutoLoop] Workdir set to: {abs_path}")
         else:
-            logger.warning(f"[AutoLoop] Project path does not exist: {abs_path}")
-
-        pool["ui.card.hide"]("config", global_scope=True)
+            return f"项目目录不可用，未启动：{abs_path}"
 
         session = self._sessions.setdefault(window_id, _WindowSession())
         session.window_id = window_id
@@ -145,8 +148,9 @@ class AutoLoopController:
         if not shown or running_card is None:
             if prev_workdir:
                 pool["workdir.write"](prev_workdir)
-            pool.get("ui.notify", lambda *_: None)("AutoLoop", "运行卡初始化失败")
-            return
+            session.prev_workdir = ""
+            return "运行卡初始化失败，请检查插件加载状态后重试"
+        pool["ui.card.hide"]("config", global_scope=True)
         running_card.show_stop_button()
         running_card.start_animation()
         running_card.set_max_tokens(config.max_tokens)
@@ -172,26 +176,27 @@ class AutoLoopController:
         pool["ui.exclusive"](PLUGIN_ID)
         session.worker = worker
 
-        # 接线：worker 信号 → 运行卡更新（QueuedConnection 保 UI 线程安全）
-        worker.iteration_started.connect(
-            lambda cur, total, wid=window_id: self._on_iteration_started(wid, cur, total), Qt.QueuedConnection
-        )
-        worker.iteration_completed.connect(
-            lambda it, summary, wid=window_id: self._on_iteration_completed(wid, it, summary), Qt.QueuedConnection
-        )
-        worker.progress_updated.connect(lambda p, wid=window_id: self._on_progress(wid, p), Qt.QueuedConnection)
-        worker.loop_completed.connect(lambda msg, wid=window_id: self._on_completed(wid, msg), Qt.QueuedConnection)
-        worker.loop_error.connect(lambda msg, wid=window_id: self._on_error(wid, msg), Qt.QueuedConnection)
-        worker.loop_stopped.connect(lambda wid=window_id: self._on_stopped(wid), Qt.QueuedConnection)
-        worker.log_signal.connect(lambda text, wid=window_id: self._on_log(wid, text), Qt.QueuedConnection)
-        worker.log_update.connect(lambda text, wid=window_id: self._on_log_update(wid, text), Qt.QueuedConnection)
-        worker.phase_changed.connect(
-            lambda phase, wid=window_id: self._on_phase_changed(wid, phase), Qt.QueuedConnection
-        )
-        worker.tokens_updated.connect(
-            lambda tokens, wid=window_id: self._on_tokens_updated(wid, tokens), Qt.QueuedConnection
-        )
+        # 已进队列的旧信号不应覆盖下一次启动后的任务和结果。
+        expected = weakref.ref(worker)
 
+        def connect(signal, callback):
+            def deliver(*args):
+                if (self._sessions.get(window_id) is session and session.worker is not None
+                        and session.worker is expected()):
+                    callback(window_id, *args)
+
+            signal.connect(deliver, Qt.QueuedConnection)
+
+        connect(worker.iteration_started, self._on_iteration_started)
+        connect(worker.iteration_completed, self._on_iteration_completed)
+        connect(worker.progress_updated, self._on_progress)
+        connect(worker.loop_completed, self._on_completed)
+        connect(worker.loop_error, self._on_error)
+        connect(worker.loop_stopped, self._on_stopped)
+        connect(worker.log_signal, self._on_log)
+        connect(worker.log_update, self._on_log_update)
+        connect(worker.phase_changed, self._on_phase_changed)
+        connect(worker.tokens_updated, self._on_tokens_updated)
         worker.start()
 
     def request_stop(self, window_id: str):
@@ -206,7 +211,7 @@ class AutoLoopController:
         # 兜底：5 秒未停强制收尾
         from PyQt5.QtCore import QTimer
 
-        QTimer.singleShot(5000, lambda wid=window_id: self._force_finish(wid))
+        QTimer.singleShot(5000, lambda wid=window_id, worker=session.worker: self._force_finish(wid, worker))
 
     def request_archive(self, window_id: str):
         """用户点击归档 — 跳转归档阶段"""
@@ -300,9 +305,6 @@ class AutoLoopController:
         if card:
             card.show_error(message)
             card.append_log(f"❌ {message[:50]}")
-        session = self._sessions.get(window_id)
-        if session and session.pool:
-            session.pool.get("ui.notify", lambda *_: None)("AutoLoop 错误", message[:80])
 
     def _on_stopped(self, window_id: str):
         self._finish(window_id, "⏹ 已停止")
@@ -311,9 +313,11 @@ class AutoLoopController:
     #  收尾
     # ================================================================
 
-    def _force_finish(self, window_id: str):
+    def _force_finish(self, window_id: str, expected):
         session = self._sessions.get(window_id)
-        if session and session.worker and session.worker.isRunning():
+        if not session or session.worker is not expected:
+            return
+        if session.worker.isRunning():
             logger.warning("[AutoLoop] Force cleanup after timeout")
             try:
                 session.worker.wait(2000)
@@ -338,12 +342,9 @@ class AutoLoopController:
         card = session.running_card
         if card:
             try:
-                card.stop_animation()
+                card.show_result(message, lambda: self._hide_running_card_via_host(card, pool))
             except (RuntimeError, AttributeError):
                 pass
-            # 经 host 卡片管理器同步隐藏（Tab 模式 full 卡挂全局作用域，
-            # 直接 card.hide() 会致 CardManager 状态失步、下轮 toggle 翻转错）
-            self._hide_running_card_via_host(card, pool)
 
         # 保存消息到当前会话
         worker = session.worker
@@ -400,8 +401,6 @@ class AutoLoopController:
             pool.get("workdir.write", lambda _p: None)(prev)
             session.prev_workdir = ""
 
-        # 通知用户
-        pool.get("ui.notify", lambda *_: None)("AutoLoop", message)
 
     # ================================================================
     #  卸载 / 退出

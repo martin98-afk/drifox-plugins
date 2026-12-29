@@ -300,7 +300,7 @@ def _rel_time(ts: str) -> str:
         t = datetime.strptime(ts, "%Y-%m-%d %H:%M:%S")
         delta = (datetime.now() - t).total_seconds()
         if delta < 60:
-            return "now"
+            return "刚刚"
         if delta < 3600:
             return f"{int(delta // 60)}m"
         if delta < 86400:

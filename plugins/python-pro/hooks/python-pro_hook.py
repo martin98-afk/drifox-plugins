@@ -70,7 +70,8 @@ def run_ruff_check(file_path: Path) -> tuple[bool, str]:
     """
     try:
         result = subprocess.run(
-            ["ruff", "check", str(file_path)],
+            ["ruff", "check", "--output-format=concise", str(file_path)],
+            cwd=file_path.parent,
             capture_output=True,
             text=True,
             timeout=30,
@@ -94,13 +95,22 @@ def run_ruff_check(file_path: Path) -> tuple[bool, str]:
 # ============================================================
 
 
-def handle_post_tool_use(ctx: dict) -> None:
+def handle_post_tool_use(ctx: dict) -> str | None:
     """处理 PostToolUse 事件：检查 write/edit .py 文件后的 ruff 结果。"""
     if ctx.get("result_success") is False:
         return
     tool_name = ctx.get("tool_name_native") or ctx.get("tool_name", "")
     tool_input = ctx.get("tool_input") or {}
-    file_path = tool_input.get("file_path") or ctx.get("file", "")
+    if isinstance(tool_input, str):
+        try:
+            tool_input = json.loads(tool_input)
+        except ValueError:
+            return
+    if not isinstance(tool_input, dict):
+        return
+    file_path = tool_input.get("file_path") or tool_input.get("path") or ctx.get("file", "")
+    if not isinstance(file_path, str) or not isinstance(tool_name, str):
+        return
 
     # 只处理写操作工具 + Python 文件
     if not is_write_tool(tool_name) or not is_python_file(file_path):
@@ -123,6 +133,7 @@ def handle_post_tool_use(ctx: dict) -> None:
         if output:
             msg += f"\n{output}"
         append_log(project_root, msg)
+        return "Python 检查未通过，先处理以下问题，再复查当前文件。\n" + "\n".join(msg.splitlines()[:7])[:900]
 
 
 # ============================================================
@@ -130,9 +141,12 @@ def handle_post_tool_use(ctx: dict) -> None:
 # ============================================================
 
 
-def hook_post_tool_use(event: str = "", context: dict | None = None) -> None:
+def hook_post_tool_use(event: str = "", context: dict | None = None) -> str:
     """PostToolUse 钩子入口（DriFox 约定签名 event, context）。"""
-    handle_post_tool_use(context or {})
+    try:
+        return handle_post_tool_use(context or {}) or ""
+    except OSError:
+        return "Python 检查无法写入项目日志，请检查 memory 目录权限。"
 
 
 # ============================================================

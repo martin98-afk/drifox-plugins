@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "gitlab"
+    "gitlab",
+    "查看合并请求",
+    "查失败作业",
+    "OAuth"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://gitlab.com/api/v4/mcp"

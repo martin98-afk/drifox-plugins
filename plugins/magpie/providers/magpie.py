@@ -60,6 +60,10 @@ def _gateway_base(api_url: str) -> str:
     两个口径都要能从同一个配置值推导出来。
     """
     base = str(api_url or "").strip().rstrip("/")
+    for suffix in ("/chat/completions", "/models", "/api/hello"):
+        if base.lower().endswith(suffix):
+            base = base[:-len(suffix)].rstrip("/")
+            break
     if base.lower().endswith("/v1"):
         base = base[:-3].rstrip("/")
     return base
@@ -76,7 +80,12 @@ def _open_json(url: str, headers: Dict[str, str], timeout: float) -> Any:
     import urllib.request
 
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    from urllib.parse import urlsplit
+
+    # 本机网关不应被系统代理中转。远程配置沿用系统网络设置。
+    local = urlsplit(url).hostname in {"127.0.0.1", "localhost", "::1"}
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if local else urllib.request.build_opener()
+    with opener.open(req, timeout=timeout) as resp:
         charset = resp.headers.get_content_charset() or "utf-8"
         return json.loads(resp.read().decode(charset, errors="replace"))
 
@@ -94,22 +103,26 @@ def _fetch_models(config: Dict[str, Any]) -> List[str]:
 
     try:
         hello = _open_json(f"{base}/api/hello", headers, timeout=5)
-    except OSError as e:
-        reason = getattr(e, "reason", e)
-        raise RuntimeError(f"连不上 magpie 网关 {base}（{reason}）：请确认 magpie 已启动（App / magpie serve）") from e
+    except ValueError as exc:
+        raise RuntimeError("未得到有效的网关信息，请检查地址和端口") from exc
+    except OSError as exc:
+        raise RuntimeError("无法连接 magpie，请确认网关已启动并核对端口") from exc
 
     if not isinstance(hello, dict) or hello.get("name") != "magpie":
-        raise RuntimeError(f"{base} 不是 magpie 网关：/api/hello 返回 {hello!r}")
+        raise RuntimeError("该端口未识别为 magpie，请核对网关地址")
 
     try:
         payload = _open_json(f"{base}/v1/models", headers, timeout=15)
-    except OSError as e:
-        reason = getattr(e, "reason", e)
-        raise RuntimeError(f"读取 magpie 模型列表失败（{reason}）") from e
+    except (OSError, ValueError) as exc:
+        if getattr(exc, "code", None) in (401, 403):
+            raise RuntimeError("网关拒绝访问模型列表，请检查 API Key 和账号权限") from exc
+        raise RuntimeError("已连接 magpie，但无法读取模型列表，请检查账号与路由组") from exc
 
     items = payload.get("data") if isinstance(payload, dict) else payload
-    models = [str(m.get("id", "") or "").strip() for m in (items or []) if isinstance(m, dict)]
-    models = [m for m in models if m]
+    if not isinstance(items, list):
+        raise RuntimeError("magpie 模型目录格式异常，请检查网关版本")
+    ids = (item.get("id") if isinstance(item, dict) else item for item in items)
+    models = list(dict.fromkeys(mid.strip() for mid in ids if isinstance(mid, str) and mid.strip()))
     if not models:
         raise RuntimeError("magpie 返回的模型列表为空：请在 magpie 里添加服务商，或让模型对 agents 可见")
     return models
@@ -133,6 +146,7 @@ def register(registry):
             family="magpie",
             capabilities={
                 "models_hook": _fetch_models,
+                "list_group": "本地",
                 # magpie 侧身份与会话识别（对齐 Integrate 文档的网关约定）
                 "session_header": _SESSION_HEADER,
                 "extra_headers": _EXTRA_HEADERS,

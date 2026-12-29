@@ -117,7 +117,7 @@ class _W:
         pass
 
 
-for name in ("QHBoxLayout", "QVBoxLayout", "QLabel", "QWidget"):
+for name in ("QHBoxLayout", "QVBoxLayout", "QLabel", "QWidget", "QPlainTextEdit"):
     setattr(qtwidgets, name, type(name, (_W,), {}))
 
 
@@ -182,7 +182,9 @@ try:
     page_mod.MagpieWebPage._notify = lambda self, t, c: _notifies.append((t, c))
     page_mod._magpie_installed = lambda: False
 
-    page = page_mod.MagpieWebPage()
+    # 单测只验证识别按钮，真实布局及其计时器由 Qt 集成测试覆盖。
+    page = page_mod.MagpieWebPage.__new__(page_mod.MagpieWebPage)
+    page._link_probed.connect(page._on_link_probed)
     page._status = _W()
     page._guide = _W()
     page._view = None

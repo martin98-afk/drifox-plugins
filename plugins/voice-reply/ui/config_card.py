@@ -37,7 +37,7 @@ from .voice_presets import (
 _UI_AVAILABLE = False
 try:  # UI 控件由宿主提供，缺失时降级不注册卡
     from PyQt5.QtCore import Qt, QThread, pyqtSignal
-    from PyQt5.QtWidgets import QHBoxLayout, QWidget
+    from PyQt5.QtWidgets import QApplication, QHBoxLayout, QWidget
     from drifox_zero.sdk import (
         BodyLabel,
         ComboBox,
@@ -115,7 +115,7 @@ if _UI_AVAILABLE:
             try:
                 data = synthesize_wav(self._url, self._model, self._voice, self._key, "测试")
             except Exception as e:  # noqa: BLE001 — 失败原因一律人话展示
-                self.done.emit(False, str(e))
+                self.done.emit(False, str(e).replace(self._key, "••••") if self._key else str(e))
                 return
             elapsed = int((time.monotonic() - started) * 1000)
             self.done.emit(True, f"可用 · {elapsed} ms · {len(data) / 1024:.0f} KB")
@@ -223,6 +223,13 @@ if _UI_AVAILABLE:
             self._test_btn.setFixedWidth(_TEST_BTN_WIDTH)
             self._test_btn.clicked.connect(self._on_test)
             self._test_result = BodyLabel("", action_row)
+            self._test_result.setTextFormat(Qt.PlainText)
+            self._test_result.setWordWrap(True)
+            self._test_result.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self._revision = 0
+            self._tested_revision = None
+            for control in (self._key_edit, self._url_edit, self._voice_combo):
+                control.textChanged.connect(self._invalidate_probe)
             self._reset_btn = PushButton("恢复默认", action_row)
             self._reset_btn.setFixedWidth(_RESET_BTN_WIDTH)
             self._reset_btn.clicked.connect(self._on_reset)
@@ -240,7 +247,7 @@ if _UI_AVAILABLE:
             """回显当前生效值（默认兜底可见）；blockSignals 阻断写盘循环。"""
             from drifox_zero.sdk import caps_for
 
-            read = caps_for("plugin.config.read")
+            read = caps_for("plugin.config.read", plugin="voice-reply", surface="ui")
             engine = str(read("engine", "") or "local")
             url = str(read("api_url", "") or "")
             model = str(read("api_model", "") or "") or DEFAULT_MODEL
@@ -420,18 +427,16 @@ if _UI_AVAILABLE:
 
         def _on_source_changed(self, _index: int) -> None:
             config_id = str(self._source_combo.currentData() or "")
-            self._save(HOST_PROVIDER_KEY, config_id)
-            # 换实例后模型清单全变，清空实例模型避免指向别的实例
-            self._save(HOST_MODEL_KEY, "")
+            if not self._save_fields({HOST_PROVIDER_KEY: config_id, HOST_MODEL_KEY: ""}):
+                self._echo()
+                return
             self._refill_source_models(config_id)
             self._refresh_voice_choices(split_voice(self._current_voice())[1])
-            self._test_result.clear()
             self._apply_engine_state()
 
         def _on_source_model_changed(self, _index: int) -> None:
             self._save(HOST_MODEL_KEY, str(self._source_model_combo.currentData() or ""))
             self._refresh_voice_choices(split_voice(self._current_voice())[1])
-            self._test_result.clear()
 
         # ── 事件 ────────────────────────────────────────────
 
@@ -451,19 +456,34 @@ if _UI_AVAILABLE:
         def _on_url_finished(self) -> None:
             """地址编辑完成：保存真实 URL，并让服务商与链接跟着走。"""
             url = self._url_edit.text().strip()
-            if url:
-                self._save("api_url", url)
+            if url and not self._valid_url(url):
+                self._show_probe(False, "请填写完整的 HTTP 或 HTTPS 语音接口地址")
+                return
+            self._save("api_url", url)
             self._sync_provider_from_url()
+
+        @staticmethod
+        def _valid_url(url):
+            from urllib.parse import urlsplit
+
+            try:
+                parsed = urlsplit(url)
+                return bool(
+                    parsed.scheme in {"http", "https"} and parsed.hostname and not parsed.username
+                    and not parsed.password and not parsed.fragment and not any(ch.isspace() for ch in url)
+                    and (parsed.port is None or parsed.port > 0)
+                )
+            except ValueError:
+                return False
 
         def _on_model_changed(self, _index: int) -> None:
             model = str(self._model_combo.currentData() or "")
             if not model:
                 return
-            self._save("api_model", model)
             self._rebuild_voices(model)
             # 切模型后音色值的前缀必须跟着换，否则 API 用旧模型音色名报错
             voice_name = str(self._voice_combo.currentData() or DEFAULT_VOICE_NAME)
-            self._save("api_voice", f"{model}:{voice_name}")
+            self._save_fields({"api_model": model, "api_voice": f"{model}:{voice_name}"})
 
         def _selected_voice(self):
             combo = self._voice_combo
@@ -530,50 +550,72 @@ if _UI_AVAILABLE:
                 key = override["api_key"]
                 model = override.get("api_model", model)
                 voice = override.get("api_voice", voice)
-            if not key:
-                self._show_probe(False, "未填写 API Key")
+            if not self._valid_url(url):
+                self._show_probe(False, "接口地址无效，请检查协议、域名和端口")
+                if not host_provider:
+                    self._url_edit.setFocus()
                 return
+            if not key:
+                self._show_probe(False, "请先填写 API Key")
+                if not host_provider:
+                    self._key_edit.setFocus()
+                return
+            self._tested_revision = self._revision
             self._test_btn.setEnabled(False)
             self._test_btn.setText("测试中…")
             self._test_result.setText("")
-            self._probe = _TtsProbeWorker(url, model, voice, key, self)
+            self._probe = _TtsProbeWorker(url, model, voice, key, QApplication.instance())
             self._probe.done.connect(self._on_probe_done)
+            self._probe.finished.connect(self._probe.deleteLater)
             self._probe.start()
 
         def _on_probe_done(self, ok: bool, message: str) -> None:
             self._test_btn.setEnabled(True)
             self._test_btn.setText("测试连接")
-            self._show_probe(ok, message)
+            if self._tested_revision == self._revision:
+                self._show_probe(ok, message)
+            elif not self._test_result.text():
+                self._test_result.setText("配置已变更，请重新测试")
+                self._adjustViewSize()
 
         def _show_probe(self, ok: bool, message: str) -> None:
             """结果行：卡片内一行短结论 + tooltip 全文，不弹窗不遮界面。"""
             short = message if len(message) <= 44 else message[:44] + "…"
             self._test_result.setText(("✓ " if ok else "✗ ") + short)
             self._test_result.setToolTip(message)
-            self._test_result.setStyleSheet("color: #3ea76a;" if ok else "color: #e5484d;")
+            color = "35,168,113" if ok else "218,78,87"
+            self._test_result.setStyleSheet(
+                f"background: rgba({color},0.11); border-radius: 6px; padding: 7px 10px;"
+            )
+            self._adjustViewSize()
+
+        def _invalidate_probe(self):
+            self._revision += 1
+            self._test_result.clear()
+            self._test_result.setToolTip("")
+            self._test_result.setStyleSheet("")
 
         def _on_reset(self) -> None:
-            from drifox_zero.sdk import caps_for
+            keys = ("engine", "api_url", "api_model", "api_voice", "api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY)
+            if self._save_fields(dict.fromkeys(keys, "")):
+                self._echo()
 
-            write = caps_for("plugin.config.write")
-            for key in ("engine", "api_url", "api_model", "api_voice", "api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY):
-                write(key, "")  # api_key 是 password 字段，存储层自动清密钥库
-            self._source_combo.blockSignals(True)
-            self._source_combo.setCurrentIndex(0)
-            self._source_combo.blockSignals(False)
-            self._echo()
+        def _save(self, key: str, value: str) -> bool:
+            return self._save_fields({key: value})
 
-        # ── 存储 ────────────────────────────────────────────
-
-        @staticmethod
-        def _save(key: str, value: str) -> None:
+        def _save_fields(self, values) -> bool:
+            self._invalidate_probe()
             try:
                 from drifox_zero.sdk import caps_for
 
-                caps_for("plugin.config.write")(key, value)
-            except Exception as e:  # noqa: BLE001 — 写盘失败不影响界面操作
-                logger.warning(f"[voice-reply] 配置保存失败({key}): {e}")
-
+                write = caps_for("plugin.config.write", plugin="voice-reply", surface="ui")
+                if write and write(values):
+                    return True
+            except Exception:
+                logger.warning("[voice-reply] 配置保存失败")
+            self._test_result.setVisible(True)
+            self._show_probe(False, "设置未保存，请检查配置写入授权后重试")
+            return False
 
 
 else:  # pragma: no cover — 仅在宿主缺少 UI SDK 时走到

@@ -49,7 +49,7 @@ def _maybe_qrcode_popup(name: str, content: str) -> None:
         logger.warning(f"[bili-scroll] 二维码弹窗处理失败: {e}")
 
 
-def mcp_handle(params: Dict[str, Any]) -> dict:
+def mcp_handle(params: Dict[str, Any], *, show_login=True) -> dict:
     """gateway 回调：入参即 tools/call 的 params（name + arguments）-> {'text': str}。"""
     name = params.get("name") or ""
     kwargs = params.get("arguments") or {}
@@ -58,7 +58,8 @@ def mcp_handle(params: Dict[str, Any]) -> dict:
         return {"text": f"未知工具: {name}", "isError": True}
     try:
         content = impl(**kwargs)
-        _maybe_qrcode_popup(name, content)
+        if show_login:
+            _maybe_qrcode_popup(name, content)
         if isinstance(content, str):
             return {"text": content}
         if isinstance(content, list):

@@ -9,8 +9,8 @@
       "env": {},
       "headers": {},
       "credential": {
-        "label": "魔搭 MCP链接",
-        "placeholder": "粘贴专属 MCP 链接",
+        "label": "MCP 链接",
+        "placeholder": "魔搭托管服务专属链接，含 https://",
         "getUrl": "https://www.modelscope.cn/mcp",
         "inject": {
           "type": "url"

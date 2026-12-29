@@ -1,0 +1,71 @@
+{
+    "name": "sillytavern",
+    "display_name": {
+        "zh": "酒馆 · SillyTavern",
+        "en": "SillyTavern"
+    },
+    "description": "在 DriFox 内打开 SillyTavern 原版酒馆，管理角色卡、世界书和聊天。使用 DriFox 模型流式对话，双向导入会话，选中文字带回主窗，按需同步模型。支持复用已有酒馆或独立安装。",
+    "icon": "icon.svg",
+    "version": "0.1.1",
+    "type": "user",
+    "author": {"name": "DriFox Contributors"},
+    "license": "GPL-3.0-or-later",
+    "keywords": ["酒馆", "SillyTavern", "角色卡", "世界书", "角色扮演", "聊天"],
+    "components": {"ui": true},
+    "api_version": 2,
+    "min_host_version": "0.8.0",
+    "dependencies": {
+        "plugins": {
+            "node-runtime": ">=1.0.2"
+        }
+    },
+    "capabilities": [
+        "plugin.read",
+        "plugin.config.read",
+        "plugin.config.write",
+        "storage.data_dir",
+        "process.start",
+        "ui.settings.open",
+        "provider.list",
+        "model.enumerate",
+        "model.config",
+        "engine.session",
+        "window.current",
+        "model.set",
+        "input.write",
+        "session.read",
+        "session.history",
+        "session.persist",
+        "session.manage",
+        "ui.card.hide"
+    ],
+    "config_schema": {
+        "title": "酒馆 · SillyTavern",
+        "fields": [
+            {
+                "key": "web_port",
+                "label": "本机端口",
+                "type": "number",
+                "default": 8000,
+                "min": 1,
+                "max": 65535,
+                "description": "只连接 127.0.0.1。已有酒馆在其他端口运行时，填入对应端口并重新加载。"
+            },
+            {
+                "key": "install_dir",
+                "label": "已有酒馆目录",
+                "type": "text",
+                "default": "",
+                "placeholder": "留空使用插件安装的副本",
+                "description": "选择已装好依赖、含 server.js 的 SillyTavern 根目录。无需填写 data 目录。"
+            },
+            {
+                "key": "auto_start",
+                "label": "打开时启动酒馆",
+                "type": "bool",
+                "default": true,
+                "description": "优先复用运行中的酒馆。仅在端口空闲时启动已安装的服务，首次安装需手动点击。"
+            }
+        ]
+    }
+}

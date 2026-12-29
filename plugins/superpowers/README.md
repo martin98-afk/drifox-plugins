@@ -1,5 +1,8 @@
 # Superpowers
 
+会话开始只注入按任务选择技能的简短指引，完整规则仍可按需加载 superpowers:using-superpowers。保留现有全部技能。
+
+
 > 原插件：[obra/superpowers](https://github.com/obra/superpowers)（MIT，GitHub 123k★）
 
 **Superpowers** 是一套完整的软件开发工作流技能库，让 AI 遵循资深工程师的纪律：先思考、再规划、后编码、必验证。
@@ -21,11 +24,11 @@
 | `finishing-a-development-branch` | 收尾开发分支 |
 | `verification-before-completion` | 宣称完成前先验证 |
 | `writing-skills` | 创建/编辑/校验技能 |
-| `using-superpowers` | 入门指引（会话启动时自动注入） |
+| `using-superpowers` | 入门指引（按需读取） |
 
 ## 安装后行为
 
-- 会话启动时，`using-superpowers` 技能内容自动注入上下文（见 `hooks/superpowers_hook.py`）
+- 会话启动时仅注入导航摘要（见 `hooks/superpowers_hook.py`）
 - 其余技能由 AI 在相关任务中自动检索匹配
 
 ## 适配说明（vs 原版）

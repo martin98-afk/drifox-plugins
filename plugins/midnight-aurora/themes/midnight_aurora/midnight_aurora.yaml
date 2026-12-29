@@ -10,14 +10,14 @@ backgrounds:
     enabled: true
   sidebar:
     image: sidebar_aurora.png
-    opacity: 0.96
+    opacity: 0.23
     color: rgba(8, 11, 29, 235)
     enabled: true
   scene:
     image: right_aurora.png
     opacity: 0.86
     blur: 5
-    dim: rgba(4, 5, 18, 0.34)
+    dim: rgba(4, 5, 18, 0.79)
     enabled: true
 colors:
   card_bg: rgba(14, 18, 38, 230)
@@ -27,22 +27,22 @@ colors:
   border_accent: '#65ddc0'
   text_primary: '#f4f7ff'
   text_secondary: rgba(226, 235, 255, 0.72)
-  text_muted: '#93a0bd'
+  text_muted: '#a9b4cb'
   accent: '#65ddc0'
   search_highlight: '#65ddc0'
   accent_warm: '#f28ab8'
-  hover_bg: rgba(101, 221, 192, 0.12)
-  selected_bg: rgba(101, 221, 192, 0.32)
+  hover_bg: rgba(101, 221, 192, 0.0784)
+  selected_bg: rgba(101, 221, 192, 0.1882)
   capsule_bg: rgba(20, 24, 48, 180)
   capsule_border: rgba(70, 80, 126, 200)
 
   # ── 全局 UI 基底 ──────────────────────────────────
   toolbar_bg: rgba(255, 255, 255, 0.05)
   divider_color: rgba(255, 255, 255, 0.06)
-  hover_bg_strong: rgba(255, 255, 255, 0.10)
-  scrollbar_handle_bg: rgba(255, 255, 255, 0.20)
-  scrollbar_handle_hover_bg: rgba(255, 255, 255, 0.30)
-  card_placeholder_text: '#8FA4C2'
+  hover_bg_strong: rgba(101, 221, 192, 0.1294)
+  scrollbar_handle_bg: rgba(244, 247, 255, 0.2431)
+  scrollbar_handle_hover_bg: rgba(144, 229, 211, 0.4627)
+  card_placeholder_text: '#a4b5cd'
 
   # ── 卡片级语义色 ──────────────────────────────────
   button_text_on_accent: '#1A1F2B'
@@ -72,12 +72,12 @@ colors:
   user_card_text: '#F4F7FD'
   user_card_muted: '#B4C2D9'
   assistant_card_bg: rgba(45, 30, 20, 150)
-  assistant_card_accent: '#D35400'
+  assistant_card_accent: '#ffa970'
   assistant_card_text: '#FFD4B8'
-  assistant_card_muted: '#8FA4C2'
-  agent_btn_text: '#8FA4C2'
+  assistant_card_muted: '#b1bfd4'
+  agent_btn_text: '#a4b5cd'
   agent_btn_text_active: '#C9A85C'
-  agent_btn_bg_active: rgba(201, 168, 92, 0.2)
+  agent_btn_bg_active: rgba(101, 221, 192, 0.0784)
   agent_btn_separator: rgba(60, 75, 95, 150)
   input_bg_start: rgba(12, 17, 36, 150)
   input_bg_end: rgba(21, 22, 50, 150)
@@ -85,9 +85,9 @@ colors:
   input_focus_bg_end: rgba(27, 27, 58, 220)
   input_text: '#F2F6FF'
   input_focus_text: '#FFFFFF'
-  input_border: '#36436d'
+  input_border: '#46578d'
   input_focus_border: '#8df2d5'
-  input_placeholder: rgba(242, 246, 255, 0.4)
+  input_placeholder: rgba(242, 246, 255, 0.5294)
   # 聚焦发光 halo cascade — 主光源（输入卡）与 环境光晕（工具栏）分层
   glow_primary_alpha: 200
   glow_primary_blur: 28
@@ -114,7 +114,7 @@ colors:
   send_btn_hover_start: '#8df2d5'
   send_btn_hover_end: '#f6a6ca'
   send_btn_radius: 8
-  timeline_node: '#5A5A5A'
+  timeline_node: '#686868'
   timeline_node_hover: '#6BA3FF'
   timeline_node_visible: '#00FF7F'
   timeline_node_selected: '#FFA500'
@@ -131,9 +131,9 @@ colors:
   # ── 输入卡发光预设 ──
   input_glow_preset: "breath"
   titlebar_scrim: rgba(0, 0, 0, 0.58)
-  tool_title: '#FFA500'
-  tool_title_mcp: '#00BCD4'
-  tool_title_subagent: '#9C27B0'
+  tool_title: '#ffb34e'
+  tool_title_mcp: '#43d4e4'
+  tool_title_subagent: '#d6affd'
   status_danger_bg_dark: '#8B4A4A'
   success_dark: '#3D7A5A'
   tag_green: '#34d399'

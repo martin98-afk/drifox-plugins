@@ -16,6 +16,8 @@ def dispatch(command):
     if op == "flag":
         game.toggle_flag(*args)
         coords = [args]
+    elif game.get_cell(*args)["state"].value == "revealed":
+        coords = game.chord(*args)
     else:
         coords = game.reveal(*args)["changed"]
     cells = []

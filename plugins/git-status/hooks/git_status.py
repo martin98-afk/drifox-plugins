@@ -21,7 +21,6 @@ PreUserMessage Hook — 向 LLM 上下文注入当前 Git 仓库状态
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
 from typing import Any
 
 from loguru import logger
@@ -61,7 +60,7 @@ def _run_git(cwd: str, *args: str) -> tuple[str, str, int]:
             errors="replace",
             timeout=GIT_TIMEOUT,
         )
-        return result.stdout.strip(), result.stderr.strip(), result.returncode
+        return result.stdout.rstrip("\r\n"), result.stderr.strip(), result.returncode
     except subprocess.TimeoutExpired:
         logger.warning(f"[{PLUGIN_NAME}] git {' '.join(args)} 超时（>{GIT_TIMEOUT}s）")
         return "", "timeout", -1
@@ -73,88 +72,39 @@ def _run_git(cwd: str, *args: str) -> tuple[str, str, int]:
         return "", str(e), -1
 
 
-def _is_git_repo(cwd: str) -> bool:
-    """检查目录是否在 Git 仓库中（含子目录）"""
-    if not cwd:
-        return False
-    path = Path(cwd)
-    if not path.exists() or not path.is_dir():
-        return False
-    _, _, code = _run_git(cwd, "rev-parse", "--is-inside-work-tree")
-    return code == 0
-
-
-# ============================================================
-# 信息收集
-# ============================================================
-
-
-def _collect_branch_info(cwd: str) -> dict[str, Any]:
-    """收集分支名 + ahead/behind 提交数"""
-    info: dict[str, Any] = {"branch": "", "ahead": 0, "behind": 0}
-
-    stdout, _, code = _run_git(cwd, "branch", "--show-current")
-    if code == 0 and stdout:
-        info["branch"] = stdout
-    else:
-        # detached HEAD 场景
-        stdout, _, code = _run_git(cwd, "rev-parse", "--short", "HEAD")
-        if code == 0 and stdout:
-            info["branch"] = f"(detached @ {stdout})"
-
-    # upstream 不存在时这条命令会失败，属正常情况，吞掉即可
-    stdout, _, code = _run_git(
-        cwd,
-        "rev-list",
-        "--left-right",
-        "--count",
-        "HEAD...@{u}",
-    )
-    if code == 0 and stdout:
-        parts = stdout.split()
-        if len(parts) == 2:
-            try:
-                info["ahead"] = int(parts[0])
-                info["behind"] = int(parts[1])
-            except ValueError:
-                pass
-
-    return info
-
-
-def _collect_file_status(cwd: str) -> dict[str, list]:
-    """收集工作树文件状态（porcelain v1，可机器解析）"""
-    status = {"staged": [], "unstaged": [], "untracked": []}
-
-    # porcelain v1 格式：每行 `XY filename` (X=staged, Y=unstaged)
-    # -uall 把子目录里的 untracked 文件也展开显示
-    stdout, _, code = _run_git(
-        cwd,
-        "status",
-        "--porcelain=v1",
-        "-uall",
-        "--no-renames",  # 改名也按 add+delete 显示，避免路径前缀 R 老格式混淆
-    )
-    if code != 0 or not stdout:
-        return status
-
-    for line in stdout.splitlines():
-        if len(line) < 3:
-            continue
-        x = line[0]   # 暂存区状态
-        y = line[1]   # 工作区状态
-        path = line[3:]
-
-        if x == "?" and y == "?":
-            # 未跟踪文件（仅工作区）
-            status["untracked"].append(path)
-        else:
-            if x != " ":
-                status["staged"].append((x, path))
-            if y != " ":
-                status["unstaged"].append((y, path))
-
-    return status
+def _collect_status(cwd: str):
+    """一次获得分支、同步进度与文件状态，保留中文、空格及冲突标记。"""
+    output, _, code = _run_git(cwd, "--no-optional-locks", "status", "--porcelain=v2",
+                              "--branch", "-z", "-uall", "--no-renames")
+    if code != 0:
+        return None
+    branch = {"branch": "", "ahead": 0, "behind": 0}
+    files = {"conflict": [], "staged": [], "unstaged": [], "untracked": []}
+    oid = ""
+    for entry in output.split("\0"):
+        if entry.startswith("# branch.oid "):
+            oid = entry.split()[-1]
+        elif entry.startswith("# branch.head "):
+            branch["branch"] = entry.split()[-1]
+        elif entry.startswith("# branch.ab "):
+            ahead, behind = entry.split()[-2:]
+            branch.update(ahead=ahead.lstrip("+0"), behind=behind.lstrip("-0"))
+        elif entry.startswith("? "):
+            files["untracked"].append(entry[2:])
+        elif entry.startswith("u "):
+            files["conflict"].append(entry.split(" ", 10)[-1])
+        elif entry.startswith("1 "):
+            fields = entry.split(" ", 8)
+            if len(fields) != 9 or len(fields[1]) != 2:
+                continue
+            x, y = fields[1]
+            if x != ".":
+                files["staged"].append((x, fields[8]))
+            if y != ".":
+                files["unstaged"].append((y, fields[8]))
+    if branch["branch"] == "(detached)":
+        branch["branch"] = f"(detached @ {oid[:8]})"
+    return branch, files
 
 
 def _collect_diff_stats(cwd: str) -> str:
@@ -229,14 +179,15 @@ def _format_file_list(items: list, max_items: int, label: str) -> list[str]:
 
 def _format_status_section(files: dict[str, list]) -> list[str]:
     """格式化整个工作树状态段"""
+    conflicts = _format_file_list(files["conflict"], 20, "待解决冲突")
     staged_lines = _format_file_list(files["staged"], _MAX_STAGED_ITEMS, "已暂存")
     unstaged_lines = _format_file_list(files["unstaged"], _MAX_UNSTAGED_ITEMS, "未暂存")
     untracked_lines = _format_file_list(files["untracked"], _MAX_UNTRACKED_ITEMS, "未跟踪")
 
-    if not (staged_lines or unstaged_lines or untracked_lines):
+    if not (conflicts or staged_lines or unstaged_lines or untracked_lines):
         return ["**工作树状态**: 工作树干净，无未提交修改 ✓"]
 
-    return ["**工作树状态**:"] + staged_lines + unstaged_lines + untracked_lines
+    return ["**工作树状态**:"] + conflicts + staged_lines + unstaged_lines + untracked_lines
 
 
 def _format_recent_commits(commits: list[str]) -> str:
@@ -274,14 +225,11 @@ def hook(event: str, context: dict) -> str:
     if not cwd:
         return ""
 
-    # 快速检查：不在 git 仓库直接返回，不浪费任何 git 调用
-    if not _is_git_repo(cwd):
+    snapshot = _collect_status(cwd)
+    if snapshot is None:
         return ""
-
-    # 收集信息（每个收集函数独立处理失败，整体仍可继续）
-    branch_info = _collect_branch_info(cwd)
-    files = _collect_file_status(cwd)
-    diff_stats = _collect_diff_stats(cwd)
+    branch_info, files = snapshot
+    diff_stats = _collect_diff_stats(cwd) if files["unstaged"] else ""
     commits = _collect_recent_commits(cwd)
 
     # 拼装
@@ -298,7 +246,8 @@ def hook(event: str, context: dict) -> str:
 
     # 长度保护：超过上限直接截断
     if len(result) > MAX_CONTEXT_LENGTH:
-        result = result[:MAX_CONTEXT_LENGTH] + "\n\n...(内容过长已截断)"
+        suffix = "\n\n...(内容过长已截断)"
+        result = result[:MAX_CONTEXT_LENGTH - len(suffix)] + suffix
 
     logger.debug(f"[{PLUGIN_NAME}] 注入 Git 状态 ({len(result)} 字符)")
     return result

@@ -3,7 +3,7 @@
 
 - 进程级单例；register_ui 后首个卡片显示 / 按钮点击时 ensure_started
 - 调度器常驻（插件加载即随 UI 注册启动，不依赖卡片打开）
-- notify → ui.notify（InfoBar），jobs_changed → 卡片刷新
+- 前台提示留在任务中心，后台使用 ui.notify，jobs_changed 刷新卡片
 - 心跳 5s 推一次：只更新运行中那一行的秒数文字，不重建整表（开关不闪、不重 connect）
 """
 
@@ -12,6 +12,8 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from loguru import logger
+import weakref
+
 from PyQt5.QtCore import QTimer
 
 PLUGIN_ID = "cron-tasks"
@@ -156,6 +158,7 @@ class CronTasksController:
 
         self.scheduler = CronScheduler()
         self._card: Optional[Any] = None
+        self._bound_cards = weakref.WeakSet()
         self._started = False
 
         # 心跳：5s 一次，仅更新运行中那一行的秒数（不重建整表）
@@ -225,14 +228,21 @@ class CronTasksController:
 
     def bind_card(self, card):
         """任务中心卡注册（卡片显示时调用）"""
+        if self._card is card:
+            return
         self._card = card
         try:
-            card.destroyed.connect(lambda _=None: self._on_card_destroyed())
+            if card in self._bound_cards:
+                return
+            self._bound_cards.add(card)
+            owner = weakref.ref(card)
+            card.destroyed.connect(lambda _=None: self._on_card_destroyed(owner))
         except (TypeError, RuntimeError):
             pass
 
-    def _on_card_destroyed(self):
-        self._card = None
+    def _on_card_destroyed(self, owner):
+        if self._card is owner():
+            self._card = None
 
     def _refresh_card(self):
         card = self._card
@@ -246,7 +256,18 @@ class CronTasksController:
             logger.warning(f"[cron-tasks] refresh_card: {e}")
 
     def _on_notify(self, title: str, message: str):
-        """通知：能力池 ui.notify（InfoBar）；不可用降级日志"""
+        """界面可见时只在卡片内展示；无人值守的调度仍提供后台通知。"""
+        # 最近操作的窗口优先，关闭后继续使用其余可见卡片。
+        for card in (self._card, *self._bound_cards):
+            if card is None:
+                continue
+            try:
+                if card.isVisible():
+                    card.show_notice(title, message)
+                    return
+            except RuntimeError:
+                if self._card is card:
+                    self._card = None
         try:
             from drifox_zero.sdk import caps_for
 

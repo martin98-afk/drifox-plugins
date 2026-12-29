@@ -1,5 +1,8 @@
 # Feature Dev
 
+/feature-dev --mode= 可以选择快速、方案、续做、完整。先明确要解决的用户问题和可观察的验收标准。
+
+
 > 原插件：Anthropic 官方 [feature-dev](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/feature-dev)（MIT）
 
 **Feature Dev** 提供完整的功能开发工作流：理解代码库 → 澄清需求 → 设计架构 → 实现 → 审查。内置三个专业智能体分工协作。

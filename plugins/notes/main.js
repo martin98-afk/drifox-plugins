@@ -489,11 +489,38 @@ function findNote(id) {
   return store.notes.find((note) => note.id === id) || null;
 }
 
-function matchesQuery(note, needle) {
-  if (!needle) return true;
-  return (
-    note.title.toLowerCase().includes(needle) || note.body.toLowerCase().includes(needle)
-  );
+// 同一条笔记内允许标题、项目和正文分别命中。引号保留精确短语。
+function searchNotes(pool, query) {
+  const tokens = (query.match(/"[^"]+"|[^\s"]+/gu) || []).map((s) => s.replace(/^"|"$/g, ""));
+  const pinned = tokens.includes("is:pinned");
+  const words = tokens.filter((word) => word !== "is:pinned");
+  const matches = [];
+  for (const note of pool) {
+    if (pinned && !note.pinned) continue;
+    if (!words.length) {
+      matches.push(metaOf(note));
+      continue;
+    }
+    const header = (note.title + "\n" + note.projectName).toLowerCase();
+    let body;
+    let offset = -1;
+    let found = true;
+    for (const word of words) {
+      if (header.includes(word)) continue;
+      body ??= note.body.toLowerCase();
+      const at = body.indexOf(word);
+      if (at < 0) { found = false; break; }
+      if (offset < 0) offset = at;
+    }
+    if (!found) continue;
+    const item = metaOf(note);
+    if (offset >= 0) {
+      const start = Math.max(0, offset - 26);
+      item.excerpt = (start ? "…" : "") + note.body.slice(start, start + 112).replace(/\s+/gu, " ");
+    }
+    matches.push(item);
+  }
+  return sortNotes(matches);
 }
 
 function metaOf(note) {
@@ -545,7 +572,7 @@ async function listNotes(payload) {
   else if (effectiveScope === "project") pool = store.notes.filter((note) => note.projectKey === project.key);
   else pool = store.notes;
 
-  const items = sortNotes(pool.filter((note) => matchesQuery(note, query))).map(metaOf);
+  const items = searchNotes(pool, query);
   const counts = {
     inbox: store.notes.filter((note) => !note.projectKey).length,
     project: project.key

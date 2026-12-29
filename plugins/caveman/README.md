@@ -1,5 +1,8 @@
 # Caveman
 
+/brief-mode --level= 可以选择lite、full、ultra、wenyan-lite、wenyan-full、wenyan-ultra、关闭。应用 caveman:caveman 的表达风格，仅在当前对话生效。
+
+
 Ultra-compressed communication mode for AI agents. 实测降低约 65% 输出 token，同时保持完整技术准确性。
 
 > 原项目：[JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman)（MIT）。本目录为该插件的 DriFox 移植版，源码随本仓库分发。

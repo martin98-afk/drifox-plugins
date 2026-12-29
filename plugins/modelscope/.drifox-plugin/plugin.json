@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "modelscope"
+    "modelscope",
+    "查看当前服务能做什么",
+    "预览最小参数",
+    "专属链接"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://www.modelscope.cn"

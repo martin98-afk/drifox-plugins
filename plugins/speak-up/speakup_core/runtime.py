@@ -40,7 +40,8 @@ def get_runner() -> SpeakUpRunner:
 
 def shutdown_runner() -> None:
     """插件卸载时停止定时器。"""
-    global _runner
+    global _runner, _get_caps
+    _get_caps = None
     if _runner is not None:
         try:
             _runner.stop()

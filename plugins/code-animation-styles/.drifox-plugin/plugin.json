@@ -9,7 +9,7 @@
     "dark": "icon_dark.png"
   },
   "capabilities": [],
-  "version": "0.1.2",
+  "version": "0.1.4",
   "author": {
     "name": "马丁"
   },
@@ -24,6 +24,7 @@
     "视频"
   ],
   "components": {
+    "commands": true,
     "skills": true
   }
 }

@@ -5,19 +5,22 @@ parameters:
   - name: "--framework="
     description: "目标框架：react / vue / svelte / vanilla（默认 react）"
     param_type: value
+    required: false
+    value_options: ["react", "vue", "svelte", "vanilla"]
   - name: "--style="
     description: "组件风格：functional / class / hooks（默认 functional）"
     param_type: value
+    required: false
+    value_options: ["functional", "hooks", "class"]
   - name: "<description>"
     description: "组件功能描述（如：用户头像卡片、可复用按钮、日历选择器）"
     param_type: positional
-mutex_groups:
-  framework: ["react", "vue", "svelte", "vanilla"]
 prompt_sections:
-  react: "react"
-  vue: "vue"
-  svelte: "svelte"
-  vanilla: "vanilla"
+  "--framework=":
+    react: react
+    vue: vue
+    svelte: svelte
+    vanilla: vanilla
 allowed-tools:
   - read
   - write
@@ -26,16 +29,18 @@ allowed-tools:
 hidden: false
 ---
 
-# /frontend-pro component 命令 — 前端组件生成
+# /component 命令 — 前端组件生成
 
-你正在处理 `/frontend-pro component` 命令。根据用户提供的组件描述，生成符合最佳实践的前端组件代码。
+你正在处理 `/component` 命令。根据用户提供的组件描述，生成符合最佳实践的前端组件代码。
 
 ## 📋 执行规则
 
 1. **解析参数**：识别 `--framework`、`--style` 和 `<description>`
-2. **确定框架**：默认 React functional 组件
+2. **确定框架**：优先识别项目现有框架与样式系统。仅在未指定且无法识别时默认 React 函数组件
 3. **生成组件**：遵循该框架的最佳实践
 4. **包含完整要素**：Props 类型定义、样式（如适用）、导出语句
+
+缺少组件用途时只问要完成的交互，例如 `/component --framework=vue 可搜索的地区选择器`。优先复用项目已有组件，提供加载、空结果、失败重试与键盘操作中相关的状态，核对属性和操作事件。未运行的交互仅列为建议测试。
 
 ## 参数说明
 
@@ -54,13 +59,12 @@ hidden: false
 - **可访问性**：内置 A11Y 考虑（role、aria-*、keyboard 交互）
 - **可测试性**：逻辑与 UI 分离
 
-## React 组件生成
-
 <!-- section:react -->
+## React 组件生成
 
 ### 函数组件（默认）
 
-使用函数组件 + TypeScript + Tailwind CSS 模式：
+若已使用 TypeScript 与 Tailwind CSS，可参考下例：
 
 ```tsx
 // Button.tsx
@@ -169,9 +173,10 @@ export class Counter extends Component<CounterProps, CounterState> {
 }
 ```
 
-## Vue 组件生成
+<!-- end -->
 
 <!-- section:vue -->
+## Vue 组件生成
 
 ### 组合式 API（默认）
 
@@ -236,9 +241,10 @@ withDefaults(defineProps<Props>(), {
 </style>
 ```
 
-## Svelte 组件生成
+<!-- end -->
 
 <!-- section:svelte -->
+## Svelte 组件生成
 
 ```svelte
 <!-- Toggle.svelte -->
@@ -314,9 +320,10 @@ withDefaults(defineProps<Props>(), {
 </style>
 ```
 
-## Vanilla JS 组件生成
+<!-- end -->
 
 <!-- section:vanilla -->
+## Vanilla JS 组件生成
 
 ```js
 // Counter.js
@@ -332,7 +339,7 @@ export function createCounter(container, options = {}) {
 
   const template = `
     <div class="counter">
-      <span class="counter__label">${label}: <strong>${count}</strong></span>
+      <span class="counter__label"><span></span><strong></strong></span>
       <div class="counter__buttons">
         <button type="button" class="counter__btn counter__btn--minus" aria-label="减少">
           −
@@ -349,17 +356,17 @@ export function createCounter(container, options = {}) {
   const plusBtn = container.querySelector('.counter__btn--plus');
   const display = container.querySelector('strong');
 
-  minusBtn.addEventListener('click', () => {
-    count -= step;
-    display.textContent = count;
+  container.querySelector('.counter__label span').textContent = label + ' ';
+  display.textContent = String(count);
+  const update = (delta) => {
+    count += delta;
+    display.textContent = String(count);
     container.dispatchEvent(new CustomEvent('change', { detail: { count } }));
-  });
-
-  plusBtn.addEventListener('click', () => {
-    count += step;
-    display.textContent = count;
-    container.dispatchEvent(new CustomEvent('change', { detail: { count } }));
-  });
+  };
+  const decrement = () => update(-step);
+  const increment = () => update(step);
+  minusBtn.addEventListener('click', decrement);
+  plusBtn.addEventListener('click', increment);
 
   return {
     getCount: () => count,
@@ -368,12 +375,14 @@ export function createCounter(container, options = {}) {
       display.textContent = count;
     },
     destroy: () => {
-      minusBtn.removeEventListener('click', () => {});
-      plusBtn.removeEventListener('click', () => {});
+      minusBtn.removeEventListener('click', decrement);
+      plusBtn.removeEventListener('click', increment);
     },
   };
 }
 ```
+
+<!-- end -->
 
 ## 输出要求
 

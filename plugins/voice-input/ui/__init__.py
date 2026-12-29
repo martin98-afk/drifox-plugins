@@ -55,32 +55,32 @@ def _icons_dir():
 
 
 def _notify(main_widget, kind: str, title: str, msg: str) -> None:
-    """提示优先走宿主 ui.notify 能力（parent=当前标签页窗口），旧宿主回退自绘。"""
-    try:
-        from drifox_zero.sdk import caps_for
-
-        fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
-        if callable(fn):
-            fn(title, msg, kind=kind, duration=3000)
-            return
-    except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示
-        logger.debug(f"[voice-input] ui.notify 不可用: {e}")
+    """只向发起操作的对话反馈，忽略切页或销毁后迟到的结果。"""
+    if main_widget is None:
+        return
     try:
         from drifox_zero.sdk import InfoBar, InfoBarPosition
 
+        if not main_widget.isVisible():
+            return
+        for previous in main_widget.findChildren(InfoBar):
+            if previous.parentWidget() is main_widget and previous.property("voiceSource") == PLUGIN_NAME:
+                previous.close()
         factory = {
             "success": InfoBar.success,
             "warning": InfoBar.warning,
             "error": InfoBar.error,
             "info": InfoBar.info,
         }.get(kind, InfoBar.info)
-        factory(
+        bar = factory(
             title,
             msg,
             parent=main_widget,
-            position=InfoBarPosition.BOTTOM,
-            duration=3000,
+            position=InfoBarPosition.TOP,
+            duration=3500,
         )
+        if bar is not None:
+            bar.setProperty("voiceSource", PLUGIN_NAME)
     except Exception as e:  # noqa: BLE001 — 提示失败不影响主流程
         logger.warning(f"[voice-input] InfoBar 提示失败: {e}")
 
@@ -254,7 +254,7 @@ def _start_recording(context: Dict[str, Any]) -> None:
         cfg = _read_config()
         chain = _build_chain(cfg)
         if not chain:
-            message = str(cfg.get("config_error") or "请先到 设置 → 语音听写配置 填写云端识别 API Key")
+            message = str(cfg.get("config_error") or "请在插件设置中配置听写服务")
             logger.warning(f"[voice-input] 无可用识别链: {message}")
             _notify(
                 main_widget,

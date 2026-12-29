@@ -3,7 +3,7 @@ description: 根据当前分支与目标分支之间的 commits 自动生成 PR 
 type: prompt
 parameters:
   - name: "--target="
-    description: "指定 PR 目标分支（默认从当前分支名推断，如 feature/* → develop）"
+    description: "指定 PR 目标分支（自动核对仓库约定和已有引用）"
     param_type: value
   - name: "--base="
     description: "PR 的基础分支，如 main、master、develop"
@@ -11,6 +11,7 @@ parameters:
   - name: "--template="
     description: "使用指定模板：simple（简单）、detailed（详细）、changelog（变更日志风格）"
     param_type: value
+    value_options: ["simple", "detailed", "changelog"]
 prompt_sections:
   --target=: "target"
   --base=: "base"
@@ -24,23 +25,10 @@ prompt_sections:
 ## 执行流程
 
 1. **获取当前分支**：`git branch --show-current`
-2. **推断目标分支**：根据分支前缀推断（feature/* → develop，hotfix/* → main 等）
-3. **获取 commits**：`git log <base>..HEAD --oneline`
-4. **分析每个 commit**：识别 type、scope、描述
-5. **生成 PR 模板**：按选定模板格式输出
-
-## 分支到目标分支映射
-
-| 当前分支前缀 | 默认目标分支 |
-|-------------|-------------|
-| `feature/` | `develop` |
-| `fix/` | `develop` 或 `main` |
-| `hotfix/` | `main` |
-| `release/` | `main` |
-| `refactor/` | `develop` |
-| `docs/` | `develop` |
-
-> 如果用户通过 `--base` 明确指定目标分支，以用户指定的为准。
+2. 优先使用明确指定的目标。若 --target 和 --base 不一致，先厘清差异，避免生成错分支的 PR。
+3. 未指定时先看仓库贡献规范和当前远程的默认引用，再检查本地可用分支。不要假设存在 develop。仅在已确认的引用间比较，不自动拉取或推送。
+4. 用 git merge-base 验证共同起点，结合 git diff --stat 比较共同起点到 HEAD 的净改动。引用缺失、无共同提交或没有新提交时说明原因并停止生成空 PR。
+5. 结合提交记录与实际差异生成可粘贴的 PR 描述。分开列出已运行的检查和建议补测的内容，不把本地未提交改动算进 PR。
 
 ## Commit 分析
 

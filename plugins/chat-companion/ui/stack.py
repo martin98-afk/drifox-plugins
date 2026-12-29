@@ -244,6 +244,9 @@ class SessionBubble(QFrame):
             return
         self.hovered = False
         self.update_actions()
+        # 延迟离开事件已到达，此帧恢复标签宽度，避免下一次刷新前仍显示短摘要。
+        self.box.activate()
+        self.elide()
 
     def set_content(self, session, summary):
         self.body.setMinimumHeight(self.title.fontMetrics().height() + self.detail.fontMetrics().height() + 3)
@@ -441,6 +444,17 @@ class NotificationStack(QFrame):
         self.content.setAutoFillBackground(False)
         self.deck = BubbleDeck(self.scroll, self.expand_stack)
         self.layout_box.addWidget(self.deck)
+        self.feedback = QLabel(self)
+        self.feedback.setTextFormat(Qt.PlainText)
+        self.feedback.setWordWrap(True)
+        self.feedback.setAlignment(Qt.AlignCenter)
+        self.feedback.setStyleSheet(
+            "background:#FFF0CB; color:#6D3E12; padding:5px 8px; border-radius:8px; font-size:12px;"
+        )
+        self.feedback.hide()
+        self.feedback_timer = QTimer(self, singleShot=True)
+        self.feedback_timer.timeout.connect(self._clear_feedback)
+        self.layout_box.addWidget(self.feedback)
         self.toggle = IconButton("collapse", "收起活动", self.toggle_stack)
         self.toggle.setObjectName("stackToggle")
         self.layout_box.addWidget(self.toggle, 0, Qt.AlignHCenter)
@@ -498,9 +512,18 @@ class NotificationStack(QFrame):
         self.refresh()
 
     def action_feedback(self, text):
-        notify = capability("ui.notify")
-        if notify:
-            notify("智能伙伴", text, kind="warning")
+        if not self.isVisible() or self.mode == "ball":
+            return
+        self.feedback.setText(text)
+        self.feedback.show()
+        self.feedback_timer.start(4000)
+        self.fit_content()
+
+    def _clear_feedback(self):
+        self.feedback_timer.stop()
+        self.feedback.hide()
+        if self.isVisible():
+            self.fit_content()
 
     def open_session(self, key):
         focus = capability("session.focus")
@@ -543,6 +566,7 @@ class NotificationStack(QFrame):
         self.set_mode("expanded")
 
     def set_mode(self, mode):
+        self._clear_feedback()
         self.mode = mode if mode in STACK_MODES else "expanded"
         self.selected = None
         self.refresh()
@@ -650,6 +674,7 @@ class NotificationStack(QFrame):
     def hideEvent(self, event):
         super().hideEvent(event)
         self.expire_timer.stop()
+        self._clear_feedback()
 
     def expire_cards(self):
         if self.pet.activity.expire_cards():
@@ -676,5 +701,7 @@ class NotificationStack(QFrame):
         height = sum(row.sizeHint().height() for row in self.widgets.values()) + max(0, len(self.widgets) - 1) * self.rows.spacing()
         height += self.deck.column.contentsMargins().bottom()
         footer = 0 if self.toggle.isHidden() else self.toggle.sizeHint().height() + self.layout_box.spacing()
+        if not self.feedback.isHidden():
+            footer += self.feedback.heightForWidth(width) + self.layout_box.spacing()
         self.setFixedHeight(min(height + footer + 2, max(80, area.height() // 2)))
         self.pet.anchor(self)

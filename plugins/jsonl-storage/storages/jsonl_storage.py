@@ -22,7 +22,8 @@ import os
 import shutil
 import tempfile
 import threading
-from datetime import datetime, timedelta
+from copy import deepcopy
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -33,7 +34,7 @@ _TS_KEYS = ("updated_at", "created_at", "timestamp", "ts")
 
 def _now_iso() -> str:
     """统一时间戳格式（与 sqlite 行为兼容，保留 ISO 字符串）"""
-    return datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
 def _parse_iso(s: Optional[str]) -> Optional[datetime]:
@@ -42,18 +43,19 @@ def _parse_iso(s: Optional[str]) -> Optional[datetime]:
     try:
         # 兼容 "...Z" 与 "...+00:00"
         s2 = s.replace("Z", "+00:00") if s.endswith("Z") else s
-        return datetime.fromisoformat(s2).replace(tzinfo=None)
+        value = datetime.fromisoformat(s2)
+        return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
     except Exception:
         return None
 
 
 def _session_mtime(rec: dict) -> datetime:
-    """按 updated_at / created_at / fallback now 取最新时间戳"""
+    """按 updated_at / created_at / 缺失时间置后 取最新时间戳"""
     for k in ("updated_at", "created_at"):
         v = _parse_iso(rec.get(k))
         if v:
             return v
-    return datetime.utcnow()
+    return datetime.min
 
 
 class JsonlStorageEngine:
@@ -93,6 +95,8 @@ class JsonlStorageEngine:
 
         # 文件锁：保证同一进程内并发写入不撕裂
         self._lock = threading.RLock()
+        # 仅缓存轻量记录。原子替换、外部修改和删除均在下次列表刷新时识别。
+        self._summaries: dict[Path, tuple] = {}
 
         # 初始化目录必须立即执行：history_manager._init_storage 会读
         # engine.is_initialized，False 即回退 JSON 走不到本引擎
@@ -175,14 +179,17 @@ class JsonlStorageEngine:
             return []
         out: List[dict] = []
         try:
-            with open(path, "r", encoding="utf-8", newline="\n") as f:
+            with open(path, "rb") as f:
                 for line in f:
                     line = line.strip()
                     if not line:
                         continue
                     try:
-                        out.append(json.loads(line))
-                    except json.JSONDecodeError:
+                        record = json.loads(line.decode("utf-8"))
+                        if not isinstance(record, dict):
+                            raise ValueError("记录必须是对象")
+                        out.append(record)
+                    except ValueError:
                         if getattr(self, "_on_corrupt", "skip") == "empty":
                             return []
                         # skip：继续读下一行
@@ -205,41 +212,32 @@ class JsonlStorageEngine:
     def _file_ops_path(self, session_id: str) -> Path:
         return self._file_ops_dir / f"{session_id}.jsonl"
 
-    # ---------- projects 索引（轻量 JSON） ----------
+    # ---------- 会话目录与项目索引 ----------
 
-    def _load_projects(self) -> List[dict]:
-        if not self._projects_path.exists():
-            return []
-        try:
-            with open(self._projects_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, list):
-                return data
-        except (OSError, json.JSONDecodeError):
-            pass
-        return []
+    def _session_summaries(self) -> List[dict]:
+        """按文件签名复用列表项，单次只解析一个变动过的会话。调用方不修改返回值。"""
+        with self._lock:
+            current = {}
+            for path in self._sessions_dir.glob("*.jsonl"):
+                try:
+                    stat = path.stat()
+                except OSError:
+                    continue
+                signature = stat.st_ino, stat.st_mtime_ns, stat.st_size
+                cached = self._summaries.get(path)
+                if cached and cached[0] == signature:
+                    current[path] = cached
+                    continue
+                records = self._read_jsonl(path)
+                if not records:
+                    continue
+                summary = records[-1]
+                messages = summary.pop("messages", None)
+                summary["message_count"] = len(messages) if isinstance(messages, list) else 0
+                current[path] = signature, summary
 
-    def _save_projects(self, projects: List[dict]) -> None:
-        self._atomic_write_jsonl(
-            self._projects_path, [json.dumps(p, ensure_ascii=False) for p in projects]
-        )
-
-    def _upsert_project(self, project: str, when: str) -> None:
-        if not project:
-            return
-        projects = self._load_projects()
-        found = False
-        for p in projects:
-            if p.get("name") == project:
-                p["last_session_at"] = when
-                p["session_count"] = p.get("session_count", 0) + 1
-                found = True
-                break
-        if not found:
-            projects.append(
-                {"name": project, "last_session_at": when, "session_count": 1}
-            )
-        self._save_projects(projects)
+            self._summaries = current
+            return sorted((entry[1] for entry in current.values()), key=_session_mtime, reverse=True)
 
     # ====================================================================
     # 主接口（与 SessionRepository 同名）
@@ -261,10 +259,7 @@ class JsonlStorageEngine:
             self._atomic_write_jsonl(
                 path, [json.dumps(session, ensure_ascii=False)]
             )
-            # 更新项目索引
-            project = session.get("project")
-            if project:
-                self._upsert_project(project, now)
+            self._summaries.pop(path, None)
             return True
 
     def get(self, session_id: str) -> Optional[dict]:
@@ -286,9 +281,27 @@ class JsonlStorageEngine:
         matched = [s for s in all_sessions if s.get("project") == project]
         return matched[:limit]
 
-    def get_projects(self) -> List[dict]:
+    def get_projects(self) -> List[str]:
+        """与宿主一致返回项目名称。旧索引可能按行写入对象或多计重复保存，按会话重建。"""
         self._ensure_init()
-        return self._load_projects()
+        with self._lock:
+            projects = {}
+            for session in self._session_summaries():
+                name = session.get("project")
+                if not isinstance(name, str) or not name or name.startswith("__archived__"):
+                    continue
+                row = projects.setdefault(name, {
+                    "name": name, "last_session_at": session.get("updated_at"), "session_count": 0,
+                })
+                row["session_count"] += 1
+            index = json.dumps(list(projects.values()), ensure_ascii=False) + "\n"
+            try:
+                if not self._projects_path.exists() or self._projects_path.read_bytes() != index.encode():
+                    self._atomic_write_jsonl(self._projects_path, [index.rstrip()])
+            except OSError:
+                # 索引可再生，目录只读时仍展示已有项目。
+                pass
+            return sorted(projects) or ["默认项目"]
 
     def delete(self, session_id: str) -> bool:
         self._ensure_init()
@@ -316,19 +329,14 @@ class JsonlStorageEngine:
         return self.get_all(limit=limit, offset=offset)
 
     def get_sessions_lightweight(
-        self, limit: int = 100, offset: int = 0
+        self, limit: int = 100, offset: int = 0, project: Optional[str] = None
     ) -> List[dict]:
-        """轻量列表：裁剪 messages 字段，减少返回体积"""
-        all_sessions = self.get_all(limit=limit, offset=offset)
-        light: List[dict] = []
-        for s in all_sessions:
-            slim = {k: v for k, v in s.items() if k != "messages"}
-            # 保留消息数（消费方常用）
-            msgs = s.get("messages") or []
-            if isinstance(msgs, list):
-                slim["message_count"] = len(msgs)
-            light.append(slim)
-        return light
+        """先按项目过滤再分页，避免首屏被其他项目占满。"""
+        self._ensure_init()
+        rows = self._session_summaries()
+        if project:
+            rows = [row for row in rows if row.get("project") == project]
+        return deepcopy(rows[offset : offset + limit])
 
     def get_sessions_by_team_run_id(self, run_id: str) -> List[dict]:
         if not run_id:
@@ -387,7 +395,7 @@ class JsonlStorageEngine:
         self._ensure_init()
         if not self._subagent_tasks_path.exists():
             return 0
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
         kept: List[str] = []
         removed = 0
         for rec in self._read_jsonl(self._subagent_tasks_path):
@@ -497,9 +505,9 @@ class JsonlStorageEngine:
     def get_session_counts(self) -> Dict[str, int]:
         """返回会话计数信息（与 sqlite 行为对齐：total/today/week）"""
         self._ensure_init()
-        all_sessions = self._list_all_sessions()
+        all_sessions = self._session_summaries()
         total = len(all_sessions)
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         today = sum(
             1 for s in all_sessions
             if _session_mtime(s).date() == now.date()

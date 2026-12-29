@@ -33,7 +33,7 @@ from PyQt5.QtWidgets import (  # noqa: E402
     QVBoxLayout,
     QWidget,
 )
-from drifox_zero.sdk import AppIcon, TransparentToolButton  # noqa: E402
+from drifox_zero.sdk import AppIcon, ComboBox, LineEdit, TransparentToolButton  # noqa: E402
 
 from drifox_zero.sdk import apply_font_size_to_widget  # noqa: E402
 from downloader_core import engine  # noqa: E402
@@ -184,6 +184,10 @@ class DownloaderCard(QFrame):
         self.setObjectName("downloaderCard")
         self._ctx_provider = None
         self._rows: Dict[str, TaskRow] = {}
+        self._notices = None
+        self._notice_timer = QTimer(self)
+        self._notice_timer.setSingleShot(True)
+        self._notice_timer.timeout.connect(self._reset_tip)
         self._poll = QTimer(self)
         self._poll.setInterval(600)
         self._poll.timeout.connect(self.tick)
@@ -230,6 +234,23 @@ class DownloaderCard(QFrame):
         head.addWidget(self._close_btn, 0)
         outer.addLayout(head)
 
+        filters = QHBoxLayout()
+        filters.setContentsMargins(14, 0, 14, 8)
+        filters.setSpacing(8)
+        self._search = LineEdit(self)
+        self._search.setPlaceholderText("搜文件名、路径或错误")
+        self._search.setClearButtonEnabled(True)
+        self._search.setAccessibleName("搜索下载任务")
+        self._scope = ComboBox(self)
+        self._scope.setAccessibleName("按下载状态筛选")
+        for label, key in (("全部", ""), ("未完成", "active"), ("失败", "failed"),
+                           ("已完成", "done"), ("已取消", "cancelled")):
+            self._scope.addItem(label, userData=key)
+        filters.addWidget(self._search, 1)
+        filters.addWidget(self._scope)
+        outer.addLayout(filters)
+        self._scope.currentIndexChanged.connect(self._apply_filters)
+        self._search.textChanged.connect(self._apply_filters)
         self._scroll = QScrollArea(self)
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.NoFrame)
@@ -252,9 +273,10 @@ class DownloaderCard(QFrame):
         self._empty.setAlignment(Qt.AlignCenter)
         outer.addWidget(self._empty, 1)
 
-        self._tip = QLabel("下载目录与并发数在「设置 → 插件 → 下载器」里改", self)
+        self._tip = QLabel(self)
+        self._tip.setTextFormat(Qt.PlainText)
+        self._reset_tip()
         self._tip.setWordWrap(True)
-        outer.addWidget(self._tip)
 
         tip_wrap = QHBoxLayout()
         tip_wrap.setContentsMargins(18, 6, 18, 12)
@@ -263,10 +285,30 @@ class DownloaderCard(QFrame):
 
     # ── 数据 ──
 
+    def _reset_tip(self) -> None:
+        self._tip.setText("下载目录与并发数在「设置 → 插件 → 下载器」里改")
+        self._tip.setToolTip("")
+        self._tip.setStyleSheet(theme.css(11, theme.faint()))
+
+    def _show_results(self) -> None:
+        if not self._notices:
+            return
+        batch = [self._notices.popleft() for _ in range(len(self._notices))]
+        failures = [item for item in batch if item[2] == "error"]
+        title, body, _ = (failures or batch)[-1]
+        prefix = f"{len(batch)} 条结果 · " if len(batch) > 1 else ""
+        summary = " ".join(body.split())
+        self._tip.setText(f"{prefix}{title} · {summary[:65]}" + ("…" if len(summary) > 65 else ""))
+        self._tip.setToolTip("\n".join(f"{head} · {text}" for head, text, _ in batch))
+        self._tip.setStyleSheet(theme.css(12, theme.error() if failures else theme.accent()))
+        self._notice_timer.start(6500 if failures else 3500)
+
     def tick(self) -> None:
+        self._show_results()
         try:
             data = engine.summary(limit=100)
         except Exception as e:  # noqa: BLE001
+            self._summary.setText("读取失败，请刷新重试")
             logger.warning(f"[downloader] 读取任务失败: {e}")
             return
         items = data.get("items") or []
@@ -275,8 +317,6 @@ class DownloaderCard(QFrame):
             f"进行中 {counts.get('running', 0)} · 排队 {counts.get('pending', 0)} · "
             f"完成 {counts.get('done', 0)} · 失败 {counts.get('failed', 0)}"
         )
-        self._empty.setVisible(not items)
-        self._scroll.setVisible(bool(items))
 
         seen = set()
         for rec in items:
@@ -291,12 +331,36 @@ class DownloaderCard(QFrame):
                 self._list.addWidget(row)
                 self._rows[tid] = row
             else:
-                row.refresh(rec)
+                if row._rec != rec:
+                    row.refresh(rec)
+            index = len(seen) - 1
+            if self._list.itemAt(index).widget() is not row:
+                self._list.insertWidget(index, row)
         for tid in list(self._rows.keys()):
             if tid not in seen:
                 row = self._rows.pop(tid)
                 row.setParent(None)
                 row.deleteLater()
+
+        self._apply_filters()
+
+    def _apply_filters(self) -> None:
+        scope = self._scope.currentData()
+        words = self._search.text().casefold().split()
+        visible = 0
+        for row in self._rows.values():
+            rec = row._rec
+            status = rec.get("status", "pending")
+            match = status in ("pending", "running") if scope == "active" else not scope or scope == status
+            if words and match:
+                fields = ("title", "path", "error", "url", "command", "id")
+                text = " ".join(str(rec.get(k) or "") for k in fields).casefold()
+                match = all(word in text for word in words)
+            row.setVisible(match)
+            visible += int(match)
+        self._empty.setText("没有匹配的任务，试试清空搜索或切回全部" if self._rows else "暂无下载任务")
+        self._empty.setVisible(not visible)
+        self._scroll.setVisible(bool(visible))
 
     def _on_cancel(self, task_id: str) -> None:
         try:
@@ -317,12 +381,16 @@ class DownloaderCard(QFrame):
                 self._ctx_provider()
         except Exception:
             pass
+        self._notices = engine.panel_notices()
         self.retheme()
         self.tick()
         self._poll.start()
 
     def hideEvent(self, event):
         self._poll.stop()
+        self._notices = None
+        self._notice_timer.stop()
+        self._reset_tip()
         super().hideEvent(event)
 
     # ── 主题 ──

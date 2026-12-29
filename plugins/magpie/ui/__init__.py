@@ -1,16 +1,5 @@
 # -*- coding: utf-8 -*-
-"""magpie — full 容器工作页：内嵌 magpie 的网页界面（magpie web）。
-
-容器选型：内容页是 QWebEngineView，Windows 上是原生 HWND 子窗口，与主程序
-非原生浮层争 z-order（workbench_panel.py 记过这条）。full 容器走主窗口
-_content_stack 整页替换（QStackedWidget 互斥显示），webview 独占自己的页，
-不与浮层同屏重叠；此前为此选的独立弹窗已改成本形态。入口为侧边栏「自定义插件」分组的 magpie 项（点击开合），
-命令 /magpie:web 同义。
-
-前提：magpie 必须以网页模式启动（``magpie web`` / ``magpie serve --web`` /
-``magpie daemon install --web``），监听 127.0.0.1:3430。装了桌面 App 不等于
-开了这个端口——App 用本地 webview，不对外服务。连不上时页面给命令指引。
-"""
+"""Magpie 全页工作区。侧栏或 /magpie:web 打开，按需准备本机服务和宿主 WebView。"""
 
 import sys
 import threading

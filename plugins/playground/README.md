@@ -2,6 +2,12 @@
 
 Creates interactive HTML playgrounds — self-contained single-file explorers that let users configure something visually through controls, see a live preview, and copy out a prompt.
 
+## DriFox 快速命令
+
+`/build-playground --template=视觉设计 比较卡片间距、宽度与标题字号`
+
+生成带实时预览、可复制结果的单文件实验台。输入 `--template=` 可选视觉设计、数据探索、概念图、文稿评审，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## What is a Playground?
 
 A playground is a self-contained HTML file with:
@@ -25,4 +31,4 @@ The skill includes templates for common playground types:
 
 ## Installation
 
-Add this plugin to your Claude Code configuration to enable the playground skill.
+在 DriFox 插件市场安装并启用本插件，使用上方命令或直接描述要探索的内容。

@@ -15,7 +15,7 @@
 
 from typing import Any, Callable, Optional
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (
     QHBoxLayout,
@@ -47,13 +47,6 @@ try:
     from .thought_panel import AIThoughtPanel  # type: ignore
 except Exception:  # noqa: BLE001
     AIThoughtPanel = None  # type: ignore
-
-# ── 模块级 try/except：宿主 UI SDK 容错（参考 prompt-enhancer 行 92）──
-try:
-    from drifox_zero.sdk import InfoBar, InfoBarPosition  # type: ignore
-except Exception:  # noqa: BLE001
-    InfoBar = None  # type: ignore
-    InfoBarPosition = None  # type: ignore
 
 from .config_card import _caps, settings
 
@@ -130,9 +123,6 @@ class ChessCard(QWidget):
         self._history: list = []  # [(move, side), ...]
         self._ai_task: Optional[Any] = None  # QRunnable 占位（新对局时用以丢弃结果）
 
-        # 红条状态：追踪当前打开的解析失败 InfoBar
-        self._error_bar = None
-
         # #7 扩展：AI 思考面板 + 步数计数器
         self._thought_panel: Any = None  # 由 _setup_ui 注入
         self._step_counter: int = 0       # 当前对局已记录步数
@@ -160,6 +150,8 @@ class ChessCard(QWidget):
     def show_card(self):
         """卡片显示时拉取主题（暂未自定义样式）"""
         self.setVisible(True)
+        if self._side_to_move == BLACK and not self._game_over and self._ai_task is None and self._error_bar.isHidden():
+            self._show_parse_error_bar("上次请求已中止，可以从当前局面继续。")
 
     # ── 主题应用（#5 视觉升级） ──
 
@@ -262,11 +254,48 @@ class ChessCard(QWidget):
         self._thought_toggle_btn.setFixedHeight(28)
         self._thought_toggle_btn.toggled.connect(self._toggle_thought_panel)
         top.addWidget(self._thought_toggle_btn)
+        self._undo_btn = QPushButton("悔棋")
+        self._undo_btn.setFixedHeight(28)
+        self._undo_btn.setCursor(Qt.PointingHandCursor)
+        self._undo_btn.setStyleSheet("""
+            QPushButton { color: #693A15; background: #FFE5B9; padding: 3px 14px;
+                border-radius: 6px; border: 1px solid #D7B587; font-weight: bold; }
+            QPushButton:hover { background: #F7D49D; }
+            QPushButton:disabled { background: #E5E1DD; color: #6D665E; border-color: #D8D2CC; }
+        """)
+        self._undo_btn.setToolTip("回到上次红方落子前，撤销此后的黑方应手")
+        self._undo_btn.clicked.connect(self._undo_round)
+        top.addWidget(self._undo_btn)
         self._new_game_btn = QPushButton("新对局")
         self._new_game_btn.clicked.connect(self._new_game)
         self._new_game_btn.setFixedHeight(28)
         top.addWidget(self._new_game_btn)
         root.addLayout(top)
+
+        # 提示占独立一行，棋盘与操作栏按剩余空间布局。重复触发只更新此行。
+        self._error_bar = QWidget(self)
+        self._error_bar.setAttribute(Qt.WA_StyledBackground)
+        self._error_bar.setObjectName("chessNotice")
+        notice = QHBoxLayout(self._error_bar)
+        notice.setContentsMargins(10, 5, 10, 5)
+        self._reason = QLabel(self._error_bar)
+        self._reason.setTextFormat(Qt.PlainText)
+        self._reason.setWordWrap(True)
+        self._reason.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self._reason.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        notice.addWidget(self._reason, 1)
+        self._retry_btn = QPushButton("重试", self._error_bar)
+        self._retry_btn.setCursor(Qt.PointingHandCursor)
+        self._retry_btn.setStyleSheet("""
+            QPushButton { color: white; background: #A22B36; padding: 6px 14px; border-radius: 6px; }
+            QPushButton:hover { background: #79242C; }
+        """)
+        self._retry_btn.clicked.connect(self.force_retry)
+        notice.addWidget(self._retry_btn)
+        self._error_bar.hide()
+        self._notice_timer = QTimer(self, singleShot=True)
+        self._notice_timer.timeout.connect(self._close_error_bar)
+        root.addWidget(self._error_bar)
 
         # ── #7：水平 QSplitter（左侧棋盘 + 右侧 AI 思考面板） ──
         splitter = QSplitter(Qt.Horizontal)
@@ -286,7 +315,10 @@ class ChessCard(QWidget):
 
         self._hint_label = QLabel("点击己方棋子选中 → 点击目标格落子")
         self._hint_label.setAlignment(Qt.AlignCenter)
-        self._hint_label.setStyleSheet(f"color: {self._FG_DIM}; font-size: 11px;")
+        self._hint_label.setWordWrap(True)
+        self._hint_label.setStyleSheet(
+            "color: #693A15; background: #FFF0D7; border-radius: 7px; padding: 5px 9px; font-size: 12px;"
+        )
         left_layout.addWidget(self._hint_label)
 
         splitter.addWidget(left)
@@ -328,6 +360,7 @@ class ChessCard(QWidget):
     # ── 状态显示 ──
 
     def _refresh_status(self):
+        self._undo_btn.setEnabled(self._red_control == "manual" and bool(self._history))
         if self._game_over:
             if self._winner == RED:
                 self._status_label.setText("🏆 红方胜利！点击「新对局」重开")
@@ -349,6 +382,31 @@ class ChessCard(QWidget):
         """
         self._ai_task = None
 
+    def _undo_round(self):
+        """撤销最近一手红棋和随后的黑棋，包括还在等待回复的回合。"""
+        if self._red_control != "manual" or not self._history:
+            return
+        self._gen_id += 1
+        self._stop_ai_worker()
+        self._board_view._stop_animation()
+        while self._history:
+            _, side = self._history.pop()
+            if side == RED:
+                break
+        self._board = initial_board()
+        for move, _ in self._history:
+            self._board = make_move(self._board, move)
+        self._last_move = self._history[-1][0] if self._history else None
+        self._side_to_move = RED
+        self._game_over = False
+        self._winner = None
+        self._board_view.set_pieces(self._board)
+        self._board_view.set_last_move(self._last_move)
+        self._select_piece()
+        self._close_error_bar()
+        self._refresh_status()
+        self._hint_label.setText("已悔棋，请重新选择红方棋子")
+
     def _new_game(self):
         self._stop_ai_worker()
         self._gen_id += 1  # 代际自增：丢弃上一局遗留的 AI 任务结果
@@ -364,7 +422,7 @@ class ChessCard(QWidget):
         self._board_view.set_legal_targets([])
         self._board_view.set_last_move(None)
         self._hint_label.setText("点击己方棋子选中 → 点击目标格落子")
-        self._close_error_bar()  # 新对局清空旧红条残留
+        self._close_error_bar()
         self._refresh_status()
 
     # ── 点击处理 ──
@@ -405,7 +463,7 @@ class ChessCard(QWidget):
             # 切换选中
             self._select_piece(c, r)
         else:
-            self._select_piece(None)
+            self._hint_label.setText("此处不能落子。请点标记位置，或点原棋子取消。")
 
     def _select_piece(self, c=None, r=None):
         """选中 (c, r) 处的棋子；传 None 表示取消选中。"""
@@ -414,10 +472,14 @@ class ChessCard(QWidget):
         if pos is None:
             self._board_view.set_selected(None)
             self._board_view.set_legal_targets([])
+            self._hint_label.setText("点击己方棋子选中 → 点击目标格落子")
             return
         self._board_view.set_selected(pos)
         targets = [(nc, nr) for (fc, fr, nc, nr) in gen_legal_moves(self._board, RED) if (fc, fr) == (c, r)]
         self._board_view.set_legal_targets(targets)
+        self._hint_label.setText(
+            f"有 {len(targets)} 个合法落点，点原棋子取消" if targets else "此棋子暂时不能动，请换一枚"
+        )
 
     # ── 走子 ──
 
@@ -496,6 +558,8 @@ class ChessCard(QWidget):
             self._start_ai_move(side_label="red")
         elif self._side_to_move == BLACK:
             self._start_ai_move(side_label="black")
+        else:
+            self._hint_label.setText("轮到红方，点击棋子查看可走位置")
 
     # ── AI ──
 
@@ -506,24 +570,20 @@ class ChessCard(QWidget):
         self._hint_label.setText(f"🤖 {side_cn} 思考中…")
         ok = start_ai_move(self)
         if not ok:
-            self._hint_label.setText("⚠️ 模型配置或上下文不可用，无法调用大模型")
-            self._game_over = True
-            self._winner = RED if side_label == "black" else BLACK
-            self._refresh_status()
+            self._show_parse_error_bar("模型配置或上下文不可用，请检查模型设置。")
 
     def _on_ai_done(self, move, source, reason: str = "", gen_id: Optional[int] = None):
-        self._ai_task = None
         # 代际守卫（Blocker #1）：旧对局遗留的 AI 任务结果直接丢弃
         if gen_id is not None and gen_id != self._gen_id:
             logger.debug("[chinese-chess] 旧代际 AI 结果被丢弃 gen_id=%s", gen_id)
             return
+        self._ai_task = None
         # 用户已开新对局/关闭卡片 → 丢弃本次 AI 结果
         if self._game_over:
             return
 
-        # ── source == error 或 fallback：弹红条 ──
-        if source == "fallback":
-            # 兜底走法 — 显示警告条 + 给出重试按钮（用户主动再发请求）
+        # 模型错误保留局面，允许原地重试。
+        if source == "fallback" and move is not None:
             self._show_parse_warning_bar(reason)
             # 兜底也算走子（不判负，让玩家继续），但 hint 文本明示
             if move is not None:
@@ -533,9 +593,7 @@ class ChessCard(QWidget):
                     f"⚠️ AI 解析失败，已使用兜底走法 {coord_to_str(c1, r1)} → {coord_to_str(c2, r2)}（{src_cn}）"
                 )
         elif source == "error" or move is None:
-            # 致命错误：弹红条，让玩家决定重试还是开新局
             self._show_parse_error_bar(reason or "AI 未返回有效走法")
-            self._hint_label.setText("AI 未能走子（见顶部红条），可点「重试」或「新对局」")
             return  # 不落子，等用户决定
 
         # 校验：被新对局打断 / 执子方已切换
@@ -558,68 +616,32 @@ class ChessCard(QWidget):
         # 仅记录，不覆盖 done 的 UI 行为
         logger.warning(f"[chinese-chess] AI failed: {reason}")
 
-    # ── 红条 + 重试 ──
+    def _show_notice(self, reason: str, retry: bool) -> None:
+        self._notice_timer.stop()
+        bg, ink = ("#FFE6E9", "#892433") if retry else ("#FFF0D7", "#693A15")
+        self._error_bar.setStyleSheet(
+            f"QWidget#chessNotice {{ background: {bg}; border-radius: 7px; }}"
+            f"QLabel {{ background: transparent; color: {ink}; font-size: 13px; }}"
+        )
+        text = " ".join((reason or "").split())
+        prefix = "AI 未能走子" if retry else "已使用备用走法"
+        self._reason.setText(prefix + (" · " + text[:88] if text else ""))
+        self._retry_btn.setVisible(retry)
+        self._error_bar.show()
+        if not retry:
+            self._notice_timer.start(5000)
 
     def _show_parse_error_bar(self, reason: str) -> None:
-        """AI 解析失败错误红条（带重试按钮）。"""
-        self._close_error_bar()
-        if InfoBar is None:
-            # 宿主 UI SDK 不可用：只更新 hint_label
-            self._hint_label.setText(f"⚠️ AI 解析失败：{reason[:200]}")
-            return
-
-        try:
-            from drifox_zero.sdk import PushButton  # type: ignore
-
-            content = f"AI 解析/调用失败。原因：{reason[:200]}"
-            bar = InfoBar.error(
-                title="❌ AI 解析失败",
-                content=content,
-                parent=self,
-                duration=0,  # 常驻
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-            )
-            # 附加重试按钮
-            try:
-                retry_btn = PushButton("🔄 重试", bar)
-                retry_btn.clicked.connect(self.force_retry)
-                bar.addWidget(retry_btn)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"[chinese-chess] 重试按钮挂载失败: {e}")
-            self._error_bar = bar
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"[chinese-chess] InfoBar 创建失败: {e}")
-            self._hint_label.setText(f"⚠️ AI 解析失败：{reason[:200]}")
+        self._refresh_status()
+        self._hint_label.setText("已保留当前局面。可重试、悔棋或开新对局。")
+        self._show_notice(reason, True)
 
     def _show_parse_warning_bar(self, reason: str) -> None:
-        """AI 兜底走法警告条（不阻塞游戏，仅提示）。"""
-        self._close_error_bar()
-        if InfoBar is None:
-            return
-        try:
-            content = f"原因：{reason[:200]}"
-            bar = InfoBar.warning(
-                title="⚠️ AI 解析失败，已使用兜底走法",
-                content=content,
-                parent=self,
-                duration=5000,  # 5s 自动消失
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-            )
-            self._error_bar = bar
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"[chinese-chess] 警告条创建失败: {e}")
+        self._show_notice(reason, False)
 
     def _close_error_bar(self) -> None:
-        """关闭当前红条（如有）。"""
-        bar = getattr(self, "_error_bar", None)
-        if bar is not None:
-            try:
-                bar.close()
-            except RuntimeError:
-                pass  # 已销毁
-            self._error_bar = None
+        self._notice_timer.stop()
+        self._error_bar.hide()
 
     def force_retry(self) -> None:
         """用户主动重新请求当前局面 AI 走子。
@@ -632,6 +654,7 @@ class ChessCard(QWidget):
         if self._side_to_move == RED and self._red_control == "manual":
             return
         self._close_error_bar()
+        self._gen_id += 1
         # 停掉旧任务占位
         self._stop_ai_worker()
         if self._side_to_move == RED:
@@ -659,7 +682,8 @@ class ChessCard(QWidget):
     # ── 关闭清理 ──
 
     def _on_close(self):
+        self._gen_id += 1
         self._stop_ai_worker()
-        self._close_error_bar()  # 关闭时清理常驻红条
+        self._close_error_bar()
         self.setVisible(False)
         self.closed.emit()

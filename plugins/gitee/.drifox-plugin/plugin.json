@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "gitee"
+    "gitee",
+    "整理未解决问题",
+    "查看合并请求",
+    "私人令牌"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://api.gitee.com/mcp"

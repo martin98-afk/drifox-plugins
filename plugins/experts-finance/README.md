@@ -5,6 +5,41 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-finance --role=` 可以从 23 项职责中筛选。例如 `/experts-finance --role=总账核对 对照银行流水找未达账项`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| A股资料 | `@a-share-advisor` |
+| 应付账款 | `@accounts-payable-agent` |
+| 财报复核 | `@earnings-reviewer` |
+| 股票研究 | `@equity-research-expert` |
+| 财务核算 | `@finance-accounting-expert` |
+| 财务建模 | `@financial-modeling-expert` |
+| 收支追踪 | `@financial-tracker` |
+| 总账核对 | `@gl-reconciler` |
+| 基金研究 | `@hedge-fund-lead` |
+| 投行研究 | `@investment-banking-expert` |
+| 客户尽调 | `@kyc-screener` |
+| 市场研究 | `@market-researcher` |
+| 会前准备 | `@meeting-prep-agent` |
+| 模型构建 | `@model-builder` |
+| 月结 | `@month-end-closer` |
+| 路演材料 | `@pitch-agent` |
+| 私募研究 | `@private-equity-expert` |
+| 报表审计 | `@statement-auditor` |
+| 股票研究团队 | `@stock-partner-lead` |
+| 策略回测 | `@strategy-backtest-expert` |
+| 交易研究 | `@trading-team-lead` |
+| 估值复核 | `@valuation-reviewer` |
+| 财富管理 | `@wealth-management-expert` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

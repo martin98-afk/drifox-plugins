@@ -11,8 +11,9 @@ from datetime import date
 from typing import Any, Callable, Dict, List, Optional
 
 from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtGui import QKeySequence
 from PyQt5.QtWidgets import (
-    QDialog,
+    QLineEdit, QShortcut,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -26,7 +27,7 @@ from PyQt5.QtWidgets import (
 from loguru import logger
 
 from . import runtime, state, stickers
-from .dialogs import ChannelDialog
+from .dialogs import ChannelDialog, show_form
 from .store import Channel, get_store
 from .theme import Theme, from_ctx
 
@@ -39,7 +40,7 @@ def list_qss(theme: Theme) -> str:
     ff = theme.font_family.replace("'", "")
     fs = theme.font_size
     return f"""
-#gcListRoot {{ background: transparent; }}
+#gcListRoot {{ background: {"#1b1b1b" if theme.is_dark else "#f6f7f8"}; }}
 #gcListTitle {{
     color: {theme.text};
     font-size: {fs + 2}px;
@@ -47,11 +48,12 @@ def list_qss(theme: Theme) -> str:
     font-family: '{ff}';
 }}
 #gcListAdd {{
-    background: transparent;
-    border: 1px dashed {theme.border};
+    background: {theme.bubble_user};
+    border: 1px solid transparent;
     border-radius: 8px;
-    color: {theme.text_secondary};
-    padding: 7px 10px;
+    color: {theme.text};
+    font-weight: 600;
+    padding: 4px 10px;
     font-family: '{ff}';
     font-size: {fs - 1}px;
 }}
@@ -59,6 +61,15 @@ def list_qss(theme: Theme) -> str:
     border-color: {theme.accent};
     color: {theme.accent};
 }}
+#gcSearch {{
+    color: {theme.text};
+    background: {theme.card_bg};
+    border: 1px solid {theme.border};
+    border-radius: 6px;
+    padding: 5px;
+    font-size: {fs - 1}px;
+}}
+#gcSearch:focus {{ border-color: {theme.accent}; }}
 #gcListScroll {{ background: transparent; border: none; }}
 #gcListScroll > QWidget > QWidget {{ background: transparent; }}
 #gcRow {{
@@ -68,7 +79,7 @@ def list_qss(theme: Theme) -> str:
 #gcRow:hover {{ background: {theme.hover}; }}
 #gcRow[selected="true"] {{ background: {theme.bubble_user}; }}
 #gcRowAvatar {{
-    background: {theme.card_bg};
+    background: {theme.bubble_user};
     border-radius: 16px;
     color: {theme.text_secondary};
     font-size: {fs + 1}px;
@@ -136,7 +147,7 @@ class _ChannelRow(QFrame):
         layout.setContentsMargins(8, 7, 8, 7)
         layout.setSpacing(9)
 
-        avatar = QLabel("#", self)
+        avatar = QLabel(channel.name.strip()[:1].upper() or "#", self)
         avatar.setObjectName("gcRowAvatar")
         avatar.setFixedSize(32, 32)
         avatar.setAlignment(Qt.AlignCenter)
@@ -145,6 +156,7 @@ class _ChannelRow(QFrame):
         text_col = QVBoxLayout()
         text_col.setSpacing(1)
         self._name_full = channel.name
+        self.search_text = " ".join([channel.name, *channel.member_names()]).casefold()
         self._name_label = QLabel(self._name_full, self)
         self._name_label.setObjectName("gcRowName")
         self._name_label.setTextInteractionFlags(Qt.NoTextInteraction)
@@ -152,9 +164,11 @@ class _ChannelRow(QFrame):
         self._name_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         text_col.addWidget(self._name_label)
         last = get_store().last_message(channel.id)
-        self._meta_full = _summary(channel)
+        self._meta_full = _summary(channel) if last else " · ".join(channel.member_names()) or "还没有消息"
+        self._name_label.setTextFormat(Qt.PlainText)
         self._meta_label = QLabel(self._meta_full, self)
         self._meta_label.setObjectName("gcRowMeta")
+        self._meta_label.setTextFormat(Qt.PlainText)
         self._meta_label.setTextInteractionFlags(Qt.NoTextInteraction)
         self._meta_label.setWordWrap(False)
         self._meta_label.setMinimumWidth(0)
@@ -229,7 +243,7 @@ class ChannelList(QWidget):
         root.setSpacing(8)
         self.setObjectName("gcListRoot")
 
-        title = QLabel("频道", self)
+        title = self._title = QLabel("频道", self)
         title.setObjectName("gcListTitle")
         root.addWidget(title)
 
@@ -238,6 +252,16 @@ class ChannelList(QWidget):
         self._add_btn.setFixedHeight(30)
         self._add_btn.clicked.connect(self._create_channel)
         root.addWidget(self._add_btn)
+        self._search = QLineEdit(self)
+        self._search.setObjectName("gcSearch")
+        self._search.setPlaceholderText("查找频道或成员")
+        self._search.setClearButtonEnabled(True)
+        self._search.textChanged.connect(self._filter_channels)
+        self._search.returnPressed.connect(self._open_match)
+        self._escape = QShortcut(QKeySequence(Qt.Key_Escape), self._search)
+        self._escape.setContext(Qt.WidgetShortcut)
+        self._escape.activated.connect(self._search.clear)
+        root.addWidget(self._search)
 
         # 列表与空态放进堆叠页：无频道时隐藏滚动区不会再让拉伸空间把标题挤到中间
         self._stack = QStackedWidget(self)
@@ -291,12 +315,6 @@ class ChannelList(QWidget):
         self._rows = []
 
         channels = self._store.list_channels()
-        if not channels:
-            self._stack.setCurrentWidget(self._empty_page)
-            self._body_layout.addStretch(1)
-            return
-
-        self._stack.setCurrentWidget(self._list_page)
         for channel in channels:
             row = _ChannelRow(channel, self._on_row_clicked, self)
             if channel.id == current:
@@ -304,6 +322,27 @@ class ChannelList(QWidget):
             self._rows.append(row)
             self._body_layout.addWidget(row)
         self._body_layout.addStretch(1)
+        self._filter_channels()
+
+    def _filter_channels(self):
+        words = self._search.text().casefold().split()
+        visible = 0
+        for row in self._rows:
+            match = all(word in row.search_text for word in words)
+            row.setVisible(match)
+            visible += int(match)
+        total = len(self._rows)
+        self._title.setText(f"频道  {visible} / {total}" if words else f"频道  {total}")
+        self._empty.setText("没有匹配的频道，按 Esc 清除筛选" if self._rows
+                            else "暂无频道，点上方「+ 新建频道」开始")
+        self._stack.setCurrentWidget(self._list_page if visible else self._empty_page)
+
+    def _open_match(self):
+        for row in self._rows:
+            if not row.isHidden():
+                self._on_row_clicked(row._channel_id)
+                self._scroll.ensureWidgetVisible(row)
+                return
 
     def _on_row_clicked(self, channel_id: str) -> None:
         for row in self._rows:
@@ -323,9 +362,12 @@ class ChannelList(QWidget):
 
     def _create_channel(self) -> None:
         dialog = ChannelDialog(self._theme, self._agents(), None, self)
-        if dialog.exec_() != QDialog.Accepted:
-            return
+        show_form(self, dialog, lambda: self._save_channel(dialog))
+        dialog.name_edit.setFocus()
+
+    def _save_channel(self, dialog) -> None:
         channel = self._store.create_channel(dialog.channel_name(), dialog.selected_members())
+        self._search.clear()
         self.refresh()
         state.set_current_channel(channel.id)
 

@@ -2,12 +2,17 @@
 description: 在项目里初始化 Tailwind CSS v4（含 v3→v4 迁移检测）
 type: prompt
 parameters:
+  - name: "--check"
+    description: "只检查配置、版本和冲突，不改文件"
+    param_type: flag
+    required: false
   - name: "--migration"
     description: "从 v3 迁移到 v4 模式"
     param_type: flag
   - name: "--framework="
     description: "前端框架：next / vite / remix / astro / nuxt / sveltekit / 静态"
     param_type: value
+    value_options: [next, vite, remix, astro, nuxt, sveltekit, static]
 allowed-tools:
   - read
   - bash
@@ -34,85 +39,10 @@ hidden: false
    ls tailwind.config.* postcss.config.* 2>/dev/null
    ```
 
-3. **按框架执行**：
-
-   ### Next.js / Vite / Remix / Astro / Nuxt / SvelteKit
-
-   一行安装：
-   ```bash
-   npm install -D tailwindcss @tailwindcss/vite
-   ```
-
-   在 `vite.config.ts` 添加：
-   ```ts
-   import tailwindcss from '@tailwindcss/vite'
-   export default defineConfig({
-     plugins: [react(), tailwindcss()],
-   })
-   ```
-
-   在 CSS 顶部加：
-   ```css
-   @import "tailwindcss";
-   ```
-
-   不再需要 `tailwind.config.js` / `postcss.config.js`（v4 默认配置）。
-
-   ### 静态 HTML
-
-   ```html
-   <!doctype html>
-   <html>
-   <head>
-     <script src="https://cdn.tailwindcss.com"></script>
-   </head>
-   <body>
-     <h1 class="text-3xl font-bold text-blue-600">Hello</h1>
-   </body>
-   </html>
-   ```
-
-4. **--migration 模式**：
-
-   - 删除 `tailwind.config.js`（可选保留兼容）
-   - 把 `tailwind.config.js` 的 `theme.extend` 移到 CSS：
-     ```css
-     @import "tailwindcss";
-
-     @theme {
-       --color-brand-500: oklch(0.7 0.2 240);
-       --spacing-18: 4.5rem;
-     }
-     ```
-   - 替换 `@tailwind base/components/utilities` 为 `@import "tailwindcss"`
-   - 重命名类名（v3 → v4）：
-     - `bg-gradient-to-r` → `bg-linear-to-r`
-     - `shadow-sm` → `shadow-xs`（v4 改 `box-shadow` 简写）
-     - 移除 `ring-{color}` 中的颜色默认（v4 默认不应用）
-
-5. **验证**：
-   ```bash
-   npm run dev
-   # 浏览器打开 → 看到样式即成功
-   ```
-
-## 子行为
-
-<!-- section:migration -->
-### `--migration` v3 → v4 迁移清单
-
-| v3 写法 | v4 写法 |
-|--------|--------|
-| `tailwind.config.js` | `@theme` CSS 变量 |
-| `@tailwind base` | `@import "tailwindcss"` |
-| `@apply` | `@utility` |
-| `bg-gradient-to-r` | `bg-linear-to-r` |
-| `shadow-sm` | `shadow-xs` |
-| `ring-{color}` 默认着色 | 需显式 `ring-{color}/N` |
-| `darkMode: 'class'` | `@custom-variant dark` |
-| `content` 配置 | 自动检测（无需配置） |
-| `safelist` | 自动 tree-shake |
-<!-- end -->
+3. 先检查当前包管理器、构建器、锁文件、已有 CSS 入口和集成插件。多包仓库只处理目标应用。--check 到此为止，列出缺失项、冲突、兼容性与建议修改，不运行安装或迁移。
+4. 按实际构建器选择一个集成路径。Next.js 或已有 PostCSS 管线优先沿用 PostCSS 并核对 @tailwindcss/postcss；Vite 管线核对 @tailwindcss/vite，合并已有插件。静态 HTML 使用本地 CLI 构建并引用生成的 CSS。先检查现有依赖和适用版本，不同时重复启用多条管线，不重写框架配置。
+5. 在实际加载的样式入口合并 @import "tailwindcss"，避免重复。迁移模式先清点旧主题、插件和内容来源，保留原配置直到功能等价得到验证。出现冲突时说明受影响路径。
+6. 用项目现有构建命令验证，确认入口引入样式、现有类和自定义主题仍有效。列出修改文件与未完成检查，重复运行应跳过已满足的步骤。
 
 ## 模板变量
 

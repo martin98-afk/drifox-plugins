@@ -74,10 +74,9 @@
   #logs::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
 
   /* toast */
-  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); background: #238636; color: #fff; padding: 9px 20px; border-radius: 6px; font-size: 13px; opacity: 0; transition: all .25s; pointer-events: none; z-index: 99; }
-  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  #toast.err { background: #da3633; }
-  .hint { color: #6e7681; font-size: 11px; margin-top: 6px; }
+  #toast { display: none; overflow-wrap: anywhere; background: #19392d; color: #b3f4c8; padding: 9px 14px; border-radius: 6px; margin: 8px 0; font-size: 13px; }
+  #toast.show { display: block; }
+  #toast.err { background: #422226; color: #ffbdbb; }
 </style>
 </head>
 <body>
@@ -94,6 +93,7 @@
     </div>
   </div>
 
+  <div id="toast" role="status"></div>
   <!-- 当前出口 + 模式 -->
   <div class="card row">
     <div>
@@ -171,7 +171,6 @@
     <div id="logs"></div>
   </div>
 </div>
-<div id="toast"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -180,8 +179,10 @@ let cfgLoaded = false;
 
 // ---- toast ----
 let toastTimer;
-function toast(msg, isErr) {
+function toast(msg, isErr, anchor) {
   const t = $('toast');
+  const owner = anchor?.closest('.card') || document.querySelector('.topbar');
+  owner.after(t);
   t.textContent = msg;
   t.className = 'show' + (isErr ? ' err' : '');
   clearTimeout(toastTimer);
@@ -195,11 +196,11 @@ async function post(path, body) {
     return await r.json();
   } catch (e) { toast('请求失败: ' + e.message, true); return null; }
 }
-async function put(path, body) {
+async function put(path, body, anchor) {
   try {
     const r = await fetch(path, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {}) });
     return await r.json();
-  } catch (e) { toast('请求失败: ' + e.message, true); return null; }
+  } catch (e) { toast('请求失败: ' + e.message, true, anchor); return null; }
 }
 
 // ---- 操作按钮 ----
@@ -263,16 +264,16 @@ $('saveCfg').addEventListener('click', async () => {
     fetch_proxy: $('cfg_fetch_proxy').value.trim(),
   };
   $('saveCfg').disabled = true;
-  const d = await put('/config', cfg);
+  const d = await put('/config', cfg, $('saveCfg'));
   $('saveCfg').disabled = false;
   if (d && !d.error) {
-    if (d._restart) toast('配置已保存，监听端口已重启');
-    else toast('配置已保存并生效');
+    if (d._restart) toast('配置已保存，监听端口已重启', false, $('saveCfg'));
+    else toast('配置已保存并生效', false, $('saveCfg'));
     // 若控制台端口改了，需要跳转
     if (parseInt($('cfg_stats_port').value) !== CURRENT_STATS_PORT && d.stats_port) {
       setTimeout(() => location.reload(), 1200);
     }
-  } else if (d) toast(d.error || '保存失败', true);
+  } else if (d) toast(d.error || '保存失败', true, $('saveCfg'));
 });
 
 $('clearLogs').addEventListener('click', () => { $('logs').innerHTML = ''; lastSeq = 0; });

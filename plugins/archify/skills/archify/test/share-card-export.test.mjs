@@ -121,12 +121,24 @@ test('the skill and every README make the optional Share Card discoverable', () 
   assert.match(viewer, /never claim(?:s|ing)? validation/i);
   assert.match(viewer, /Copy Share Card/i);
 
-  for (const readme of ['README.md', 'README_EN.md', 'README_ZH.md']) {
+  // DriFox 发行版的入口是插件根目录的中文文档。
+  const readmes = fs.existsSync(path.join(repoRoot, '../.drifox-plugin/plugin.json'))
+    ? ['../README.md']
+    : ['README.md', 'README_EN.md', 'README_ZH.md'];
+  for (const readme of readmes) {
     const text = fs.readFileSync(path.join(repoRoot, readme), 'utf8');
     assert.match(text, /Share Card/i, readme);
     assert.match(text, /1200(?:×|x)630/, readme);
     assert.match(text, /copy|复制/i, readme);
   }
+});
+
+test('导出和复制失败时在当前图内反馈，不触发浏览器弹框', () => {
+  const html = render('architecture');
+  assert.match(html, /toastEl\.setAttribute\('role', 'status'\)/);
+  assert.match(html, /reportFailure\(viewerText\('viewer\.export\.copyFailed'/);
+  assert.match(html, /reportFailure\(viewerText\('viewer\.export\.failed'/);
+  assert.doesNotMatch(html, /\balert\(viewerText/);
 });
 
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));

@@ -6,9 +6,7 @@
 - StatusBar: 状态栏（分数 + 最高分 + 新游戏按钮）
 """
 
-from PyQt5.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, \
-    pyqtSignal, pyqtProperty
-from PyQt5.QtGui import QFont, QColor
+from PyQt5.QtCore import Qt, QTimer, QVariantAnimation, pyqtSignal
 from PyQt5.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -21,17 +19,17 @@ from PyQt5.QtWidgets import (
 # ── 数字颜色映射（经典 2048 配色）──
 TILE_COLORS = {
     0:     ("#CDC1B4", "#776E65"),
-    2:     ("#EEE4DA", "#776E65"),
-    4:     ("#EDE0C8", "#776E65"),
-    8:     ("#F2B179", "#F9F6F2"),
-    16:    ("#F59563", "#F9F6F2"),
-    32:    ("#F67C5F", "#F9F6F2"),
-    64:    ("#F65E3B", "#F9F6F2"),
-    128:   ("#EDCF72", "#F9F6F2"),
-    256:   ("#EDCC61", "#F9F6F2"),
-    512:   ("#EDC850", "#F9F6F2"),
-    1024:  ("#EDC53F", "#F9F6F2"),
-    2048:  ("#EDC22E", "#F9F6F2"),
+    2:     ("#EEE4DA", "#462C1B"),
+    4:     ("#EDE0C8", "#462C1B"),
+    8:     ("#F2B179", "#462C1B"),
+    16:    ("#F59563", "#462C1B"),
+    32:    ("#F67C5F", "#462C1B"),
+    64:    ("#F65E3B", "#462C1B"),
+    128:   ("#EDCF72", "#462C1B"),
+    256:   ("#EDCC61", "#462C1B"),
+    512:   ("#EDC850", "#462C1B"),
+    1024:  ("#EDC53F", "#462C1B"),
+    2048:  ("#EDC22E", "#462C1B"),
     4096:  ("#3C3A32", "#F9F6F2"),
     8192:  ("#3C3A32", "#F9F6F2"),
     16384: ("#3C3A32", "#F9F6F2"),
@@ -56,8 +54,17 @@ class TileButton(QPushButton):
         self._y = y
         self._size = size
         self._value = 0
-        self._is_new = False    # 新生成的格子（用于弹入动画）
-        self._is_merged = False # 刚合并的格子（用于闪烁动画）
+        # 格子销毁或重新赋值时同步取消所有待处理帧。
+        self._pop = QVariantAnimation(self)
+        self._pop.setDuration(150)
+        self._pop.setStartValue(0.35)
+        self._pop.setKeyValueAt(0.65, 1.08)
+        self._pop.setEndValue(1.0)
+        self._pop.valueChanged.connect(self._update_appearance)
+        self._pulse = QTimer(self)
+        self._pulse.setSingleShot(True)
+        self._pulse.timeout.connect(self._update_appearance)
+        self.setFocusPolicy(Qt.NoFocus)
 
         self.setFixedSize(size, size)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
@@ -74,8 +81,8 @@ class TileButton(QPushButton):
             is_merged: 是否刚合并的格子（触发闪烁动画）
         """
         self._value = value
-        self._is_new = is_new
-        self._is_merged = is_merged
+        self._pop.stop()
+        self._pulse.stop()
 
         if value == 0:
             self.setText("")
@@ -84,14 +91,15 @@ class TileButton(QPushButton):
 
         self._update_appearance()
 
-        # 触发动画
-        if value != 0:
-            if is_new or is_merged:
-                QTimer.singleShot(10, self._play_appear_animation)
+        if value and is_merged:
+            self._update_appearance(pulse=True)
+            self._pulse.start(100)
+        elif value and is_new:
+            self._pop.start()
 
-    def _update_appearance(self):
+    def _update_appearance(self, scale=1.0, pulse=False):
         """更新格子外观"""
-        bg_color, text_color = get_tile_colors(self._value)
+        bg_color, text_color = ("#FFF8DC", "#67482B") if pulse else get_tile_colors(self._value)
 
         if self._value == 0:
             font_size = 24
@@ -111,73 +119,9 @@ class TileButton(QPushButton):
                 border-radius: 6px;
                 color: {text_color};
                 font-weight: bold;
-                font-size: {font_size}px;
+                font-size: {round(font_size * scale)}px;
             }}
         """)
-
-    def _play_appear_animation(self):
-        """弹出动画：先缩小再弹回正常大小"""
-        if self._is_merged:
-            # 合并闪烁：亮→暗 脉冲
-            self._animate_pulse()
-        else:
-            # 新格子弹入：0.3 倍 → 1.1 倍 → 1.0 倍
-            self._animate_scale_pop()
-
-    def _animate_scale_pop(self):
-        """三段式弹入动画"""
-        # 第1步：缩到 0.3
-        self._apply_scale(0.3)
-        # 第2步：弹到 1.1（120ms）
-        QTimer.singleShot(30, lambda: self._animate_to_scale(1.1, 80))
-        # 第3步：回正 1.0（60ms）
-        QTimer.singleShot(130, lambda: self._animate_to_scale(1.0, 50))
-
-    def _animate_pulse(self):
-        """合并闪烁：亮白 → 正常"""
-        bg, _ = get_tile_colors(self._value)
-        # 白色闪烁
-        self.setStyleSheet(self.styleSheet() + f"""
-            QPushButton {{
-                background: #FFFFFF;
-            }}
-        """)
-        # 100ms 后恢复
-        QTimer.singleShot(100, self._update_appearance)
-
-    def _apply_scale(self, scale: float):
-        """通过内边距模拟缩放"""
-        padding = int((1 - scale) * self._size / 2)
-        self.setStyleSheet(self.styleSheet() + f"""
-            QPushButton {{
-                padding: {padding}px;
-            }}
-        """)
-
-    def _animate_to_scale(self, target: float, duration: int):
-        """用 QTimer 平滑缩放到目标比例"""
-        steps = max(4, duration // 20)
-        delta = (target - 0.3) / steps if target > 0.3 else (target - 1.1) / steps
-        current = 0.3 if target > 0.3 else 1.1
-
-        def step():
-            nonlocal current
-            current += delta
-            if abs(current - target) < 0.01:
-                self._apply_scale(target)
-                return
-            self._apply_scale(current)
-
-        timer = QTimer(self)
-        timer.timeout.connect(step)
-        timer.setInterval(duration // steps)
-        timer.setSingleShot(False)
-        # 自动停止
-        def stop():
-            timer.stop()
-            self._apply_scale(target)
-        QTimer.singleShot(duration + 10, stop)
-        timer.start()
 
     def get_value(self) -> int:
         return self._value
@@ -227,11 +171,11 @@ class StatusBar(QWidget):
         self._new_game_btn.setCursor(Qt.PointingHandCursor)
         self._new_game_btn.setStyleSheet("""
             QPushButton {
-                background: #8F7A66; color: #F9F6F2; border: none;
+                background: #79593E; color: #F9F6F2; border: none;
                 border-radius: 6px; padding: 6px 16px;
                 font-size: 13px; font-weight: bold;
             }
-            QPushButton:hover { background: #9F8B77; }
+            QPushButton:hover { background: #866346; }
             QPushButton:pressed { background: #7F6A56; }
         """)
         self._new_game_btn.clicked.connect(self.new_game_clicked.emit)
@@ -240,10 +184,11 @@ class StatusBar(QWidget):
     def _make_score_panel(self, title: str, title_color: str) -> QWidget:
         panel = QWidget(self)
         panel.setStyleSheet("""
-            QWidget { background: rgba(0,0,0,0.5); border-radius: 8px; padding: 4px 12px; }
+            QWidget { background: #51453C; border-radius: 8px; }
+            QLabel { background: transparent; }
         """)
         layout = QHBoxLayout(panel)
-        layout.setContentsMargins(0, 4, 0, 4)
+        layout.setContentsMargins(12, 6, 12, 6)
         layout.setSpacing(8)
         lbl = QLabel(title, panel)
         lbl.setStyleSheet(f"color: {title_color}; font-size: 11px; font-weight: bold;")

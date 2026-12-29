@@ -20,6 +20,19 @@ ACTION_TIPS = {"open": "打开文件", "discard": "撤销更改", "stage": "暂�
                "unstage": "取消暂存更改", "conflict": "解决冲突"}
 
 
+def _matches_change(info, group, words):
+    """路径可用空格组合，状态前缀只认显式筛选条件。"""
+    paths = (info["path"] + " " + (info.get("original_path") or "")).casefold()
+    labels = {"已暂存": "staged", "未暂存": "changes", "冲突": "conflict"}
+    for word in words:
+        if word.startswith("状态:") and word[3:] in labels:
+            if labels[word[3:]] != group:
+                return False
+        elif word not in paths:
+            return False
+    return True
+
+
 def change_paths(info):
     """取消暂存重命名时同时恢复新旧路径的索引。"""
     if info.get("original_path") and info["status"] == "R":
@@ -348,11 +361,11 @@ class ChangesView(QTreeView):
         scroll = self.verticalScrollBar().value()
         self._model.clear()
         groups = {key: [] for key, _ in GROUPS}
+        words = self._query.replace("状态：", "状态:").split()
         for info in self._items:
-            if self._query not in info["path"].casefold():
-                continue
             group = "conflict" if info["status"] in CONFLICTS else "staged" if info["staged"] else "changes"
-            groups[group].append(info)
+            if not words or _matches_change(info, group, words):
+                groups[group].append(info)
         for group, title in GROUPS:
             files = groups[group]
             if not files:

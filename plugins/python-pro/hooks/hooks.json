@@ -8,6 +8,7 @@
                         "type": "python",
                         "function": ".python-pro_hook:hook_post_tool_use",
                         "timeout": 30,
+                        "add_output_to_context": true,
                         "enabled": true,
                         "id": "3a4b5c6d-7e8f-4a9b-0c1d-2e3f4a5b6c7d"
                     }

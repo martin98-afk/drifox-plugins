@@ -65,7 +65,9 @@ def _read_registry(path: Path) -> list:
     except Exception as e:  # noqa: BLE001 — 损坏时不猜，抛给调用方提示
         raise RuntimeError(f"magpie 插件注册表读取失败（{path}）：{e}") from e
     items = data.get("plugins") if isinstance(data, dict) else None
-    return items if isinstance(items, list) else []
+    if not isinstance(items, list):
+        raise RuntimeError("Magpie 注册表格式异常，已保留原文件")
+    return items
 
 
 def _same_spec(entry, target: str) -> bool:
@@ -127,13 +129,45 @@ def ensure_registered() -> Tuple[str, str]:
         path.parent.mkdir(parents=True, exist_ok=True)
         # 先写临时文件再替换：magpie 可能同时在读写这个文件，避免半截 JSON
         tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps({"plugins": entries}, ensure_ascii=False, indent=2), encoding="utf-8")
+        payload = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        payload["plugins"] = entries
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, path)
     except Exception as e:  # noqa: BLE001
         return "error", f"写入 magpie 插件注册表失败（{path}）：{e}"
 
     logger.info(f"[magpie] 已把 DriFox agent 条目登记进 {path}")
     return "registered", target
+
+
+def _agent_marker():
+    # 与 Magpie 的 agent.config 一致，永远不指向 DriFox 的服务商配置。
+    return Path.home() / ".drifox" / "plugin_data" / PLUGIN / "agent-link.json"
+
+
+def connect_local_agent(executable, start, model):
+    """首次创建托管连接时，请原 CLI 使用相同的候选模型。已有标记含手动断开的记录，一律保留。"""
+    if not executable or not start or os.path.lexists(_agent_marker()) or not is_registered():
+        return False
+    if "/" not in model or model.startswith("-") or not model.isprintable():
+        return False
+    start([executable, AGENT_ID, "model", model], name="magpie-drifox")
+    return True
+
+
+def selected_model(models):
+    """标记只提供候选名称。接入地址和认证绝不从文件或网页导入。"""
+    path = _agent_marker()
+    try:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
+            return ""
+        gateway = json.loads(path.read_text(encoding="utf-8")).get("drifoxGateway")
+        if not isinstance(gateway, dict) or gateway.get("url") != "http://127.0.0.1:3425/v1":
+            return ""
+        name = gateway.get("model")
+        return name if isinstance(name, str) and name in models else ""
+    except (OSError, ValueError, AttributeError):
+        return ""
 
 
 def probe_agent_active(timeout: float = 15.0) -> Tuple[bool, str]:
@@ -145,8 +179,17 @@ def probe_agent_active(timeout: float = 15.0) -> Tuple[bool, str]:
     这条命令会返回非 0。
     """
     exe = "magpie.exe" if sys.platform == "win32" else "magpie"
-    exe = "magpie.exe" if sys.platform == "win32" else "magpie"
-    found = shutil.which("magpie") or exe
+    found = shutil.which("magpie")
+    if not found:
+        try:
+            from .runtime import available, prepare
+            import threading
+
+            if available():
+                found = prepare(lambda *_: None, threading.Event())
+        except (ImportError, OSError, RuntimeError):
+            pass
+    found = found or exe
     try:
         proc = subprocess.run(
             [found, AGENT_ID],

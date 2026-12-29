@@ -102,11 +102,15 @@ class RemoteService:
         }
 
     def write_config(self, key: str, value: Any) -> bool:
+        return self.write_fields({key: value})
+
+    def write_fields(self, fields: Dict[str, Any]) -> bool:
+        """交给宿主一次校验并保存，避免部分字段已变、另一部分保留旧值。"""
         writer = _cap("plugin.config.write")
         if not writer:
             return False
         try:
-            return bool(writer(key, value))
+            return bool(writer(fields))
         except Exception:  # noqa: BLE001
             return False
 

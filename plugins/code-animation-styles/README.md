@@ -1,6 +1,15 @@
 # code-animation-styles — 代码动画风格提示词库
 
+风格挑选页在清单内确认清空，默认焦点在取消。按 Esc 先保留已选，再按一次关闭清单。窄屏也可以查看、复制和下载。
+
+
 把内容做成「代码动画」的风格库插件：**341 种**风格提示词，每种一个 `.md`，Opus 5.5 与 DeepSeek 通用。其中 **193 种带静帧**（`.jpg`）。
+
+## DriFox 快速命令
+
+`/motion-style --focus=动效 用水墨感解释四季变化`
+
+从本地动画风格库匹配配方并填好提示词。输入 `--focus=` 可选动效、画风、版式，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
 
 ## 十大类别
 
@@ -32,6 +41,7 @@
 ```
 code-animation-styles/
 ├── .drifox-plugin/plugin.json
+├── commands/motion-style.md
 ├── README.md
 └── skills/code-animation/           技能包（自包含）
     ├── SKILL.md                     路由面：触发 / 第一动作 / 渐进加载 / 边界

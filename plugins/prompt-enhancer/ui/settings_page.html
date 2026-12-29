@@ -71,7 +71,7 @@ body.dark .ok-text { color: #34d399; }
 .mt { font-size: calc(var(--font-base) + 1px); font-weight: 700; margin-bottom: 8px; }
 .msub { color: var(--sub); font-size: calc(var(--font-base) - 0.5px); line-height: 1.6; margin-bottom: 10px; white-space: pre-wrap; }
 .mbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.toast { position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%); background: var(--panel); color: var(--tx); border: 1px solid var(--ac); padding: 5px 14px; border-radius: 6px; font-size: 12px; display: none; z-index: 70; }
+.toast { position: fixed; bottom: 50px; max-width: calc(100% - 32px); max-height: 36vh; box-sizing: border-box; overflow: auto; overflow-wrap: anywhere; left: 50%; transform: translateX(-50%); background: var(--panel); color: var(--tx); border: 1px solid var(--ac); padding: 5px 14px; border-radius: 6px; font-size: 12px; display: none; z-index: 70; }
 .editor {overflow:auto}
 .side {width:27%;min-width:176px;max-width:275px}
 button {white-space:nowrap}
@@ -291,6 +291,7 @@ function buildLayout() {
   DOM.mask.appendChild(mo);
   root.appendChild(DOM.mask);
   DOM.toast = el('div', {cls: 'toast'});
+  DOM.toast.setAttribute("role", "status");
   root.appendChild(DOM.toast);
 }
 
@@ -339,9 +340,10 @@ function closeModal() {
   materialSeq++;
 }
 
-function toast(text) {
+function toast(text, kind) {
+  DOM.toast.style.borderColor = (kind === 'error' || kind === 'warning') ? '#d68042' : 'var(--ac)';
   DOM.toast.textContent = text; DOM.toast.style.display = 'block';
-  clearTimeout(toast._t); toast._t = setTimeout(() => { DOM.toast.style.display = 'none'; }, 2400);
+  clearTimeout(toast._t); toast._t = setTimeout(() => { DOM.toast.style.display = 'none'; }, kind === 'error' || kind === 'warning' ? 6000 : 2800);
 }
 
 async function rpc(method, args = {}) {
@@ -593,6 +595,7 @@ window.addEventListener('keydown', ev => {
       new QWebChannel(window.qt.webChannelTransport, (ch) => {
         bridgeObj = ch.objects.settingsHost;
         bridgeObj.stateChanged.connect(receiveEvent);
+        bridgeObj.notice.connect(toast);
         rpc('settings_ready', {});
       });
     } else setTimeout(go, 100);

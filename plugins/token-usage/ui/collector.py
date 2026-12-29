@@ -25,11 +25,15 @@ def build_cache_key() -> tuple:
     from . import data as data_mod
 
     db_path = data_mod.find_db()
-    try:
-        mtime_ns = db_path.stat().st_mtime_ns if db_path else 0
-    except OSError:
-        mtime_ns = 0
-    return (mtime_ns, date.today().isoformat())
+    # SQLite 写入可先落到 WAL，主库时间戳可能数分钟保持不变。
+    revisions = []
+    for path in (db_path, db_path.with_name(db_path.name + "-wal")) if db_path else ():
+        try:
+            revisions.append(path.stat().st_mtime_ns)
+        except OSError:
+            revisions.append(0)
+    revision = tuple(revisions)
+    return (revision, date.today().isoformat())
 
 
 def get_cached() -> Optional[dict]:

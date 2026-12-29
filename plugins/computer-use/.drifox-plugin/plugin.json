@@ -4,7 +4,7 @@
     "zh": "电脑控制"
   },
   "description": "默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。",
-  "version": "0.2.3",
+  "version": "0.2.5",
   "author": {
     "name": "DriFox Contributors"
   },

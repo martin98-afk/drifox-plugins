@@ -2,6 +2,12 @@
 
 中文论文从写到成稿。两个技能分工：一个管「该写什么」，一个管「排成符合学校要求的 Word」。
 
+## DriFox 快速命令
+
+`/paper-cn --stage=排版 论文.md，按学校模板生成带原生公式的 Word`
+
+起草中文论文、逐条回复审稿意见或排成 Word。输入 `--stage=` 可选写作、润色、审稿回复、排版，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 两个技能
 
 | 技能 | 来源 | 管什么 |
@@ -47,6 +53,7 @@ A4、四边 2.5cm 页边距、宋体小四正文、单倍行距、首行缩进 2
 ```
 plugins/cn-academic-paper/
 ├── .drifox-plugin/plugin.json
+├── commands/paper-cn.md
 ├── skills/
 │   ├── research-writing/
 │   │   ├── SKILL.md              中文正文：原则、工作流、七段式、自检

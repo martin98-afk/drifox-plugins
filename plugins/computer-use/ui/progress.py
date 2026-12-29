@@ -1,10 +1,11 @@
 """每轮独立的可拖动操作预览，展示画面但不转发输入。"""
 
+from html import escape
 from time import monotonic
 
 from PyQt5.QtCore import QByteArray, QBuffer, QIODevice, QObject, QPoint, QRect, QSize, Qt, QTimer, pyqtSignal, pyqtSlot
 from PyQt5.QtGui import QColor, QImageReader, QPainter, QPixmap
-from PyQt5.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 from drifox_zero.sdk import isDarkTheme
 
 from .live import Thumbnail
@@ -152,6 +153,12 @@ class _Notice(QWidget):
         self.detail = QLabel()
         self.detail.setTextFormat(Qt.PlainText)
         body.addWidget(self.detail)
+        self.step_meter = QProgressBar()
+        self.step_meter.setFixedHeight(4)
+        self.step_meter.setTextVisible(False)
+        self.step_meter.setAccessibleName("批量操作已执行步数")
+        self.step_meter.hide()
+        body.addWidget(self.step_meter)
         self.dark = None
         self.layout_preview()
         self.tick()
@@ -230,7 +237,11 @@ class _Notice(QWidget):
     def tick(self):
         self.refresh_view()
         seconds = int(monotonic() - self.started)
-        self.clock.setText(f"{seconds // 60:02}:{seconds % 60:02}")
+        hours, remainder = divmod(seconds, 3600)
+        duration = f"{remainder // 60:02}:{remainder % 60:02}"
+        self.clock.setText(f"{hours}:{duration}" if hours else duration)
+        self.clock.setFixedWidth(max(43, self.clock.sizeHint().width() + 4))
+        self.clock.setToolTip("本轮已用时 " + self.clock.text())
         if self.dark != isDarkTheme():
             self.dark = isDarkTheme()
             bg, border, fg, muted = (
@@ -239,7 +250,7 @@ class _Notice(QWidget):
                 else ("#ffffff", "#cfd9eb", "#182740", "#536582")
             )
             self.panel.setStyleSheet(
-                f"#panel {{ background:{bg}; border:1px solid {border}; border-radius:4px; }}"
+                f"#panel {{ background:{bg}; border:1px solid {border}; border-radius:10px; }}"
                 f"QPushButton {{background:{border}; color:{fg}; border:none; border-radius:6px; font-size:12px;}}"
                 "QPushButton:hover { background:#315fe4; color:white; }"
                 f"QLabel {{ border:none; background:transparent; font-size:12px; color:{muted}; }}"
@@ -269,7 +280,7 @@ class _Notice(QWidget):
                     self.set_frame(data["frame"])
                 self.layout_preview()
             self.executed = data.get("executed")
-            self.history = (self.history + [self.action])[-3:]
+
         elif phase == "closed":
             self.clear_frame()
 
@@ -285,6 +296,19 @@ class _Notice(QWidget):
             status, color = "待验证", "#995412"
         elif data.get("cancelled"):
             status, color = "已中止", "#485875"
+        if phase == "waiting" and self.action:
+            outcome = "" if status == "等待下一步" else f"（{status}）"
+            self.history = (self.history + [self.action + outcome])[-3:]
+        if self.steps and type(self.executed) is int:
+            self.step_meter.setRange(0, len(self.steps))
+            self.step_meter.setValue(max(0, min(len(self.steps), self.executed)))
+            self.step_meter.setStyleSheet(
+                "QProgressBar { background:rgba(127,127,127,0.2); border:none; border-radius:2px; }"
+                f"QProgressBar::chunk {{ background:{color}; border-radius:2px; }}"
+            )
+            self.step_meter.show()
+        else:
+            self.step_meter.hide()
         self.badge.setText(status)
         self.badge.setStyleSheet(f"background:{color}; color:white; font-weight:600; border-radius:11px")
         self.render_copy()
@@ -321,7 +345,13 @@ class _Notice(QWidget):
             (self.main, title, space - (0 if self.stamp.isHidden() else 114)),
             (self.detail, trail if self.steps or len(self.history) > 1 else "DriFox  ·  电脑控制", space),
         ):
-            label.setText(label.fontMetrics().elidedText(value, Qt.ElideRight, width))
+            rendered = label.fontMetrics().elidedText(value, Qt.ElideRight, max(0, width))
+            label.setText(rendered)
+            label.setAccessibleName(value)
+            hint = "按住拖动，可移至其他屏幕" if label is self.caption else ""
+            if rendered != value:
+                hint = f"<p>{escape(value)}</p>" + hint
+            label.setToolTip(hint)
 
 
 class Progress(QObject):

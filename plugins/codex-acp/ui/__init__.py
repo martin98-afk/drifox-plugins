@@ -157,7 +157,7 @@ class Connection:
             except (UnicodeDecodeError, ValueError) as exc:
                 raise ValueError(f"ACP {method} 收到非 JSON 内容，请让程序把日志写到 stderr") from exc
             if not isinstance(frame, dict) or frame.get("jsonrpc") != "2.0":
-                raise ValueError("外部程序未输出有效的 JSON-RPC 2.0 帧")
+                raise ValueError(f"ACP {method} 未收到有效的 JSON-RPC 2.0 帧")
 
             incoming = frame.get("method")
             if incoming == "session/request_permission" and "id" in frame:

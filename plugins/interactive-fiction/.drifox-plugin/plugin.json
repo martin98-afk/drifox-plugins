@@ -5,7 +5,7 @@
     },
     "description": "可选项驱动的互动小说：穿越/自创/创世/随机四种开局，内置视角一致性、字数区间、选项机制、存档系统与角色卡体系。用户想玩或想写互动小说、说「加载小说包」「开个互动小说」时使用。三种叙事模式：爽文、主线、沉浸。",
     "capabilities": [],
-    "version": "10.3.1",
+    "version": "10.3.3",
     "type": "user",
     "license": "MIT",
     "author": {
@@ -26,6 +26,7 @@
         "skills"
     ],
     "components": {
+        "commands": true,
         "skills": true
     },
     "min_host_version": "0.5.0"

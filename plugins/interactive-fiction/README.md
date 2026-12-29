@@ -4,6 +4,12 @@
 
 迁移自 [Treasure-hub-agent/interactive-fiction-skill](https://github.com/Treasure-hub-agent/interactive-fiction-skill)（MIT，v10.3.0），正文为上游中文原文。
 
+## DriFox 快速命令
+
+`/story-turn --action=新开局 夜班电台收到来自明天的求助`
+
+从原创设定开局、接续回合或恢复存档。输入 `--action=` 可选新开局、继续、读档、存档，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 它管什么
 
 选项驱动的互动小说创作规范：开局方式、视角一致性、每回合字数区间、选项机制、存档系统、角色卡体系。不是「让模型随便讲故事」，而是有一套约束让长篇不崩。

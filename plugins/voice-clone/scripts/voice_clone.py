@@ -21,7 +21,7 @@ API Key 来源（优先级）:
     pip install requests
 """
 import argparse
-import json
+import wave
 import os
 import sys
 
@@ -65,15 +65,31 @@ def _check_base_resp(data: dict) -> None:
         raise RuntimeError(f"API 错误 {base.get('status_code')}: {base.get('status_msg')}")
 
 
+def check_sample(path: str) -> None:
+    """离线检查基础属性，WAV 直接读取音频头部。"""
+    if not os.path.isfile(path):
+        sys.exit(f"找不到音频文件，请检查路径：{path}")
+    ext = os.path.splitext(path)[1].lower()
+    if ext not in (".mp3", ".m4a", ".wav"):
+        sys.exit("请选择 MP3、M4A 或 WAV 样本")
+    if not 0 < os.path.getsize(path) <= 20 * 1024 * 1024:
+        sys.exit("音频为空或超过 20 MB，请截取一段清晰人声")
+    if ext != ".wav":
+        print("文件大小与扩展名通过，未检查压缩音频时长。请使用 10 至 300 秒的样本。")
+        return
+    try:
+        with wave.open(path, "rb") as source:
+            duration = source.getnframes() / source.getframerate()
+    except (wave.Error, EOFError, OSError, ZeroDivisionError):
+        sys.exit("无法读取 WAV 音频头，请导出为 PCM WAV 后重试")
+    if not 10 <= duration <= 300:
+        sys.exit(f"样本时长 {duration:.1f} 秒，请调整到 10 至 300 秒")
+    print(f"WAV 头部时长 {duration:.1f} 秒")
+
+
 def upload_audio(audio_path: str, api_key: str, purpose: str = "voice_clone") -> str:
     """上传音频文件，返回 file_id。"""
-    if not os.path.exists(audio_path):
-        print(f"❌ 文件不存在: {audio_path}")
-        sys.exit(1)
-    size_mb = os.path.getsize(audio_path) / 1024 / 1024
-    if size_mb > 20:
-        print(f"❌ 文件 {size_mb:.1f}MB 超过 20MB 上限")
-        sys.exit(1)
+    check_sample(audio_path)
     headers = {"Authorization": f"Bearer {api_key}"}
     with open(audio_path, "rb") as f:
         files = {"file": (os.path.basename(audio_path), f)}
@@ -138,6 +154,9 @@ def tts_with_voice(voice_id: str, text: str, api_key: str, output: str, speed: f
         raise RuntimeError("响应中无 audio URL")
     audio = requests.get(audio_url, timeout=120)
     audio.raise_for_status()
+    if not audio.content:
+        raise RuntimeError("未下载到音频，原文件保持不变")
+    os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
     with open(output, "wb") as f:
         f.write(audio.content)
     extra = data.get("extra_info", {})
@@ -148,6 +167,9 @@ def tts_with_voice(voice_id: str, text: str, api_key: str, output: str, speed: f
 def main() -> None:
     parser = argparse.ArgumentParser(description="MiniMax 语音克隆工具")
     sub = parser.add_subparsers(dest="cmd", required=True)
+
+    check = sub.add_parser("check", help="离线检查音频样本，无需密钥")
+    check.add_argument("--audio", required=True)
 
     # clone
     p_clone = sub.add_parser("clone", help="上传音频并克隆音色")
@@ -173,7 +195,21 @@ def main() -> None:
     p_up.add_argument("--api-key", default=None)
 
     args = parser.parse_args()
-    api_key = get_api_key(getattr(args, "api_key", None))
+    if args.cmd == "check":
+        check_sample(args.audio)
+        print("离线检查完成，未上传音频。")
+        return
+    if args.cmd == "clone":
+        if not (8 <= len(args.voice_id) <= 256 and args.voice_id[0].isascii() and args.voice_id[0].isalpha()):
+            parser.error("新音色 ID 应为 8 至 256 个字符，以英文字母开头")
+        if not 0 <= args.accuracy <= 1:
+            parser.error("--accuracy 必须在 0 到 1 之间")
+    if args.cmd == "tts":
+        if not args.text.strip() or not args.voice_id.strip():
+            parser.error("请输入已有音色 ID 和非空文本")
+        if not 0.5 <= args.speed <= 2:
+            parser.error("--speed 必须在 0.5 到 2 之间")
+    api_key = get_api_key(args.api_key)
 
     if args.cmd == "clone":
         file_id = upload_audio(args.audio, api_key, purpose="voice_clone")

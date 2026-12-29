@@ -5,19 +5,22 @@
 > 由 HanaAgent 官方市场连接器迁移而来。指向服务方自营的远程 MCP 服务器，
 > 本插件不含服务端代码，也不托管任何凭据。
 
-## 启用
+## 首次连接
 
-设置 → MCP 连接器 → 找到本插件 → 启用。工具名前缀 `mcp__baidu-ai-search__`。
+打开「能力管理 → MCP」，确认总开关已开启，搜索并展开 `baidu-ai-search`。点「获取 Key」取得百度智能云 API Key，只填 Key，不含 api_key=。填入「百度 API Key」后点到输入框外自动保存。选择「按需连接」或「始终连接」。
 
-## 认证
+[打开凭据申请页](https://console.bce.baidu.com/qianfan/ais/cloud/api-key)。凭据保存在宿主的本地插件配置中，勿粘贴到对话。
 
-本连接器需要服务方颁发的 API Key。在 DriFox 里直接填，不必配环境变量：
+## 快捷命令
 
-1. 设置 → MCP 连接器 → 找到本连接器
-2. 点「获取 Key」跳到申请页，拿到后粘贴进输入框
-3. 点「保存」，随后打开开关即自动连接
+输入 `/mcp-baidu-ai-search` 可让助手查看连接状态。加 `--setup` 只看设置步骤。下面两种任务任选一个，把示例换成自己的查询内容。
 
-申请地址：https://console.bce.baidu.com/qianfan/ais/cloud/api-key
+- **追踪近期进展**  `/mcp-baidu-ai-search --news 最近一周的上海博物馆新展`
+- **核对来源说法**  `/mcp-baidu-ai-search --verify 杭州西湖音乐喷泉开放时间`
+
+这些提示词命令按只读方式设计，仍使用当前会话的工具权限。实际支持的操作以连接后列出的 `mcp__baidu-ai-search__` 工具为准。
+
+「按需连接」等待调用时无需重连。连接超时时检查网络是否允许 SSE 长连接。没有近期结果时标明检索时间窗。
 
 ## 上游
 

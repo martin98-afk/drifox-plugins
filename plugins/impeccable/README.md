@@ -4,6 +4,12 @@
 
 迁移自 [pbakaus/impeccable](https://github.com/pbakaus/impeccable)（117k★，Apache-2.0，上游 commit `2fc5e14`），技能正文译写为中文，`reference/` 保留上游英文原文。
 
+## DriFox 快速命令
+
+`/polish-ui --action=harden src/settings，提交失败后保留用户输入`
+
+评审界面或直接改善操作、状态和信息层级。输入 `--action=` 可选critique、audit、polish、distill、harden、clarify，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 它给什么
 
 一套设计总监级别的工作方式，分三层：

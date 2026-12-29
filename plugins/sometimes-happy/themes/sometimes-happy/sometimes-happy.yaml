@@ -19,11 +19,11 @@ backgrounds:
     enabled: true
 
   sidebar:
-    color: rgba(215, 205, 222, 145)
+    color: rgba(215, 205, 222, 233)
     enabled: true
 
   scene:
-    color: rgba(0, 0, 0, 0)
+    color: rgba(217, 232, 250, 152)
     enabled: true
 
 colors:
@@ -33,21 +33,21 @@ colors:
   border: '#9badd9'
   border_accent: '#714b88'
   text_primary: '#28222b'
-  text_secondary: rgba(40, 34, 43, 191)
-  text_muted: '#5f697f'
-  accent: '#714b88'
-  search_highlight: '#634278'
-  accent_warm: '#7a506e'
-  hover_bg: rgba(113, 75, 136, 0.1)
-  selected_bg: rgba(113, 75, 136, 0.2)
+  text_secondary: rgba(40, 34, 43, 0.749)
+  text_muted: '#4a5264'
+  accent: '#644279'
+  search_highlight: '#5f3f73'
+  accent_warm: '#6c4661'
+  hover_bg: rgba(100, 66, 121, 0.0824)
+  selected_bg: rgba(100, 66, 121, 0.1961)
   capsule_bg: rgba(217, 232, 250, 220)
   capsule_border: rgba(155, 173, 217, 210)
   toolbar_bg: rgba(113, 75, 136, 15)
   divider_color: rgba(40, 34, 43, 20)
-  hover_bg_strong: rgba(113, 75, 136, 31)
-  scrollbar_handle_bg: rgba(40, 34, 43, 38)
-  scrollbar_handle_hover_bg: rgba(113, 75, 136, 102)
-  card_placeholder_text: '#5f697f'
+  hover_bg_strong: rgba(100, 66, 121, 0.149)
+  scrollbar_handle_bg: rgba(40, 34, 43, 0.3647)
+  scrollbar_handle_hover_bg: rgba(82, 56, 98, 0.6706)
+  card_placeholder_text: '#4a5264'
   button_text_on_accent: '#f4f9fb'
   status_info: '#1f5961'
   status_danger_bg: rgba(97, 33, 31, 209)
@@ -57,7 +57,7 @@ colors:
   archived_card_border: rgba(95, 105, 127, 51)
   syntax_step: '#1f5961'
   syntax_tool: '#61411f'
-  syntax_success: '#1f6126'
+  syntax_success: '#1e5e25'
   syntax_error: '#61211f'
   syntax_result: '#441f61'
   tag_accent: '#714b88'
@@ -67,16 +67,16 @@ colors:
   tag_orange: '#61411f'
   tag_orange_text: '#52371a'
   user_card_bg: rgba(200, 207, 232, 215)
-  user_card_accent: '#634278'
+  user_card_accent: '#4c325c'
   user_card_text: '#28222b'
-  user_card_muted: '#5f697f'
+  user_card_muted: '#383d4a'
   assistant_card_bg: rgba(213, 226, 245, 160)
-  assistant_card_accent: '#1f6126'
+  assistant_card_accent: '#1c5822'
   assistant_card_text: '#262029'
-  assistant_card_muted: '#5f697f'
-  agent_btn_text: '#5f697f'
+  assistant_card_muted: '#454d5d'
+  agent_btn_text: '#4a5264'
   agent_btn_text_active: '#714b88'
-  agent_btn_bg_active: rgba(113, 75, 136, 31)
+  agent_btn_bg_active: rgba(100, 66, 121, 0.0824)
   agent_btn_separator: rgba(155, 173, 217, 160)
   input_bg_start: rgba(198, 220, 248, 238)
   input_bg_end: rgba(217, 232, 250, 238)
@@ -84,9 +84,9 @@ colors:
   input_focus_bg_end: rgba(213, 226, 245, 244)
   input_text: '#28222b'
   input_focus_text: '#251f28'
-  input_border: '#9badd9'
+  input_border: '#849ad0'
   input_focus_border: '#714b88'
-  input_placeholder: rgba(40, 34, 43, 89)
+  input_placeholder: rgba(40, 34, 43, 0.6902)
   glow_primary_alpha: 120
   glow_primary_blur: 22
   glow_ambient_alpha: 60
@@ -100,17 +100,17 @@ colors:
   realtime_error: '#61211f'
   realtime_bg: rgba(217, 232, 250, 250)
   realtime_text: '#28222b'
-  realtime_text_secondary: rgba(40, 34, 43, 178)
+  realtime_text_secondary: rgba(40, 34, 43, 0.698)
   realtime_tag_bg: rgba(113, 75, 136, 26)
   realtime_tag_border: rgba(113, 75, 136, 61)
   system_border: '#9badd9'
-  system_accent: '#714b88'
+  system_accent: '#66447b'
   send_btn_start: '#714b88'
   send_btn_end: '#583a6a'
-  send_btn_hover_start: '#856499'
+  send_btn_hover_start: '#765988'
   send_btn_hover_end: '#714b88'
   send_btn_radius: 17
-  timeline_node: '#7c90ae'
+  timeline_node: '#566c8c'
   timeline_node_hover: '#714b88'
   timeline_node_visible: '#1f6126'
   timeline_node_selected: '#7a506e'
@@ -124,10 +124,11 @@ colors:
   branch_label_border: rgba(113, 75, 136, 61)
   window_bg: rgba(113, 75, 136, 10)
   titlebar_scrim: rgba(255, 255, 255, 0.60)
-  tool_title: '#FFA500'
-  tool_title_mcp: '#00BCD4'
-  tool_title_subagent: '#9C27B0'
+  tool_title: '#882e10'
+  tool_title_mcp: '#135367'
+  tool_title_subagent: '#7d208b'
   status_danger_bg_dark: '#8B4A4A'
   success_dark: '#10b981'
   tag_green: '#10b981'
-  tag_green_text: '#059669'
+  tag_green_text: '#035c40'
+  input_glow_preset: subtle

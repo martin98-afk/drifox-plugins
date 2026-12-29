@@ -62,6 +62,11 @@ class DocxBridge(QObject):
         self._window._send_annotations()
 
     @pyqtSlot()
+    def ui_retry_save(self):
+        if self._window._annotations_dirty:
+            self._window._save_annotations()
+
+    @pyqtSlot()
     def ui_request_clear_annotations(self):
         self._window.request_clear_annotations()
 

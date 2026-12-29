@@ -14,7 +14,9 @@
 增量同步：refresh 只追加新产物 / 重载已变更文件，不重建已有 tab，避免闪烁。
 """
 import os
+from html import escape
 import sys
+import weakref
 from pathlib import Path
 
 # 注入插件根到 sys.path 以便跨模块导入 _state
@@ -22,13 +24,14 @@ _PLUGIN_ROOT = str(Path(__file__).resolve().parent.parent)
 if _PLUGIN_ROOT not in sys.path:
     sys.path.insert(0, _PLUGIN_ROOT)
 
-from PyQt5.QtCore import QSize, QUrl, Qt, pyqtSignal, pyqtSlot  # noqa: E402
+from PyQt5.QtCore import QSize, QUrl, Qt  # noqa: E402
 from PyQt5.QtGui import QDesktopServices, QPixmap  # noqa: E402
 from PyQt5.QtWidgets import (  # noqa: E402
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QTabWidget,
     QTextBrowser,
     QVBoxLayout,
@@ -52,7 +55,7 @@ except Exception:
 
 try:
     # DriFox 0.8 起宿主把该导入映射到 Servo 视图（drifox_zero.sdk.WebView）。
-    from PyQt5.QtWebEngineWidgets import QWebEngineView
+    from drifox_zero.sdk import WebView
     _WEB_ENGINE_OK = True
 except Exception:
     _WEB_ENGINE_OK = False
@@ -124,18 +127,32 @@ def _wrap_html(body: str, is_dark: bool, ff: str = "Microsoft YaHei", fs: int = 
     )
 
 
+class _ImagePreview(QLabel):
+    """保留原图，标签首次显示或调整面板尺寸后重新适配可用区域。"""
+
+    def __init__(self, parent):
+        super().__init__("加载中…", parent)
+        self._source = None
+        self.setAlignment(Qt.AlignCenter)
+        self.setProperty("wb_role", "image")
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+
+    def set_source(self, pixmap):
+        self._source = pixmap
+        if pixmap is not None and not self.size().isEmpty():
+            self.setPixmap(pixmap.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.set_source(self._source)
+
+
 class ArtifactPanelCard(QFrame):
     """workbuddy 产物卡片：头部 tab 条 + 下方整区内容预览（WorkBuddy 风格）。"""
 
-    # 自动弹出信号：由 _state 监听者（可能运行在后台线程）emit，
-    # 经 QueuedConnection 投递到主线程执行 UI 操作，避免跨线程 Qt 崩溃
-    _auto_popup = pyqtSignal()
-
-    # 类级单例（最近实例化的卡片，供 state listener 与 /artifacts 命令共享）
+    # 弱引用避免关闭项目后仍持有已销毁的 Qt 控件。
+    _instances = weakref.WeakSet()
     _instance: "ArtifactPanelCard | None" = None
-
-    # 待聚焦的产物绝对路径：present_files listener 写入，refresh 后消费激活对应 tab
-    _pending_focus: str | None = None
 
     def __init__(self, owner=None, parent=None):
         super().__init__(parent)
@@ -143,12 +160,13 @@ class ArtifactPanelCard(QFrame):
         self._workdir = _get_workdir(owner)
         self._card_context_provider = None
         self._card_context = {}
-        # absolute path -> {"tab_index": int, "mtime": float|None}
+        self._pending_focus = None
+        # 绑定控件而非标签下标，拖动排序不会改变文件与预览的对应关系。
         self._open_tabs: dict[str, dict] = {}
         self._build_ui()
         self.refresh()
         ArtifactPanelCard._instance = self
-        self._auto_popup.connect(self._do_auto_popup, Qt.QueuedConnection)
+        ArtifactPanelCard._instances.add(self)
 
     # ── UI 构建 ──────────────────────────────────────────────
 
@@ -160,10 +178,11 @@ class ArtifactPanelCard(QFrame):
 
         header = QHBoxLayout()
         header.setSpacing(4)
-        self._title = QLabel("📦 产物", self)
+        self._title = QLabel("项目产物", self)
         header.addWidget(self._title)
         self._summary = QLabel("", self)
         self._summary.setWordWrap(True)
+        self._summary.setTextFormat(Qt.PlainText)
         header.addSpacing(8)
         header.addWidget(self._summary, 1)
         from drifox_zero.sdk import AppIcon as FIF
@@ -187,20 +206,38 @@ class ArtifactPanelCard(QFrame):
         root.addLayout(header)
 
         self._tabs = QTabWidget(self)
+        self._file_info = QLabel(self)
+        self._file_info.setTextFormat(Qt.PlainText)
+        self._file_info.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self._tabs.setTabsClosable(True)
         self._tabs.setMovable(True)
         self._tabs.setDocumentMode(True)
         self._tabs.tabCloseRequested.connect(self._on_tab_close)
+        self._tabs.currentChanged.connect(self._show_file_info)
         root.addWidget(self._tabs, 1)
+        root.addWidget(self._file_info)
 
         self._apply_theme()
 
+    def _show_file_info(self, index):
+        holder = self._tabs.widget(index)
+        path = holder.property("artifact_path") if holder is not None else None
+        self._file_info.setVisible(bool(path))
+        if path:
+            try:
+                size = Path(path).stat().st_size
+                detail = f"{size:,} 字节" if size < 1024 else f"{size / 1024:,.1f} KB"
+            except OSError:
+                detail = "文件不可用"
+            name = self._file_info.fontMetrics().elidedText(Path(path).name, Qt.ElideMiddle, 220)
+            self._file_info.setText(f"{name}   ·   {detail}")
+            self._file_info.setToolTip(path)
+
     # ── 数据加载（增量同步） ──────────────────────────────────
 
-    @staticmethod
-    def request_focus(absolute_path: str) -> None:
+    def request_focus(self, absolute_path: str) -> None:
         """供 listener 调用：下次 refresh 后激活指定产物的 tab（不存在则新增）"""
-        ArtifactPanelCard._pending_focus = absolute_path or None
+        self._pending_focus = absolute_path or None
 
     def refresh(self):
         self._apply_theme()
@@ -214,29 +251,31 @@ class ArtifactPanelCard(QFrame):
                 if abs_key:
                     seen[abs_key] = it
 
-        focus_target = ArtifactPanelCard._pending_focus
-        ArtifactPanelCard._pending_focus = None
+        focus_target = self._pending_focus
+        self._pending_focus = None
         activated = -1
+        for index in reversed(range(self._tabs.count())):
+            holder = self._tabs.widget(index)
+            path = holder.property("artifact_path")
+            if (path and path not in seen) or (not path and seen):
+                self._on_tab_close(index)
 
         for abs_key, item in seen.items():
             try:
-                mtime = Path(abs_key).stat().st_mtime if Path(abs_key).exists() else None
+                stat = Path(abs_key).stat()
+                signature = stat.st_mtime_ns, stat.st_size
             except OSError:
-                mtime = None
+                signature = None
             info = self._open_tabs.get(abs_key)
             if info is None:
                 idx = self._add_tab(item)
-                self._open_tabs[abs_key] = {"tab_index": idx, "mtime": mtime}
-                if abs_key == focus_target:
-                    activated = idx
-            else:
-                if mtime != info["mtime"]:
-                    w = self._tabs.widget(info["tab_index"])
-                    if w is not None:
-                        self._load_content(w, item)
-                    info["mtime"] = mtime
-                if abs_key == focus_target:
-                    activated = info["tab_index"]
+                info = {"holder": self._tabs.widget(idx), "signature": signature}
+                self._open_tabs[abs_key] = info
+            elif signature != info["signature"]:
+                self._load_content(info["holder"], item)
+                info["signature"] = signature
+            if abs_key == focus_target:
+                activated = self._tabs.indexOf(info["holder"])
 
         if activated >= 0:
             self._tabs.setCurrentIndex(activated)
@@ -246,8 +285,9 @@ class ArtifactPanelCard(QFrame):
         msg = _state.last_message(wd)
         total = len(seen)
         self._summary.setText(f"{total} 个产物 · {msg}" if msg else f"{total} 个产物")
-        if total == 0:
+        if total == 0 and not self._tabs.count():
             self._show_empty()
+        self._show_file_info(self._tabs.currentIndex())
 
     def _show_empty(self):
         # 居中空态：大图标 + 主文案 + 引导说明
@@ -287,6 +327,8 @@ class ArtifactPanelCard(QFrame):
 
     def _add_tab(self, item: dict) -> int:
         holder = QWidget(self)
+        path = item.get("absolute") or item.get("path", "")
+        holder.setProperty("artifact_path", path)
         v = QVBoxLayout(holder)
         v.setContentsMargins(6, 6, 6, 6)
         viewer = self._make_viewer(item)
@@ -296,6 +338,7 @@ class ArtifactPanelCard(QFrame):
         idx = self._tabs.addTab(
             holder, f"{_label_for_type(item.get('type', 'file'))} {name}"
         )
+        self._tabs.setTabToolTip(idx, path)
         self._style_tab_close_button(idx)
         return idx
 
@@ -316,12 +359,9 @@ class ArtifactPanelCard(QFrame):
         kind = item.get("type", "file")
         suffix = Path(item.get("absolute", "")).suffix.lower()
         if kind == "image":
-            lbl = QLabel("加载中…", self)
-            lbl.setAlignment(Qt.AlignCenter)
-            lbl.setProperty("wb_role", "image")
-            return lbl
+            return _ImagePreview(self)
         if suffix in _HTML_EXTS and _WEB_ENGINE_OK:
-            web = QWebEngineView(self)
+            web = WebView(self)
             web.setProperty("wb_role", "web")
             return web
         tb = QTextBrowser(self)
@@ -330,6 +370,8 @@ class ArtifactPanelCard(QFrame):
         tb.setOpenLinks(False)
         tb.anchorClicked.connect(lambda url, t=tb: self._on_anchor(url))
         tb.setProperty("wb_role", "text")
+        c = self._current_theme()
+        tb.setStyleSheet(viewer_style(c, c["ff"], c["fs"]))
         return tb
 
     def _load_content(self, widget_holder: QWidget, item: dict):
@@ -349,6 +391,7 @@ class ArtifactPanelCard(QFrame):
             if role == "web":
                 viewer.setUrl(QUrl("about:blank"))
             if role == "image":
+                viewer.set_source(None)
                 viewer.setText(html)
             else:
                 c = self._current_theme()
@@ -358,7 +401,7 @@ class ArtifactPanelCard(QFrame):
                 )
 
         if not full.exists():
-            _meta(f"<p>文件不存在：</p><p>{full}</p>")
+            _meta(f"<p>文件不存在，请确认位置后刷新。</p><p>{escape(str(full))}</p>")
             return
 
         try:
@@ -368,10 +411,7 @@ class ArtifactPanelCard(QFrame):
                 if pm.isNull():
                     _meta(f"无法解码图片：{full.name}")
                 else:
-                    vw = max(self._tabs.viewport() and self._tabs.viewport().width() or 600, 300)
-                    vh = max(self._tabs.viewport() and self._tabs.viewport().height() or 400, 200)
-                    scaled = pm.scaled(vw - 24, vh - 24, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-                    viewer.setPixmap(scaled)
+                    viewer.set_source(pm)
                     viewer.setToolTip(full.as_uri())
                 return
 
@@ -424,12 +464,9 @@ class ArtifactPanelCard(QFrame):
     def _on_tab_close(self, index: int):
         w = self._tabs.widget(index)
         if w is not None:
-            for abs_key, info in list(self._open_tabs.items()):
-                if info["tab_index"] == index:
-                    del self._open_tabs[abs_key]
-                elif info["tab_index"] > index:
-                    info["tab_index"] -= 1
+            self._open_tabs.pop(w.property("artifact_path"), None)
             self._tabs.removeTab(index)
+            w.deleteLater()
 
     def _on_clear(self):
         _state.clear(self._resolve_workdir())
@@ -441,19 +478,11 @@ class ArtifactPanelCard(QFrame):
         if wd:
             QDesktopServices.openUrl(QUrl.fromLocalFile(wd))
 
-    @pyqtSlot()
-    def _do_auto_popup(self):
-        """主线程槽：由 _auto_popup 信号（QueuedConnection）触发。
-
-        所有 Qt UI 操作集中在此，确保只在主线程执行。
-        """
-        try:
-            self.refresh()
-            self.show()
-            self.raise_()
-        except Exception:
-            from loguru import logger
-            logger.exception("[workbuddy] 自动弹窗失败")
+    def showEvent(self, event):
+        super().showEvent(event)
+        ArtifactPanelCard._instances.add(self)
+        ArtifactPanelCard._instance = self
+        self.refresh()
 
     def closeEvent(self, event):
         """关闭时清理类级单例，避免僵尸 _instance 引用已析构 C++ 对象。"""
@@ -514,7 +543,13 @@ class ArtifactPanelCard(QFrame):
         self._summary.setStyleSheet(
             make_style(c["secondary"], ff, 11) + "background: transparent; border: none;"
         )
+        self._file_info.setStyleSheet(
+            make_style(c["secondary"], ff, max(11, fs - 2))
+            + f"background: {c['raised']}; padding: 6px 10px; border-radius: 6px;"
+        )
         self._tabs.setStyleSheet(tab_style(c, ff, fs))
+        for viewer in self._tabs.findChildren(QTextBrowser):
+            viewer.setStyleSheet(viewer_style(c, ff, fs))
         for b in (self._folder_btn, self._refresh_btn, self._clear_btn):
             b.setStyleSheet(icon_btn_style(c, ff, fs))
 
@@ -522,18 +557,13 @@ class ArtifactPanelCard(QFrame):
 
     @staticmethod
     def handle_command(args: str = "", owner=None):
-        """/artifacts 命令调用入口：刷新并显示面板（修复旧实现引用未赋值的
-        _CURRENT_CARD 导致永远返回 False 的 bug，统一走类级单例）"""
-        card = ArtifactPanelCard._instance
-        if card is None:
-            return False
-        card.refresh()
-        card.show()
-        card.raise_()
-        return True
+        """兼容旧入口，交给宿主打开对应面板。"""
+        from . import _handle_artifacts_command
+
+        return _handle_artifacts_command(args, owner)
 
 
 def cleanup() -> None:
     """卸载/热重载清理"""
     ArtifactPanelCard._instance = None
-    ArtifactPanelCard._pending_focus = None
+    ArtifactPanelCard._instances.clear()

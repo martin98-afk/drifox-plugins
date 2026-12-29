@@ -255,14 +255,14 @@ class WechatAdapter(BasePlatformAdapter):
             self._load_cursor()
 
             # 探活：一次 getupdates 空轮询验证 token
-            ok, expired, err = await self._poll_once()
+            messages, expired, err = await self._poll_once()
             if expired:
                 self._last_error = f"bot_token 已失效（errcode -14），请重新扫码登录"
                 logger.error(f"[Wechat] {self._last_error}")
                 await self._cleanup()
                 return False
-            if err and "HTTP" in str(err):
-                self._last_error = f"连接失败: {err}"
+            if err is not None:
+                self._last_error = f"微信首次轮询失败（{type(err).__name__}），请检查网络与登录状态后重试"
                 logger.error(f"[Wechat] {self._last_error}")
                 await self._cleanup()
                 return False
@@ -270,12 +270,16 @@ class WechatAdapter(BasePlatformAdapter):
             self._connected = True
             self._running = True
             self._backoff_idx = 0
-            self._poll_task = asyncio.create_task(self._poll_loop())
+            # 首次轮询已经推进了游标，必须交给同一分发逻辑。
+            self._poll_task = asyncio.create_task(self._poll_loop(messages))
             logger.info("[Wechat] Connected (iLink long-polling)")
             return True
 
+        except asyncio.CancelledError:
+            await self._cleanup()
+            raise
         except Exception as e:
-            logger.error(f"[Wechat] Connection failed: {e}", exc_info=True)
+            logger.error("[Wechat] 连接失败（{}）", type(e).__name__)
             self._last_error = f"连接失败: {e}"
             await self._cleanup()
             return False
@@ -398,7 +402,7 @@ class WechatAdapter(BasePlatformAdapter):
             logger.info(f"[Wechat] getupdates 收到 {len(msgs)} 条消息")
         return (msgs, False, None)
 
-    async def _poll_loop(self) -> None:
+    async def _poll_loop(self, first_batch=None) -> None:
         """长轮询循环（指数退避；token 失效即停）"""
         consecutive = 0
         try:
@@ -407,7 +411,11 @@ class WechatAdapter(BasePlatformAdapter):
                     logger.warning("[Wechat] http client 已释放，停止轮询")
                     self._running = False
                     return
-                msgs, expired, err = await self._poll_once()
+                if first_batch is not None:
+                    msgs, expired, err = first_batch, False, None
+                    first_batch = None
+                else:
+                    msgs, expired, err = await self._poll_once()
 
                 if expired:
                     logger.error("[Wechat] Session expired (errcode -14), polling stopped")
@@ -427,6 +435,7 @@ class WechatAdapter(BasePlatformAdapter):
                 consecutive = 0
                 self._backoff_idx = 0
                 self._connected = True
+                self._last_error = None
 
                 for msg in msgs:
                     try:
@@ -941,12 +950,16 @@ def _config(read=None) -> dict:
     values = (read() if read else {}) or {}
     return {
         "enabled": bool(values.get("enabled")),
-        "bot_token": values.get("bot_token") or "",
+        "bot_token": str(values.get("bot_token") or "").strip(),
     }
 
 
 def _validate(cfg: dict) -> tuple:
-    return bool(cfg["bot_token"]), "缺少 bot_token：请在设置卡点「扫码登录」（或手动粘贴）"
+    if not cfg["bot_token"]:
+        return False, "缺少 Bot Token，请在设置卡重新扫码登录"
+    if any(ch.isspace() for ch in cfg["bot_token"]):
+        return False, "Bot Token 中含空格或换行，请在设置卡重新扫码登录"
+    return True, ""
 
 
 def definition(read, write):

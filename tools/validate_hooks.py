@@ -43,6 +43,8 @@ DRIFOX_CANDIDATES = [
     str(Path.home() / "work" / "DriFox"),
 ]
 
+ZERO_HOOKS = "plugins/conversation_engine/core/hooks/hook_manager.py"
+
 SUPPORTED_EVENTS = {
     "BuildSystemPrompt",
     "SessionStart",
@@ -127,12 +129,12 @@ class HookCheckResult:
 
 
 def resolve_drifox(override: str | None = None) -> Path | None:
-    """定位 DriFox 仓库根目录（含 app/core/hooks/hook_manager.py）。"""
+    """定位带有会话引擎或旧版钩子管理器的 DriFox 仓库。"""
     for cand in ([override] if override else []) + DRIFOX_CANDIDATES:
         if not cand:
             continue
         p = Path(cand)
-        if any((p / path).is_file() for path in ("app/core/hooks/hook_manager.py", "app/core/hook_manager.py")):
+        if any((p / path).is_file() for path in (ZERO_HOOKS, "app/core/hooks/hook_manager.py", "app/core/hook_manager.py")):
             return p.resolve()
     return None
 
@@ -146,8 +148,8 @@ def copy_hooks_to_temp(plugin_dir: Path) -> Path:
     tmp = Path(tempfile.mkdtemp(prefix="hook_validate_"))
     dst = tmp / "hooks"
     shutil.copytree(plugin_dir / "hooks", dst)
-    # 复制插件根下的兄弟依赖包（浅层，仅 hooks 模块会 import 的 core/ utils/）
-    for dep in ("core", "utils", "matchers"):
+    # 连同本地运行模块和提示词一起验证，避免缺少资源时静默跳过。
+    for dep in ("core", "utils", "matchers", "speakup_core", "prompts", "skills/using-superpowers"):
         src_dep = plugin_dir / dep
         if src_dep.is_dir():
             shutil.copytree(src_dep, tmp / dep, ignore=shutil.ignore_patterns("__pycache__"))
@@ -178,11 +180,15 @@ def check_one(plugin_dir: Path, drifox_root: Path) -> HookCheckResult:
     tmp_hooks = copy_hooks_to_temp(plugin_dir)
     tmp_file = tmp_hooks / "hooks.json"
     try:
-        if (drifox_root / "app/core/hooks/hook_manager.py").is_file():
+        if (drifox_root / ZERO_HOOKS).is_file():
+            from plugins.conversation_engine.core.hooks.hook_manager import HookManager
+        elif (drifox_root / "app/core/hooks/hook_manager.py").is_file():
             from app.core.hooks.hook_manager import HookManager
         else:
             from app.core.hook_manager import HookManager
 
+        project = tmp_hooks.parent / "project"
+        project.mkdir()
         hm = HookManager()
         registered = hm.register_hooks_from_json(
             name, str(tmp_hooks), cfg, str(tmp_file)
@@ -200,6 +206,7 @@ def check_one(plugin_dir: Path, drifox_root: Path) -> HookCheckResult:
                 # 每个规则独立触发：用其 matcher 构造命中上下文
                 matcher = rule.get("matcher")
                 ctx = _matcher_context(event_name, matcher)
+                ctx["project_root"] = str(project)
                 results = hm.trigger_event(event_name, context=ctx, trigger_async=False)
                 if not results:
                     result.warnings.append(f"{event_name} 未返回执行结果（matcher={matcher!r}）")
@@ -268,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
 
     drifox_root = resolve_drifox(args.drifox)
     if drifox_root is None:
-        print(f"  {_red('致命')}: 未找到 DriFox 仓库（需含 app/core/hooks/hook_manager.py）")
+        print(f"  {_red('致命')}: 未找到带有 HookManager 的 DriFox 仓库")
         print("        设置环境变量 DRIFOX_ROOT 或 --drifox 指定路径")
         return 2
     print(f"  drifox: {drifox_root}")
@@ -277,6 +284,11 @@ def main(argv: list[str] | None = None) -> int:
     sys.path.insert(0, str(drifox_root))
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     try:
+        if (drifox_root / ZERO_HOOKS).is_file():
+            sys.path.insert(1, str(drifox_root / "drifox-zero"))
+            from drifox_zero import configure
+
+            configure(drifox_root)
         import PyQt5  # noqa: F401
         import loguru  # noqa: F401
     except ImportError as e:

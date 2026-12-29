@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """notes：QWebChannel 宿主桥 + Node 子进程管理。
 
-原版 CodeFox 插件 `main.js` 原样在 Node 子进程运行，本模块只做：
+笔记的 `main.js` 在 Node 子进程运行，本模块只做：
 - 把 JS `window.pluginBridge.invoke(channel, payload)` 转给 Python →
   Node `onPanelInvoke(channel, payload)`；
 - 为 Node 提供每次请求的 workspace（project_root/project_name）；

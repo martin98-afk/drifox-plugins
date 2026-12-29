@@ -33,7 +33,6 @@ from PyQt5.QtWidgets import (
     QApplication,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -73,14 +72,13 @@ _DOT_STATES = {
 }
 
 def _theme_text_colors():
-    """按当前深浅主题返回 (主文字色, 次要文字色)。
+    """优先使用应用调色板，避免深色卡片叠上浅色主题的深色字。"""
+    app = QApplication.instance()
+    dark = app.palette().window().color().lightness() < 128 if app else isDarkTheme()
+    if dark:
+        return "#ffffff", "rgba(255, 255, 255, 0.76)"
+    return "#0f172a", "rgba(15, 23, 42, 0.74)"
 
-    插件禁 import app/（Colors token 不可达），色值对齐宿主内置主题口径：
-    深色 #ffffff / rgba(255,255,255,0.6)，浅色取 lumia 口径 #0f172a / 0.60 alpha。
-    """
-    if isDarkTheme():
-        return "#ffffff", "rgba(255, 255, 255, 0.6)"
-    return "#0f172a", "rgba(15, 23, 42, 0.60)"
 
 try:  # 跟随用户统一字体设置（宿主可选增强，失败回退应用字体）
     from drifox_zero.sdk import get_unified_font as _host_font
@@ -283,7 +281,7 @@ class _ConnectionsCard(_CARD_BASE):
     """
 
     def __init__(self, parent=None):
-        from drifox_zero.sdk import AppIcon
+        from drifox_zero.sdk import AppIcon, LineEdit
 
         super().__init__(
             AppIcon.GLOBE,
@@ -306,7 +304,16 @@ class _ConnectionsCard(_CARD_BASE):
         # 顶部摘要：总数 + 活跃数（展开时刷新）
         self._summary = QLabel("")
         self._summary.setFont(_ui_font(10))
+        self._summary.setWordWrap(True)
         self._apply_summary_style()
+        self._search = LineEdit(self.view)
+        self._search.setPlaceholderText("查找名称、用户、地址、端口或备注（空格分词）")
+        self._search.setClearButtonEnabled(True)
+        self._search.setAccessibleName("搜索已保存的 SSH 连接")
+        self._filtered_rows = []
+        self._reset_removal = None
+        self._search.textChanged.connect(self._filter_rows)
+        self.viewLayout.addWidget(self._search)
         self.viewLayout.addWidget(self._summary)
         self.viewLayout.addLayout(self._list_layout)
 
@@ -320,7 +327,10 @@ class _ConnectionsCard(_CARD_BASE):
         self._reload()
 
     def _apply_summary_style(self):
-        self._summary.setStyleSheet(f"color: {_theme_text_colors()[1]};")
+        self._summary.setStyleSheet(
+            f"color: {_theme_text_colors()[0]}; background: rgba(68,139,220,0.10);"
+            "border-radius: 6px; padding: 6px 10px;"
+        )
 
     def _on_theme_switched(self, *args):
         self._apply_summary_style()
@@ -330,6 +340,7 @@ class _ConnectionsCard(_CARD_BASE):
 
     def _reload(self):
         """清空重建列表。展开时调用，保证 AI 增删/新连接后打开设置即是最新。"""
+        self._reset_removal = None
         while self._list_layout.count():
             item = self._list_layout.takeAt(0)
             w = item.widget()
@@ -340,7 +351,10 @@ class _ConnectionsCard(_CARD_BASE):
                 w.deleteLater()
         self._dots.clear()  # 旧行 dot 随 deleteLater 销毁，引用一并清理
 
+        self._filtered_rows.clear()
         conns, error = _load_conns()
+        self._search.setEnabled(bool(conns))
+        self._summary.setVisible(bool(conns))
         if error:
             self._summary.setText("")
             hint = _hint_label(error, "#e5484d")
@@ -358,11 +372,35 @@ class _ConnectionsCard(_CARD_BASE):
         summary = f"共 {len(conns)} 个连接"
         if active:
             summary += f" · {active} 个活跃中"
-        self._summary.setText(summary)
+        self._summary_text = summary
 
         for c in conns:
-            self._list_layout.addWidget(self._build_row(c))
+            row = self._build_row(c)
+            self._list_layout.addWidget(row)
+            # 仅缓存页面已展示的字段，搜索时不读取凭据、不重建行、不触发探测。
+            address = f"{c.get('user', '')}@{c.get('host', '')}:{c.get('port', 22)}"
+            text = f"{c.get('name', '')} {address} {c.get('note', '')}".casefold()
+            self._filtered_rows.append((row, text))
+        self._filter_rows(self._search.text())
         self._refresh_status(conns)
+
+    def _filter_rows(self, text):
+        self._cancel_removal()
+        if not self._filtered_rows:
+            return
+        words = text.casefold().split()
+        count = 0
+        for row, fields in self._filtered_rows:
+            matched = all(word in fields for word in words)
+            row.setProperty("filteredOut", not matched)
+            row.setVisible(matched)
+            count += int(matched)
+        hint = ""
+        if words:
+            hint = f" · 匹配 {count} 个" if count else " · 无匹配，清空搜索可查看全部"
+        self._summary.setText(self._summary_text + hint)
+        if self.isExpand:
+            self._adjustViewSize()
 
     # ── 连接状态点 ──
 
@@ -456,6 +494,7 @@ class _ConnectionsCard(_CARD_BASE):
         title_row.setContentsMargins(0, 0, 0, 0)
         title_row.setSpacing(8)
         name_label = QLabel(name)
+        name_label.setTextFormat(Qt.PlainText)
         name_label.setFont(_ui_font(11, bold=True))
         name_label.setStyleSheet(f"color: {primary};")
         name_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -494,8 +533,51 @@ class _ConnectionsCard(_CARD_BASE):
             "QPushButton:hover { border-color: #e5484d; color: #e5484d;"
             " background: rgba(229,72,77,0.08); }"
         )
-        btn.clicked.connect(lambda _=False, n=c.get("name"): self._on_remove(n))
+        warning = _ElidedLabel()
+        warning.setFont(_ui_font(10))
+        warning.setStyleSheet("color: #df8043;")
+        text_col.addWidget(warning)
+        warning.hide()
+        confirm = QPushButton("确认删除", w)
+        confirm.setObjectName("confirmRemove")
+        confirm.setCursor(Qt.PointingHandCursor)
+        confirm.setStyleSheet(btn.styleSheet())
+        confirm.setFont(btn.font())
+        confirm.setFixedHeight(26)
+        confirm.hide()
+        btn.setObjectName("removeConnection")
+        btn.setEnabled(bool(c.get("name")))
+        lay.addWidget(confirm, 0, Qt.AlignVCenter)
         lay.addWidget(btn, 0, Qt.AlignVCenter)
+
+        def reset():
+            btn.setText("删除")
+            warning.hide()
+            confirm.hide()
+
+        def request():
+            pending = self._reset_removal is reset
+            self._cancel_removal()
+            if not pending:
+                self._reset_removal = reset
+                btn.setText("取消")
+                warning.setText("将同时断开活跃连接和端口转发。")
+                warning.show()
+                confirm.show()
+            self._adjustViewSize()
+
+        def commit():
+            if self._reset_removal is not reset or not confirm.isVisible():
+                return
+            self._cancel_removal()
+            error = self._on_remove(name)
+            if error:
+                warning.setText(error)
+                warning.show()
+                self._adjustViewSize()
+
+        btn.clicked.connect(request)
+        confirm.clicked.connect(commit)
 
         tips = [f"{name}  {addr}", f"认证：{self._describe(c)}", f"最后连接：{last}"]
         if count:
@@ -507,19 +589,18 @@ class _ConnectionsCard(_CARD_BASE):
 
     # ── 删除（联动断开活跃连接） ──
 
+    def _cancel_removal(self):
+        if self._reset_removal:
+            self._reset_removal()
+            self._reset_removal = None
+
+    def hideEvent(self, event):
+        self._cancel_removal()
+        super().hideEvent(event)
+
     def _on_remove(self, name):
         if not name:
             return
-        box = QMessageBox(self)
-        box.setWindowTitle("删除 SSH 连接")
-        box.setText(
-            f"确定删除连接「{name}」？\n将同时断开该连接名下的活跃连接与端口转发。"
-        )
-        box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-        box.setDefaultButton(QMessageBox.No)
-        if box.exec_() != QMessageBox.Yes:
-            return
-
         closed = 0
         if _pool is not None:
             try:
@@ -530,8 +611,7 @@ class _ConnectionsCard(_CARD_BASE):
             _store.remove_connection(name)
         except Exception as e:  # noqa: BLE001
             logger.error(f"[ssh-toolkit] 删除连接配置失败 {name}: {e}")
-            QMessageBox.warning(self, "删除失败", str(e))
-            return
+            return f"删除失败：{e}"
         logger.info(f"[ssh-toolkit] 设置页删除连接 {name}（断开 {closed} 条活跃连接）")
         self._reload()
         if self.isExpand:
@@ -551,6 +631,8 @@ class _ConnectionsCard(_CARD_BASE):
         def measure(item):
             w = item.widget()
             if w is not None:
+                if w.property("filteredOut") or (w is self._summary and w.isHidden()):
+                    return 0
                 return w.sizeHint().height()
             lay = item.layout()
             if lay is None:
@@ -558,10 +640,8 @@ class _ConnectionsCard(_CARD_BASE):
             m = lay.contentsMargins()
             n = lay.count()
             h = m.top() + m.bottom()
-            for i in range(n):
-                h += measure(lay.itemAt(i))
-            if n > 1:
-                h += lay.spacing() * (n - 1)
+            visible = [height for i in range(n) if (height := measure(lay.itemAt(i))) > 0]
+            h += sum(visible) + lay.spacing() * max(0, len(visible) - 1)
             return h
 
         m = self.viewLayout.contentsMargins()
@@ -580,6 +660,8 @@ class _ConnectionsCard(_CARD_BASE):
     def setExpand(self, isExpand: bool):
         if isExpand:
             self._reload()
+        else:
+            self._cancel_removal()
         super().setExpand(isExpand)
 
 

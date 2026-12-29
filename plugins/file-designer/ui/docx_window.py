@@ -10,11 +10,12 @@
 
 import hashlib
 import json
+import tempfile
 from pathlib import Path
 
 from PyQt5.QtCore import QFile, QEvent, QUrl
 from PyQt5.QtWidgets import QFileDialog, QVBoxLayout, QWidget
-from PyQt5.QtWebEngineWidgets import QWebEngineView
+from drifox_zero.sdk import WebView
 from PyQt5.QtWebChannel import QWebChannel
 
 from .chrome import (
@@ -25,7 +26,6 @@ from .chrome import (
     inject_page,
     js_json,
 )
-from .docx_parser import docx_header_footer, docx_page_setup, parse_document
 from .external_open import open_in_system
 from .formats import SUPPORTED_SUFFIXES, spec_for, suffix_label
 from .html_renderer import render_html
@@ -65,6 +65,7 @@ class DocxWindowCard(QWidget):
         self._annotate_on = False
         self._count = 0
         self._annotations = []
+        self._annotations_dirty = False
         self._preview_assets = None
         self._fs = 15
         self._accent_hex = "#66c6ff"
@@ -98,11 +99,11 @@ class DocxWindowCard(QWidget):
     # ── UI 搭建 ──
 
     def _setup_ui(self):
-        self.setMinimumSize(560, 420)
+        self.setMinimumSize(280, 220)
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        self._view = QWebEngineView(self)
+        self._view = WebView(self)
         root.addWidget(self._view, 1)
 
     def _setup_webchannel(self):
@@ -204,6 +205,7 @@ class DocxWindowCard(QWidget):
             "pick": self._pick_on,
             "annotate": self._annotate_on,
             "count": len(self._annotations),
+            "dirty": self._annotations_dirty,
         }
 
     def _push_ui_state(self):
@@ -251,21 +253,30 @@ class DocxWindowCard(QWidget):
         if spec is None:
             self._set_status(f"仅支持 {suffix_label()} 文件")
             return False
+        if self._annotations_dirty and not self._save_annotations("标注已补存"):
+            return False
+        try:
+            return self._render_path(p, spec)
+        except Exception as exc:
+            self._set_status(f"渲染失败：{exc}")
+            return False
+
+    def _render_path(self, p, spec):
+        suffix = p.suffix.lower()
         if spec["generic"]:
             return self._open_generic(p, spec)
         if suffix == ".pptx":
             return self._open_pptx(p)
         try:
+            from .docx_parser import docx_header_footer, docx_page_setup, parse_document
             blocks = parse_document(str(p))
+        except ImportError as exc:
+            self._set_status(f"缺少 Word 解析组件，请修复插件依赖后再试：{exc}")
+            return False
         except Exception as e:
             self._set_status(f"解析失败: {e}")
             return False
-        self._reset_state("docx")
-        self._reset_assets(p)
-        self._blocks = blocks
-        self._current_path = str(p)
-        restored = self._load_annotations()
-        self._annotations = list(restored)
+        restored = self._load_annotations(str(p))
         html = render_html(
             blocks,
             outer=self._outer_bg,
@@ -274,6 +285,11 @@ class DocxWindowCard(QWidget):
             hdr_ftr=docx_header_footer(str(p)),
             restored=restored,
         )
+        self._reset_state("docx")
+        self._reset_assets(p)
+        self._blocks = blocks
+        self._current_path = str(p)
+        self._annotations = list(restored)
         self._load_html(html)
         note = f"，恢复 {len(restored)} 条历史标注" if restored else ""
         self._set_status(f"已打开 {p.name}（{len(blocks)} 个块）{note}；「标注」读文档写注释，「发送标注」统一交给模型")
@@ -289,13 +305,7 @@ class DocxWindowCard(QWidget):
         except Exception as e:
             self._set_status(f"解析失败: {e}")
             return False
-        self._reset_state(spec["mode"])
-        self._reset_assets(p)
-        self._generic_model = model
-        self._generic_mode = spec["mode"]
-        self._current_path = str(p)
-        restored = self._load_annotations()
-        self._annotations = list(restored)
+        restored = self._load_annotations(str(p))
         try:
             html = spec["render"](
                 model, outer=self._outer_bg, accent=self._accent_hex, restored=restored
@@ -303,6 +313,12 @@ class DocxWindowCard(QWidget):
         except Exception as e:
             self._set_status(f"渲染失败: {e}")
             return False
+        self._reset_state(spec["mode"])
+        self._reset_assets(p)
+        self._generic_model = model
+        self._generic_mode = spec["mode"]
+        self._current_path = str(p)
+        self._annotations = list(restored)
         self._load_html(html)
         note = f"，恢复 {len(restored)} 条历史标注" if restored else ""
         warn = "（内容超上限已截断）" if model.get("truncated") else ""
@@ -409,15 +425,15 @@ class DocxWindowCard(QWidget):
         except Exception as e:
             self._set_status(f"解析失败: {e}")
             return False
+        restored = self._load_annotations(str(p))
+        html = render_pptx_html(
+            model, outer=self._outer_bg, accent=self._accent_hex, restored=restored
+        )
         self._reset_state("pptx")
         self._reset_assets(p)
         self._pptx_model = model
         self._current_path = str(p)
-        restored = self._load_annotations()
         self._annotations = list(restored)
-        html = render_pptx_html(
-            model, outer=self._outer_bg, accent=self._accent_hex, restored=restored
-        )
         self._load_html(html)
         note = f"，恢复 {len(restored)} 条历史标注" if restored else ""
         self._set_status(
@@ -471,17 +487,13 @@ class DocxWindowCard(QWidget):
         if isinstance(styles, dict) and styles:
             item["styles"] = styles
         self._annotations.append(item)
-        self._save_annotations()
-        self._push_ui_state()
-        self._set_status(f"已保存第 {seq} 条标注（共 {len(self._annotations)} 条，Esc 退出）")
+        self._save_annotations(f"已保存第 {seq} 条标注（共 {len(self._annotations)} 条，Esc 退出）")
 
     def on_annotation_updated(self, seq, comment):
         for a in self._annotations:
             if str(a.get("seq")) == str(seq):
                 a["comment"] = comment
-        self._save_annotations()
-        self._push_ui_state()
-        self._set_status(f"标注 #{seq} 已更新")
+        self._save_annotations(f"标注 #{seq} 已更新")
 
     def on_annotation_deleted(self, seq):
         before = len(self._annotations)
@@ -490,9 +502,7 @@ class DocxWindowCard(QWidget):
             return
         for i, a in enumerate(self._annotations, 1):
             a["seq"] = i
-        self._save_annotations()
-        self._push_ui_state()
-        self._set_status(f"已删除标注，剩余 {len(self._annotations)} 条")
+        self._save_annotations(f"已删除标注，剩余 {len(self._annotations)} 条")
 
     def request_clear_annotations(self):
         """菜单「清空标注」：先在页面内弹确认框，确认后经桥回调 _clear_annotations。"""
@@ -506,10 +516,8 @@ class DocxWindowCard(QWidget):
             self._set_status("当前没有标注")
             return
         self._annotations = []
-        self._save_annotations()
         self._run_js("window.__clearAnnotations && window.__clearAnnotations();")
-        self._push_ui_state()
-        self._set_status("已清空全部标注")
+        self._save_annotations("已清空全部标注")
 
     def _reload_document(self):
         """重新解析当前文档（外部修改后刷新预览，保留拾取计数与标注）。"""
@@ -532,29 +540,46 @@ class DocxWindowCard(QWidget):
         except Exception as e:
             self._set_status(f"系统打开失败: {e}")
 
-    def _annotations_path(self):
+    def _annotations_path(self, path=None):
         try:
             from drifox_zero.sdk import caps_for
 
             root = Path(str(caps_for("storage.data_dir", plugin="file-designer", surface="ui")))
         except Exception:
             root = Path.home() / ".drifox"
-        key = hashlib.md5(self._current_path.encode("utf-8")).hexdigest()[:12]
+        key = hashlib.md5((path or self._current_path).encode("utf-8")).hexdigest()[:12]
         d = root / "plugin_data" / "file-designer" / "annotations"
         d.mkdir(parents=True, exist_ok=True)
         return d / f"{key}.json"
 
-    def _save_annotations(self):
+    def _save_annotations(self, message="标注已重新保存"):
+        """同目录写完整后再替换，写失败时保留草稿和上一版文件。"""
+        temp = None
         try:
-            self._annotations_path().write_text(
-                json.dumps(self._annotations, ensure_ascii=False, indent=1), encoding="utf-8"
-            )
-        except Exception:
-            pass
+            path = self._annotations_path()
+            with tempfile.NamedTemporaryFile(
+                dir=path.parent, mode="w", encoding="utf-8", delete=False
+            ) as stream:
+                temp = Path(stream.name)
+                json.dump(self._annotations, stream, ensure_ascii=False, indent=1)
+            temp.replace(path)
+        except (OSError, ValueError, TypeError) as exc:
+            if temp is not None:
+                try:
+                    temp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            self._annotations_dirty = True
+            self._set_status(f"标注尚未保存，草稿保留在当前窗口。请检查存储后重试：{exc}")
+        else:
+            self._annotations_dirty = False
+            self._set_status(message)
+        self._push_ui_state()
+        return not self._annotations_dirty
 
-    def _load_annotations(self):
+    def _load_annotations(self, path=None):
         try:
-            f = self._annotations_path()
+            f = self._annotations_path(path)
             if f.is_file():
                 return normalize_annotations(json.loads(f.read_text(encoding="utf-8")))
         except Exception:

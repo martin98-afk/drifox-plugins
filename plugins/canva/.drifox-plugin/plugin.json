@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "Canva可画",
     "url": "https://www.canva.com"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "canva"
+    "canva",
+    "查找已有设计",
+    "预览尺寸调整方案",
+    "OAuth"
   ],
   "components": {
+    "commands": true,
     "mcp": true,
     "skills": true
   },

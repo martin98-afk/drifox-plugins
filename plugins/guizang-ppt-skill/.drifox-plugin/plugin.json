@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "2.0.1",
+    "version": "2.0.3",
     "author": {
         "name": "歸藏"
     },
@@ -24,6 +24,7 @@
         "voice"
     ],
     "components": {
+        "commands": true,
         "skills": true
     }
 }

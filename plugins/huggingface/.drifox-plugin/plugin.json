@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "huggingface"
+    "huggingface",
+    "筛选模型",
+    "核对数据集",
+    "直连"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://huggingface.co/mcp"

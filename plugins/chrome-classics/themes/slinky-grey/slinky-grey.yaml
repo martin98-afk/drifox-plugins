@@ -29,22 +29,22 @@ colors:
   border_accent: '#787D82'
   text_primary: '#EDEDED'
   text_secondary: rgba(237, 237, 237, 0.70)
-  text_muted: '#8A8A8A'
+  text_muted: '#8e8e8e'
   card_bg: rgba(36, 36, 36, 238)
   card_bg_solid: rgba(36, 36, 36, 253)
   content_bg: '#1A1A1A'
-  hover_bg: rgba(210, 213, 213, 0.10)
-  hover_bg_strong: rgba(210, 213, 213, 0.16)
-  selected_bg: rgba(210, 213, 213, 0.22)
+  hover_bg: rgba(210, 213, 213, 0.0627)
+  hover_bg_strong: rgba(210, 213, 213, 0.102)
+  selected_bg: rgba(210, 213, 213, 0.1569)
   capsule_bg: rgba(26, 26, 26, 205)
   capsule_border: rgba(82, 82, 82, 215)
 
   # ── 全局 UI 基底 ──
   toolbar_bg: rgba(255, 255, 255, 0.05)
   divider_color: rgba(255, 255, 255, 0.07)
-  scrollbar_handle_bg: rgba(255, 255, 255, 0.20)
-  scrollbar_handle_hover_bg: rgba(255, 255, 255, 0.32)
-  card_placeholder_text: '#868686'
+  scrollbar_handle_bg: rgba(237, 237, 237, 0.2471)
+  scrollbar_handle_hover_bg: rgba(218, 220, 220, 0.4627)
+  card_placeholder_text: '#8e8e8e'
 
   # ── 卡片级语义 ──
   button_text_on_accent: '#111111'
@@ -78,16 +78,16 @@ colors:
   user_card_bg: rgba(50, 50, 50, 165)
   user_card_accent: '#C8CDD2'
   user_card_text: '#F2F2F2'
-  user_card_muted: '#A0A5A8'
+  user_card_muted: '#a8adb0'
   assistant_card_bg: rgba(40, 40, 40, 165)
   assistant_card_accent: '#9AA0A6'
   assistant_card_text: '#EDEDED'
-  assistant_card_muted: '#8A8A8A'
+  assistant_card_muted: '#8e8e8e'
 
   # ── 智能体按钮 ──
-  agent_btn_text: '#8A8A8A'
+  agent_btn_text: '#8e8e8e'
   agent_btn_text_active: '#EDEDED'
-  agent_btn_bg_active: rgba(210, 213, 213, 0.14)
+  agent_btn_bg_active: rgba(210, 213, 213, 0.0627)
   agent_btn_separator: rgba(74, 74, 74, 150)
 
   # ── 输入框 ──
@@ -97,9 +97,9 @@ colors:
   input_focus_bg_end: rgba(44, 44, 44, 240)
   input_text: '#EDEDED'
   input_focus_text: '#FFFFFF'
-  input_border: '#434343'
+  input_border: '#515151'
   input_focus_border: '#A8AEB2'
-  input_placeholder: rgba(237, 237, 237, 0.38)
+  input_placeholder: rgba(237, 237, 237, 0.5216)
 
   # ── 输入卡发光强度（platinum 冷白档，无失焦呼吸） ──
   input_glow_primary_alpha: 0
@@ -143,7 +143,7 @@ colors:
   send_btn_radius: 8
 
   # ── 时间线 ──
-  timeline_node: '#5A5A5A'
+  timeline_node: '#707070'
   timeline_node_hover: '#A0A5A8'
   timeline_node_visible: '#C8CDD2'
   timeline_node_selected: '#EDEDED'
@@ -161,6 +161,6 @@ colors:
   branch_label_border: rgba(210, 213, 213, 0.26)
   window_bg: rgba(210, 213, 213, 0.03)
   titlebar_scrim: rgba(0, 0, 0, 0.58)
-  tool_title: '#FFA500'
-  tool_title_mcp: '#00BCD4'
-  tool_title_subagent: '#9C27B0'
+  tool_title: '#e6e6e6'
+  tool_title_mcp: '#ccd5db'
+  tool_title_subagent: '#bcbcc2'

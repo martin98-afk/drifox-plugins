@@ -98,9 +98,10 @@ def _find_node():
     # nvm：取版本号最大的一个
     nvm_root = Path.home() / ".nvm/versions/node"
     if nvm_root.is_dir():
-        versions = sorted(nvm_root.glob("v*/bin/node"), key=lambda p: p.parent.name, reverse=True)
+        versions = sorted(nvm_root.glob("v*/bin/node"), key=lambda p: tuple(map(int, re.findall(r"\d+", p.parents[1].name))), reverse=True)
         candidates += [str(p) for p in versions]
-    for exe in candidates:
+    fallback = (None, None)
+    for exe in dict.fromkeys(candidates):
         if not Path(exe).is_file():
             continue
         try:
@@ -109,8 +110,12 @@ def _find_node():
             continue
         m = re.match(r"v(\d+)\.(\d+)\.(\d+)", out)
         if m:
-            return exe, tuple(int(x) for x in m.groups())
-    return None, None
+            version = tuple(int(x) for x in m.groups())
+            if version >= _NODE_MIN:
+                return exe, version
+            if fallback[1] is None or fallback[1] < version:
+                fallback = (exe, version)
+    return fallback
 
 
 def _build_argv(kwargs):
@@ -133,11 +138,19 @@ def _build_argv(kwargs):
         if kwargs.get("format"):
             argv.extend(["--format", str(kwargs["format"])])
     elif action == "create":
-        if not kwargs.get("title"):
+        if not str(kwargs.get("title") or "").strip():
             return None, "action=create 需要 title 参数"
+        if kwargs.get("content") and kwargs.get("slides"):
+            return None, "请在 content 和 slides 中选择一种输入，避免覆盖正文"
+        if kwargs.get("content") == "@-":
+            return None, "工具不读取标准输入，请用 @文件路径 或直接传 Markdown 正文"
+        if not any(kwargs.get(k) for k in ("content", "slides", "template", "extra_args")):
+            return None, "请提供 content、slides 或 template。可用 action=list_templates 查看模板"
         argv.extend(["--title", str(kwargs["title"])])
         for key in ("content", "slides", "template", "theme", "lang", "motion", "out", "file"):
             val = kwargs.get(key)
+            if key == "slides" and isinstance(val, (list, dict)):
+                val = json.dumps(val, ensure_ascii=False)
             if val:
                 argv.extend([f"--{key}", str(val)])
     else:
@@ -151,7 +164,7 @@ def _build_argv(kwargs):
             extra = json.loads(extra)
         except ValueError:
             return None, "extra_args 需要字符串数组"
-    if not isinstance(extra, list):
+    if not isinstance(extra, list) or not all(isinstance(v, str) for v in extra):
         return None, "extra_args 需要字符串数组"
     argv.extend(str(x) for x in extra)
     return argv, None
@@ -160,6 +173,10 @@ def _build_argv(kwargs):
 def _ppt_impl(tool_ctx, **kwargs):
     if not _SCRIPT.is_file():
         return ToolResult(False, error=f"技能脚本缺失：{_SCRIPT}")
+
+    argv, err = _build_argv(kwargs)
+    if err:
+        return ToolResult(False, error=err)
 
     node_exe, ver = _find_node()
     if ver is None:
@@ -176,10 +193,6 @@ def _ppt_impl(tool_ctx, **kwargs):
             False,
             error=f"Node 版本过低：v{'.'.join(map(str, ver))}，需要 22.19.0 或 24+。",
         )
-
-    argv, err = _build_argv(kwargs)
-    if err:
-        return ToolResult(False, error=err)
 
     workdir = (tool_ctx or {}).get("workdir") or str(_SKILL_DIR)
     env = dict(os.environ)
@@ -223,7 +236,16 @@ def _ppt_impl(tool_ctx, **kwargs):
     content = stdout
     if stderr:
         content = f"{content}\n\n[stderr]\n{stderr[:1500]}"
-    return ToolResult(True, content=content)
+    artifacts = []
+    for line in stdout.splitlines():
+        match = re.match(r"\s*(HTML 放映|PPTX 导出|Manifest)\s*[：:]\s*(.+)", line)
+        if not match:
+            continue
+        path = (Path(workdir) / match.group(2).strip()).resolve()
+        if path.is_file():
+            kind = {".html": "html", ".json": "text"}.get(path.suffix.lower(), "file")
+            artifacts.append({"path": str(path), "kind": kind, "name": path.name})
+    return ToolResult(True, content=content, artifacts=artifacts)
 
 
 def register(registry):

@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "WorkBuddy Expert Market",
     "url": "https://www.workbuddy.cn"
@@ -23,6 +23,7 @@
     "marketing"
   ],
   "components": {
+    "commands": true,
     "agents": true
   },
   "homepage": "https://www.workbuddy.cn"

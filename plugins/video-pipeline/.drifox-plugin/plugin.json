@@ -9,7 +9,7 @@
         "dark": "icon_dark.svg"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "439436269-ctrl",
         "url": "https://github.com/439436269-ctrl/dsh-video-pipeline"
@@ -27,6 +27,7 @@
         "publish"
     ],
     "components": {
+        "commands": true,
         "skills": true
     }
 }

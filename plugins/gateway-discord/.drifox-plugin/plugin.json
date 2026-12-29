@@ -8,7 +8,7 @@
         "zh": "Discord 网关"
     },
     "description": "Discord 机器人平台适配器（社区插件，万物即插件 Phase E）：频道/私聊/线程/Slash Command/媒体，基于 discord.py。",
-    "version": "1.6.3",
+    "version": "1.6.5",
     "author": {
         "name": "DriFoxx Team"
     },
@@ -24,13 +24,13 @@
         "pip": {
             "default": [
                 "aiohappyeyeballs==2.7.1",
-                "aiohttp==3.13.5",
+                "aiohttp==3.14.3",
                 "aiosignal==1.4.0",
                 "attrs==26.1.0",
                 "audioop-lts==0.2.2",
                 "discord.py==2.7.1",
                 "frozenlist==1.8.0",
-                "idna==3.19",
+                "idna==3.20",
                 "multidict==6.7.1",
                 "propcache==0.5.2",
                 "yarl==1.24.5"
@@ -54,11 +54,12 @@
                 "label": "Bot Token",
                 "type": "password",
                 "default": "",
-                "placeholder": "Discord Developer Portal 获取"
+                "placeholder": "粘贴 Bot 页的令牌",
+                "required": true
             },
             {
                 "key": "require_mention",
-                "label": "群聊 @校验",
+                "label": "仅被 @ 时回复群聊",
                 "type": "bool",
                 "default": true,
                 "description": "频道中需要 @机器人 才回复（需开启 Message Content Intent）"
@@ -68,7 +69,7 @@
                 "label": "创建机器人",
                 "type": "link",
                 "url": "https://discord.com/developers/applications",
-                "placeholder": "前往 Discord 开发者门户创建"
+                "placeholder": "打开 Discord 开发者门户"
             }
         ]
     },

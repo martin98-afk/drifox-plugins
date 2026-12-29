@@ -4,7 +4,7 @@
         "zh": "朗坤 Codex 中转站服务商"
     },
     "description": "朗坤 Codex Proxy RS 中转站（cpr.朗坤.中国）服务商：7 个 GPT-6 系对话模型接入 Responses 通道，动态拉取可用模型，支持 API Key 直查今日剩余额度",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "author": {
         "name": "DriFox Contributors"
     },

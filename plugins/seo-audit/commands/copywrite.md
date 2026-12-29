@@ -8,12 +8,20 @@ parameters:
   - name: "--tone="
     description: "语气：professional / friendly / bold / playful / technical"
     param_type: value
+    required: false
+    value_options: ["professional", "friendly", "bold", "playful", "technical"]
   - name: "--audience="
     description: "目标受众：developer / founder / marketing / enterprise"
     param_type: value
+    required: false
+    value_options: ["developer", "founder", "marketing", "enterprise"]
   - name: "--ref="
     description: "参考 URL（参考竞品文案）"
     param_type: value
+prompt_sections:
+  "--tone=": tone
+  "--audience=": audience
+  "--ref=": ref
 allowed-tools:
   - read
   - webfetch
@@ -33,7 +41,9 @@ hidden: false
    - `--audience=`：developer | founder | marketing | enterprise
    - `--ref=`：参考 URL（可选）
 
-2. **文案结构**（按页面类型）：
+2. **核实产品和受众**。优先使用当前项目资料。产品不明时先询问产品解决什么问题，不能从竞品推断本产品的承诺。只采用可验证的价格、案例、证言与认证，缺项放入单独的待补清单。以下结构按实际内容选用，不能为凑数量捏造事实。
+
+   **文案结构**（按页面类型）：
 
    ### 🏠 home（主页）
 
@@ -112,6 +122,10 @@ hidden: false
 
    6. 终极 CTA
    ```
+
+   ### about 与 features
+
+   about 按团队要解决的问题、可核实的经历、联系入口组织。features 按用户场景、实际操作与可观察结果展示功能，每项给一个具体例子。
 
 3. **文案风格规则**：
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """gateway-dingtalk UI 组件入口 — 注册扫码登录设置卡。
 
-点「扫码登录」→ 弹窗展示二维码 → 后台轮询设备注册状态 → 确认后写凭据并重连网关。
+点「扫码登录」→ 卡片内展示二维码 → 后台轮询设备注册状态 → 确认后写凭据并重连网关。
 
 注册失败（宿主 UI SDK 缺失 / 老宿主无 register_settings_card）时降级到
 config_schema 自动卡（client_id/client_secret 可手填），插件不会因此变砖。

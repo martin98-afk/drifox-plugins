@@ -93,6 +93,7 @@ class MinesweeperCard(QWidget):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._on_timer_tick)
         self._game_started = False
+        self._finished = False
 
         self._setup_ui()
 
@@ -221,6 +222,12 @@ class MinesweeperCard(QWidget):
         self._grid_layout.setContentsMargins(4, 4, 4, 4)
         content_layout.addWidget(self._grid_container, 0, Qt.AlignCenter)
 
+        hint = QLabel("右键插旗 · 旗数吻合时点数字展开周围格子", content)
+        hint.setWordWrap(True)
+        hint.setStyleSheet("font-size: 12px; color: palette(window-text);")
+        hint.setAlignment(Qt.AlignCenter)
+        content_layout.addWidget(hint)
+
         # 难度选择
         self._difficulty_selector = DifficultySelector(content)
         self._difficulty_selector.difficulty_changed.connect(self._on_difficulty_changed)
@@ -234,6 +241,7 @@ class MinesweeperCard(QWidget):
         """开始新游戏"""
         diff = DIFFICULTIES[self._difficulty]
         self._round += 1
+        self._finished = False
         self._send(["new", diff["width"], diff["height"], diff["mines"]])
         self._game_started = False
         self._timer_seconds = 0
@@ -282,8 +290,10 @@ class MinesweeperCard(QWidget):
             )
         if not self._game_started and result["ready"]:
             self._game_started = True
-            self._timer.start(1000)
+            if self.isVisible():
+                self._timer.start(1000)
         if result["state"] in ("won", "lost"):
+            self._finished = True
             self._timer.stop()
             self._status_bar.set_smiley("😎" if result["state"] == "won" else "😵")
         self._status_bar.set_mine_count(DIFFICULTIES[self._difficulty]["mines"] - result["flags"])
@@ -303,6 +313,15 @@ class MinesweeperCard(QWidget):
         self._status_bar.set_time(self._timer_seconds)
 
     # ── 关闭 ──
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._game_started and not self._finished:
+            self._timer.start(1000)
 
     def _on_close(self):
         self.setVisible(False)

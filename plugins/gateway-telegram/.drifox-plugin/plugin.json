@@ -8,7 +8,7 @@
         "zh": "Telegram 网关"
     },
     "description": "Telegram 机器人平台适配器（社区插件，万物即插件 Phase E）：私聊/群组/论坛主题/媒体/命令，基于 python-telegram-bot 长轮询。",
-    "version": "1.6.4",
+    "version": "1.6.6",
     "author": {
         "name": "DriFoxx Team"
     },
@@ -32,11 +32,12 @@
                 "label": "Bot Token",
                 "type": "password",
                 "default": "",
-                "placeholder": "BotFather 获取的 Token"
+                "placeholder": "粘贴 @BotFather 令牌",
+                "required": true
             },
             {
                 "key": "require_mention",
-                "label": "群聊 @校验",
+                "label": "仅被 @ 时回复群聊",
                 "type": "bool",
                 "default": true,
                 "description": "群聊中需要 @机器人 才回复"
@@ -46,7 +47,7 @@
                 "label": "创建机器人",
                 "type": "link",
                 "url": "https://t.me/BotFather",
-                "placeholder": "前往 Telegram 找 @BotFather 创建"
+                "placeholder": "在 Telegram 中打开 @BotFather"
             }
         ]
     },
@@ -58,7 +59,7 @@
                 "h11==0.16.0",
                 "httpcore==1.0.9",
                 "httpx==0.28.1",
-                "idna==3.19",
+                "idna==3.20",
                 "python-telegram-bot==22.8"
             ]
         }

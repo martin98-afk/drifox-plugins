@@ -122,7 +122,7 @@ const Library = (() => {
   function accountHTML() {
     if (!account.logged_in) {
       return `<div class="account-login">
-        <button class="account-entry" id="neteaseLoginBtn" title="在内置浏览器标签中打开网易云登录页" ${loginPending ? 'disabled' : ''}>
+        <button class="account-entry" id="neteaseLoginBtn" title="在播放器内打开网易云登录页" ${loginPending ? 'disabled' : ''}>
           ${ICONS.music}<span>${loginPending ? '正在等待登录结果…' : '登录网易云'}</span>
         </button>
       </div>`;
@@ -160,7 +160,7 @@ const Library = (() => {
   }
 
   /**
-   * 网页登录：宿主在系统内置浏览器开新标签加载网易云登录页，
+   * 网页登录：在当前播放器内嵌入网易云登录页，
    * 用户在里面登录，成功后宿主自动读 Cookie 并落盘。
    * 扫码接口在部分账号上返回 8821「需要行为验证码验证」，
    * 网页登录走完整浏览器环境，能过掉这类风控。
@@ -177,7 +177,7 @@ const Library = (() => {
       render();
       await loading;
     } catch (e) {
-      UI.toast(e.message || '登录失败', e.message === '已取消' ? 'info' : 'error');
+      if (e.message !== '已取消') UI.toast(e.message || '登录失败', 'error');
     } finally {
       loginPending = false;
       render();
@@ -400,7 +400,8 @@ const Library = (() => {
   }
 
   async function createPlaylist() {
-    const name = prompt('新歌单名称', '我的歌单');
+    const feedback = UI.feedbackScope();
+    const name = await UI.playlistDialog('新建歌单', '我的歌单');
     if (!name) return;
     try {
       await Bridge.callSync('create_playlist', name);
@@ -408,46 +409,49 @@ const Library = (() => {
       const created = (list || []).find((p) => p.name === name);
       if (created) Store.set({ activePlaylistId: created.id });
       render();
-      toast('歌单已创建');
+      feedback('歌单已创建');
     } catch (e) {
-      toast(e.message || '创建失败', 'error');
+      feedback(e.message || '创建失败', 'error');
     }
   }
 
   async function renamePlaylist(pl) {
-    const name = prompt('重命名歌单', pl.name);
+    const feedback = UI.feedbackScope();
+    const name = await UI.playlistDialog('重命名歌单', pl.name);
     if (!name || name === pl.name) return;
     try {
       await Bridge.callSync('rename_playlist', pl.id, name);
       await reloadPlaylists();
       render();
-      toast('已重命名');
+      feedback('已重命名');
     } catch (e) {
-      toast(e.message || '重命名失败', 'error');
+      feedback(e.message || '重命名失败', 'error');
     }
   }
 
   async function deletePlaylist(pl) {
-    if (!confirm(`删除歌单「${pl.name}」？歌单内曲目不会被删除。`)) return;
+    const feedback = UI.feedbackScope();
+    if (!await UI.playlistDialog(`删除歌单「${pl.name}」？`)) return;
     try {
       await Bridge.callSync('delete_playlist', pl.id);
       const list = await reloadPlaylists();
       Store.set({ activePlaylistId: (list && list[0] && list[0].id) || '' });
       render();
-      toast('歌单已删除');
+      feedback('歌单已删除');
     } catch (e) {
-      toast(e.message || '删除失败', 'error');
+      feedback(e.message || '删除失败', 'error');
     }
   }
 
   async function removeFromPlaylist(playlistId, track) {
+    const feedback = UI.feedbackScope();
     try {
       await Bridge.callSync('remove_from_playlist', playlistId, JSON.stringify(track));
       await reloadPlaylists();
       render();
-      toast('已移除');
+      feedback('已移除');
     } catch (e) {
-      toast(e.message || '移除失败', 'error');
+      feedback(e.message || '移除失败', 'error');
     }
   }
 

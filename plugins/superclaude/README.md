@@ -1,5 +1,8 @@
 # SuperClaude Plugin for Claude Code
 
+/sc --stage= 可以选择需求、设计、实现、排错、验证、导航。按本轮目标执行一个阶段。
+
+
 AI-enhanced development framework — 30 commands, 20 agents, 7 skills, and lifecycle hooks.
 
 ## Installation

@@ -3,14 +3,14 @@
 
 纯 stdlib（不依赖 PyQt / 主程序），可独立测试：
 - collect_data(): git 统计 + 文件系统扫描
-- build_options(): 生成 2 个 echarts option（双 grid 左右布局，控制高度）
+- build_options(): 兼容旧版 ECharts 消费方，欢迎页改用 render.py 直接生成 HTML
 """
 
 import os
 import subprocess
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
@@ -122,25 +122,20 @@ def collect_data(project_root: str) -> dict:
         result["error"] = "当前目录不是 git 仓库"
         return result
     result["repo_name"] = Path(git_root).name
-    # 分支 + HEAD 合并为一次 git 调用（--abbrev-ref 在 detached 时输出 HEAD）
-    out = _run_git(git_root, "rev-parse", "--abbrev-ref", "HEAD", "--short", "HEAD")
-    lines = out.splitlines()
-    branch = lines[0] if lines else ""
-    head = lines[1] if len(lines) > 1 else ""
-    result["branch"] = branch if branch and branch != "HEAD" else "unknown"
+    branch = _run_git(git_root, "symbolic-ref", "--short", "-q", "HEAD")
+    head = _run_git(git_root, "rev-parse", "--short", "HEAD")
+    result["branch"] = branch or (f"分离头 {head}" if head else "尚无提交")
     result["head"] = head
-
-    # commit 趋势：近 30 天
-    out = _run_git(
-        git_root, "log", "--since=30 days ago", "--pretty=format:%ad",
-        "--date=short",
-    )
-    daily: Counter = Counter()
-    for line in out.splitlines():
-        if line:
-            daily[line] += 1
-    result["daily_commits"] = sorted(daily.items())
-    result["total_commits"] = sum(daily.values())
+    today = datetime.now().date()
+    first = today - timedelta(days=29)
+    dates = _run_git(git_root, "log", f"--since={first} 00:00:00",
+                     "--pretty=format:%cd", "--date=format-local:%Y-%m-%d")
+    counts = Counter(dates.splitlines())
+    daily = [((first + timedelta(days=i)).isoformat(), counts[(first + timedelta(days=i)).isoformat()])
+             for i in range(30)]
+    result["daily_commits"] = daily
+    result["total_commits"] = sum(value for _, value in daily)
+    result["active_days"] = sum(value > 0 for _, value in daily)
 
     # 贡献者 Top
     out = _run_git(git_root, "shortlog", "-sne", "--no-merges", "HEAD")
@@ -158,6 +153,8 @@ def collect_data(project_root: str) -> dict:
 
     # 文件统计
     ext_counter, lang_files, lang_lines = _scan_files(git_root)
+    result["total_files"] = sum(ext_counter.values())
+    result["total_lines"] = sum(lang_lines.values())
     result["file_types"] = ext_counter.most_common(10)
     result["languages"] = sorted(
         ((lang, lang_files[lang], lang_lines[lang]) for lang in lang_files),
@@ -320,7 +317,7 @@ def build_options(data: dict, is_dark: bool) -> list:
         series.append(s)
         x_axes.append(x)
         y_axes.append(y)
-        titles.append({"text": "贡献者 Top", "left": "54%", "top": 8,
+        titles.append({"text": "贡献者 · 全历史", "left": "54%", "top": 8,
                        "textStyle": {"fontSize": 10, "color": p["text"]}})
     if data.get("languages"):
         series.append(_languages_option(data["languages"], p))

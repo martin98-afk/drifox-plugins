@@ -5,6 +5,46 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-engineering --role=` 可以从 28 项职责中筛选。例如 `/experts-engineering --role=代码审查 检查当前改动是否破坏向后兼容`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| 后端架构 | `@backend-architect` |
+| 网络质量 | `@cat-network-quality-analyst` |
+| 代码审查 | `@code-review-expert` |
+| 自动运维 | `@dev-ops-automation-engineer` |
+| Dockerfile | `@dockerfile-gen-expert` |
+| 嵌入式 | `@embedded-firmware-engineer` |
+| 工程管理 | `@engineering-director` |
+| 开发流程 | `@engineering-workflow-coach` |
+| 前端开发 | `@frontend-developer` |
+| Git协作 | `@git-workflow-expert` |
+| 软件工坊 | `@gstack-lead` |
+| 故障响应 | `@incident-response-commander` |
+| 基础设施 | `@infrastructure-operations-expert` |
+| 语言服务 | `@lsp-index-engineer` |
+| MCP开发 | `@mcp-build-expert` |
+| 移动开发 | `@mobile-application-developer` |
+| 现代Web | `@modern-webapp-expert` |
+| 原型验证 | `@rapid-prototyping-engineer` |
+| 前端监控 | `@rum-team-lead` |
+| 安全工程 | `@security-engineer` |
+| 全栈开发 | `@senior-developer` |
+| 可靠性 | `@site-reliability-engineer` |
+| 系统架构 | `@software-architect` |
+| 研发团队 | `@software-team-lead` |
+| 智能合约 | `@solidity-smart-contract-engineer` |
+| 终端集成 | `@terminal-integration-expert` |
+| 威胁检测 | `@threat-detection-engineer` |
+| 微信小程序 | `@we-chat-mini-program-developer` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

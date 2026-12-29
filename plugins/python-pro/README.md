@@ -1,5 +1,8 @@
 # python-pro — Python 开发增强插件
 
+保存 Python 文件后在文件所在目录运行 Ruff，兼容 JSON 参数与 path 字段。通过时静默，失败时把首批定位信息返回对话，完整记录仍在 memory/python-pro.log。
+
+
 为 DriFox 注入 Python 最佳实践，提供智能的代码质量保障能力。
 
 ## 功能

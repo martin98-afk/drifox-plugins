@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Optional
 
 from PyQt5.QtCore import QEvent, QPointF, QRectF, QSize, Qt, pyqtSignal
@@ -193,7 +194,7 @@ class EditableBadge(QLabel):
             return
         t = self._theme
         color = t.speaker_color(self.speaker)
-        edit = QLineEdit(self.window())
+        edit = QLineEdit(self)
         edit.setText(self.text())
         edit.setStyleSheet(
             "QLineEdit {"
@@ -202,10 +203,9 @@ class EditableBadge(QLabel):
             f"padding: 1px 8px; {t.font(-3, 600)}"
             "}"
         )
-        edit.setFixedWidth(max(self.width() + 60, 120))
-        edit.setFixedHeight(max(self.height(), 22))
-        global_pos = self.mapToGlobal(self.rect().topLeft())
-        edit.move(edit.parentWidget().mapFromGlobal(global_pos))
+        self._before_edit = self.minimumSize()
+        self.setMinimumSize(max(self.width(), 120), max(self.height(), 24))
+        edit.setGeometry(self.rect())
         edit.show()
         edit.setFocus()
         edit.selectAll()
@@ -220,6 +220,11 @@ class EditableBadge(QLabel):
                 return True
         return super().eventFilter(obj, event)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._edit is not None:
+            self._edit.setGeometry(self.rect())
+
     def _finish_inline_edit(self, edit: QLineEdit) -> None:
         self._close_editor(commit=True, text=edit.text().strip())
 
@@ -227,6 +232,8 @@ class EditableBadge(QLabel):
         edit, self._edit = self._edit, None
         if edit is None:
             return
+        edit.hide()
+        self.setMinimumSize(self._before_edit)
         try:
             edit.removeEventFilter(self)
             edit.deleteLater()
@@ -468,8 +475,14 @@ class MeetingListItem(QFrame):
         self._title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self._title.edited.connect(self._on_title_edited)
         self._title.set_tooltip(self._full_title)
-        # 搜索用的小写标题缓存：避免每次输入都去读磁盘上的会议文件
-        self.search_text = meeting.display_title().lower()
+        # 列表已读过会议，直接缓存可检索正文，打字时不再打开文件。
+        self.search_text = meeting.display_title().casefold()
+        self._search_body = "\n".join((
+            time.strftime("%Y-%m-%d %H:%M", time.localtime(meeting.created_at)),
+            meeting.summary_md or "",
+            *meeting.speaker_names.values(),
+            *(seg.text or "" for seg in meeting.segments),
+        )).casefold()
         top.addWidget(self._title, 1)
         self._dot = QLabel(self._body)
         self._dot.setFixedSize(8, 8)
@@ -524,11 +537,14 @@ class MeetingListItem(QFrame):
 
     def _on_title_edited(self, text: str) -> None:
         self._full_title = text
-        self.search_text = (text or "").lower()
+        self.search_text = (text or "").casefold()
         self.renamed.emit(self.meeting_id, text)
         if self._compact:
             self._title.setText(text[:1] or "会")
             self._apply_state()
+
+    def matches(self, words) -> bool:
+        return all(word in self.search_text or word in self._search_body for word in words)
 
     def set_selected(self, selected: bool) -> None:
         self._selected = selected

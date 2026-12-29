@@ -105,6 +105,8 @@ deps 二进制**绝不入库**（已被反复强调）。仓库只留源码，�
 detect → build(win32/linux/darwin 各自 prepare_deps + 打包) → publish(合并三平台产物)
 ```
 
+本地构建时，只有包含可入包文件的 `deps/` 才会被采用。空目录或仅含缓存的目录会继续查找 `--deps-backup` 提供的依赖。
+
 `tools/build_plugin_tarballs.py --deps-source pip --strict-deps` 负责打包；
 它的 `--deps-source pip` 只影响 `dependencies.pip` 通道，不影响 `deps.prepare` 产物，
 两条通道互不干扰。

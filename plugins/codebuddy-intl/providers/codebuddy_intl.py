@@ -333,15 +333,19 @@ def _fetch_models(config):
     ba = _load_auth_module()
     token = _exchange_access_token(refresh_token)
     cfg = ba.fetch_config(token)
+    if not isinstance(cfg, dict):
+        raise RuntimeError("无法读取 CodeBuddy 模型目录，请检查账号授权")
     details = {
         str(m.get("id") or "").strip(): m
         for m in (cfg.get("models") or [])
-        if isinstance(m, dict) and str(m.get("id") or "").strip()
+        if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"].strip()
     }
     slots: list = []
     for a in cfg.get("agents") or []:
         if isinstance(a, dict) and a.get("name") == "craft":
-            slots = [str(s).strip() for s in (a.get("models") or []) if str(s or "").strip()]
+            candidates = a.get("models")
+            if isinstance(candidates, list):
+                slots = [s.strip() for s in candidates if isinstance(s, str) and s.strip()]
             break
     # 真实模型 ID：全表筛对话级（剔除非工具调用类与内部专用别名）
     real_ids = [
@@ -349,9 +353,12 @@ def _fetch_models(config):
         for mid, m in details.items()
         if m.get("supportsToolCall") is not False and _is_dialogue_model(mid, m)
     ]
-    picked = [s for s in slots if s in details] + real_ids
+    picked = list(dict.fromkeys([
+        *(s for s in slots if s in details and s not in _HIDDEN_MODEL_IDS and details[s].get("supportsToolCall") is not False),
+        *real_ids,
+    ]))
     if not picked:
-        return list(_MODELS)
+        raise RuntimeError("当前账号未返回可用对话模型，请检查订阅与团队权限，或手动选择预置模型")
     _sync_slot_capabilities(picked, details)
     return picked
 

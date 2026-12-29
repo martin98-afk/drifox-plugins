@@ -16,9 +16,10 @@
 
 from typing import Callable, Optional
 
-from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QPropertyAnimation, QPoint
 from PyQt5.QtGui import QFont, QKeyEvent
 from PyQt5.QtWidgets import (
+    QPushButton,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -86,6 +87,10 @@ class Game2048Card(QWidget):
         self._animating = False
         self._prev_grid: list[list[int]] = []  # 移动前的网格快照
 
+        self._first_win = False
+        self._settle = QTimer(self)
+        self._settle.setSingleShot(True)
+        self._settle.timeout.connect(self._on_move_animation_complete)
         self._setup_ui()
         # 设置焦点以接收键盘事件
         self.setFocusPolicy(Qt.StrongFocus)
@@ -137,6 +142,7 @@ class Game2048Card(QWidget):
         tcs = _ctx_text_color(ctx, secondary=True)
 
         # 缓存上下文值
+        self._hint_label.setStyleSheet(f"color: {tcs}; font-size: 12px;")
         self._cached_tc = tc
         self._cached_tcs = tcs
         self._cached_font_family = font_family
@@ -182,6 +188,19 @@ class Game2048Card(QWidget):
         hly.addWidget(self._title_label)
 
         hly.addStretch(1)
+
+        self._undo_btn = QPushButton("撤销", header)
+        self._undo_btn.setToolTip("撤销上一步（Z）")
+        self._undo_btn.setEnabled(False)
+        self._undo_btn.setCursor(Qt.PointingHandCursor)
+        self._undo_btn.setStyleSheet("""
+            QPushButton { background: #79593E; color: white; border-radius: 7px;
+                padding: 5px 16px; font-size: 13px; font-weight: bold; }
+            QPushButton:hover { background: #334A5F; }
+            QPushButton:disabled { background: #DBDFE5; color: #61687A; }
+        """)
+        self._undo_btn.clicked.connect(self._undo)
+        hly.addWidget(self._undo_btn)
 
         close_btn = TransparentToolButton(AppIcon.CLOSE, header)
         close_btn.setFixedSize(24, 24)
@@ -233,7 +252,7 @@ class Game2048Card(QWidget):
         content_layout.addWidget(self._grid_container, 0, Qt.AlignCenter)
 
         # 提示标签
-        self._hint_label = QLabel("使用 ↑ ↓ ← → 方向键移动", content)
+        self._hint_label = QLabel("方向键 / WASD 移动 · Z 撤销", content)
         self._hint_label.setStyleSheet(f"""
             QLabel {{
                 color: {_text_color(secondary=True)};
@@ -261,15 +280,32 @@ class Game2048Card(QWidget):
     def _new_game(self):
         """开始新游戏"""
         self._state = None
+        self._settle.stop()
         self._animating = False
+        self._undo_btn.setEnabled(False)
+        self.setFocus()
         self._port.submit("dispatch", ["new"], self._render)
-        # 清除游戏结束遮罩
+        self._clear_overlay()
+
+    def _undo(self):
+        if not self._undo_btn.isEnabled():
+            return
+        self._undo_btn.setEnabled(False)
+        self._settle.stop()
+        self._first_win = False
+        self._animating = False
+        self.setFocus()
+        self._port.submit("dispatch", ["undo"], self._render)
+
+    def _clear_overlay(self):
         for child in self._grid_container.findChildren(QLabel):
             if child.property("overlay"):
                 child.deleteLater()
 
     def _render(self, state):
         self._state = state
+        self._undo_btn.setEnabled(state["can_undo"] and not self._animating)
+        self._clear_overlay()
         self._status_bar.set_score(state["score"])
         self._status_bar.set_best_score(state["best_score"])
         animate = True
@@ -305,45 +341,62 @@ class Game2048Card(QWidget):
         if self._state is None:
             return super().keyPressEvent(event)
         
-        if self._animating:
+        if event.modifiers():
+            return super().keyPressEvent(event)
+        if event.key() == Qt.Key_Z:
+            if not event.isAutoRepeat():
+                self._undo()
+            event.accept()
+            return
+        if self._animating or self._state["game_over"]:
             return
 
-        direction = {Qt.Key_Up: "up", Qt.Key_Down: "down", Qt.Key_Left: "left", Qt.Key_Right: "right"}.get(event.key())
+        direction = {
+            Qt.Key_Up: "up", Qt.Key_Down: "down", Qt.Key_Left: "left", Qt.Key_Right: "right",
+            Qt.Key_W: "up", Qt.Key_S: "down", Qt.Key_A: "left", Qt.Key_D: "right",
+        }.get(event.key())
         if direction is None:
             return super().keyPressEvent(event)
         event.accept()
-        self._animating = self._port.submit("dispatch", ["move", direction], self._moved)
+        self._animating = True
+        self._undo_btn.setEnabled(False)
+        if not self._port.submit("dispatch", ["move", direction], self._moved):
+            self._on_move_animation_complete()
 
     def _moved(self, result):
-        if result["moved"]:
-            self._render(result)
-            # 300ms 动画时间后解锁
-            QTimer.singleShot(300, self._on_move_animation_complete)
-        else:
-            self._animating = False
+        if not result["moved"]:
+            self._on_move_animation_complete()
             self._shake_grid()
-
-        if result["game_over"]:
-            QTimer.singleShot(350, self._show_game_over)
-        elif result["won"]:
-            QTimer.singleShot(350, self._show_win)
+            return
+        first_win = result["won"] and not (self._state or {}).get("won")
+        self._render(result)
+        self._settle.stop()
+        self._first_win = first_win
+        self._settle.start(150)
 
     def _on_move_animation_complete(self):
         """移动动画完成"""
         self._animating = False
+        if self._state:
+            self._undo_btn.setEnabled(self._state["can_undo"])
+            if self._state["game_over"]:
+                self._show_game_over()
+            elif self._first_win:
+                self._first_win = False
+                self._show_win()
 
     def _shake_grid(self):
         """无效移动抖动效果"""
         container = self._grid_container
-        orig_pos = container.pos()
-        def shake_frame(offset):
-            container.move(orig_pos.x() + offset, orig_pos.y())
-        def restore():
-            container.move(orig_pos.x(), orig_pos.y())
-        # 左-右-左 抖动
-        for i, offset in enumerate([-4, 4, -2, 2, 0]):
-            QTimer.singleShot(i * 30, lambda o=offset: shake_frame(o))
-        QTimer.singleShot(150, restore)
+        if not hasattr(self, "_shake"):
+            self._shake = QPropertyAnimation(container, b"pos", container)
+            self._shake.setDuration(150)
+        if self._shake.state() == self._shake.Running:
+            return
+        origin = container.pos()
+        for i, offset in enumerate([0, -4, 4, -2, 2, 0]):
+            self._shake.setKeyValueAt(i / 5, origin + QPoint(offset, 0))
+        self._shake.start()
 
     def _show_win(self):
         """显示胜利提示"""

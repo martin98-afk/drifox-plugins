@@ -185,6 +185,23 @@ class MinesweeperGame:
 
         return {"changed": changed, "game_over": False, "won": False, "state": self.state}
 
+    def chord(self, x: int, y: int) -> List[tuple]:
+        """重复点击已翻开的数字。旗数吻合时展开周围暗格，标错仍会触雷。"""
+        value = self._board[x][y]
+        if self.state != GameState.PLAYING or self._states[x][y] != CellState.REVEALED or value <= 0:
+            return []
+        neighbors = [(x + dx, y + dy) for dx, dy in NEIGHBORS
+                     if 0 <= x + dx < self.width and 0 <= y + dy < self.height]
+        if sum(self._states[i][j] == CellState.FLAGGED for i, j in neighbors) != value:
+            return []
+        changed = []
+        for i, j in neighbors:
+            if self._states[i][j] == CellState.HIDDEN:
+                changed.extend(self.reveal(i, j)["changed"])
+                if self.state != GameState.PLAYING:
+                    break
+        return changed
+
     def _reveal_flood_fill(self, x: int, y: int) -> List[tuple]:
         """翻开格子（含空白连锁展开）
 

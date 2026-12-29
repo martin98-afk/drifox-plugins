@@ -5,7 +5,7 @@
     },
     "description": "前端设计手艺全套：四种界面模式 + 24 个设计动作（critique/audit/polish/bolder/quieter/distill/harden/animate/typeset/layout/clarify 等）+ 50 个参考文件，含质量底线与绝对禁令。源自 pbakaus/impeccable（117k★，Apache-2.0）。",
     "capabilities": [],
-    "version": "4.11.2",
+    "version": "4.11.4",
     "type": "user",
     "license": "Apache-2.0",
     "author": {
@@ -28,6 +28,7 @@
         "skills"
     ],
     "components": {
+        "commands": true,
         "skills": true
     },
     "min_host_version": "0.5.0"

@@ -4,6 +4,12 @@
 
 迁移自 [zenstory-ai/novel-to-game](https://github.com/zenstory-ai/novel-to-game)（1258★，MIT，v0.9.0），正文为上游中文原文。
 
+## DriFox 快速命令
+
+`/story-game --mode=quick 把我的短篇《风向站》做成网页解谜原型`
+
+从原创小说制作可玩的原型或继续已有改编。输入 `--mode=` 可选quick、director、resume，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 五个技能分工
 
 | 技能 | 管什么 |

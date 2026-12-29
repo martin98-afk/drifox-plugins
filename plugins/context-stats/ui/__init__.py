@@ -1,15 +1,5 @@
 # -*- coding: utf-8 -*-
-"""context-stats UI 组件入口 — 欢迎卡片「📊 会话统计」tab
-
-通过 register_welcome_tab 注册为欢迎卡片的新 tab：
-- mode_key="context-stats"（避开系统内置 sessions/projects/changelog）
-- render_func 返回 markdown 片段（含 ```echarts 代码块），
-  经欢迎卡片 markdown → CodeWebViewer(QWebEngineView) 管线渲染。
-
-依赖主程序：
-- welcome 卡片骨架需加载 echarts vendor（window.echarts 存在），
-  见 DriFox app/widgets/message_card.py `_load_skeleton`（_SKELETON_CACHE_VERSION>=9）。
-"""
+"""在欢迎卡片注册会话统计页，直接返回可渲染的 HTML 与内联 SVG。"""
 
 import sys
 
@@ -37,4 +27,4 @@ def register_ui(registry):
         render_func=render_welcome_tab,
         priority=0,
     )
-    logger.info("[context-stats] welcome tab registered")
+    logger.info("[context-stats] 已注册欢迎卡片会话统计页")

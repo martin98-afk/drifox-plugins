@@ -8,6 +8,7 @@ parameters:
   - name: "--type="
     description: "指定分支类型前缀：feature（新功能）、fix（修复）、hotfix（热修复）、release（发布）、refactor（重构）、docs（文档）"
     param_type: value
+    value_options: ["feature", "fix", "hotfix", "release", "refactor", "docs"]
 mutex_groups:
   mode: ["--suggest"]
 prompt_sections:

@@ -136,12 +136,7 @@ if _UI_AVAILABLE:
 
 def register_ui(registry):
     """注册卡片与设置页（能力取值器 + 定时器启动）。"""
-    # 热重载时摘除旧 speakup_core.*，让 UI 侧重新拿到最新代码
-    # （ui/speakup_ui 等宿主按 ui_plugin_speak_up 前缀自行 purge，裸前缀永不命中）
-    for key in list(sys.modules):
-        if key == "speakup_core" or key.startswith("speakup_core."):
-            sys.modules.pop(key, None)
-
+    # 设置页和 hook 也从 speakup_core.runtime 获取已绑定的同一份运行时。
     from drifox_zero.sdk import caps_for
 
     def _getter(cap_id: str):

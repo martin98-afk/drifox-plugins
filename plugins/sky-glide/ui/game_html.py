@@ -109,7 +109,7 @@ _DOC = r"""<!DOCTYPE html>
   fitFrame();
   fit();
   document.body.style.background = "#0b1116";
-  window.addEventListener("resize", function () { fitFrame(); fit(); });
+  window.addEventListener("resize", function () { fitFrame(); fit(); if (paused) draw(); });
   window.addEventListener("load", function () { fitFrame(); fit(); });
 
   var bird, pipes, clouds, stars, score, state, tick, wingT, best, paused = false;
@@ -601,10 +601,18 @@ _DOC = r"""<!DOCTYPE html>
       roundRect(bx, by, bw, bh, 16);
       ctx.fill();
       text("按 空格 起飞", W / 2, by + 22, 17);
-      text("空格 / 点击 扇动翅膀", W / 2, by + 44, 12);
+      text("点击扇动翅膀 · P 暂停", W / 2, by + 44, 12);
       return;
     }
 
+    if (paused && state === "playing") {
+      ctx.fillStyle = PAL.panel;
+      roundRect(W / 2 - 102, H / 2 - 32, 204, 64, 14);
+      ctx.fill();
+      text("已暂停 · " + score + " 分", W / 2, H / 2 - 10, 17);
+      text("空格 / 点击 继续飞行", W / 2, H / 2 + 14, 12, "center", PAL.hint);
+      return;
+    }
     if (state !== "dead") text(String(score), W / 2, 42, 40);
 
     if (goTimer > 0) {
@@ -651,40 +659,60 @@ _DOC = r"""<!DOCTYPE html>
   }
 
   // ── 主循环（固定步长，刷新率无关）────────────────────────
-  var last = 0, acc = 0, STEP = 1000 / 60;
+  var last = 0, acc = 0, STEP = 1000 / 60, frame = 0;
   function loop(t) {
+    if (paused) return;
     if (!last) last = t;
     var dt = t - last;
     last = t;
     if (dt > 100) dt = 100;
-    if (!paused) {
-      acc += dt;
-      var guard = 0;
-      while (acc >= STEP && guard < 6) { update(); acc -= STEP; guard++; }
-      if (acc > STEP * 6) acc = 0;
-    }
+    acc += dt;
+    var guard = 0;
+    while (acc >= STEP && guard < 6) { update(); acc -= STEP; guard++; }
+    if (acc > STEP * 6) acc = 0;
     draw();
-    requestAnimationFrame(loop);
+    frame = requestAnimationFrame(loop);
   }
 
   // ── 输入 ────────────────────────────────────────────────
+  function pause() {
+    if (paused) return;
+    paused = true;
+    cancelAnimationFrame(frame);
+    draw();
+  }
+  function play() {
+    if (paused) {
+      paused = false;
+      frame = requestAnimationFrame(loop);
+      last = 0;
+      acc = 0;
+    }
+    flap();
+  }
   function onKey(e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.keyCode === 80 && state === "playing") {
+      e.preventDefault();
+      if (!e.repeat) { if (paused) play(); else pause(); }
+      return;
+    }
     var k = e.keyCode;
     if (k === 32 || k === 38 || k === 87) {
       e.preventDefault();
       if (e.repeat) return;
-      flap();
+      play();
     }
   }
   window.addEventListener("keydown", onKey, { passive: false });
-  cv.addEventListener("mousedown", function (e) { e.preventDefault(); flap(); });
-  cv.addEventListener("touchstart", function (e) { e.preventDefault(); flap(); }, { passive: false });
+  cv.addEventListener("mousedown", function (e) { if (e.button === 0) { e.preventDefault(); play(); } });
+  cv.addEventListener("touchstart", function (e) { e.preventDefault(); play(); }, { passive: false });
   // 失焦不改判死（切 tab/点别处太常见），冻结物理等焦点回来
-  window.addEventListener("blur", function () { paused = true; });
-  window.addEventListener("focus", function () { paused = false; });
+  window.addEventListener("blur", pause);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) pause(); });
 
   reset();
-  requestAnimationFrame(loop);
+  frame = requestAnimationFrame(loop);
   try { window.focus(); } catch (e) { /* 自动聚焦可能被拦，点击后自然获得 */ }
 })();
 </script>

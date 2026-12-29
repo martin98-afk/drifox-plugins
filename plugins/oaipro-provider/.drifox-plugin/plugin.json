@@ -8,7 +8,7 @@
         "zh": "OAIPro 中转站服务商"
     },
     "description": "OAIPro（api.oaipro.com）中转站服务商：单条配置承载 GPT/Claude 全模型，按模型自动路由 chat/completions、responses 与 anthropic-messages 三通道；支持填网页 Cookie 查余额",
-    "version": "0.2.1",
+    "version": "0.2.3",
     "author": {
         "name": "DriFox Contributors"
     },

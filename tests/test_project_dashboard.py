@@ -59,7 +59,7 @@ def pdpkg(tmp_path_factory):
 
 def _own_modules() -> tuple:
     """本插件 ui/ 下的子模块名（这些必须相对导入，不能走 sys.path 顶层名）"""
-    return ("dashboard", "collector")
+    return ("dashboard", "collector", "render")
 
 
 def _walk_imports(path: Path):
@@ -156,9 +156,14 @@ def test_render_survives_module_name_collision(pdpkg, tmp_path, monkeypatch):
         sig = inspect.signature(col.build_cache_key)
         assert "project_root" in sig.parameters, f"build_cache_key 签名不符: {sig}"
 
-        reg = _make_fake_registry(str(_ROOT), monkeypatch)
+        reg = _make_fake_registry(str(tmp_path), monkeypatch)
         pd_mod = sys.modules["ui_plugin_project_dashboard"]
         pd_mod.register_ui(reg)
+        # 实际加载模块、运行 build_cache_key，但不在单测进程退出时留下扫描线程。
+        current = importlib.import_module("ui_plugin_project_dashboard.collector")
+        dashboard = importlib.import_module("ui_plugin_project_dashboard.dashboard")
+        monkeypatch.setattr(dashboard, "find_git_root", lambda path: path)
+        monkeypatch.setattr(current.get_collector(), "get_cached", lambda _: {"repo_name": "demo"})
         render = reg.tabs["project-dashboard"]["render_func"]
         out = render({"is_dark": True})  # 不得抛异常
         assert isinstance(out, str) and out
@@ -277,3 +282,93 @@ def test_scan_files_skips_noise_dirs(dashboard_mod, tmp_path):
     assert ext_counter[".py"] == 1
     assert ".js" not in ext_counter, "噪音目录必须被跳过"
     assert lang_lines.get("Python") == 2
+
+
+@pytest.fixture
+def renderer(pdpkg):
+    return importlib.import_module("ui_plugin_project_dashboard.render")
+
+
+@pytest.fixture
+def activity():
+    return {
+        "repo_name": "仓库", "branch": "main", "generated_at": "2026-03-30 09:00",
+        "total_commits": 3, "active_days": 1, "total_files": 12, "total_lines": 1975,
+        "daily_commits": [(f"2026-03-{day:02}", 3 if day == 30 else 0) for day in range(1, 31)],
+        "contributors": [("张三", 2), ("李四", 1)],
+        "languages": [("Python", 9, 1975)],
+        "file_types": [(".py", 9), (".js", 1), (".md", 1), (".rst", 1), (".txt", 0)],
+    }
+
+
+@pytest.mark.parametrize("dark", [True, False])
+def test_welcome_is_self_contained_html(renderer, activity, dark):
+    fragment = renderer.render_dashboard(activity, dark)
+    assert fragment.startswith('<div class="pd-board')
+    assert ('class="pd-board pd-dark"' in fragment) == dark
+    assert fragment.count('class="pd-day"') == 30
+    assert fragment.count('class="pd-tile ') == 4
+    assert fragment.count('class="pd-metric"') == 4
+    assert 'aria-label="2026-03-30 · 3 次提交"' in fragment
+    assert "1,975" in fragment and "全历史" in fragment and "单日最高 3 次" in fragment
+    assert "conic-gradient(" in fragment and "75.0%" in fragment and "其他" in fragment
+    assert "其余 1 项" in fragment and ".txt" in fragment
+    for raw in ("**", "`", "echarts", "<script", "<canvas", "<pre", "<code"):
+        assert raw not in fragment.lower()
+
+
+def test_dashboard_escapes_all_dynamic_fields(renderer, activity):
+    from html import unescape
+
+    raw = '"><img src=x onerror="bad">**`x`**'
+    data = {
+        **activity, "repo_name": raw, "branch": raw, "generated_at": raw,
+        "daily_commits": [(raw, 1)], "contributors": [(raw, 2)],
+        "languages": [(raw, 2, 1)], "file_types": [(raw, 2)],
+    }
+    for fragment in (renderer.render_dashboard(data, False), renderer.status_html(raw, raw, True)):
+        assert "&#96;" in fragment and "&lt;img" in fragment and "&quot;" in fragment
+        assert "<img" not in fragment and "**" not in fragment and "`" not in fragment
+        assert raw in unescape(fragment)
+
+
+def test_welcome_initial_refresh_and_errors(pdpkg, dashboard_mod, activity, monkeypatch):
+    from unittest.mock import Mock
+
+    # 撞车测试会模拟插件热重载，取当前包正在使用的采集器模块。
+    collector_mod = importlib.import_module("ui_plugin_project_dashboard.collector")
+    fake = Mock()
+    fake.get_cached.side_effect = [None, activity, {"error": "<无法读取>"}]
+    monkeypatch.setattr(collector_mod, "get_collector", lambda: fake)
+    monkeypatch.setattr(collector_mod, "build_cache_key", lambda path: (path, "head", "today"))
+    monkeypatch.setattr(dashboard_mod, "find_git_root", lambda path: path if path == "repo" else None)
+    monkeypatch.setattr(pdpkg, "_get_project_root", lambda: pytest.fail("不应借用其他窗口项目"))
+    ctx = dict(project_root="repo", is_dark=False)
+    first, refresh, failed = (pdpkg._render_welcome_tab(ctx) for _ in range(3))
+    assert "正在采集" in first and 'role="status"' in first
+    assert refresh.count('class="pd-day"') == 30
+    assert "&lt;无法读取&gt;" in failed and "<无法读取>" not in failed
+    for invalid in ("", "other"):
+        assert "未检测到 Git 仓库" in pdpkg._render_welcome_tab({"project_root": invalid})
+    fake.start.assert_called_once_with("repo", False, ("repo", "head", "today"))
+
+
+def test_project_switch_does_not_render_old_snapshot(collector_mod, monkeypatch):
+    from unittest.mock import MagicMock
+
+    c = collector_mod._Collector()
+    c._cache_key = ("a", "head", "today")
+    snapshot = {"repo_name": "a"}
+    collector_mod._finalize_collect(snapshot, c)
+    worker = MagicMock()
+    thread = MagicMock()
+    monkeypatch.setattr(collector_mod, "_CollectWorker", lambda *_: worker)
+    monkeypatch.setattr(collector_mod, "QThread", lambda: thread)
+    monkeypatch.setattr(collector_mod, "_live_threads", set())
+    key_b = ("b", "head", "today")
+    c.start("b", False, key_b)
+    assert c.get_cached(key_b) is None
+    assert c.get_cached(("a", "head", "today")) is snapshot
+    collector_mod._finalize_collect({"repo_name": "b"}, c)
+    assert c.get_cached(key_b)["repo_name"] == "b"
+    assert c.get_cached(("a", "head", "today")) is snapshot

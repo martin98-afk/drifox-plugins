@@ -13,6 +13,8 @@ def dispatch(command):
     elif op == "restart" or (op == "pause" and game.state in (GameState.WON, GameState.LOST)):
         game.reset()
         game.start()
+    elif op == "suspend" and game.state == GameState.PLAYING:
+        game.pause()
     elif op == "pause":
         if game.state == GameState.READY:
             game.start()

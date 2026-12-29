@@ -3,13 +3,13 @@
   "display_name": {
       "zh": "Moomoo 行情交易"
   },
-  "description": "Moomoo is a stock trading and market data connector. It supports multi-market (HK, US, CN, SG, JP, CA, etc.) quote queries and order execution, providing K-lines, capital flow, opt",
+  "description": "通过 Moomoo 查多市场行情、财报和资金流向，也支持证券交易。快捷命令仅用于查询。",
   "icon": {
     "light": "icon.png",
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "Moomoo",
     "url": "https://www.moomoo.com"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "moomoo"
+    "moomoo",
+    "核对证券报价",
+    "查看财报记录",
+    "直连"
   ],
   "components": {
+    "commands": true,
     "mcp": true,
     "skills": true
   },

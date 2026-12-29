@@ -73,7 +73,14 @@ def _has_short_task_intent(text: str) -> bool:
 
 def should_filter(message: str) -> bool:
     """判断输入是否应跳过优化。True=跳过，False=需要优化。"""
-    text = (message or "").strip()
+    if not isinstance(message, str):
+        return True
+    text = message.strip()
+    # 保留用户明确指定的机器可读格式、原文及单次跳过意图。
+    if re.search(r"^(?:跳过优化|不要优化提示词|原样输出|只(?:返回|输出)(?:纯)?\s*(?:json|yaml|csv|代码|结果|答案)|(?:output|return) only\b)", text, re.I):
+        return True
+    if text.startswith("<MANDATORY_FORMAT_INSTRUCTION>"):
+        return True
     if not text:
         return True
     # 斜杠命令不优化（保留：DriFox 内置命令）
@@ -174,4 +181,6 @@ def hook(event: str, context: dict) -> str:
     message = (context or {}).get("message", "")
     if should_filter(message):
         return ""
+    if len(message) > 4000:
+        return "本轮原文较长，直接根据上文的目标、约束和验收要求执行，不要重复粘贴原文或大段代码。"
     return build_instruction(message)

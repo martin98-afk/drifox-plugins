@@ -5,6 +5,35 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-tencent --role=` 可以从 17 项职责中筛选。例如 `/experts-tencent --role=成本优化 按资源拆解这份账单的环比增量`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| 安灯响应 | `@andon-q-expert` |
+| 应用性能 | `@apm-performance-expert` |
+| 容量规划 | `@capacity-expert` |
+| 故障演练 | `@chaos-expert` |
+| 公益财务 | `@charity-doc-finance-expert` |
+| 云运维 | `@cloud-ops-team-lead` |
+| 成本优化 | `@finops-expert` |
+| 行业可靠性 | `@industry-sre-team-lead` |
+| 巡检 | `@inspection-expert` |
+| 迁移评估 | `@migraq-team-lead` |
+| 多云架构 | `@multi-cloud-expert` |
+| 多云管理 | `@multi-cloud-management-expert` |
+| 可靠性 | `@sre-expert` |
+| 公益服务 | `@tencent-charity-expert` |
+| 实时音视频 | `@tencent-rtc-expert` |
+| 云安全 | `@tencent-security-expert` |
+| 架构评估 | `@well-arch-expert` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

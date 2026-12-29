@@ -150,6 +150,8 @@ class CaptureLoop:
             if now - self._last_cfg_check >= CONFIG_CHECK_SECONDS:
                 self._last_cfg_check = now
                 self._apply_config_if_changed()
+                if self._stop.is_set():
+                    break
             started = time.monotonic()
             try:
                 self._tick()
@@ -192,6 +194,12 @@ class CaptureLoop:
             config = load_config()
         except Exception as e:  # noqa: BLE001
             logger.debug(f"[see-now] 读配置失败，沿用旧参数: {e}")
+            return
+        if not config.enabled:
+            with self._lock:
+                self._selector = self._make_selector()
+                self._prev_grid = None
+                self._stop.set()
             return
         new_fps = max(0.2, float(config.fps))
         new_threshold = float(config.threshold)

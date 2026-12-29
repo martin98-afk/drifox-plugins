@@ -1,5 +1,8 @@
 # Code Simplifier
 
+/simplify-diff --mode= 可以选择预览、实施、复查。默认只做预览。
+
+
 > 原插件：Anthropic 官方 [code-simplifier](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/code-simplifier)（MIT）
 
 **Code Simplifier** 是一个代码简化重构智能体（`@code-simplifier`）：在不改变功能的前提下，简化、精炼代码，提升清晰度、一致性、可维护性。

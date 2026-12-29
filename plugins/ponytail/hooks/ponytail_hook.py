@@ -172,7 +172,14 @@ def hook_user_prompt_submit(event: str, context: dict) -> str:
     if not re.match(r"^[/@$]ponytail(\s|$)", message.lower()):
         return ""
     parts = message.split()
-    arg = parts[1].lower() if len(parts) > 1 else ""
+    arg = parts[1].lower().removeprefix("--level=") if len(parts) > 1 else ""
+    if arg == "reset":
+        try:
+            _state_path().unlink(missing_ok=True)
+        except OSError:
+            return "[ponytail] 无法清除临时设置，请检查配置目录权限。"
+        _current_mode = None
+        return f"[ponytail] 已恢复默认模式 {_default_mode()}。"
     if arg in ("lite", "full", "ultra", "off"):
         _current_mode = arg
         _write_live_mode(arg)

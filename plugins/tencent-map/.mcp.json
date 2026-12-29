@@ -9,8 +9,8 @@
       "env": {},
       "headers": {},
       "credential": {
-        "label": "Key",
-        "placeholder": "腾讯位置服务 Key",
+        "label": "位置服务 Key",
+        "placeholder": "腾讯位置服务 Key，只填 Key，不含 key=",
         "getUrl": "https://lbs.qq.com/dev/console/application/mine",
         "inject": {
           "type": "query",

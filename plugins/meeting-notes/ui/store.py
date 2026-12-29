@@ -382,15 +382,18 @@ def list_meetings() -> List[Meeting]:
     return items
 
 
-def delete(mid: str) -> None:
+def delete(mid: str) -> bool:
     folder = _index().get(mid)
     if folder is None:
-        return
+        return True
     try:
         shutil.rmtree(folder)
     except OSError as e:  # noqa: BLE001
         logger.warning(f"[meeting-notes] 删除会议目录失败 {folder}: {e}")
+        _index_cache["ts"] = 0.0
+        return False
     _index_cache["ts"] = 0.0
+    return True
 
 
 def meeting_folder(m: Meeting) -> Path:

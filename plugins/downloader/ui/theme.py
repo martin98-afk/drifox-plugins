@@ -39,11 +39,11 @@ def ink() -> str:
 
 
 def muted() -> str:
-    return "#8b918a" if _dark() else "#747b73"
+    return "#bdc6c1" if _dark() else "#565e58"
 
 
 def faint() -> str:
-    return "#6b716a" if _dark() else "#9aa09a"
+    return "#a7b3ae" if _dark() else "#636c66"
 
 
 def accent() -> str:

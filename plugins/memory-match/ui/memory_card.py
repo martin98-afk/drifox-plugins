@@ -83,9 +83,13 @@ class MemoryMatchCard(QWidget):
         self._round = 0
         self._difficulty = "easy"
         self._cards: list[list[FlipableCard]] = []
+        self._flip_timer = QTimer(self)
+        self._flip_timer.setSingleShot(True)
+        self._flip_timer.timeout.connect(self._do_flip_back)
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._on_timer_tick)
         self._game_started = False
+        self._finished = False
         # 等待翻回动画的配对位置
         self._pending_flip_back: tuple = None
 
@@ -216,6 +220,12 @@ class MemoryMatchCard(QWidget):
         self._grid_layout.setContentsMargins(4, 4, 4, 4)
         content_layout.addWidget(self._grid_container, 0, Qt.AlignCenter)
 
+        hint = QLabel("Tab 选牌 · 空格翻牌 · 配错后再点可提前盖回", content)
+        hint.setWordWrap(True)
+        hint.setStyleSheet("font-size: 12px; color: palette(window-text);")
+        hint.setAlignment(Qt.AlignCenter)
+        content_layout.addWidget(hint)
+
         # 难度选择
         self._difficulty_selector = MemoryDifficultySelector(content)
         self._difficulty_selector.difficulty_changed.connect(self._on_difficulty_changed)
@@ -229,6 +239,8 @@ class MemoryMatchCard(QWidget):
         """开始新游戏"""
         diff = DIFFICULTIES[self._difficulty]
         self._round += 1
+        self._flip_timer.stop()
+        self._finished = False
         self._seconds = 0
         self._send(["new", diff["rows"], diff["cols"]])
         self._game_started = False
@@ -265,8 +277,11 @@ class MemoryMatchCard(QWidget):
 
     def _on_card_clicked(self, row: int, col: int):
         """点击卡牌"""
-        if not self._pending_flip_back:
-            self._send(["flip", row, col])
+        if self._pending_flip_back:
+            self._flip_timer.stop()
+            self._do_flip_back()
+            return
+        self._send(["flip", row, col])
 
     def _apply(self, result):
         changed = result.get("changed", [])
@@ -287,7 +302,8 @@ class MemoryMatchCard(QWidget):
         # 首次翻牌启动计时器
         if not self._game_started and result["state"] == "playing":
             self._game_started = True
-            self._timer.start(1000)
+            if self.isVisible():
+                self._timer.start(1000)
 
         # 处理配对结果
         if result.get("is_match") is True:
@@ -299,13 +315,14 @@ class MemoryMatchCard(QWidget):
             second = result.get("second_card")
             if first and second:
                 self._pending_flip_back = (first, second)
-                QTimer.singleShot(1000, self._do_flip_back)
+                self._flip_timer.start(1000)
 
         # 更新步数
         self._status_bar.set_moves(result["moves"])
 
         # 处理游戏结束
         if result.get("game_over") and result.get("won"):
+            self._finished = True
             self._timer.stop()
             self._show_win_animation()
 
@@ -332,7 +349,7 @@ class MemoryMatchCard(QWidget):
         for row in self._cards:
             for card in row:
                 card._animate_match()
-                QTimer.singleShot(100, lambda c=card: c._animate_match() if hasattr(c, '_animate_match') else None)
+
 
     def _on_timer_tick(self):
         """计时器每秒更新"""
@@ -345,6 +362,15 @@ class MemoryMatchCard(QWidget):
         self._new_game()
 
     # ── 关闭 ──
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._game_started and not self._finished:
+            self._timer.start(1000)
 
     def _on_close(self):
         self.setVisible(False)

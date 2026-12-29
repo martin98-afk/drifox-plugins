@@ -9,8 +9,8 @@
       "env": {},
       "headers": {},
       "credential": {
-        "label": "Token",
-        "placeholder": "Gitee 私人令牌",
+        "label": "私人令牌",
+        "placeholder": "Gitee 私人令牌，不含 Bearer 前缀",
         "getUrl": "https://gitee.com/profile/personal_access_tokens",
         "inject": {
           "type": "header",

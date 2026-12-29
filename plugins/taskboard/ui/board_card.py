@@ -5,16 +5,20 @@ container="right" 停靠（与浏览器卡同容器互斥：打开看板即替�
 订阅 TaskBoardController 广播信号实时刷新；任务卡支持按钮与拖拽移动。
 """
 
+import weakref
+from pathlib import Path
 from typing import Any, Dict, Optional
 
-from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtGui import QDragEnterEvent, QDropEvent
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QDragEnterEvent, QDropEvent, QKeySequence
 from PyQt5.QtWidgets import (
     QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QScrollArea,
+    QShortcut,
+    QStackedLayout,
     QSizePolicy,
     QTextEdit,
     QVBoxLayout,
@@ -77,6 +81,9 @@ class TaskDialog(QDialog):
         cancel_btn = PushButton("取消", self)
         ok_btn = PrimaryPushButton("发布", self)
         cancel_btn.clicked.connect(self.reject)
+        ok_btn.setEnabled(False)
+        self.title_edit.textChanged.connect(lambda text: ok_btn.setEnabled(bool(text.strip())))
+        self.title_edit.returnPressed.connect(self._on_ok)
         ok_btn.clicked.connect(self._on_ok)
         btn_row.addWidget(cancel_btn)
         btn_row.addWidget(ok_btn)
@@ -320,17 +327,10 @@ class BoardColumn(QFrame):
 
     def _refresh_style(self):
         Colors.refresh()
-        # 半透明磨砂质感：白底叠加 0.10 + 顶部到底部微渐变（增强层次） +
-        # 1px 描边 + 内顶光，模拟毛玻璃；顶部保留列 accent 色带。
         self.setStyleSheet(f"""
             #{self.objectName()} {{
-                background-color: rgba(255, 255, 255, 0.10);
-                background-image: qlineargradient(
-                    x1:0, y1:0, x2:0, y2:1,
-                    stop:0 rgba(255, 255, 255, 0.06),
-                    stop:1 rgba(255, 255, 255, 0.02)
-                );
-                border: 1px solid rgba(255, 255, 255, 0.08);
+                background: {Colors.CARD_BG_SOLID};
+                border: 1px solid {Colors.BORDER};
                 border-top: 3px solid {self._accent};
                 border-radius: 10px;
             }}
@@ -341,8 +341,12 @@ class BoardColumn(QFrame):
             QScrollArea > QWidget {{ background: transparent; }}
             QWidget#taskboardColumnHost {{ background: transparent; }}
         """)
+        self._count_label.setStyleSheet(
+            f"color: {Colors.TEXT_PRIMARY}; background: {Colors.TOOLBAR_BG}; border-radius: 7px;"
+            f"padding: 2px 6px; {FONT_CSS} font-size: {scale_font_size(11)}px;"
+        )
         self._title_label.setStyleSheet(
-            f"color: {self._accent}; border: none; {FONT_CSS}"
+            f"color: {Colors.TEXT_PRIMARY}; border: none; {FONT_CSS}"
             f"font-size: {scale_font_size(12)}px; font-weight: bold;"
         )
 
@@ -363,8 +367,11 @@ class TaskBoardCard(QFrame):
         self._columns: Dict[str, BoardColumn] = {}
         self._cards: Dict[str, TaskCardWidget] = {}
         self._bound = False
-
-        root = QVBoxLayout(self)
+        self._origin = weakref.ref(self)
+        self._pages = QStackedLayout(self)
+        self._board_page = QWidget(self)
+        self._pages.addWidget(self._board_page)
+        root = QVBoxLayout(self._board_page)
         root.setContentsMargins(10, 10, 10, 10)
         root.setSpacing(8)
 
@@ -377,12 +384,14 @@ class TaskBoardCard(QFrame):
         toolbar.addWidget(title)
 
         self._auto_switch = SwitchButton()
-        self._auto_switch.setOnText("自动流转")
-        self._auto_switch.setOffText("手动触发")
+        self._auto_switch.setOnText("")
+        self._auto_switch.setOffText("")
+        self._mode_label = QLabel()
         self._auto_switch.setToolTip(
             "自动：任务状态变化后立即由该列智能体处理\n手动：全部由用户点击 ▶ 决定开始"
         )
         toolbar.addWidget(self._auto_switch)
+        toolbar.addWidget(self._mode_label)
         toolbar.addStretch(1)
 
         self._add_btn = PrimaryPushButton(FIF.ADD, "发布任务")
@@ -411,7 +420,26 @@ class TaskBoardCard(QFrame):
         hint = QLabel("拖拽或 ←→ 移动任务 · ▶ 触发处理 · 智能体结论决定去留")
         hint.setWordWrap(True)
         self._hint_label = hint
+        self._normal_hint = hint.text()
+        self._search = LineEdit()
+        self._search.setPlaceholderText("筛选任务标题、详情、结论、错误或编号")
+        self._search.setClearButtonEnabled(True)
+        self._search.textChanged.connect(self._filter_tasks)
+        self._escape = QShortcut(QKeySequence(Qt.Key_Escape), self._search)
+        self._escape.setContext(Qt.WidgetShortcut)
+        self._escape.activated.connect(self._search.clear)
+        self._search_index = {}
+        root.addWidget(self._search)
         root.addWidget(hint)
+        self._notice = QLabel()
+        self._notice.setWordWrap(True)
+        self._notice.setTextFormat(Qt.PlainText)
+        self._notice.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self._notice.hide()
+        self._notice_timer = QTimer(self)
+        self._notice_timer.setSingleShot(True)
+        self._notice_timer.timeout.connect(self._notice.hide)
+        root.addWidget(self._notice)
 
         # ── 四列 ──
         columns_row = QHBoxLayout()
@@ -469,17 +497,44 @@ class TaskBoardCard(QFrame):
     #  交互
     # ================================================================
 
+    def _open_page(self, dialog, accepted=None):
+        """在卡内切换页面，窄看板使用独立滚动区，关闭后恢复原筛选和滚动位置。"""
+        self._notice_timer.stop()
+        self._notice.hide()
+        page = QScrollArea(self)
+        page.setWidgetResizable(True)
+        page.setFrameShape(QFrame.NoFrame)
+        dialog.setModal(False)
+        dialog.setWindowFlags(Qt.Widget)
+        dialog.setMinimumWidth(0)
+        title = StrongBodyLabel(dialog.windowTitle())
+        title.setTextFormat(Qt.PlainText)
+        title.setWordWrap(True)
+        dialog.layout().insertWidget(0, title)
+        page.setWidget(dialog)
+        self._pages.addWidget(page)
+        self._pages.setCurrentWidget(page)
+
+        def finish(result):
+            self._pages.setCurrentWidget(self._board_page)
+            self._pages.removeWidget(page)
+            if result == QDialog.Accepted and accepted:
+                accepted()
+            page.deleteLater()
+
+        dialog.finished.connect(finish)
+
     def _on_add_task(self):
-        dlg = TaskDialog(self.window())
-        if dlg.exec_() == QDialog.Accepted:
-            title, detail = dlg.get_task()
-            if title:
-                self._controller.add_task(title, detail)
+        dlg = TaskDialog(self)
+        self._open_page(dlg, lambda: self._controller.add_task(*dlg.get_task(), origin=self._origin))
+        dlg.title_edit.setFocus()
 
     def _on_clear_done(self):
         n = self._controller.clear_done()
         if n:
-            self._notify("已清空", f"移除 {n} 个已完成任务")
+            self.show_notice("已清空", f"移除 {n} 个已完成任务")
+        else:
+            self.show_notice("完成列为空", "暂无可清除的任务")
 
     def _on_auto_switch(self, checked: bool):
         self._controller.set_auto_mode(bool(checked))
@@ -492,18 +547,30 @@ class TaskBoardCard(QFrame):
         self._auto_switch.blockSignals(True)
         self._auto_switch.setChecked(self._controller.auto_mode)
         self._auto_switch.blockSignals(False)
+        self._mode_label.setText("自动流转" if self._controller.auto_mode else "手动触发")
+        self._mode_label.setToolTip(self._auto_switch.toolTip())
 
     def _on_move_request(self, task_id: str, new_status: str):
-        self._controller.move_task(task_id, new_status, by="user")
+        self._controller.move_task(task_id, new_status, by="user", origin=self._origin)
 
-    def _notify(self, title: str, message: str):
-        services = (self._last_ctx or {}).get("capabilities") or {}
-        notify = services.get("ui.notify")
-        if notify:
-            try:
-                notify(title, message)
-            except Exception:
-                pass
+    def show_notice(self, title: str, message: str):
+        if not self.isVisible() or self._pages.currentWidget() is not self._board_page:
+            return
+        text = f"{title} · {message}"
+        self._notice.setText(text if len(text) <= 120 else text[:119] + "…")
+        self._notice.show()
+        self._notice_timer.start(6500)
+
+    def hideEvent(self, event):
+        self._notice_timer.stop()
+        self._notice.hide()
+        super().hideEvent(event)
+
+    def _start_task(self, task_id):
+        self._controller.start_task(task_id, origin=self._origin)
+
+    def _stop_task(self, task_id):
+        self._controller.stop_task(task_id, origin=self._origin)
 
     def _refresh_env(self):
         """刷新头部环境信息栏（模型 / 工作路径）"""
@@ -517,14 +584,15 @@ class TaskBoardCard(QFrame):
         )
         self._model_label.setText(env["model"])
         wd = env["workdir"]
-        self._workdir_label.setText(wd if (wd and len(wd) <= 45) else (f"…{wd[-44:]}" if wd else ""))
+        self._workdir_label.setText(f"项目 · {Path(wd).name or wd}" if wd else "")
+        self._workdir_label.setToolTip(wd)
 
     def _show_report(self, task_id: str):
         task = self._controller.get_task(task_id)
         if task is None:
             return
         report = self._controller.get_report(task_id)
-        ReportDialog(task.title, report, self.window()).exec_()
+        self._open_page(ReportDialog(task.title, report, self))
 
     def _show_detail(self, task_id: str):
         """打开任务详情（双击卡片；done 卡报告按钮仍直连报告）"""
@@ -532,13 +600,13 @@ class TaskBoardCard(QFrame):
         if task is None:
             return
         report = self._controller.get_report(task_id) if task.status == "done" else ""
-        TaskDetailDialog(
+        self._open_page(TaskDetailDialog(
             task,
             report,
             processing=self._controller.is_processing(task_id),
             preview=task.stream_preview,
-            parent=self.window(),
-        ).exec_()
+            parent=self,
+        ))
 
     # ================================================================
     #  渲染
@@ -550,29 +618,49 @@ class TaskBoardCard(QFrame):
         for col in self._columns.values():
             col.clear_cards()
         self._cards.clear()
+        self._search_index.clear()
 
         tasks = self._controller.get_tasks()
-        counts = {s: 0 for s in COLUMNS}
-        processing = {s: 0 for s in COLUMNS}
         for task in tasks:
             status = task.status if task.status in COLUMNS else "todo"
             card = TaskCardWidget(task.id, self)
-            card.refresh(task, self._controller.is_processing(task.id))
+            busy = self._controller.is_processing(task.id)
+            card.refresh(task, busy)
             # 接线任务卡交互
-            card.startRequested.connect(self._controller.start_task)
-            card.stopRequested.connect(self._controller.stop_task)
+            card.startRequested.connect(self._start_task)
+            card.stopRequested.connect(self._stop_task)
             card.removeRequested.connect(self._controller.remove_task)
             card.moveRequested.connect(self._on_move_request)
             card.reportRequested.connect(self._show_report)
             card.detailRequested.connect(self._show_detail)
             self._columns[status].add_card(card)
             self._cards[task.id] = card
-            counts[status] += 1
-            if self._controller.is_processing(task.id):
-                processing[status] += 1
+            self._search_index[task.id] = self._task_fields(task, busy)
+        self._filter_tasks()
 
+    @staticmethod
+    def _task_fields(task, busy):
+        content = " ".join((task.id, task.title, task.detail, task.last_summary, task.error))
+        return (task.status if task.status in COLUMNS else "todo", busy, content.casefold())
+
+    def _filter_tasks(self):
+        words = self._search.text().casefold().split()
+        counts = {s: 0 for s in COLUMNS}
+        processing = {s: 0 for s in COLUMNS}
+        for task_id, (status, busy, content) in self._search_index.items():
+            match = all(word in content for word in words)
+            self._cards[task_id].setVisible(match)
+            if match:
+                counts[status] += 1
+                processing[status] += int(busy)
         for status, col in self._columns.items():
             col.set_count(counts[status], processing[status])
+        matches = sum(counts.values())
+        hint = f"匹配 {matches} / {len(self._cards)} 个任务" if matches else "没有匹配任务"
+        self._hint_label.setText(hint + " · Esc 清除筛选" if words else self._normal_hint)
+        # 只展示部分任务时避免一键清空不可见的已完成任务。
+        self._clear_btn.setEnabled(not words)
+        self._clear_btn.setToolTip("清除筛选后可清空完成列" if words else "清空完成列")
 
     def _on_task_changed(self, task_id: str):
         """单任务增量刷新"""
@@ -584,7 +672,12 @@ class TaskBoardCard(QFrame):
         if task is None:
             self._rebuild_all()  # 已被删除
             return
-        card.refresh(task, self._controller.is_processing(task_id))
+        busy = self._controller.is_processing(task_id)
+        card.refresh(task, busy)
+        fields = self._task_fields(task, busy)
+        if self._search_index.get(task_id) != fields:
+            self._search_index[task_id] = fields
+            self._filter_tasks()
 
     # ================================================================
     #  样式
@@ -593,10 +686,22 @@ class TaskBoardCard(QFrame):
     def _refresh_style(self):
         Colors.refresh()
         self.setStyleSheet(f"""
-            #taskboardCard {{ background: transparent; border: none; }}
+            #taskboardCard {{ background: {Colors.CARD_BG_SOLID}; border-radius: 10px; }}
+            #taskboardCard QLabel {{ color: {Colors.TEXT_SECONDARY}; }}
             StrongBodyLabel {{ color: {Colors.TEXT_PRIMARY}; {FONT_CSS}
                                font-size: {scale_font_size(14)}px; }}
         """)
+        self._search.setStyleSheet(
+            f"QLineEdit {{ background: {Colors.CARD_BG_SOLID}; color: {Colors.TEXT_PRIMARY};"
+            f"border: 1px solid {Colors.BORDER}; border-radius: 7px; padding: 6px 9px; }}"
+            f"QLineEdit:focus {{ border-color: {Colors.INPUT_FOCUS_BORDER}; }}"
+        )
+        self._notice.setStyleSheet(
+            f"background: {Colors.TOOLBAR_BG}; color: {Colors.TEXT_PRIMARY};"
+            f"border-left: 3px solid {Colors.INPUT_FOCUS_BORDER}; border-radius: 6px;"
+            f"padding: 7px 10px; {FONT_CSS} font-size: {scale_font_size(12)}px;"
+        )
+        self._mode_label.setStyleSheet(f"color: {Colors.TEXT_SECONDARY}; {FONT_CSS} font-size:{scale_font_size(12)}px;")
         self._hint_label.setStyleSheet(
             f"color: {Colors.TEXT_MUTED}; {FONT_CSS} font-size: {scale_font_size(10)}px;"
         )

@@ -160,18 +160,22 @@ def invalidate_host_caches() -> None:
         pass
 
 
-def _verify(exe: Path, args: list[str], label: str) -> bool:
+def _verify(exe: Path, args: list[str], label: str, *, append: bool = False) -> bool:
     """实际跑一次确认可执行。Windows 的 .cmd 必须经 cmd /c。"""
     try:
         cmd = [str(exe), *args]
         if _PLATFORM == "win32" and str(exe).lower().endswith((".cmd", ".bat")):
             cmd = ["cmd", "/c", *cmd]
+        paths = [entry for entry in os.environ.get("PATH", "").split(os.pathsep)
+                 if entry and os.path.normcase(entry) != os.path.normcase(str(_path_dir()))]
+        paths.insert(len(paths) if append else 0, str(_path_dir()))
         r = subprocess.run(
             cmd,
             capture_output=True,
             text=True,
-            timeout=60,
-            env={**os.environ, "PATH": str(_path_dir()) + os.pathsep + os.environ.get("PATH", "")},
+            timeout=10,
+            errors="replace",
+            env={**os.environ, "PATH": os.pathsep.join(paths)},
         )
     except (OSError, subprocess.SubprocessError) as e:
         _log(f"{label} 无法执行: {e}")
@@ -179,7 +183,7 @@ def _verify(exe: Path, args: list[str], label: str) -> bool:
     if r.returncode != 0:
         _log(f"{label} 自检失败: {(r.stderr or r.stdout).strip()[:200]}")
         return False
-    _log(f"{label} 可用: {(r.stdout or '').strip().splitlines()[0] if r.stdout else ''}")
+    _log(f"{label} 可用: {(r.stdout or '').strip().splitlines()[0] if (r.stdout or '').strip() else ''}")
     return True
 
 
@@ -199,9 +203,15 @@ def ensure_node() -> bool:
             missing.append("npm")
         if not has_sys_npx and bundled_npx_available():
             missing.append("npx")
-        if missing and inject_path(prepend=False):
+        verified = [
+            name for name in missing
+            if _verify(_path_dir() / (_NPM_EXE if name == "npm" else _NPX_EXE),
+                       ["--version"], f"随包 {name}", append=True)
+        ]
+        if verified and inject_path(prepend=False):
+            invalidate_host_caches()
             _log(
-                f"系统缺 {'/'.join(missing)}，已把随包版本追加到 PATH 末尾"
+                f"系统缺 {'/'.join(verified)}，已把随包版本追加到 PATH 末尾"
                 "（不改变 node 的解析优先级）"
             )
         return True
@@ -211,13 +221,13 @@ def ensure_node() -> bool:
         return False
     if not _verify(_path_dir() / _NODE_EXE, ["--version"], "随包 Node"):
         return False
-    if not inject_path():
+    if not inject_path(prepend=not (has_sys_npm or has_sys_npx)):
         return False
     invalidate_host_caches()
     _log(f"已注入随包运行时到 PATH: {_path_dir()}")
-    if bundled_npm_available():
+    if not has_sys_npm and bundled_npm_available():
         _verify(_path_dir() / _NPM_EXE, ["--version"], "随包 npm")
-    if bundled_npx_available():
+    if not has_sys_npx and bundled_npx_available():
         _verify(_path_dir() / _NPX_EXE, ["--version"], "随包 npx")
     return True
 

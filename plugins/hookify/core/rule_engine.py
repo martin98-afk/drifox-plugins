@@ -186,7 +186,7 @@ class RuleEngine:
         """
         # Extract the field value to check
         field_value = self._extract_field(condition.field, tool_name, tool_input, input_data)
-        if field_value is None:
+        if not isinstance(field_value, str):
             return False
 
         # Apply operator
@@ -267,7 +267,7 @@ class RuleEngine:
                 # Write uses 'content', Edit has 'new_string'
                 return tool_input.get('content') or tool_input.get('new_string', '')
             elif field == 'new_text' or field == 'new_string':
-                return tool_input.get('new_string', '')
+                return tool_input.get('new_string') or tool_input.get('content', '')
             elif field == 'old_text' or field == 'old_string':
                 return tool_input.get('old_string', '')
             elif field == 'file_path':
@@ -279,7 +279,10 @@ class RuleEngine:
             elif field in ['new_text', 'content']:
                 # Concatenate all edits
                 edits = tool_input.get('edits', [])
-                return ' '.join(e.get('new_string', '') for e in edits)
+                if not isinstance(edits, list):
+                    return ''
+                return ' '.join(e['new_string'] for e in edits
+                                if isinstance(e, dict) and isinstance(e.get('new_string'), str))
 
         return None
 

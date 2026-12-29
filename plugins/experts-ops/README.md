@@ -5,6 +5,24 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-ops --role=` 可以从 6 项职责中筛选。例如 `/experts-ops --role=客户支持 根据这组工单整理回复模板和升级规则`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| 企业培训 | `@corporate-training-designer` |
+| 客户支持 | `@customer-support-expert` |
+| 人力统筹 | `@hr-director` |
+| 招聘 | `@recruitment-expert` |
+| 留学咨询 | `@study-abroad-consultant` |
+| 供应链 | `@supply-chain-strategist` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

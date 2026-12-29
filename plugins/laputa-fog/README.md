@@ -6,7 +6,7 @@
 
 | 特性 | 说明 |
 |------|------|
-| 🌁 **浅色主题** | 灰蓝雾青主调（`#5B7E8E`），琥珀暖金（`#C49A5C`）点缀 |
+| 🌁 **浅色主题** | 灰蓝雾青主调（`#45606c`），琥珀暖金（`#7e5e2e`）点缀 |
 | 🖼 **专属背景** | 聊天列表背景图 `laputa-fog_bg.jpg`（13% 透明度） |
 | ✨ **呼吸感光晕** | `input_glow_preset: breath` — 输入框聚焦呼吸发光 |
 | 🎨 **全量 token** | 覆盖基础色/卡片/语法高亮/标签/用户-AI 卡片/输入框/时间线/上下文圆环等全部语义色 |
@@ -57,8 +57,8 @@ plugins/laputa-fog/
 
 ## 主题 token 速览
 
-- **主调**：`accent: #5B7E8E`（灰蓝）、`accent_warm: #C49A5C`（琥珀暖金）
-- **文本**：`text_primary: #1F2D38`、`text_secondary: rgba(31,45,56,0.60)`
+- **主调**：`accent: #45606c`（灰蓝）、`accent_warm: #7e5e2e`（琥珀暖金）
+- **文本**：`text_primary: #1F2D38`、`text_secondary: rgba(31,45,56,0.7059)`
 - **卡片**：`card_bg: rgba(233,238,242,238)`、`content_bg: #DDE5EC`
 - **用户卡**：浅蓝雾面（`rgba(200,222,236,195)`）
 - **AI 卡**：暖金雾面（`rgba(245,230,200,225)`）
@@ -69,3 +69,13 @@ plugins/laputa-fog/
 - 主题规范：[`docs/themes.md`](../../docs/themes.md)
 - 插件 manifest 规范：[`docs/plugin-manifest.md`](../../docs/plugin-manifest.md)
 - 主题加载：[app/utils/theme_manager.py](../../../../D:/work/DriFox/app/utils/theme_manager.py)
+
+## 阅读与操作
+
+在「设置 → 外观 → 主题」按名称选择。表中列出当前配色和输入框聚焦样式。
+
+| 主题 | 标识 | 强调色 | 输入框聚焦 |
+| --- | --- | --- | --- |
+| 浮岛·雾青 | `laputa-fog` | `#45606c` | 呼吸光 |
+
+正文和工具标题按实际叠色调整，减少背景对阅读的干扰。输入提示和聚焦边框更清晰，侧栏悬停、选中与滚动条拖动区域采用不同的明暗层次。

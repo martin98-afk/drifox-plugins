@@ -9,7 +9,7 @@
     "dark": "icon.svg"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "Slack",
     "url": "https://slack.com"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "slack"
+    "slack",
+    "搜索频道消息",
+    "提炼讨论决定",
+    "OAuth"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://slack.com"

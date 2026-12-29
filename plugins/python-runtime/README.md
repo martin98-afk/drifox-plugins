@@ -2,6 +2,8 @@
 
 给没有安装 Python 的机器提供随包的解释器、uv 与 uvx，安装即用。
 
+macOS 和 Linux 自动识别 `bin/python3` 与旧版根目录下的解释器。热重载会排除这两处再查系统环境，补上缺失的 uv 或 uvx 后会通知启动器重新探测。
+
 ## 为什么需要
 
 宿主是 PyInstaller 打包的 CPython，运行期：

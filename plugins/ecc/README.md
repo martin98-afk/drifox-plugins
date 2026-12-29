@@ -1,5 +1,8 @@
 # ECC — Everything Claude Code
 
+/ecc-guide --task= 可以选择规划、构建失败、审查、测试、续做、检索。在已启用的 ECC 命令、技能和智能体中按需求找入口。
+
+
 > 原插件：[affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code)（MIT，GitHub 25k★，Anthropic 黑客松冠军）
 
 **ECC** 是社区最全面的 AI 工程工作流集合：67 个专业智能体、284 个领域技能、94 个开发命令，覆盖工程全生命周期。

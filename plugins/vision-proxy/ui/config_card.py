@@ -10,7 +10,7 @@ json.load(app.config)：密钥模式下磁盘 API_KEY 是密文，且用户刚�
 可能尚未落盘，内存态才是活的。取值经 caps_for 按插件名解析到活跃窗口。
 
 降级：能力不可用（旧宿主 / 无活跃窗口）时下拉为空，但已存值仍保留在卡片里
-不会丢失，用户可切到 E1 自动卡（text 字段）手填。
+不会丢失，用户可在服务商设置完成后直接刷新清单。
 """
 
 from typing import Any, Dict, List, Optional
@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 from loguru import logger
 
 try:  # 由 DriFox 运行时提供；缺失时降级不注册卡
-    from drifox_zero.sdk import BodyLabel, ComboBox, ExpandSettingCard, AppIcon
+    from drifox_zero.sdk import BodyLabel, ComboBox, ExpandSettingCard, AppIcon, PushButton
 except Exception:  # noqa: BLE001
     BodyLabel = None  # type: ignore
     ComboBox = None  # type: ignore
@@ -88,13 +88,12 @@ def _read_config(key: str, default: str = "") -> str:
     return str(value) if value not in (None, "") else default
 
 
-def _save(values: Dict[str, Any]) -> None:
+def _save(values: Dict[str, Any]) -> bool:
     try:
         save = _caps("plugin.config.write")
-        if not callable(save) or not save(values):
-            logger.warning("[vision-proxy] 宿主未保存配置，请检查插件授权")
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"[vision-proxy] 保存配置失败: {e}")
+        return bool(callable(save) and save(values))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _field_row(label_text: str, control: QWidget, parent=None) -> QWidget:
@@ -139,19 +138,31 @@ class _VisionConfigCard(_CARD_BASE):
             self._model_row = _field_row("视觉模型", self._model_combo, self.view)
             self.viewLayout.addWidget(self._model_row)
 
-        if not self._providers:
-            hint = BodyLabel(
-                "未取到服务商清单（宿主版本较旧或无活跃窗口）。"
-                "可改用下方「图片代理（视觉模型）」自动卡手填服务商与模型名。",
-                self.view,
-            )
-            hint.setWordWrap(True)
-            # 与控件列对齐（跳过 label 列），不顶到卡片左边距上
-            hint.setContentsMargins(_LABEL_MIN_WIDTH + 12, 0, 0, 0)
-            self._hint = hint
-            self.viewLayout.addWidget(hint)
-
+        footer = QHBoxLayout()
+        self._hint = BodyLabel("", self.view)
+        self._hint.setWordWrap(True)
+        self._hint.setTextFormat(Qt.PlainText)
+        self._hint.setStyleSheet("background: rgba(68,139,220,0.10); padding: 8px; border-radius: 6px;")
+        footer.addWidget(self._hint, 1)
+        self._refresh_btn = PushButton("刷新清单", self.view)
+        self._refresh_btn.clicked.connect(self._refresh)
+        footer.addWidget(self._refresh_btn)
+        self.viewLayout.addLayout(footer)
         self._echo()
+
+    def _refresh(self):
+        self._providers = _load_providers()
+        self._provider_combo.blockSignals(True)
+        self._provider_combo.clear()
+        self._add_providers(self._provider_combo)
+        self._echo()
+        self._adjustViewSize()
+
+    def _add_providers(self, combo):
+        combo.addItem("跟随当前会话", userData="")
+        for p in self._providers:
+            if p.get("id"):
+                combo.addItem(str(p.get("display_name") or p["id"]), userData=str(p["id"]))
 
     # ── 控件构建 ──
 
@@ -160,9 +171,7 @@ class _VisionConfigCard(_CARD_BASE):
             return None
         combo = ComboBox(self.view)
         combo.setMaxVisibleItems(_MAX_VISIBLE_ITEMS)
-        combo.addItem("跟随当前会话", userData="")
-        for p in self._providers:
-            combo.addItem(str(p.get("display_name") or p.get("id") or ""), userData=str(p.get("id") or ""))
+        self._add_providers(combo)
         combo.setToolTip("承接图片理解的服务商。选「跟随当前会话」表示不指定，由插件自动挑选支持视觉的模型。")
         combo.currentIndexChanged.connect(self._on_provider_changed)
         return combo
@@ -192,7 +201,7 @@ class _VisionConfigCard(_CARD_BASE):
             # 已存值不在清单里（服务商被删 / 能力不可用）：插到首位保住它，
             # 不让用户的配置在回显阶段被静默抹掉
             if stored_provider:
-                self._provider_combo.insertItem(0, stored_provider, userData=stored_provider)
+                self._provider_combo.insertItem(0, f"{stored_provider}（未找到）", userData=stored_provider)
                 idx = 0
             else:
                 # 跟随当前会话项 = 首项（userData=""）
@@ -208,19 +217,31 @@ class _VisionConfigCard(_CARD_BASE):
             return
         self._model_combo.blockSignals(True)
         self._model_combo.clear()
-        for m in _load_models(provider_id):
+        models = _load_models(provider_id)
+        if provider_id:
+            self._model_combo.addItem("使用服务商默认模型", userData="")
+        for m in models:
             name = str(m.get("name") or "")
             self._model_combo.addItem(_model_text(m), userData=name)
         idx = self._model_combo.findData(selected)
         if idx < 0 and selected:
             # 已存模型不在清单里：插到首位保住它
-            self._model_combo.insertItem(0, selected, userData=selected)
+            self._model_combo.insertItem(0, f"{selected}（未在清单中）", userData=selected)
             idx = 0
         self._model_combo.setCurrentIndex(max(0, idx if idx >= 0 else 0))
         self._model_combo.blockSignals(False)
         model_row = getattr(self, "_model_row", None)
         if model_row is not None:
-            model_row.setEnabled(bool(provider_id) and self._model_combo.count() > 0)
+            model_row.setEnabled(bool(provider_id) and (bool(models) or bool(selected)))
+        if not self._providers:
+            hint = "暂无服务商。请先配置支持看图的对话模型，再刷新清单。"
+        elif not provider_id:
+            hint = "跟随当前会话，自动选择已声明支持图片的模型。"
+        elif not models:
+            hint = "没有找到视觉模型。请检查服务商的图片能力标记，再刷新清单。"
+        else:
+            hint = f"可选 {len(models)} 个视觉模型 · 可切回服务商默认模型"
+        self._hint.setText(hint)
 
     # ── 保存 ──
 
@@ -228,15 +249,23 @@ class _VisionConfigCard(_CARD_BASE):
         if self._provider_combo is None:
             return
         provider_id = str(self._provider_combo.currentData() or "")
-        _save({"vision_provider": provider_id})
-        # 换服务商后模型清单全变，清空模型值避免指向不存在的模型
-        _save({"vision_model": ""})
-        self._fill_models(provider_id, "")
+        if self._persist({"vision_provider": provider_id, "vision_model": ""}):
+            self._fill_models(provider_id, "")
+            self._adjustViewSize()
+
+    def _persist(self, values):
+        if _save(values):
+            return True
+        self._refresh()
+        self._hint.setText("未能保存，已恢复原选择。请检查插件配置授权后重试。")
+        self._adjustViewSize()
+        return False
 
     def _on_model_changed(self, _index: int) -> None:
         if self._model_combo is None:
             return
-        _save({"vision_model": str(self._model_combo.currentData() or "")})
+        if self._persist({"vision_model": str(self._model_combo.currentData() or "")}):
+            self._hint.setText("已保存 · 下次理解图片时使用当前选择")
 
     # ── 折叠高度──
 

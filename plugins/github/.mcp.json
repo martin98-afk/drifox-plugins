@@ -9,8 +9,8 @@
       "env": {},
       "headers": {},
       "credential": {
-        "label": "Token",
-        "placeholder": "GitHub Personal Access Token",
+        "label": "个人访问令牌",
+        "placeholder": "GitHub 个人访问令牌，不含 Bearer 前缀",
         "getUrl": "https://github.com/settings/personal-access-tokens",
         "inject": {
           "type": "header",

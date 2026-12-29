@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "aws-knowledge"
+    "aws-knowledge",
+    "查官方操作指南",
+    "核对区域可用性",
+    "直连"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://knowledge-mcp.global.api.aws"

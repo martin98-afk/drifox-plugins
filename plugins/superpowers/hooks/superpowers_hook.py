@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Superpowers SessionStart hook — DriFox native。
 
-在会话启动时把 using-superpowers/SKILL.md 内容注入上下文，让 AI
+在会话启动时注入技能选择摘要，让 AI
 一开始就知道自己拥有 superpowers 技能库，知道如何检索和使用它们。
 """
 import json
@@ -10,32 +10,19 @@ import os
 _PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _read_using_superpowers() -> str:
-    """读取 using-superpowers SKILL.md 全文。"""
-    path = os.path.join(_PLUGIN_ROOT, "skills", "using-superpowers", "SKILL.md")
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return f.read()
-    except OSError:
-        return ""
-
-
 def hook_session_start(event: str, context: dict) -> str:
     """SessionStart 钩子：注入 superpowers 使用指引。
 
-    返回注入到上下文的文本；读取失败时返回空串，不阻塞会话。
+    返回注入到上下文的文本；缺少技能时返回空串，不阻塞会话。
     """
-    content = _read_using_superpowers()
-    if not content:
+    if not os.path.isfile(os.path.join(_PLUGIN_ROOT, "skills", "using-superpowers", "SKILL.md")):
         return ""
     return (
-        "<EXTREMELY_IMPORTANT>\n"
-        "You have superpowers.\n\n"
-        "**Below is the full content of your 'superpowers:using-superpowers' "
-        "skill - your introduction to using skills. For all other skills, "
-        "use the 'Skill' tool:**\n\n"
-        f"{content}\n"
-        "</EXTREMELY_IMPORTANT>"
+        "已启用 Superpowers。开始任务前检查相关技能，按需用 skill 读取 superpowers:using-superpowers。"
+        "需求不清时用 brainstorming，涉及多个阶段时用 writing-plans，已有计划用 executing-plans。"
+        "复现缺陷用 systematic-debugging，编写回归用 test-driven-development，"
+        "完成前用 verification-before-completion 核对实际结果。"
+        "以当前工具列表和用户要求为准，缺少工具时说明可执行的部分。"
     )
 
 

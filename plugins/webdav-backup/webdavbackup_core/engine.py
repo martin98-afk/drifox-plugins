@@ -437,7 +437,7 @@ def run_restore(backup_name: str, encryption_password: str = "") -> Dict[str, An
         if pending:
             msg = (
                 f"恢复部分完成：{name}，已应用 {applied} 个文件，"
-                f"{len(pending)} 个正被占用需手动收尾（详见弹窗指引）"
+                f"{len(pending)} 个正被占用需手动收尾（详见备份中心内的指引）"
             )
         else:
             msg = f"恢复完成：{name}（应用 {applied} 个文件）。请重启 DriFox 生效。"

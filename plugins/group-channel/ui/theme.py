@@ -494,7 +494,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
 
 
 def mention_qss(theme: Theme) -> str:
-    """输入框 @ 成员弹层（独立 Popup 窗口，不继承卡片样式，需单独注入）。"""
+    """输入框 @ 成员弹层（输入条内嵌，不继承卡片样式，需单独注入）。"""
     popup_bg = "#2a2a2a" if theme.is_dark else "#ffffff"
     return f"""
 #gcMentionPopup {{
@@ -537,7 +537,7 @@ QListWidget#gcMentionList QScrollBar::sub-line:vertical {{
 
 
 def emoji_qss(theme: Theme) -> str:
-    """输入框 emoji 面板（独立 Popup 窗口）。"""
+    """输入框 emoji 面板（输入条内嵌）。"""
     popup_bg = "#262626" if theme.is_dark else "#ffffff"
     return f"""
 #gcEmojiPopup {{
@@ -569,7 +569,7 @@ def dialog_qss(theme: Theme) -> str:
         else "check_light.svg"
     ).as_posix()
     return f"""
-QDialog {{ background: {window_bg}; }}
+QDialog, QDialog#gcInlineForm {{ background: {window_bg}; }}
 QLabel {{ color: {theme.text}; font-family: '{ff}'; font-size: {fs}px; }}
 QLabel#gcDialogTitle {{ font-size: {fs + 3}px; font-weight: 600; }}
 QLabel#gcDialogLabel {{ color: {theme.text_secondary}; font-size: {fs - 1}px; }}

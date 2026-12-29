@@ -2,6 +2,8 @@
 
 让 DriFox **自己给自己开发插件**：AI 可调用的 7 个工具 + 1 个技能引导。
 
+同名插件优先检查用户安装版本。目录树和 TODO 扫描跳过依赖、缓存、版本库，不跟随子目录软链接，找到前 10 处就停止。清单损坏或个别文件无法读取时仍可查看其他条目。
+
 ## 设计理念
 
 借鉴 [dsh-self-evolving](https://github.com/timwhitez/dsh-self-evolving)（DeepSeek Harness 自进化引擎）的

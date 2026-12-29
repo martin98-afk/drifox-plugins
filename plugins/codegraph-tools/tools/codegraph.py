@@ -198,11 +198,16 @@ class CodeGraphTools:
     # ── 内部辅助 ─────────────────────────────────────────────────────────
 
     def _resolve_node(self, name: str, cg: CodeGraph) -> Optional[Node]:
-        nodes = cg.get_nodes_by_name(name)
-        if nodes:
-            return nodes[0]
-        results = cg.search_nodes(name, SearchOptions(limit=5))
-        return results[0].node if results else None
+        symbol, separator, location = name.partition("@")
+        nodes = cg.get_nodes_by_name(symbol)
+        if not nodes and not separator:
+            nodes = [r.node for r in cg.search_nodes(symbol, SearchOptions(limit=5))]
+        if separator:
+            nodes = [n for n in nodes if self._loc(n) == location or n.file_path == location]
+        if len(nodes) > 1:
+            labels = "、".join(f"{n.name}@{self._loc(n)}" for n in nodes[:8])
+            raise ValueError(f"符号匹配到 {len(nodes)} 个位置。请把 query 改为具体候选：{labels}")
+        return nodes[0] if nodes else None
 
     @staticmethod
     def _sig(node: Node) -> str:
@@ -514,6 +519,8 @@ class CodeGraphTools:
             visibility: 可见性过滤，"public" 或 "private"（基于 _ 前缀约定）
             case_sensitive: 是否大小写敏感（默认不敏感）
         """
+        if mode not in ("sync", "status", "files") and not str(query or "").strip():
+            return ToolResult(False, error=f"{mode} 需要 query，可先用 mode=files 查看索引范围")
         cg = self._ensure_cg()
         if cg is None:
             if not _HAS_CODEGRAPH:
@@ -555,6 +562,8 @@ class CodeGraphTools:
                 content = self._mode_explore(cg, query, max_files)
 
             return ToolResult(True, content=content)
+        except ValueError as exc:
+            return ToolResult(False, error=str(exc))
         except Exception as e:
             logger.exception(f"[CodeGraph] {mode} 失败")
             return ToolResult(False, error=f"CodeGraph {mode} 失败: {e}")
@@ -589,7 +598,7 @@ _CODEGRAPH_SCHEMA = {
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "搜索的符号名或关键词（status/sync/files 模式不需要）", "default": ""},
+                "query": {"type": "string", "description": "符号或关键词，callers、callees、impact 支持 名称@路径:行号 消歧", "default": ""},
                 "mode": {
                     "type": "string",
                     "enum": ["status", "search", "callers", "callees", "explore", "impact", "sync", "files"],
@@ -615,16 +624,23 @@ _CODEGRAPH_SCHEMA = {
 
 def _codegraph_impl(tool_ctx, **kwargs):
     """impl：通过 tool_ctx["workdir"] 驱动引擎（自包含，不依赖主程序 services）"""
-    workdir = tool_ctx.get("workdir") or Path.cwd()
+    workdir = (tool_ctx or {}).get("workdir") or Path.cwd()
+    try:
+        depth, max_files, limit = (int(kwargs.get(key, default)) for key, default in
+                                   (("depth", 2), ("max_files", 50), ("limit", 20)))
+        if min(depth, max_files, limit) < 1:
+            raise ValueError
+    except (ValueError, TypeError, OverflowError):
+        return ToolResult(False, error="depth、max_files 和 limit 需要正整数")
     engine = _get_engine(workdir)
     return engine.codegraph_explore(
         query=kwargs.get("query", ""),
         mode=kwargs.get("mode", "explore"),
-        depth=int(kwargs.get("depth") or 2),
-        max_files=int(kwargs.get("max_files") or 50),
+        depth=depth,
+        max_files=max_files,
         kind=kwargs.get("kind"),
         directory=kwargs.get("directory"),
-        limit=int(kwargs.get("limit") or 20),
+        limit=limit,
         exact=kwargs.get("exact", False),
         substring=kwargs.get("substring", False),
         visibility=kwargs.get("visibility"),

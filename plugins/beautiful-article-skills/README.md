@@ -223,6 +223,12 @@ Every theme ships with a long-form **specimen article** that lives the theme end
 
 ---
 
+## DriFox 快速命令
+
+`/article-page --layout=访谈 访谈.md，保留说话人和原话`
+
+把素材排成可离线阅读的单文件网页文章。输入 `--layout=` 可选长文、访谈、图解，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## What it does
 
 `beautiful-article` turns dry, linear, hard-to-digest source material into a polished, visually clear, share-ready article. It is **not** a web-app builder — the focus is always the *article*: better reading, better pacing, better aesthetics. The article is delivered as a self-contained file that opens offline (with optional companion PDF), but that's a delivery detail, not the goal.

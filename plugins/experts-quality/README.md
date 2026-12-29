@@ -5,6 +5,40 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-quality --role=` 可以从 22 项职责中筛选。例如 `/experts-quality --role=无障碍 检查表单是否能全程用键盘操作`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| 无障碍 | `@accessibility-auditor` |
+| 智能体协作 | `@agent-orchestrator` |
+| 接口测试 | `@api-testing-expert` |
+| 文档团队 | `@doc-team-lead` |
+| 文档生成 | `@document-generation-expert` |
+| 文档处理 | `@document-processing-expert` |
+| 证据收集 | `@evidence-collector` |
+| 管理摘要 | `@executive-summary-generator` |
+| 实验跟踪 | `@experiment-tracking-manager` |
+| 内部沟通 | `@internal-comms-expert` |
+| Jira工作流 | `@jira-workflow-admin` |
+| 性能测试 | `@performance-testing-expert` |
+| 项目推进 | `@project-shepherd` |
+| 真实性核查 | `@reality-checker` |
+| 项目管理 | `@senior-project-manager` |
+| 工作室运营 | `@studio-operations-manager` |
+| 制作统筹 | `@studio-producer` |
+| 技术文档 | `@technical-documentation-engineer` |
+| 测试结果 | `@test-results-analyst` |
+| 工具评估 | `@tool-evaluation-expert` |
+| 网页测试 | `@webapp-testing-expert` |
+| 流程优化 | `@workflow-optimization-expert` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

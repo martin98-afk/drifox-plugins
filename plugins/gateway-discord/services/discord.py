@@ -10,6 +10,7 @@ Discord 平台适配器（社区插件，万物即插件 Phase E）
 
 from __future__ import annotations
 
+import asyncio
 import os as _os
 
 
@@ -78,6 +79,7 @@ class DiscordAdapter(BasePlatformAdapter):
         cfg = self._read_config()
         self._token = cfg["token"]
         self._client = None
+        self._client_task = None
         self._guilds = {}
 
         # 群组触发配置
@@ -109,7 +111,7 @@ class DiscordAdapter(BasePlatformAdapter):
             intents.messages = True
 
             # 创建客户端
-            self._client = discord.Client(intents=intents)
+            client = self._client = discord.Client(intents=intents)
 
             # 注册事件
             @self._client.event
@@ -118,15 +120,45 @@ class DiscordAdapter(BasePlatformAdapter):
 
             @self._client.event
             async def on_ready():
-                logger.info(f"[Discord] Logged in as {self._client.user}")
-                self._connected = True
+                if self._client is client:
+                    self._last_error = None
+                    self._connected = True
+                    ready.set()
 
-            # 登录
-            await self._client.start(self._token)
+            # start() 在整个登录期持续运行。READY 到达就通知宿主，不能等到断线才返回。
+            ready = asyncio.Event()
+            self._client_task = asyncio.create_task(self._run_client(self._client, ready))
+            await asyncio.wait_for(ready.wait(), timeout=45)
+            if self._connected:
+                return True
+        except asyncio.CancelledError:
+            await self.disconnect()
+            raise
+        except asyncio.TimeoutError:
+            self._last_error = "Discord 登录超时，请检查网络和机器人权限"
+        except Exception as exc:
+            self._last_error = f"Discord 初始化失败（{type(exc).__name__}），请检查插件依赖"
+        await self.disconnect()
+        return False
 
-        except Exception as e:
-            logger.error(f"[Discord] Failed to connect: {e}")
-            return False
+    async def _run_client(self, client, ready: asyncio.Event) -> None:
+        try:
+            await client.start(self._token)
+            if self._client is client:
+                self._last_error = "Discord 连接已结束，请重新连接"
+        except Exception as exc:
+            if self._client is client:
+                reason = type(exc).__name__
+                self._last_error = {
+                    "LoginFailure": "Discord 登录失败，请重新检查 Bot Token",
+                    "PrivilegedIntentsRequired": "请在 Discord 机器人设置中开启 Message Content Intent",
+                }.get(reason, f"Discord 连接失败（{reason}），请检查网络后重试")
+                logger.warning("[Discord] {}", self._last_error)
+        finally:
+            if self._client is client:
+                self._connected = False
+                self._running = False
+            ready.set()
 
     async def _handle_message(self, message):
         """处理收到的消息"""
@@ -258,14 +290,18 @@ class DiscordAdapter(BasePlatformAdapter):
 
     async def disconnect(self) -> None:
         """断开连接"""
-        if self._client:
-            try:
-                await self._client.close()
-            except Exception as e:
-                logger.warning(f"[Discord] Error during disconnect: {e}")
-
+        client, self._client = self._client, None
+        task, self._client_task = self._client_task, None
         self._connected = False
-        logger.info("[Discord] Disconnected")
+        self._stream_states.clear()
+        if client:
+            try:
+                await client.close()
+            except Exception as exc:
+                logger.warning("[Discord] 关闭客户端失败（{}）", type(exc).__name__)
+        if task and task is not asyncio.current_task():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     async def send(
         self,
@@ -516,13 +552,17 @@ def _config(read=None) -> dict:
     values = (read() if read else {}) or {}
     return {
         "enabled": bool(values.get("enabled")),
-        "token": values.get("token") or "",
+        "token": str(values.get("token") or "").strip(),
         "require_mention": bool(values.get("require_mention", True)),
     }
 
 
 def _validate(cfg: dict) -> tuple:
-    return bool(cfg["token"]), "Token 未配置"
+    if not cfg["token"]:
+        return False, "缺少 Bot Token，请在插件设置中填写"
+    if any(ch.isspace() for ch in cfg["token"]):
+        return False, "Bot Token 中含空格或换行，请在插件设置中填写"
+    return True, ""
 
 
 def definition(read, write, capture=None):

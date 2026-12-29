@@ -24,6 +24,12 @@ An Agent Skill for producing 30–90 s "style showcase" films: an 8 s opening, e
 >
 > 本技能最初起源于创作者 **Mixx.ftr** 的提示词，仓库是在其基础上做的工程化整理与扩展（模板、主题系统、预览与渲染管线）。
 
+## DriFox 快速命令
+
+`/beat-reel --stage=节拍表 用 30 秒展示四种天气`
+
+把一组主题编排成逐帧渲染的卡点展示片。输入 `--stage=` 可选节拍表、样段、成片，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## Preview
 
 > **There is no finished demo video in this repository**, and the reference sample file is not distributed. The previews are analysis artifacts of the 61 s reference showcase the skill was reverse-engineered from, plus a placeholder still rendered from the shipped big-card template.

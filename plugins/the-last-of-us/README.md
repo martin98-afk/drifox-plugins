@@ -8,7 +8,7 @@
 | 背景音乐 | `2860240798` 的三首 Gustavo Santaolalla OST（The Path (A New Beginning) / The Last of Us / Left Behind）+ `1998201410` 的 Theme Song |
 
 ## 主题能力演示
-- `window` — 主背景图整窗铺底 + `dim` 蒙版压暗，`sidebar` 半透明罩，`scene` 纯透明让窗口层透出
+- `window` 整窗铺图，`sidebar` 和 `scene` 分别控制侧栏、对话区遮色。深色加深亮部，浅色保留晨雾感
 - `music` — 四首 OST 循环播放，`fade_ms: 420`
 
 ## 深浅两套
@@ -24,3 +24,14 @@
 
 ## 授权说明
 素材来自 Wallpaper Engine 创意工坊订阅内容，版权归原作者与 Sony Interactive Entertainment / Naughty Dog 所有。本插件仅作个人主题演示，不作商业分发。
+
+## 阅读与操作
+
+在「设置 → 外观 → 主题」按名称选择。表中列出当前配色和输入框聚焦样式。
+
+| 主题 | 标识 | 强调色 | 输入框聚焦 |
+| --- | --- | --- | --- |
+| 最后生还者 · 林间暮色 | `the-last-of-us` | `#d4a95c` | 聚焦光 |
+| 最后生还者 · 林间晨光 | `the-last-of-us-light` | `#6f521b` | 柔光 |
+
+正文和工具标题按实际叠色调整，减少背景对阅读的干扰。输入提示和聚焦边框更清晰，侧栏悬停、选中与滚动条拖动区域采用不同的明暗层次。

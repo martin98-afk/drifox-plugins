@@ -5,7 +5,7 @@
     },
     "description": "多模态能力服务商：豆包 / 海螺 / MiniMax / 硅基流动 / OpenAI / 智谱的图像、视频、语音合成与语音识别定义",
     "capabilities": [],
-    "version": "0.2.1",
+    "version": "0.2.3",
     "icon": {
         "light": "icon.svg",
         "dark": "icon_dark.svg"

@@ -4,6 +4,12 @@
 
 迁移自 [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)（154k★，MIT，v2.0.0），7 个技能的正文译写为中文，`references/`、`data/`、`scripts/` 保留上游原文。
 
+## DriFox 快速命令
+
+`/design-search --domain=配色 为夜间阅读应用选择中文友好配色`
+
+从本地设计库检索配色、字体和设计体系。输入 `--domain=` 可选设计体系、配色、字体、图表，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 七个技能
 
 | 技能 | 管什么 |

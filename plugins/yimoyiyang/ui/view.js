@@ -67,6 +67,17 @@ const state = {
 let app = null;
 let refreshBtn = null;
 let searchTimer = 0;
+let detailRequest = 0;
+let workRequest = 0;
+
+// 记住发起操作的页面和抽屉。切页后仍可保存结果，但不再转发提示。
+function actionFeedback() {
+  const request = detailRequest;
+  const drawer = openDrawer;
+  return (message, options) => {
+    if (request === detailRequest && drawer === openDrawer) kit.toast(message, options);
+  };
+}
 let renderQueued = false;
 
 /* ── 小工具 ─────────────────────────────────────────── */
@@ -262,6 +273,12 @@ function restoreUiState(ui) {
     state.promptOpen = !!ui.promptOpen;
   }
   if (app && app.setTab) app.setTab(state.tab);
+  syncSearch();
+}
+
+function syncSearch() {
+  if (kit.clearToast) kit.clearToast();
+  clearTimeout(searchTimer);
   if (app && app.search) {
     const q = state.tab === 'questions'
       ? (state.view === 'detail' ? state.worksQuery : state.qQuery)
@@ -400,11 +417,7 @@ function switchTab(key) {
   state.taskId = '';
   state.works = [];
   state.worksQuery = '';
-  state.qQuery = '';
-  state.wQuery = '';
-  state.wPage = 1;
-  state.boardQuery = '';
-  state.onlyFav = false;
+  detailRequest += 1;
   state.qFavChip = null;
   state.favDetailBtn = null;
   state.qList = null;
@@ -413,7 +426,7 @@ function switchTab(key) {
   state.blindInfoEl = null;
   state.boardList = null;
   state.detailLoading = false;
-  if (app && app.search) app.search.set('');
+  syncSearch();
   if (state.ready) renderCurrentTab();
   saveUiState();
 }
@@ -423,16 +436,24 @@ function switchTab(key) {
 function onSearchInput(value) {
   const q = String(value || '').trim();
   clearTimeout(searchTimer);
+  // 立即记住输入，切页时仅取消尚未发出的查询。
+  if (state.tab === 'questions') {
+    if (state.view === 'detail') state.worksQuery = q;
+    else state.qQuery = q;
+  } else if (state.tab === 'works') {
+    state.wQuery = q;
+    state.wPage = 1;
+  } else if (state.tab === 'board') state.boardQuery = q;
   searchTimer = setTimeout(() => applySearch(q), 200);
 }
 
 function applySearch(q) {
   if (!state.ready) return;
   if (state.tab === 'questions') {
-    if (state.view === 'detail' && state.question) {
+    if (state.view === 'detail') {
       state.worksQuery = q;
       state.worksShown = DETAIL_PAGE;
-      renderDetailWorks();
+      if (state.question) renderDetailWorks();
     } else if (state.qList) {
       state.qQuery = q;
       loadQuestionsInto(state.qList);
@@ -486,6 +507,16 @@ function renderDetailLoading() {
 
 /* ── 题库 tab ───────────────────────────────────────── */
 
+function clearQuestionFilters() {
+  state.qQuery = '';
+  state.domain = '';
+  state.category = '';
+  state.onlyFav = false;
+  syncSearch();
+  renderQuestions();
+  saveUiState();
+}
+
 function renderQuestions() {
   const body = app.clear();
   const view = el('div', 'ym-view');
@@ -519,6 +550,9 @@ function renderQuestions() {
   const stat = el('div', 'q-stat');
   const statText = el('span', '', '共 ' + fmt(total) + ' 道题 · ' + fmt(state.stats ? state.stats.works : 0) + ' 件作品');
   stat.appendChild(statText);
+  state.clearFilters = el('button', 'q-reset', '清除筛选');
+  state.clearFilters.onclick = clearQuestionFilters;
+  stat.appendChild(state.clearFilters);
   stat.appendChild(makeMenuPicker(
     '领域：' + (state.domain || '全部'),
     () => domainMenuItems(state.domain, (name) => {
@@ -547,6 +581,9 @@ function renderQuestions() {
 }
 
 function loadQuestionsInto(list) {
+  if (state.clearFilters) {
+    state.clearFilters.hidden = !(state.qQuery || state.domain || state.category || state.onlyFav);
+  }
   const seq = ++state.qSeq;
   drifox.rpc('questions', {
     query: state.qQuery,
@@ -570,7 +607,10 @@ function loadQuestionsInto(list) {
           : '共 ' + fmt(total) + ' 道题 · ' + fmt(state.stats ? state.stats.works : 0) + ' 件作品';
       }
     }
-  }).catch((e) => kit.toast((e && e.message) || '题目加载失败', { tone: 'danger' }));
+  }).catch((e) => {
+    if (seq !== state.qSeq || !list.node.isConnected) return;
+    kit.toast((e && e.message) || '题目加载失败', { tone: 'danger' });
+  });
 }
 
 function renderQuestionRow(node, item) {
@@ -594,6 +634,7 @@ function renderQuestionRow(node, item) {
 /* ── 题面详情 ───────────────────────────────────────── */
 
 function openQuestion(id, restore) {
+  const request = ++detailRequest;
   state.tab = 'questions';
   state.view = 'detail';
   state.taskId = id;
@@ -604,17 +645,18 @@ function openQuestion(id, restore) {
   state.variant = (restore && restore.variant) || '';
   state.promptOpen = !!(restore && restore.promptOpen);
   state.detailLoading = true;
-  if (app && app.search) app.search.set(state.worksQuery);
+  syncSearch();
   saveUiState();
   renderDetailLoading();
   loadTaskBoard(id);
   drifox.rpc('question', { task: id }).then((res) => {
+    if (request !== detailRequest || state.view !== 'detail' || state.taskId !== id) return;
     state.detailLoading = false;
-    if (state.view !== 'detail' || state.taskId !== id) return;
     state.question = res.question;
     state.works = res.works || [];
     renderDetail();
   }).catch((e) => {
+    if (request !== detailRequest || state.view !== 'detail' || state.taskId !== id) return;
     state.detailLoading = false;
     kit.toast((e && e.message) || '题面加载失败', { tone: 'danger' });
     backToQuestions();
@@ -622,6 +664,7 @@ function openQuestion(id, restore) {
 }
 
 function backToQuestions() {
+  detailRequest += 1;
   state.view = 'list';
   state.question = null;
   state.taskId = '';
@@ -631,7 +674,7 @@ function backToQuestions() {
   state.works = [];
   state.worksQuery = '';
   state.qList = null;
-  if (app && app.search) app.search.set('');
+  syncSearch();
   if (state.ready) renderQuestions();
   saveUiState();
 }
@@ -943,10 +986,15 @@ function loadWorks(list, statText, pager) {
         ? '匹配 ' + fmt(total) + ' 件（共 ' + fmt(all) + ' 件作品）'
         : '共 ' + fmt(all) + ' 件作品 · 新收录在前';
     }
-  }).catch((e) => kit.toast((e && e.message) || '作品加载失败', { tone: 'danger' }));
+  }).catch((e) => {
+    if (seq !== state.wSeq || !list.node.isConnected) return;
+    kit.toast((e && e.message) || '作品加载失败', { tone: 'danger' });
+  });
 }
 
 function jumpToWorks(query) {
+  detailRequest += 1;
+  state.detailLoading = false;
   state.tab = 'works';
   state.view = 'list';
   state.question = null;
@@ -955,7 +1003,7 @@ function jumpToWorks(query) {
   state.wFilter = '';
   state.wPage = 1;
   if (app && app.setTab) app.setTab('works');
-  if (app && app.search) app.search.set(state.wQuery);
+  syncSearch();
   if (state.ready) renderWorks();
   saveUiState();
 }
@@ -963,8 +1011,14 @@ function jumpToWorks(query) {
 /* ── 作品抽屉 ───────────────────────────────────────── */
 
 function openWork(task, id) {
-  drifox.rpc('work', { task: task, id: id }).then((w) => showWorkDrawer(w))
-    .catch((e) => kit.toast((e && e.message) || '作品加载失败', { tone: 'danger' }));
+  const view = detailRequest;
+  const request = ++workRequest;
+  const current = () => view === detailRequest && request === workRequest && !document.hidden;
+  drifox.rpc('work', { task: task, id: id }).then((w) => {
+    if (current()) showWorkDrawer(w);
+  }).catch((e) => {
+    if (current()) kit.toast((e && e.message) || '作品加载失败', { tone: 'danger' });
+  });
 }
 
 function showWorkDrawer(w) {
@@ -1164,7 +1218,10 @@ function loadBoard(list, statText) {
     }
     state.boardKey = key;
     applyBoardPayload(res, list, statText);
-  }).catch((e) => kit.toast((e && e.message) || '榜单加载失败', { tone: 'danger' }));
+  }).catch((e) => {
+    if (state.tab !== 'board' || state.boardPendingKey !== key || !list.node.isConnected) return;
+    kit.toast((e && e.message) || '榜单加载失败', { tone: 'danger' });
+  });
 }
 
 function onBoardEvent(payload) {
@@ -1267,11 +1324,12 @@ function favButton(id, withText) {
 }
 
 function toggleFavorite(taskId) {
+  const feedback = actionFeedback();
   drifox.rpc('toggle_favorite', { task: taskId }).then((res) => {
     state.favorites = (res && res.items) || [];
-    kit.toast(res && res.favorited ? '已收藏' : '已取消收藏', { tone: 'ok' });
+    feedback(res && res.favorited ? '已收藏' : '已取消收藏', { tone: 'ok' });
     syncFavUI();
-  }).catch((e) => kit.toast((e && e.message) || '收藏失败', { tone: 'danger' }));
+  }).catch((e) => feedback((e && e.message) || '收藏失败', { tone: 'danger' }));
 }
 
 function syncFavUI() {
@@ -1299,22 +1357,25 @@ function syncFavUI() {
 /* ── 提示词动作 / 外链 ──────────────────────────────── */
 
 function usePrompt(task, variant) {
+  const feedback = actionFeedback();
   drifox.rpc('use_prompt', { task: task, variant: variant || '' }).then((res) => {
     const chars = res && res.chars ? '（' + res.chars + ' 字）' : '';
-    kit.toast('已写入输入框' + chars, { tone: 'ok' });
-  }).catch((e) => kit.toast((e && e.message) || '写入失败', { tone: 'danger' }));
+    feedback('已写入输入框' + chars, { tone: 'ok' });
+  }).catch((e) => feedback((e && e.message) || '写入失败', { tone: 'danger' }));
 }
 
 function copyPrompt(task, variant) {
+  const feedback = actionFeedback();
   drifox.rpc('copy_prompt', { task: task, variant: variant || '' }).then(() => {
-    kit.toast('已复制提示词', { tone: 'ok' });
-  }).catch((e) => kit.toast((e && e.message) || '复制失败', { tone: 'danger' }));
+    feedback('已复制提示词', { tone: 'ok' });
+  }).catch((e) => feedback((e && e.message) || '复制失败', { tone: 'danger' }));
 }
 
 function openUrl(url) {
+  const feedback = actionFeedback();
   if (!url) return;
   drifox.rpc('open_url', { url: String(url) }).catch((e) => {
-    kit.toast((e && e.message) || '打开失败', { tone: 'danger' });
+    feedback((e && e.message) || '打开失败', { tone: 'danger' });
   });
 }
 

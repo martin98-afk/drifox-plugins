@@ -1,21 +1,25 @@
 # context-stats 插件 — DriFox 官方插件
 
-欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，用 **echarts** 展示模型上下文（token）用量与消息量趋势。
+再次打开统计页时会检测 SQLite 写入日志里的新记录，不必等主数据库合并后才看到更新。
+
+会话趋势显示最近七天与前七天的变化，并标出消息峰值日期。前七天没有记录时，不计算百分比。将鼠标移到任一日期上或按 Tab 聚焦，可在图下方查看当天的估算 Token、消息数和会话数。展开「逐日明细」可查看未缩写的每天数据及合计。
+
+在欢迎卡片的「📊 会话统计」页中，蓝色折线对应左轴，青绿色柱形对应右轴。图表总量统计最近 14 天，变化幅度比较两个连续的七天。
 
 ## 功能
 
 | 功能 | 说明 |
 |------|------|
 | 📊 **欢迎卡片 tab** | 在欢迎卡片新增「📊 会话统计」tab，与会话/更新 tab 并列 |
-| 🔤 **上下文用量趋势** | 近 14 天估算 token 用量面积图（echarts） |
-| 📈 **消息量趋势** | 近 14 天每日消息量柱状图（echarts） |
+| 🔤 **上下文用量趋势** | 近 14 天估算 Token 的折线与面积图 |
+| 📈 **消息量趋势** | 近 14 天每日消息量柱状图，峰值柱单独标色 |
 | **会话概览** | 近 14 天新建的会话数、项目数、平均消息条数、已压缩会话数和占比 |
 | 🌓 **明暗适配** | 图表配色跟随 Qt 主题（读 `ctx["is_dark"]`） |
-| ⚡ **模块级缓存** | 数据按 db mtime + 日期 + 60s TTL 缓存，切换 tab 不重复查询 |
+| ⚡ **模块级缓存** | 缓存键包含主库和 WAL 的修改时间与本地日期，短时间内切页复用缓存 |
 
 ## 依赖
 
-DriFox 0.8.0 及以上。图表使用宿主提供的 ECharts。
+DriFox 0.8.0 及以上。图表直接输出 HTML、CSS 与 SVG，不需要加载脚本、ECharts 或外部资源。
 
 ## 安装
 
@@ -41,8 +45,9 @@ plugins/context-stats/
 ├── ui/
 │   ├── __init__.py          # register_ui(registry) → register_welcome_tab
 │   ├── data.py              # SQLite 读取（近 14 天聚合 + token 估算 + 模块级缓存）
-│   └── render.py            # echarts option 生成（明暗适配）
-├── icon.svg / icon_dark.svg # 插件图标
+│   ├── render.py            # HTML 概览、双轴图和逐日明细
+│   └── style.py             # 限定在统计页内的响应式明暗样式
+├── icon.png / icon_dark.png # 插件图标
 └── README.md                # 本文件
 ```
 
@@ -63,14 +68,7 @@ def register_ui(registry: UIPluginRegistry) -> None:
 
 ## 渲染链路
 
-`render_func` 返回 markdown 片段（含 ` ```echarts ` 代码块），拼进欢迎卡片 body 后走主程序 markdown 管线：
-
-```
-```echarts {JSON}
-→ _wrap_code_blocks_with_copy_button_web（lang=="echarts"）
-→ echarts-container div（data-echarts-json=base64）
-→ 骨架 JS if(window.echarts) → echarts.init 渲染
-```
+`render_welcome_tab(ctx)` 在 Python 侧生成完整的内联 HTML 片段，适配宿主通过 `innerHTML` 插入内容的方式。折线与面积由 SVG 绘制，柱子、坐标、读数和明细表由 HTML 呈现。窄窗口会自动换行，悬停或聚焦时读数在卡片内更新。数字缩写中的 k、M、B 分别表示千、百万和十亿。
 
 ## 数据源
 
@@ -90,7 +88,7 @@ def register_ui(registry: UIPluginRegistry) -> None:
 
 - 不导入 `app.core` 或 `app.widgets` 内部模块
 - SQLite 通过 `sqlite3` stdlib 直读（只读连接）
-- `render_func` 主线程同步调用 → 查询轻量聚合 + 模块级缓存（db mtime + 日期作 key，60s TTL 防快速切 tab 反复查询）
+- `render_func` 主线程同步调用 → 查询轻量聚合 + 模块级缓存（主库与 WAL 修改时间加日期作键，键变化后最多复用 60 秒内的缓存）
 - 性能：会话元数据只取轻量列（`messages` 仅 `substr` 前 16 字节判断格式）；新格式消息数按事件日志一次批量聚合；回退估算各取最近 100 条、解压文本截断 5 万字符；token 估算用 `str.translate` 删除表（C 层）替代逐字符循环
 - 热重载：`register_ui` 清理 `ui_plugin_context_stats.` sys.modules 前缀
 

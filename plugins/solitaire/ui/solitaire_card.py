@@ -68,7 +68,7 @@ def _ctx_text_color(ctx: dict, secondary: bool = False) -> str:
 
 
 class _HelpOverlay(QLabel):
-    """玩法说明遮罩：点击任意处关闭"""
+    """玩法说明遮罩：点击任意处或按 Esc 关闭"""
 
     clicked = pyqtSignal()
 
@@ -100,24 +100,35 @@ class SolitaireCard(QWidget):
 
         # 计时
         self._elapsed = QElapsedTimer()
+        self._played_ms = 0
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._update_time_label)
         self._finished = False
 
         self._setup_ui()
+        self.setFocusPolicy(Qt.StrongFocus)
 
     def bind_worker(self, port):
         self._port = port
         self._new_game()
 
     def _send(self, command):
-        self._waiting = self._port.submit("dispatch", command, self._received)
+        if self._waiting:
+            return
+        self._waiting = True
+        if not self._port.submit("dispatch", command, self._received):
+            self._waiting = False
 
     def _received(self, board):
         self._waiting = False
         if board is not None:
             self._board = board
+            self._undo_btn.setEnabled(board["can_undo"])
+            if self._finished and not board["won"]:
+                self._finished = False
+                self._clear_win_overlay()
+                self._resume_clock()
             self._refresh()
 
     # ── 上下文注入（UIPluginRegistry 契约）──
@@ -129,8 +140,46 @@ class SolitaireCard(QWidget):
         """卡片显示时：刷新主题色并恢复计时"""
         self._apply_latest_theme()
         self.setVisible(True)
-        if not self._finished:
+        self._resume_clock()
+
+    def _resume_clock(self):
+        if self.isVisible() and not self._finished and not self._elapsed.isValid():
+            self._elapsed.start()
             self._timer.start()
+
+    def _pause_clock(self):
+        if self._elapsed.isValid():
+            self._played_ms += self._elapsed.elapsed()
+            self._elapsed.invalidate()
+        self._timer.stop()
+        self._update_time_label()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._resume_clock()
+
+    def hideEvent(self, event):
+        self._pause_clock()
+        self._cancel_drag()
+        super().hideEvent(event)
+
+    def _cancel_drag(self):
+        self._press_gpos = None
+        self._drag = None
+        if self._ghost is not None:
+            self._ghost.hide()
+            self._ghost.deleteLater()
+            self._ghost = None
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape and (
+            self._drag is not None or self._board_area.findChildren(_HelpOverlay)
+        ):
+            self._cancel_drag()
+            self._clear_help()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _apply_latest_theme(self):
         if self._context_provider is None:
@@ -140,6 +189,8 @@ class SolitaireCard(QWidget):
         except Exception:
             return
         tc = _ctx_text_color(ctx)
+        for label in (self._moves_label, self._time_label):
+            label.setStyleSheet(f"color: {tc}; font-size: 13px; font-weight: bold;")
         self._title_label.setStyleSheet(
             f"color: {tc}; background: transparent;")
 
@@ -165,7 +216,7 @@ class SolitaireCard(QWidget):
         ic.setFixedSize(22, 22)
         hly.addWidget(ic)
 
-        self._title_label = StrongBodyLabel("接龙 v0.1.1", header)
+        self._title_label = StrongBodyLabel("接龙", header)
         self._title_label.setStyleSheet(
             f"color: {_text_color()}; background: transparent;")
         hly.addWidget(self._title_label)
@@ -231,6 +282,17 @@ class SolitaireCard(QWidget):
 
         sly.addStretch(1)
 
+        self._undo_btn = QPushButton("撤销", status)
+        self._undo_btn.setEnabled(False)
+        self._undo_btn.setCursor(Qt.PointingHandCursor)
+        self._undo_btn.setStyleSheet("""
+            QPushButton { background: #216744; color: white; border-radius: 7px;
+                padding: 5px 16px; font-size: 13px; font-weight: bold; }
+            QPushButton:hover { background: #334A5F; }
+            QPushButton:disabled { background: #DBDFE5; color: #61687A; }
+        """)
+        self._undo_btn.clicked.connect(lambda: self._send(["undo"]) if self._drag is None else None)
+        sly.addWidget(self._undo_btn)
         self._new_game_btn = QPushButton("新游戏", status)
         self._new_game_btn.setCursor(Qt.PointingHandCursor)
         self._new_game_btn.setStyleSheet("""
@@ -245,7 +307,7 @@ class SolitaireCard(QWidget):
         self._new_game_btn.clicked.connect(self._new_game)
         sly.addWidget(self._new_game_btn)
 
-        content_layout.addWidget(status, 0, Qt.AlignHCenter)
+        content_layout.addWidget(status)
         root.addWidget(content, 1)
 
     def _build_drop_zones(self):
@@ -318,22 +380,10 @@ class SolitaireCard(QWidget):
                 self._add_card(("tableau", col), i, tc["card"],
                                tc["face_up"], x, y)
 
-        self._moves_label.setText(f"步数 {board["moves"]}")
-        # [SOL-DBG] 临时诊断：每列牌数 / widget 数 / 抽样列的 y 与可见性
-        col_info = [len(board["piles"][c]) for c in range(7)]
-        sample = None
-        for c in range(7):
-            ws = [w for w in self._card_widgets if w.pile == ("tableau", c)]
-            if len(ws) > 2:
-                ws.sort(key=lambda w: w.idx)
-                sample = [(w.idx, w.y(), w.isVisible(), w.isHidden())
-                          for w in ws]
-                break
-        logger.info(f"{_DEBUG} refresh cols={col_info} "
-                    f"widgets={len(self._card_widgets)} sample={sample}")
+        self._moves_label.setText(f"步数 {board['moves']}")
         if board["won"] and not self._finished:
             self._finished = True
-            self._timer.stop()
+            self._pause_clock()
             QTimer.singleShot(200, self._show_win)
 
     def _add_card(self, pile: tuple, idx: int, card, face_up: bool,
@@ -353,8 +403,8 @@ class SolitaireCard(QWidget):
             return []
         steps = [0]
         for i in range(n - 1):
-            steps.append(TAB_STEP_DOWN if not pile[i]["face_up"]
-                         else TAB_STEP_UP)
+            gap = TAB_STEP_UP if pile[i]["face_up"] else TAB_STEP_DOWN
+            steps.append(steps[-1] + gap)
         total = steps[-1] + CARD_H
         if total > TAB_H and total > CARD_H:
             scale = (TAB_H - CARD_H) / (total - CARD_H)
@@ -443,11 +493,10 @@ class SolitaireCard(QWidget):
     def on_card_release(self, cw: CardWidget, global_pos):
         if self._drag is None:
             return
-        drag, self._drag = self._drag, None
-        ghost, self._ghost = self._ghost, None
+        drag = self._drag
+        self._cancel_drag()
 
         target = self._hit_target(global_pos)
-        ghost.deleteLater()
         if target is not None:
             if target[0] == "foundation" and len(drag["cards"]) == 1:
                 self._send(["up", drag["src"]])
@@ -464,7 +513,8 @@ class SolitaireCard(QWidget):
         seq = [w for w in self._card_widgets
                if w.pile == cw.pile and w.idx >= cw.idx]
         seq.sort(key=lambda w: w.idx)
-        step = offsets[cw.idx] if cw.idx < len(offsets) else TAB_STEP_UP
+        # 拖影之间的间隔取相邻两张牌的实际距离，不能用整列的累计偏移。
+        step = offsets[cw.idx + 1] - offsets[cw.idx] if cw.idx + 1 < len(offsets) else TAB_STEP_UP
         return seq, step
 
     def _source_of(self, cw: CardWidget):
@@ -500,8 +550,9 @@ class SolitaireCard(QWidget):
             "• 双击单张明牌：自动送上对应花色的收牌堆<br>"
             "• 点左上牌堆翻牌；翻完后点空牌堆把废牌重新洗回<br>"
             "• 四个收牌堆按花色 A → K 收齐即通关<br><br>"
-            "<i>点击任意处关闭</i>"
+            "<i>点击任意处或按 Esc 关闭</i>"
         )
+        overlay.setWordWrap(True)
         overlay.setGeometry(0, 0, BOARD_W, BOARD_H)
         overlay.setStyleSheet("""
             QLabel {
@@ -519,18 +570,24 @@ class SolitaireCard(QWidget):
     # ── 游戏控制 ──
 
     def _new_game(self):
+        if self._waiting or self._drag:
+            return
         self._send(["new"])
         self._finished = False
-        self._elapsed.start()
-        self._timer.start()
+        self._elapsed.invalidate()
+        self._played_ms = 0
+        self._resume_clock()
         self._update_time_label()
         self._clear_win_overlay()
 
     def _update_time_label(self):
-        secs = int(self._elapsed.elapsed() / 1000)
+        active_ms = self._elapsed.elapsed() if self._elapsed.isValid() else 0
+        secs = (self._played_ms + active_ms) // 1000
         self._time_label.setText(f"时间 {secs // 60:02d}:{secs % 60:02d}")
 
     def _show_win(self):
+        if not self._finished:
+            return
         for child in self._board_area.findChildren(QLabel):
             if child.property("overlay"):
                 child.deleteLater()
@@ -558,7 +615,6 @@ class SolitaireCard(QWidget):
     # ── 关闭 ──
 
     def _on_close(self):
-        self._timer.stop()
         self.setVisible(False)
         self.closed.emit()
 

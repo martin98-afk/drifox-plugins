@@ -1,5 +1,8 @@
 # dsh-router — dsh-routing-suite 路由预设的 DriFox 翻译版
 
+/route --mode= 现在按枚举值只装配所选模式。无参数给出选择说明，自动路由保留原有关键词规则。
+
+
 **来源**：[yjh051108/dsh-routing-suite](https://github.com/yjh051108/dsh-routing-suite) 的
 [dsh-router-standard](https://github.com/yjh051108/dsh-router-standard) 组件（MIT 授权迁移）。
 

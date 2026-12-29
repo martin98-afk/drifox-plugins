@@ -4,6 +4,12 @@
 
 源自 [anthropics/skills/claude-api](https://github.com/anthropics/skills/tree/main/skills/claude-api)。
 
+## DriFox 快速命令
+
+`/claude-integrate --topic=流式输出 Python 客户端，断流后界面一直等待`
+
+在现有代码中接入或诊断 Claude API。输入 `--topic=` 可选流式输出、工具调用、缓存、批处理，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 何时使用
 
 - 写 Claude API 集成代码

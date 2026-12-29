@@ -9,7 +9,7 @@
         "dark": "icon_dark.svg"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "shidi-dsh-plugin"
     },
@@ -25,6 +25,7 @@
         "师弟"
     ],
     "components": {
+        "commands": true,
         "skills": true
     }
 }

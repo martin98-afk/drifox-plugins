@@ -16,15 +16,17 @@ description: MiniMax 语音克隆技能 — 当用户需要克隆声音/音色�
 ```
 [音频样本 10s+ wav/mp3/m4a] ──► upload ──► file_id
                                           │
-[voice_id 自定义] ◄── clone ──► 克隆音色（永久有效）
+[voice_id 自定义] ◄── clone ──► 克隆音色（可复用）
                                           │
 [任意文本] ──► tts ──► 克隆音色朗读的 mp3
 ```
 
+已提供有效音色 ID 且只需要朗读时，跳过上传和克隆。检查样本时在插件根目录用 `python scripts/voice_clone.py check --audio sample.wav`，不会上传。
+
 ## 核心脚本
 
 ```bash
-# 1. 克隆音色（一次即可，voice_id 永久）
+# 1. 克隆音色（一次即可，voice_id 可复用）
 python plugins/voice-clone/scripts/voice_clone.py clone \
   --audio sample.wav --voice-id myvoice2026 \
   --text "你好，这是我的克隆声音试听" \
@@ -54,7 +56,7 @@ python plugins/voice-clone/scripts/voice_clone.py tts \
 ## 最佳实践
 
 - **样本质量**：10-30 秒清晰无噪人声效果最佳；背景噪音大时加 `--noise-reduction`
-- **复用**：克隆一次 → voice_id 永久有效 → 之后只跑 tts，零重复开销
+- **复用**：克隆一次 → voice_id 可复用 → 之后只跑 tts，零重复开销
 - **授权**：仅克隆用户有权使用的声音；不用于冒充、欺诈
 - **计费**：clone 时带 `--text` 试听按字符计费；tts 合成按字符计费；上传文件本身免费
 - **失败排查**：`file expired` → 重新上传；`1043 ASR 相似度低` → 检查 `--text-validation` 是否与样本内容一致

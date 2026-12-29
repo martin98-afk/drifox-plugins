@@ -1,5 +1,9 @@
 # AutoLoop 插件 — DriFox 官方插件
 
+启动失败直接显示在配置卡。执行中的错误、结束结果和停止状态留在当前运行卡，点「返回对话」收起。切换窗口时后台结果不会弹到其他页面。
+
+启动前会检查任务是否为空、目录能否找到。路径支持 `~`，目录无效时保留输入并选中路径便于修改。确认次数超过总轮数会提示调整。任务输入框支持 Ctrl + 回车（macOS 为 ⌘ + 回车）开始。
+
 > AutoLoop 自动循环模式：规划 → 执行 → 归档 三阶段长任务自动执行。
 > 对话引擎插件化首例：从 DriFox 主程序 `app/core/engines/auto_loop/` 整体迁移而来。
 
@@ -67,18 +71,16 @@ plugins/autoloop/
 
 ## 与主程序的边界
 
-对话能力全部经 **ui context services**（`main_widget._build_ui_services` 注入）：
+卡片从当前窗口的能力池获取运行服务。
 
-| 服务 | 用途 |
+| 能力 | 用途 |
 |---|---|
-| `get_model_config` / `get_tool_executor` / `get_agent_manager` | 驱动自建 `ConversationCore` |
-| `get_tools_schema("auto_loop")` | agent 视角工具集（deny 过滤） |
-| `set_workdir` / `get_workdir` / `sync_working_directory` | 工作目录管理 |
-| `enter/exit_exclusive_ui_mode` | 运行期独占锁定（隐藏输入区 / 禁新建会话） |
-| `save_messages_to_session` | 结束后消息并入当前会话 |
-| `hide_card` / `notify` | 卡片切换与 InfoBar 通知 |
-
-Worker 内部通过 `ConversationCore.create()` 自建执行栈，**不依赖主程序 UIEngine 实例**，因此卸载 / 热替换不影响运行中的对话循环（worker 仅在卡片 destroyed 时取消）。
+| `engine.stack` / `model.config` / `tool.execute` / `agent.read` | 创建配置并驱动独立对话执行栈 |
+| `model.schema` | 获取自动循环可用的工具 |
+| `workdir.write` / `workdir.read` | 切换项目目录并在结束后还原 |
+| `ui.exclusive` | 运行期间独占输入 |
+| `session.write` | 结束后把消息并入当前会话 |
+| `ui.card.show` / `ui.card.hide` | 切换配置卡与运行卡，状态反馈保留在卡片内 |
 
 ## 使用方法
 

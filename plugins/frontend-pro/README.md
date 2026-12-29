@@ -6,8 +6,8 @@
 
 | 功能 | 说明 |
 |------|------|
-| 🎨 **组件生成** | `/frontend-pro component` 根据描述生成符合最佳实践的前端组件，支持 React/Vue/Svelte/Vanilla |
-| ♿ **无障碍检查** | `/frontend-pro a11y` 对 HTML/JSX/Vue 模板进行无障碍检查，列出问题并给出修复方案 |
+| 🎨 **组件生成** | `/component` 根据描述生成符合最佳实践的前端组件，支持 React/Vue/Svelte/Vanilla |
+| ♿ **无障碍检查** | `/a11y` 对 HTML/JSX/Vue 模板进行无障碍检查，列出问题并给出修复方案 |
 | 📚 **最佳实践注入** | Skills 系统自动将前端开发规范注入到 AI 上下文，覆盖组件设计、CSS、性能、A11Y |
 
 ## 安装
@@ -16,34 +16,34 @@
 
 ## 命令
 
-### `/frontend-pro component`
+### `/component`
 
 根据描述生成前端组件骨架：
 
 ```bash
 # 生成 React 函数组件
-/frontend-pro component --framework=react --style=hooks
+/component --framework=react --style=hooks 购物车计数器
 
 # 生成 Vue 组合式组件
-/frontend-pro component --framework=vue --style=functional
+/component --framework=vue 可搜索的地区选择器
 
 # 生成 Svelte 组件
-/frontend-pro component --framework=svelte
+/component --framework=svelte 夜间模式切换开关
 ```
 
 **支持框架**：react / vue / svelte / vanilla
 **支持风格**：functional（默认）/ class（仅 React）/ hooks（仅 React）
 
-### `/frontend-pro a11y`
+### `/a11y`
 
-对指定文件执行无障碍检查：
+输入 `--level=` 选择 strict、reasonable 或 relaxed。报告区分源码证据和仍需键盘、读屏或浏览器验证的项目。
 
 ```bash
 # 检查单个文件
-/frontend-pro a11y src/components/Button.tsx
+/a11y src/components/Button.tsx
 
 # 检查多个文件
-/frontend-pro a11y src/**/*.jsx
+/a11y --level=strict src/**/*.jsx
 ```
 
 ## 工作原理

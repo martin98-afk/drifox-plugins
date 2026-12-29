@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "富途牛牛",
     "url": "https://www.futunn.com"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "futu"
+    "futu",
+    "查看行情快照",
+    "汇总历史行情",
+    "直连"
   ],
   "components": {
+    "commands": true,
     "mcp": true,
     "skills": true
   },

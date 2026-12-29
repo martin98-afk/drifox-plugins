@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 282 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 283 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -13,7 +13,7 @@
 | [command-code](command-code/) | Command Code 服务商接入插件：聚合 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流模型，走 OpenAI 兼容协议（/provider/v1），Bearer 鉴权，按量付费无加价；内置官方用量查询（5小时/每周/每月三层 + 余额） | providers |
 | [grok-oauth](grok-oauth/) | xAI Grok 服务商（OAuth 登录制）— 用 SuperGrok / X Premium+ 订阅账号浏览器授权登录，直连 Grok 系列模型，无需 API Key | providers |
 | [linksapi](linksapi/) | LinksAPI 服务商 — 国内直连的 OpenAI 兼容中转网关，聚合 GPT 全系模型，微信/支付宝充值，按量计费 | providers |
-| [magpie](magpie/) | magpie 本地网关 — 接入聚合后的全部订阅账号与路由组，一键启动 magpie web（自动固定 key），内嵌网页界面直接管理模型与配额，并让 magpie 认得 DriFox（Agents 页有身份、Usage 按会话分组） | providers, ui |
+| [magpie](magpie/) | 内嵌 Magpie 管理账号、路由和用量，自动准备本机网关并同步模型。按 DriFox 会话查看调用，搜索本机历史并继续对话。 | providers, ui |
 | [multimodal-providers](multimodal-providers/) | 多模态能力服务商：豆包 / 海螺 / MiniMax / 硅基流动 / OpenAI / 智谱的图像、视频、语音合成与语音识别定义 | providers |
 | [oaipro-provider](oaipro-provider/) | OAIPro（api.oaipro.com）中转站服务商：单条配置承载 GPT/Claude 全模型，按模型自动路由 chat/completions、responses 与 anthropic-messages 三通道；支持填网页 Cookie 查余额 | providers, model_adapters |
 | [ollama](ollama/) | Ollama 服务商插件 — 提供本地推理模型接入（llama3 / qwen2.5 / mistral 等）。 | providers |
@@ -57,6 +57,7 @@
 | [project-dashboard](project-dashboard/) | 项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示 | ui |
 | [prompt-enhancer](prompt-enhancer/) | 在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。 | ui |
 | [quick-screenshot](quick-screenshot/) | 输入框工具栏一键选区截图：左键点按钮拖框选取屏幕区域，松手自动复制到系统剪贴板，Ctrl+V 进输入框即可作为附件发送；右键按钮先隐藏 DriFox 主窗再截图，可截身后的画面 | commands, ui |
+| [sillytavern](sillytavern/) | 在 DriFox 内打开 SillyTavern 原版酒馆，管理角色卡、世界书和聊天。使用 DriFox 模型流式对话，双向导入会话，选中文字带回主窗，按需同步模型。支持复用已有酒馆或独立安装。 | ui |
 | [sky-glide](sky-glide/) | 欢迎卡片里的小游戏：按空格扇翅膀，从管道缝里挤过去，无限刷分。跟随深浅主题配色。 | ui |
 | [snake](snake/) | 经典贪吃蛇游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [solitaire](solitaire/) | 经典接龙纸牌游戏（Klondike）——拖拽移动、双击自动收牌，在 DriFox 中直接玩 | ui |
@@ -120,72 +121,72 @@
 
 | 插件 | 用途 | 组件 |
 |---|---|---|
-| [amap](amap/) | 高德地图 — 地点搜索、路线规划、天气与周边查询。 | mcp |
-| [apify](apify/) | Apify — 运行 Apify 上的爬虫与自动化 Actor，获取网页数据。 | mcp |
-| [aws-knowledge](aws-knowledge/) | AWS Knowledge — 检索 AWS 官方文档、最佳实践与区域可用性信息。 | mcp |
-| [baidu-ai-search](baidu-ai-search/) | 百度 AI 搜索 — 用百度搜索全网实时信息。 | mcp |
-| [baidu-map](baidu-map/) | 百度地图 — 地点检索、路线规划、实时路况与天气查询。 | mcp |
-| [bailian-amap](bailian-amap/) | 高德地图（百炼） — 地点搜索、路线规划、天气与周边查询，经阿里云百炼接入。安装后填入百炼 API Key。 | mcp |
-| [bailian-websearch](bailian-websearch/) | 阿里云百炼 联网搜索 — 通过阿里云百炼进行实时联网搜索。安装后填入百炼 API Key。 | mcp |
+| [amap](amap/) | 高德地图 — 地点搜索、路线规划、天气与周边查询。 | commands, mcp |
+| [apify](apify/) | Apify — 运行 Apify 上的爬虫与自动化 Actor，获取网页数据。 | commands, mcp |
+| [aws-knowledge](aws-knowledge/) | AWS Knowledge — 检索 AWS 官方文档、最佳实践与区域可用性信息。 | commands, mcp |
+| [baidu-ai-search](baidu-ai-search/) | 百度 AI 搜索 — 用百度搜索全网实时信息。 | commands, mcp |
+| [baidu-map](baidu-map/) | 百度地图 — 地点检索、路线规划、实时路况与天气查询。 | commands, mcp |
+| [bailian-amap](bailian-amap/) | 高德地图（百炼） — 地点搜索、路线规划、天气与周边查询，经阿里云百炼接入。安装后填入百炼 API Key。 | commands, mcp |
+| [bailian-websearch](bailian-websearch/) | 阿里云百炼 联网搜索 — 通过阿里云百炼进行实时联网搜索。安装后填入百炼 API Key。 | commands, mcp |
 | [blender](blender/) | 把本机 Blender 接进对话：模型能看视口、跑 bpy 代码、读场景并迭代建模。随包带上游 addon，一条工具装好。 | mcp, tools, skills |
-| [canva](canva/) | 无缝调用Canva可画的设计能力。一句话生成海报、演示文稿、小红书封面等设计，通过文字描述调整尺寸、填充品牌模板及检索已有内容 | mcp, skills |
-| [clickup](clickup/) | ClickUp — 查看和管理 ClickUp 的任务、文档与空间。 | mcp |
-| [cloudflare-bindings](cloudflare-bindings/) | Cloudflare Workers — 管理 Cloudflare Workers 与 KV、R2、D1 等存储资源。 | mcp |
-| [cloudflare-docs](cloudflare-docs/) | Cloudflare Docs — 检索 Cloudflare 开发者文档。 | mcp |
-| [cloudflare-observability](cloudflare-observability/) | Cloudflare Observability — 查询 Cloudflare Workers 的日志与分析数据。 | mcp |
+| [canva](canva/) | 无缝调用Canva可画的设计能力。一句话生成海报、演示文稿、小红书封面等设计，通过文字描述调整尺寸、填充品牌模板及检索已有内容 | commands, mcp, skills |
+| [clickup](clickup/) | ClickUp — 查看和管理 ClickUp 的任务、文档与空间。 | commands, mcp |
+| [cloudflare-bindings](cloudflare-bindings/) | Cloudflare Workers — 管理 Cloudflare Workers 与 KV、R2、D1 等存储资源。 | commands, mcp |
+| [cloudflare-docs](cloudflare-docs/) | Cloudflare Docs — 检索 Cloudflare 开发者文档。 | commands, mcp |
+| [cloudflare-observability](cloudflare-observability/) | Cloudflare Observability — 查询 Cloudflare Workers 的日志与分析数据。 | commands, mcp |
 | [context7](context7/) | Context7 — 实时拉取任意库的最新 API 文档与代码示例，省去贴文档链接。 | commands, skills, mcp |
-| [context7-remote](context7-remote/) | Context7 — 查询各类开源库与框架的最新文档和代码示例。 | mcp |
-| [dingtalk-ai-table](dingtalk-ai-table/) | 钉钉 AI 表格 — 读写钉钉 AI 表格中的数据。 | mcp |
-| [dingtalk-calendar](dingtalk-calendar/) | 钉钉日历 — 查看和创建钉钉日程。 | mcp |
-| [dingtalk-contacts](dingtalk-contacts/) | 钉钉通讯录 — 查询组织成员与部门。 | mcp |
-| [dingtalk-docs](dingtalk-docs/) | 钉钉文档 — 搜索、阅读和编辑钉钉文档。 | mcp |
-| [dingtalk-todo](dingtalk-todo/) | 钉钉待办 — 查看、创建和完成钉钉待办。 | mcp |
-| [dropbox](dropbox/) | Dropbox — 搜索和读取你 Dropbox 里的文件。 | mcp |
-| [edgeone-pages](edgeone-pages/) | 腾讯云 EdgeOne Pages — 把网页一键部署到 EdgeOne Pages，生成可公开访问的链接。 | mcp |
-| [exa](exa/) | Exa — 面向 AI 的网页搜索与网页内容抓取。 | mcp |
-| [figma](figma/) | Figma — 读取 Figma 设计稿的结构、样式与变量。 | mcp |
-| [fosunwealth](fosunwealth/) | 从你关心的问题出发，获得更清晰的金融洞察。 | mcp, skills |
-| [futu-mcp](futu-mcp/) | 富途牛牛是股票交易与行情数据连接器。支持港股、美股、A股、新加坡、日本、加拿大等多市场行情查询与交易下单，提供K线、资金流向、期权链、财报、研报、机构持仓、经济日历等全方位金融数据服务。 | mcp, skills |
-| [gitee](gitee/) | Gitee — 管理 Gitee 仓库、文件、Issue 与 PR。安装后填入私人令牌。 | mcp |
-| [github](github/) | GitHub — 管理 GitHub 仓库、Issue、PR 与 Actions。安装后填入个人访问令牌。 | mcp |
-| [gitlab](gitlab/) | GitLab — 查看 GitLab.com 的项目、Issue、合并请求与流水线。 | mcp |
-| [huggingface](huggingface/) | Hugging Face — 搜索 Hugging Face 上的模型、数据集、Space 与论文。 | mcp |
-| [intercom](intercom/) | Intercom — 查询 Intercom 的会话、联系人与客服数据。 | mcp |
-| [jam](jam/) | Jam — 读取 Jam 缺陷报告里的录屏、日志与网络请求。 | mcp |
-| [jina](jina/) | Jina AI — 读取网页正文、网页搜索与学术检索。 | mcp |
-| [kdocs](kdocs/) | 金山文档官方 Skill。对话即操作——知识一键存入、碎片内容整理、接龙转表格、文档转 Markdown、表格美化、收发表生成，全在一句话内完成。 | mcp, skills |
-| [kling-ai-plugin](kling-ai-plugin/) | 一句话，让灵感从想法变成大片。可灵（Kling / Kling AI / 可灵AI）是面向创作者、设计师、视频制作人、电商卖家、广告营销和品牌团队的 AI 生图与 AI 生视频连接器，可在 WorkBuddy 中直接用自然语言完成图片生成和视频生成，包括文生图、图生图、文生视频、图生视频、参考图创作、单镜头与多分镜视频。适合制作海报、插画、人像、商品图、电商 | mcp, skills |
-| [linear](linear/) | Linear — 查看和管理 Linear 里的 Issue、项目与周期。 | mcp |
-| [mapbox](mapbox/) | Mapbox — 地点搜索、路线规划、等时圈与静态地图。 | mcp |
-| [microsoft-learn](microsoft-learn/) | Microsoft Learn — 检索微软官方技术文档与代码示例。 | mcp |
-| [miro](miro/) | Miro — 读取和创建 Miro 白板上的内容。 | mcp |
-| [modelscope](modelscope/) | 魔搭 MCP — 接入魔搭 MCP 广场上的托管服务。 | mcp |
-| [monday](monday/) | monday.com — 查看和更新 monday.com 的看板、条目与更新。 | mcp |
-| [moomoo-mcp](moomoo-mcp/) | Moomoo is a stock trading and market data connector. It supports multi-market (HK, US, CN, SG, JP, CA, etc.) quote queries and order execution, providing K-lines, capital flow, opt | mcp, skills |
-| [neon](neon/) | Neon — 管理 Neon Postgres 项目、分支与数据库查询。 | mcp |
-| [netlify](netlify/) | Netlify — 创建、部署和管理 Netlify 站点。 | mcp |
-| [notion](notion/) | Notion — 搜索、阅读和编辑你的 Notion 页面与数据库。 | mcp |
-| [paypal](paypal/) | PayPal — 管理 PayPal 的发票、订单、交易与订阅。 | mcp |
-| [postman](postman/) | Postman — 管理 Postman 的工作区、集合、环境与 API。 | mcp |
-| [prisma](prisma/) | Prisma — 管理 Prisma Postgres 数据库、备份与连接。 | mcp |
-| [semgrep](semgrep/) | Semgrep — 扫描代码中的安全漏洞与问题。 | mcp |
-| [sentry](sentry/) | Sentry — 查看 Sentry 里的错误、性能问题与发布信息。 | mcp |
-| [slack-mcp](slack-mcp/) | 跨频道和私信读写搜索 Slack 消息。用自然语言创建管理 Canvas 文档、定时发送消息、添加表情回应、查找用户信息。 | mcp |
-| [square](square/) | Square — 管理 Square 的商品、订单、付款与客户。 | mcp |
-| [stripe](stripe/) | Stripe — 查询和管理 Stripe 的客户、付款、订阅与发票。 | mcp |
-| [supabase](supabase/) | Supabase — 管理 Supabase 项目、数据库、边缘函数与日志。 | mcp |
+| [context7-remote](context7-remote/) | Context7 — 查询各类开源库与框架的最新文档和代码示例。 | commands, mcp |
+| [dingtalk-ai-table](dingtalk-ai-table/) | 钉钉 AI 表格 — 读写钉钉 AI 表格中的数据。 | commands, mcp |
+| [dingtalk-calendar](dingtalk-calendar/) | 钉钉日历 — 查看和创建钉钉日程。 | commands, mcp |
+| [dingtalk-contacts](dingtalk-contacts/) | 钉钉通讯录 — 查询组织成员与部门。 | commands, mcp |
+| [dingtalk-docs](dingtalk-docs/) | 钉钉文档 — 搜索、阅读和编辑钉钉文档。 | commands, mcp |
+| [dingtalk-todo](dingtalk-todo/) | 钉钉待办 — 查看、创建和完成钉钉待办。 | commands, mcp |
+| [dropbox](dropbox/) | Dropbox — 搜索和读取你 Dropbox 里的文件。 | commands, mcp |
+| [edgeone-pages](edgeone-pages/) | 腾讯云 EdgeOne Pages — 把网页一键部署到 EdgeOne Pages，生成可公开访问的链接。 | commands, mcp |
+| [exa](exa/) | Exa — 面向 AI 的网页搜索与网页内容抓取。 | commands, mcp |
+| [figma](figma/) | Figma — 读取 Figma 设计稿的结构、样式与变量。 | commands, mcp |
+| [fosunwealth](fosunwealth/) | 查询公司动态、比较财报指标，按证券主体、报告期和币种整理公开资料。 | commands, mcp, skills |
+| [futu-mcp](futu-mcp/) | 富途牛牛是股票交易与行情数据连接器。支持港股、美股、A股、新加坡、日本、加拿大等多市场行情查询与交易下单，提供K线、资金流向、期权链、财报、研报、机构持仓、经济日历等全方位金融数据服务。 | commands, mcp, skills |
+| [gitee](gitee/) | Gitee — 管理 Gitee 仓库、文件、Issue 与 PR。安装后填入私人令牌。 | commands, mcp |
+| [github](github/) | GitHub — 管理 GitHub 仓库、Issue、PR 与 Actions。安装后填入个人访问令牌。 | commands, mcp |
+| [gitlab](gitlab/) | GitLab — 查看 GitLab.com 的项目、Issue、合并请求与流水线。 | commands, mcp |
+| [huggingface](huggingface/) | Hugging Face — 搜索 Hugging Face 上的模型、数据集、Space 与论文。 | commands, mcp |
+| [intercom](intercom/) | Intercom — 查询 Intercom 的会话、联系人与客服数据。 | commands, mcp |
+| [jam](jam/) | Jam — 读取 Jam 缺陷报告里的录屏、日志与网络请求。 | commands, mcp |
+| [jina](jina/) | Jina AI — 读取网页正文、网页搜索与学术检索。 | commands, mcp |
+| [kdocs](kdocs/) | 金山文档官方 Skill。对话即操作——知识一键存入、碎片内容整理、接龙转表格、文档转 Markdown、表格美化、收发表生成，全在一句话内完成。 | commands, mcp, skills |
+| [kling-ai-plugin](kling-ai-plugin/) | 使用可灵创作图片和视频，查询剩余额度、跟踪任务进度与管理主体。需 OAuth 授权，生成可能计费。 | commands, mcp, skills |
+| [linear](linear/) | Linear — 查看和管理 Linear 里的 Issue、项目与周期。 | commands, mcp |
+| [mapbox](mapbox/) | Mapbox — 地点搜索、路线规划、等时圈与静态地图。 | commands, mcp |
+| [microsoft-learn](microsoft-learn/) | Microsoft Learn — 检索微软官方技术文档与代码示例。 | commands, mcp |
+| [miro](miro/) | Miro — 读取和创建 Miro 白板上的内容。 | commands, mcp |
+| [modelscope](modelscope/) | 魔搭 MCP — 接入魔搭 MCP 广场上的托管服务。 | commands, mcp |
+| [monday](monday/) | monday.com — 查看和更新 monday.com 的看板、条目与更新。 | commands, mcp |
+| [moomoo-mcp](moomoo-mcp/) | 通过 Moomoo 查多市场行情、财报和资金流向，也支持证券交易。快捷命令仅用于查询。 | commands, mcp, skills |
+| [neon](neon/) | Neon — 管理 Neon Postgres 项目、分支与数据库查询。 | commands, mcp |
+| [netlify](netlify/) | Netlify — 创建、部署和管理 Netlify 站点。 | commands, mcp |
+| [notion](notion/) | Notion — 搜索、阅读和编辑你的 Notion 页面与数据库。 | commands, mcp |
+| [paypal](paypal/) | PayPal — 管理 PayPal 的发票、订单、交易与订阅。 | commands, mcp |
+| [postman](postman/) | Postman — 管理 Postman 的工作区、集合、环境与 API。 | commands, mcp |
+| [prisma](prisma/) | Prisma — 管理 Prisma Postgres 数据库、备份与连接。 | commands, mcp |
+| [semgrep](semgrep/) | Semgrep — 扫描代码中的安全漏洞与问题。 | commands, mcp |
+| [sentry](sentry/) | Sentry — 查看 Sentry 里的错误、性能问题与发布信息。 | commands, mcp |
+| [slack-mcp](slack-mcp/) | 跨频道和私信读写搜索 Slack 消息。用自然语言创建管理 Canvas 文档、定时发送消息、添加表情回应、查找用户信息。 | commands, mcp |
+| [square](square/) | Square — 管理 Square 的商品、订单、付款与客户。 | commands, mcp |
+| [stripe](stripe/) | Stripe — 查询和管理 Stripe 的客户、付款、订阅与发票。 | commands, mcp |
+| [supabase](supabase/) | Supabase — 管理 Supabase 项目、数据库、边缘函数与日志。 | commands, mcp |
 | [superclaude](superclaude/) | AI 增强开发框架 — 30 个命令、20 个智能体、7 种模式、置信度检查、并行执行与反思式学习（SuperClaude_Framework 适配 DriFox）。 | commands, agents, skills, mcp |
-| [tencent-docs](tencent-docs/) | 腾讯文档 — 创建、搜索、阅读和编辑腾讯文档，支持文档、表格、幻灯片与思维导图。 | mcp |
-| [tencent-map](tencent-map/) | 腾讯位置服务 — 地点搜索、路线规划、周边与天气查询。 | mcp |
-| [tiktok](tiktok/) | TikTok for Business MCP Server 是基于模型上下文协议（MCP）搭建的标准化桥梁，助力开发者与广告主将 AI 智能代理直接对接 TikTok 广告平台。它将广告核心能力⸺广告活动管理、效果报表、受众配置以及创意运营，封装为一套稳定、可投入生产环境使用的工具。AI智能代理仅通过简洁结构化指令，即可完成 TikTok 广告的管理、优化 | mcp |
-| [todoist](todoist/) | Todoist — 查看、添加和整理 Todoist 里的任务与项目。 | mcp |
-| [tripo-3d](tripo-3d/) | Generate textured, rig-ready 3D models from text or images; export GLB/FBX/OBJ/STL/USDZ/3MF. | mcp, skills |
-| [vercel](vercel/) | Vercel — 查看 Vercel 项目、部署与日志，并检索 Vercel 文档。 | mcp |
-| [webflow](webflow/) | Webflow — 管理 Webflow 站点、页面与 CMS 内容。 | mcp |
-| [wix](wix/) | Wix — 管理 Wix 站点、商品、预约与内容。 | mcp |
-| [zhipu-webreader](zhipu-webreader/) | 智谱 网页读取 — 抓取网页正文与结构化内容。安装后填入智谱 API Key。 | mcp |
-| [zhipu-websearch](zhipu-websearch/) | 智谱 联网搜索 — 通过智谱开放平台进行实时联网搜索。安装后填入智谱 API Key。 | mcp |
-| [zhipu-zread](zhipu-zread/) | 智谱 开源仓库阅读 — 阅读 GitHub 开源仓库的文档、结构与代码。安装后填入智谱 API Key。 | mcp |
+| [tencent-docs](tencent-docs/) | 腾讯文档 — 创建、搜索、阅读和编辑腾讯文档，支持文档、表格、幻灯片与思维导图。 | commands, mcp |
+| [tencent-map](tencent-map/) | 腾讯位置服务 — 地点搜索、路线规划、周边与天气查询。 | commands, mcp |
+| [tiktok](tiktok/) | 连接 TikTok for Business，查广告报表、比较投放周期，也可管理广告活动和创意。需要广告账户授权。 | commands, mcp |
+| [todoist](todoist/) | Todoist — 查看、添加和整理 Todoist 里的任务与项目。 | commands, mcp |
+| [tripo-3d](tripo-3d/) | 从文字或图片生成 3D 模型，查询任务进度并导出 GLB、FBX 等格式。需要 OAuth 授权，生成可能计费。 | commands, mcp, skills |
+| [vercel](vercel/) | Vercel — 查看 Vercel 项目、部署与日志，并检索 Vercel 文档。 | commands, mcp |
+| [webflow](webflow/) | Webflow — 管理 Webflow 站点、页面与 CMS 内容。 | commands, mcp |
+| [wix](wix/) | Wix — 管理 Wix 站点、商品、预约与内容。 | commands, mcp |
+| [zhipu-webreader](zhipu-webreader/) | 智谱 网页读取 — 抓取网页正文与结构化内容。安装后填入智谱 API Key。 | commands, mcp |
+| [zhipu-websearch](zhipu-websearch/) | 智谱 联网搜索 — 通过智谱开放平台进行实时联网搜索。安装后填入智谱 API Key。 | commands, mcp |
+| [zhipu-zread](zhipu-zread/) | 智谱 开源仓库阅读 — 阅读 GitHub 开源仓库的文档、结构与代码。安装后填入智谱 API Key。 | commands, mcp |
 
 ## 消息网关
 
@@ -229,26 +230,26 @@
 
 | 插件 | 用途 | 组件 |
 |---|---|---|
-| [caveman](caveman/) | Ultra-compressed communication mode for AI agents. Cuts output tokens ~65% (measured) while keeping full technical accuracy. 含 caveman-compress 记忆文件压缩工具与 cavecrew 子智能体预设。 | skills, agents |
+| [caveman](caveman/) | Ultra-compressed communication mode for AI agents. Cuts output tokens ~65% (measured) while keeping full technical accuracy. 含 caveman-compress 记忆文件压缩工具与 cavecrew 子智能体预设。 | commands, skills, agents |
 | [code-reviewer](code-reviewer/) | 自动化代码审查 — 基于 checklist 的 PR 审查、代码质量评分、审查报告生成，提升代码质量保障效率。 | commands, agents, skills |
-| [code-simplifier](code-simplifier/) | 代码简化重构智能体 — 在不改变功能的前提下简化、精炼代码，提升清晰度、一致性、可维护性。 | agents |
+| [code-simplifier](code-simplifier/) | 代码简化重构智能体 — 在不改变功能的前提下简化、精炼代码，提升清晰度、一致性、可维护性。 | commands, agents |
 | [dsh-presets](dsh-presets/) | DeepSeek Harness 三种 agent preset（standard/code/cordis）的 DriFox 适配 — 三个 Agent + 模式路由 hook + 切换/状态命令。 | agents, hooks, skills, commands |
 | [dsh-router](dsh-router/) | dsh-routing-suite 路由预设的 DriFox 翻译版 — 确定性自动路由：关键词分类（build→react / fix→spec / 模糊→weak）+ persona 注入 + 每轮近场引导（实测 P1-P23 收敛提升）。 | commands, agents, skills, hooks |
 | [ecc](ecc/) | Everything Claude Code (ECC) — 社区 25k★ 工程工作流全集：67 个专业智能体、284 个领域技能、94 个开发命令（TDD/代码审查/安全/架构等），适配 DriFox 提示词层。 | agents, skills, commands, hooks |
-| [expert-teams](expert-teams/) | 场景化专家团模板包：缺陷狩猎、深度调研、重构小队、发布指挥、文档工坊五个预设团队，12 个专属职业智能体（追因师、修复匠、谋篇师、测绘师等），提示词设计借鉴 WorkBuddy 专家团规范（人格化职业、误派预检、快速失败、邮箱回传），/team --load 一键拉起。 | agents, team_templates |
-| [experts-consulting](experts-consulting/) | 行业顾问专家智能体包 — 6 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-content](experts-content/) | 内容创作专家智能体包 — 27 个 @智能体（源自 WorkBuddy 专家市场） | agents, skills |
-| [experts-data](experts-data/) | 数据智能专家智能体包 — 20 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-engineering](experts-engineering/) | 技术工程专家智能体包 — 28 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-finance](experts-finance/) | 金融投资专家智能体包 — 23 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-game](experts-game/) | 游戏空间专家智能体包 — 24 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-legal](experts-legal/) | 法务安全专家智能体包 — 14 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-marketing](experts-marketing/) | 营销增长专家智能体包 — 29 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-ops](experts-ops/) | 运营人力专家智能体包 — 6 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-product](experts-product/) | 产品设计专家智能体包 — 17 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-quality](experts-quality/) | 项目质量专家智能体包 — 22 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-sales](experts-sales/) | 销售商务专家智能体包 — 10 个 @智能体（源自 WorkBuddy 专家市场） | agents |
-| [experts-tencent](experts-tencent/) | 腾讯专区专家智能体包 — 17 个 @智能体（源自 WorkBuddy 专家市场） | agents |
+| [expert-teams](expert-teams/) | 场景化专家团模板包：缺陷狩猎、深度调研、重构小队、发布指挥、文档工坊五个预设团队，12 个专属职业智能体（追因师、修复匠、谋篇师、测绘师等），提示词设计借鉴 WorkBuddy 专家团规范（人格化职业、误派预检、快速失败、邮箱回传），/team --load 一键拉起。 | commands, agents, team_templates |
+| [experts-consulting](experts-consulting/) | 行业顾问专家智能体包 — 6 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-content](experts-content/) | 内容创作专家智能体包 — 27 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents, skills |
+| [experts-data](experts-data/) | 数据智能专家智能体包 — 20 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-engineering](experts-engineering/) | 技术工程专家智能体包 — 28 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-finance](experts-finance/) | 金融投资专家智能体包 — 23 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-game](experts-game/) | 游戏空间专家智能体包 — 24 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-legal](experts-legal/) | 法务安全专家智能体包 — 14 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-marketing](experts-marketing/) | 营销增长专家智能体包 — 29 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-ops](experts-ops/) | 运营人力专家智能体包 — 6 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-product](experts-product/) | 产品设计专家智能体包 — 17 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-quality](experts-quality/) | 项目质量专家智能体包 — 22 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-sales](experts-sales/) | 销售商务专家智能体包 — 10 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
+| [experts-tencent](experts-tencent/) | 腾讯专区专家智能体包 — 17 个 @智能体（源自 WorkBuddy 专家市场） | commands, agents |
 | [feature-dev](feature-dev/) | 功能开发工作流 — 理解代码库、澄清需求、设计架构、实现与审查的完整流程，内置 code-explorer/code-architect/code-reviewer 三个专业智能体。 | commands, agents |
 | [hookify](hookify/) | Easily create hooks to prevent unwanted behaviors by analyzing conversation patterns | commands, agents, skills, hooks |
 
@@ -256,72 +257,72 @@
 
 | 插件 | 用途 | 组件 |
 |---|---|---|
-| [algorithmic-art](algorithmic-art/) | 程序化艺术生成 — p5.js 创意编码，种子随机 + 交互参数探索（流动场/粒子系统）。 | skills |
-| [anything2explainer](anything2explainer/) | 把任意主题做成一条黑底 MG 风格、有配音字幕与章节进度条的科普讲解视频（中文/英文，Remotion 代码动画）。含可编译模板、图元库、TTS/分镜/渲染工具、风格与动效规范、多 agent 分工协议与 QC 判据，以及《RAG 与知识库》完整样片作为质量标尺。 | skills |
-| [archify](archify/) | 把代码库/系统描述/纯语言需求/Mermaid 转成自包含交互式架构图 HTML（architecture/workflow/sequence/dataflow/lifecycle），内置 tt-a1i/archify 运行时，开箱即用。 | skills |
-| [beautiful-article-skills](beautiful-article-skills/) | 精美文章技能——将任意素材（URL/PDF/DOCX/Markdown/文本/截图）编辑设计成美丽的单文件 HTML 网页文章。 | skills |
-| [bili-summary](bili-summary/) | B 站视频总结 — 通过弹幕、评论、官方 AI 总结与抽帧识别，概括一个视频到底讲了什么。 | skills |
-| [canvas-design](canvas-design/) | 设计感海报生成 — 用设计哲学将需求变成 PNG/PDF 视觉作品（构图/字体/色彩体系）。 | skills |
-| [claude-api](claude-api/) | Claude API 最佳实践 — SDK 用法、prompt caching、streaming、tool use、batch API、prompt 工程、token 优化。 | skills |
-| [cn-academic-paper](cn-academic-paper/) | 中文论文从写到成稿：写作方法（摘要/引言/相关工作/方法/实验/结论七段式、润色规则、审稿回复）+ Word 排版（Markdown 转 docx、LaTeX 公式转 Word 原生公式、三线表、标题图表自动编号、GB/T 7714 参考文献）。适配课程论文、毕业设计、数模论文。 | skills |
-| [code-animation-styles](code-animation-styles/) | 代码动画风格提示词库：341 种风格（代码样片、动态风格、卡通画风、中国风、版式、奥斯卡 98 部等十大类，193 种带静帧），附离线挑选页与 AI 检索工具，Opus / DeepSeek 通用，用于把内容做成代码动画。 | skills |
-| [code-video-showcase](code-video-showcase/) | 纯代码卡点视频制作技能：HTML/Canvas/SVG/Three.js 逐帧渲染画面 + numpy/scipy 合成 120BPM 配乐 + FFmpeg 合成 30-90 秒多风格展示短片，含 8 套主题配色、11 种风格配方、大字卡系统与质检模板，零视频/图像/音乐生成模型。做卡点/风格展示/程序化视频时使用。 | skills |
-| [darktide-skills](darktide-skills/) | 战锤 40K：暗潮（Darktide）模组开发技能集——11 个技能覆盖模组脚手架、DML/DMF 框架、原生 UI、联机与后端、资源提取、日志诊断、本地化检索、Lua 源码检索与 dt-cli 实时调试。 | skills |
-| [doc-coauthoring](doc-coauthoring/) | 文档协作写作助手 — 起草、迭代、定稿三阶段流程，结构化访谈、风格统一、决策追踪。 | skills |
-| [dsh-plugin-migrator](dsh-plugin-migrator/) | 把 DeepSeek Harness（dsh）插件迁移成 DriFox 插件 — 解析 package.json 的 dsh 声明与 cordis patch，产出能力清单，按七条通道落盘（skills/agents/commands/tools/hooks/mcp/ui），不可映射的部分标 MIGRATION_TODO 并列入报告。 | skills |
+| [algorithmic-art](algorithmic-art/) | 程序化艺术生成 — p5.js 创意编码，种子随机 + 交互参数探索（流动场/粒子系统）。 | commands, skills |
+| [anything2explainer](anything2explainer/) | 把任意主题做成一条黑底 MG 风格、有配音字幕与章节进度条的科普讲解视频（中文/英文，Remotion 代码动画）。含可编译模板、图元库、TTS/分镜/渲染工具、风格与动效规范、多 agent 分工协议与 QC 判据，以及《RAG 与知识库》完整样片作为质量标尺。 | commands, skills |
+| [archify](archify/) | 把代码库/系统描述/纯语言需求/Mermaid 转成自包含交互式架构图 HTML（architecture/workflow/sequence/dataflow/lifecycle），内置 tt-a1i/archify 运行时，开箱即用。 | commands, skills |
+| [beautiful-article-skills](beautiful-article-skills/) | 精美文章技能——将任意素材（URL/PDF/DOCX/Markdown/文本/截图）编辑设计成美丽的单文件 HTML 网页文章。 | commands, skills |
+| [bili-summary](bili-summary/) | B 站视频总结 — 通过弹幕、评论、官方 AI 总结与抽帧识别，概括一个视频到底讲了什么。 | commands, skills |
+| [canvas-design](canvas-design/) | 设计感海报生成 — 用设计哲学将需求变成 PNG/PDF 视觉作品（构图/字体/色彩体系）。 | commands, skills |
+| [claude-api](claude-api/) | Claude API 最佳实践 — SDK 用法、prompt caching、streaming、tool use、batch API、prompt 工程、token 优化。 | commands, skills |
+| [cn-academic-paper](cn-academic-paper/) | 中文论文从写到成稿：写作方法（摘要/引言/相关工作/方法/实验/结论七段式、润色规则、审稿回复）+ Word 排版（Markdown 转 docx、LaTeX 公式转 Word 原生公式、三线表、标题图表自动编号、GB/T 7714 参考文献）。适配课程论文、毕业设计、数模论文。 | commands, skills |
+| [code-animation-styles](code-animation-styles/) | 代码动画风格提示词库：341 种风格（代码样片、动态风格、卡通画风、中国风、版式、奥斯卡 98 部等十大类，193 种带静帧），附离线挑选页与 AI 检索工具，Opus / DeepSeek 通用，用于把内容做成代码动画。 | commands, skills |
+| [code-video-showcase](code-video-showcase/) | 纯代码卡点视频制作技能：HTML/Canvas/SVG/Three.js 逐帧渲染画面 + numpy/scipy 合成 120BPM 配乐 + FFmpeg 合成 30-90 秒多风格展示短片，含 8 套主题配色、11 种风格配方、大字卡系统与质检模板，零视频/图像/音乐生成模型。做卡点/风格展示/程序化视频时使用。 | commands, skills |
+| [darktide-skills](darktide-skills/) | 战锤 40K：暗潮（Darktide）模组开发技能集——11 个技能覆盖模组脚手架、DML/DMF 框架、原生 UI、联机与后端、资源提取、日志诊断、本地化检索、Lua 源码检索与 dt-cli 实时调试。 | commands, skills |
+| [doc-coauthoring](doc-coauthoring/) | 文档协作写作助手 — 起草、迭代、定稿三阶段流程，结构化访谈、风格统一、决策追踪。 | commands, skills |
+| [dsh-plugin-migrator](dsh-plugin-migrator/) | 把 DeepSeek Harness（dsh）插件迁移成 DriFox 插件 — 解析 package.json 的 dsh 声明与 cordis patch，产出能力清单，按七条通道落盘（skills/agents/commands/tools/hooks/mcp/ui），不可映射的部分标 MIGRATION_TODO 并列入报告。 | commands, skills |
 | [evolver](evolver/) | Evolver 自进化引擎集成插件 — 基于 GEP 协议的 AI Agent 进化能力。捕获会话经验，通过 Hook 自动触发进化循环，让 DriFox 越用越强。 | commands, hooks, skills |
-| [excalidraw-diagram](excalidraw-diagram/) | Excalidraw 手绘风格图表生成 — 流程图/时序图/ER 图/类图/思维导图，含视觉论证方法论与模板库。 | skills |
-| [frontend-design](frontend-design/) | Anthropic 官方前端设计 — 创作有辨识度的网页 UI：大胆配色、刻意字体、意图动效、风格统一。helloianneo 必装 Top 10 第 1 名。 | skills |
+| [excalidraw-diagram](excalidraw-diagram/) | Excalidraw 手绘风格图表生成 — 流程图/时序图/ER 图/类图/思维导图，含视觉论证方法论与模板库。 | commands, skills |
+| [frontend-design](frontend-design/) | Anthropic 官方前端设计 — 创作有辨识度的网页 UI：大胆配色、刻意字体、意图动效、风格统一。helloianneo 必装 Top 10 第 1 名。 | commands, skills |
 | [frontend-pro](frontend-pro/) | 前端开发增强 — 组件设计规范、无障碍(a11y)检查、性能最佳实践注入，让前端代码兼顾质量与体验。 | commands, skills |
 | [git-workflow](git-workflow/) | Git 工作流增强 — 分支命名检查、提交规范验证、PR 模板生成，让团队 Git 实践自动化。 | commands, hooks, skills |
-| [gpt-image-2](gpt-image-2/) | GPT Image 2 图像生成/编辑技能——18 大类 80+ 结构化模板，支持 Garden 本地生图/宿主委托/提示词顾问三种模式。 | skills |
-| [graphflow](graphflow/) | 省 Token 的代码手术引擎技能。用 gf_read/gf_edit/gf_exec/gf_macro 四个 MCP 工具替代整文件读取与全量测试，六语言真 AST、爆炸半径守卫。 | skills |
-| [guizang-ppt-skill](guizang-ppt-skill/) | 生成横向翻页网页 PPT（单 HTML 文件），含 WebGL 背景、章节幕封、数据大字报、图片网格等模板 + MiniMax TTS 逐页语音配音。两种风格可选：① 电子杂志 × 电子墨水 ② 瑞士国际主义。当用户需要制作分享/演讲/发布会风格的网页 PPT 时使用。 | skills |
-| [hallmark](hallmark/) | 让生成的网页看起来是设计过的，不是 AI 吐的：16 条不可协商底线、发牌式主题抽取、21 种页面形态与 20 套主题，附 sloplint 自动检查。源自 Nutlope/hallmark（61k★，MIT）。 | skills |
-| [huashu-art-motion](huashu-art-motion/) | 艺术与视频动画：36 种实做风格 + 16 种研究配方、9 种解说动画语法、镜头表模板、分镜 lint、逐帧质检、红灯不交付。用代码画画，导演方法论 + 三道门禁，uv + playwright + ffmpeg 出片，不需要 node。 | skills |
-| [humanizer](humanizer/) | 把读起来像 AI 写的文字改回人写的，内容不变：6 大类 26 种痕迹，从「不是 X 而是 Y」、一句话收尾、硬凑三连，到夸大意义、借用权威、装饰性加粗与聊天机器人残留，每条给判据与改前改后。源自 blader/humanizer（73k★，MIT）。 | skills |
-| [hyperframes](hyperframes/) | HTML 代码渲染视频 — HeyGen HyperFrames 官方技能全量移植，9 个技能覆盖渲染契约、剪辑时间线、450+ 预制组件库、媒体与配音、字幕、风格复刻、视频反解、Remotion 迁移与放映模式。 | skills |
+| [gpt-image-2](gpt-image-2/) | GPT Image 2 图像生成/编辑技能——18 大类 80+ 结构化模板，支持 Garden 本地生图/宿主委托/提示词顾问三种模式。 | commands, skills |
+| [graphflow](graphflow/) | 省 Token 的代码手术引擎技能。用 gf_read/gf_edit/gf_exec/gf_macro 四个 MCP 工具替代整文件读取与全量测试，六语言真 AST、爆炸半径守卫。 | commands, skills |
+| [guizang-ppt-skill](guizang-ppt-skill/) | 生成横向翻页网页 PPT（单 HTML 文件），含 WebGL 背景、章节幕封、数据大字报、图片网格等模板 + MiniMax TTS 逐页语音配音。两种风格可选：① 电子杂志 × 电子墨水 ② 瑞士国际主义。当用户需要制作分享/演讲/发布会风格的网页 PPT 时使用。 | commands, skills |
+| [hallmark](hallmark/) | 让生成的网页看起来是设计过的，不是 AI 吐的：16 条不可协商底线、发牌式主题抽取、21 种页面形态与 20 套主题，附 sloplint 自动检查。源自 Nutlope/hallmark（61k★，MIT）。 | commands, skills |
+| [huashu-art-motion](huashu-art-motion/) | 艺术与视频动画：36 种实做风格 + 16 种研究配方、9 种解说动画语法、镜头表模板、分镜 lint、逐帧质检、红灯不交付。用代码画画，导演方法论 + 三道门禁，uv + playwright + ffmpeg 出片，不需要 node。 | commands, skills |
+| [humanizer](humanizer/) | 把读起来像 AI 写的文字改回人写的，内容不变：6 大类 26 种痕迹，从「不是 X 而是 Y」、一句话收尾、硬凑三连，到夸大意义、借用权威、装饰性加粗与聊天机器人残留，每条给判据与改前改后。源自 blader/humanizer（73k★，MIT）。 | commands, skills |
+| [hyperframes](hyperframes/) | HTML 代码渲染视频 — HeyGen HyperFrames 官方技能全量移植，9 个技能覆盖渲染契约、剪辑时间线、450+ 预制组件库、媒体与配音、字幕、风格复刻、视频反解、Remotion 迁移与放映模式。 | commands, skills |
 | [i-have-adhd](i-have-adhd/) | 把输出塑造成 ADHD 读者能立刻行动的样子：第一行给下一步动作、多步任务编号、每轮复述进度、压掉跑题、给具体时间估计、让进展看得见。用 /adhd 开启，/adhd --off 关闭。源自 ayghri/i-have-adhd（62k★，MIT）。 | commands, skills |
-| [impeccable](impeccable/) | 前端设计手艺全套：四种界面模式 + 24 个设计动作（critique/audit/polish/bolder/quieter/distill/harden/animate/typeset/layout/clarify 等）+ 50 个参考文件，含质量底线与绝对禁令。源自 pbakaus/impeccable（117k★，Apache-2.0）。 | skills |
-| [interactive-fiction](interactive-fiction/) | 可选项驱动的互动小说：穿越/自创/创世/随机四种开局，内置视角一致性、字数区间、选项机制、存档系统与角色卡体系。用户想玩或想写互动小说、说「加载小说包」「开个互动小说」时使用。三种叙事模式：爽文、主线、沉浸。 | skills |
-| [internal-comms](internal-comms/) | 内部沟通模板 — 3P 沟通（进度/计划/问题）、状态报告、事件复盘、决策通知、产品更新、客户邮件。 | skills |
-| [j-space](j-space/) | J-Space 认知推理控制套件 — 将语言模型可访问的工作表征组织为可主动管理的工作空间，提供选择性工作集加载、广播枢纽、稠密轨、结论前桥接推理、元认知控制、经验逃逸与验证等推理时认知控制协议。模型不可知，不修改权重、不微调、无隐藏服务。 | skills |
+| [impeccable](impeccable/) | 前端设计手艺全套：四种界面模式 + 24 个设计动作（critique/audit/polish/bolder/quieter/distill/harden/animate/typeset/layout/clarify 等）+ 50 个参考文件，含质量底线与绝对禁令。源自 pbakaus/impeccable（117k★，Apache-2.0）。 | commands, skills |
+| [interactive-fiction](interactive-fiction/) | 可选项驱动的互动小说：穿越/自创/创世/随机四种开局，内置视角一致性、字数区间、选项机制、存档系统与角色卡体系。用户想玩或想写互动小说、说「加载小说包」「开个互动小说」时使用。三种叙事模式：爽文、主线、沉浸。 | commands, skills |
+| [internal-comms](internal-comms/) | 内部沟通模板 — 3P 沟通（进度/计划/问题）、状态报告、事件复盘、决策通知、产品更新、客户邮件。 | commands, skills |
+| [j-space](j-space/) | J-Space 认知推理控制套件 — 将语言模型可访问的工作表征组织为可主动管理的工作空间，提供选择性工作集加载、广播枢纽、稠密轨、结论前桥接推理、元认知控制、经验逃逸与验证等推理时认知控制协议。模型不可知，不修改权重、不微调、无隐藏服务。 | commands, skills |
 | [kim-service](kim-service/) | Kim Service — AI Hook 与 Agent Skills 合集：HookPrompt 提示词自动优化 + 8 个 Skill（Agent Teams / Memory 3-Layer / Find Skill / GoalPro / Kim Decision / Meta Skill Creator / Semgrep / Xiaohongshu）。 | hooks, skills |
-| [knowledge-base-skills](knowledge-base-skills/) | 本地知识库检索技能——面向本地知识库目录的分层检索和问答助手，支持 Markdown/PDF/Excel 渐进式检索。 | skills |
-| [lit-interactive-fiction](lit-interactive-fiction/) | 把任何一本书、剧本或故事（含有版权的作品，走内置的原创化路径）变成可玩的单文件 HTML 互动小说：有意义的选择、隐藏价值观轴、蝴蝶效应，结局读作性格判定而不是输赢。 | skills |
-| [lunheng-article-pipeline](lunheng-article-pipeline/) | 论衡深度长文流水线。9 个独立角色 T1-T9 加主控，三角验证、M 门、G 审计、修订回环，适用 2000 字以上证据可追溯的论文与行业分析。 | skills |
-| [mattpocock-skills](mattpocock-skills/) | mattpocock 工程技能中文版精选 11 个：TDD、代码审查、领域建模、缺陷诊断、原型、研究、写作等可直接调用的开发方法。 | skills |
-| [mcp-builder](mcp-builder/) | MCP 服务器构建助手 — 教用户从零创建 MCP（Model Context Protocol）服务器，连接任意工具/数据源到 DriFox / Claude Code / Cursor。 | skills |
+| [knowledge-base-skills](knowledge-base-skills/) | 本地知识库检索技能——面向本地知识库目录的分层检索和问答助手，支持 Markdown/PDF/Excel 渐进式检索。 | commands, skills |
+| [lit-interactive-fiction](lit-interactive-fiction/) | 把任何一本书、剧本或故事（含有版权的作品，走内置的原创化路径）变成可玩的单文件 HTML 互动小说：有意义的选择、隐藏价值观轴、蝴蝶效应，结局读作性格判定而不是输赢。 | commands, skills |
+| [lunheng-article-pipeline](lunheng-article-pipeline/) | 论衡深度长文流水线。9 个独立角色 T1-T9 加主控，三角验证、M 门、G 审计、修订回环，适用 2000 字以上证据可追溯的论文与行业分析。 | commands, skills |
+| [mattpocock-skills](mattpocock-skills/) | mattpocock 工程技能中文版精选 11 个：TDD、代码审查、领域建模、缺陷诊断、原型、研究、写作等可直接调用的开发方法。 | commands, skills |
+| [mcp-builder](mcp-builder/) | MCP 服务器构建助手 — 教用户从零创建 MCP（Model Context Protocol）服务器，连接任意工具/数据源到 DriFox / Claude Code / Cursor。 | commands, skills |
 | [minimax-h3](minimax-h3/) | MiniMax H3 全模态视频生成 — 文本/图片/视频/音频转带立体声音频的视频（768P/2K，4-15s），含 H3 提示词编写技能。 | commands, skills |
-| [modlens](modlens/) | 文本模型的视觉桥。把图片路径/URL 交给 modlens CLI，返回结构化 JSON 证据：逐字转写、版面区块、语义与视觉线索。 | skills |
-| [modsearch](modsearch/) | 文本模型的联网搜索桥。返回结构化 JSON 证据：网页搜索、X(Twitter) 搜索、指定 URL 抓取，带来源链接。 | skills |
-| [novel-to-game](novel-to-game/) | 把任意语言的小说做成忠于原著的可玩游戏：通读拆书、玩法与美术策划、用本机工具构建、新玩家盲玩验收。支持网页、桌面与移动端、微信/抖音小游戏、TapTap 制造。5 个技能分级协作，quick/director/resume 三种模式。 | skills |
-| [nuwa-skill](nuwa-skill/) | 女娲·Skill造人术——输入人名自动深度调研并提炼出可运行的人物思维Skill，附14个已蒸馏人物视角。 | skills |
-| [office-docs](office-docs/) | Office 文档处理 — docx / pdf / pptx / xlsx 4 类文档读、写、转换、生成，Python 脚本 + LibreOffice 模板。 | skills |
-| [omml-docx](omml-docx/) | OMML 公式 docx 生成——用 Python 脚本生成规范 Word 数学公式并嵌入 .docx，附辅助函数库与结构验证，纯标准库零依赖。当用户需要在 Word 文档（专利交底书/论文/报告）插入数学公式或询问如何用 Python 写 Word 公式时使用。 | skills |
-| [onetake](onetake/) | 一镜到底的连贯动效短片：单个 HTML 合成 + 逐帧渲染带真实运动模糊，44 个镜头动作库、7 套 look、参考片数字拆解、节奏与承接验收 oracle。做产品发布片/预告/功能演示/UI reel，或诊断动效为什么像 PPT 时使用。 | skills |
-| [playground](playground/) | 交互式 HTML 练习场 — 单文件探索器：可视化控件 + 实时预览 + 提示词复制。 | skills |
+| [modlens](modlens/) | 文本模型的视觉桥。把图片路径/URL 交给 modlens CLI，返回结构化 JSON 证据：逐字转写、版面区块、语义与视觉线索。 | commands, skills |
+| [modsearch](modsearch/) | 文本模型的联网搜索桥。返回结构化 JSON 证据：网页搜索、X(Twitter) 搜索、指定 URL 抓取，带来源链接。 | commands, skills |
+| [novel-to-game](novel-to-game/) | 把任意语言的小说做成忠于原著的可玩游戏：通读拆书、玩法与美术策划、用本机工具构建、新玩家盲玩验收。支持网页、桌面与移动端、微信/抖音小游戏、TapTap 制造。5 个技能分级协作，quick/director/resume 三种模式。 | commands, skills |
+| [nuwa-skill](nuwa-skill/) | 女娲·Skill造人术——输入人名自动深度调研并提炼出可运行的人物思维Skill，附14个已蒸馏人物视角。 | commands, skills |
+| [office-docs](office-docs/) | Office 文档处理 — docx / pdf / pptx / xlsx 4 类文档读、写、转换、生成，Python 脚本 + LibreOffice 模板。 | commands, skills |
+| [omml-docx](omml-docx/) | OMML 公式 docx 生成——用 Python 脚本生成规范 Word 数学公式并嵌入 .docx，附辅助函数库与结构验证，纯标准库零依赖。当用户需要在 Word 文档（专利交底书/论文/报告）插入数学公式或询问如何用 Python 写 Word 公式时使用。 | commands, skills |
+| [onetake](onetake/) | 一镜到底的连贯动效短片：单个 HTML 合成 + 逐帧渲染带真实运动模糊，44 个镜头动作库、7 套 look、参考片数字拆解、节奏与承接验收 oracle。做产品发布片/预告/功能演示/UI reel，或诊断动效为什么像 PPT 时使用。 | commands, skills |
+| [playground](playground/) | 交互式 HTML 练习场 — 单文件探索器：可视化控件 + 实时预览 + 提示词复制。 | commands, skills |
 | [ponytail](ponytail/) | Lazy senior dev 模式 — YAGNI/stdlib/原生优先的最简实现哲学，6 个命令 + 6 个技能（适配 DriFox 提示词层）。 | commands, skills, hooks |
 | [python-pro](python-pro/) | Python 开发增强 — 注入 PEP 8 / 类型标注 / 异步最佳实践，PostToolUse 自动 lint 检查，让 Python 代码质量持续达标。 | skills, hooks |
 | [react-pro](react-pro/) | React / Next.js 性能优化与最佳实践 — 45 条 RSC 边界、Server Components、App Router、缓存策略、Streaming、Bundle 优化。 | commands, skills |
 | [seo-audit](seo-audit/) | SEO 审计 + 落地页文案 — 五优先级 SEO 审查框架与高转化文案撰写方法论，覆盖主页/落地页/定价页。 | commands, skills |
-| [shidi](shidi/) | 科研「师弟」— 把一句话想法拆成可交付成果：文献调研与评分、实验方案设计、科研作图、论文精读、数据整理，Pro 深度与 Flash 快速双流程。 | skills |
-| [skill-creator](skill-creator/) | 技能创作专家 — 从零创建技能、修改优化既有技能、评测技能性能。含基准测试、描述优化、性能方差分析完整方法论。 | skills |
-| [skillhub](skillhub/) | SkillHub 技能工作流 — 内网技能注册中心（registry）的批量发布、搜索与安装。内置限流重试、断点续传与发布失败分类处理。 | skills |
-| [slack-gif-creator](slack-gif-creator/) | 动画 GIF 生成 — 面向 Slack 尺寸的动图制作，含约束校验与动画概念工具。 | skills |
+| [shidi](shidi/) | 科研「师弟」— 把一句话想法拆成可交付成果：文献调研与评分、实验方案设计、科研作图、论文精读、数据整理，Pro 深度与 Flash 快速双流程。 | commands, skills |
+| [skill-creator](skill-creator/) | 技能创作专家 — 从零创建技能、修改优化既有技能、评测技能性能。含基准测试、描述优化、性能方差分析完整方法论。 | commands, skills |
+| [skillhub](skillhub/) | SkillHub 技能工作流 — 内网技能注册中心（registry）的批量发布、搜索与安装。内置限流重试、断点续传与发布失败分类处理。 | commands, skills |
+| [slack-gif-creator](slack-gif-creator/) | 动画 GIF 生成 — 面向 Slack 尺寸的动图制作，含约束校验与动画概念工具。 | commands, skills |
 | [superpowers](superpowers/) | Superpowers 核心技能库 — TDD、调试、头脑风暴、写计划、代码审查、子智能体驱动开发等 14 个工程工作流技能，让 AI 遵循资深工程师流程。 | skills, hooks |
 | [tailwind-pro](tailwind-pro/) | Tailwind CSS v4 完整支持 — 类型/类名/任意值/设计系统/主题映射，配合 Tailwind LSP 实时校验。 | commands, skills, lsp |
-| [teach](teach/) | AI 私人教师技能——基于学习目标进行多轮交互式教学，跟踪学习进度，持续教会你任何知识。 | skills |
+| [teach](teach/) | AI 私人教师技能——基于学习目标进行多轮交互式教学，跟踪学习进度，持续教会你任何知识。 | commands, skills |
 | [test-scaffold](test-scaffold/) | 测试脚手架生成 — 自动生成测试用例骨架、分析覆盖率缺口、推荐边界测试场景，加速测试编写。 | commands, skills |
-| [theme-factory](theme-factory/) | 主题换肤工厂 — 10 套预设主题 + 即时生成新主题，给任何 HTML artifact 换肤。 | skills |
-| [ui-motion-skills](ui-motion-skills/) | UI 动效设计技能集——源自 emilkowalski/skills（Emil Kowalski，前 Vercel/Linear），覆盖动画从零构建、严格评审、全库审计、动画词汇、Apple 设计原则、UI 库选型、原型对比与 Sonner 指南，让 AI 的动效品味达到一线水准。 | skills |
-| [ui-ux-pro-max](ui-ux-pro-max/) | 本地可搜索的 UI/UX 设计智能：80 种风格、194 套产品配色、74 组字体搭配、141 条 UX 准则、25 类图表、23 个技术栈，7 个子技能一条命令出整套设计体系。源自 nextlevelbuilder/ui-ux-pro-max-skill（154k★，MIT）。 | skills |
-| [video-pipeline](video-pipeline/) | 短视频生产与多平台发布流水线 — 火山方舟生图生视频、中文 TTS 读音校正、素材合成与封面、抖音/B站/小红书/视频号自动化投稿，19 个原子技能可组合。 | skills |
-| [video-shotcraft](video-shotcraft/) | 电影感产品宣传片：124 张镜头配方卡（附 demo 源码与动态样片）、Ink Press 完整可渲染模板、Freesound 音效选材与节拍同步、六阶段工作流、三种创作模式（套模板/自由创作/共同创作）。基于 Remotion，需 node 与 npm install。 | skills |
+| [theme-factory](theme-factory/) | 主题换肤工厂 — 10 套预设主题 + 即时生成新主题，给任何 HTML artifact 换肤。 | commands, skills |
+| [ui-motion-skills](ui-motion-skills/) | UI 动效设计技能集——源自 emilkowalski/skills（Emil Kowalski，前 Vercel/Linear），覆盖动画从零构建、严格评审、全库审计、动画词汇、Apple 设计原则、UI 库选型、原型对比与 Sonner 指南，让 AI 的动效品味达到一线水准。 | commands, skills |
+| [ui-ux-pro-max](ui-ux-pro-max/) | 本地可搜索的 UI/UX 设计智能：80 种风格、194 套产品配色、74 组字体搭配、141 条 UX 准则、25 类图表、23 个技术栈，7 个子技能一条命令出整套设计体系。源自 nextlevelbuilder/ui-ux-pro-max-skill（154k★，MIT）。 | commands, skills |
+| [video-pipeline](video-pipeline/) | 短视频生产与多平台发布流水线 — 火山方舟生图生视频、中文 TTS 读音校正、素材合成与封面、抖音/B站/小红书/视频号自动化投稿，19 个原子技能可组合。 | commands, skills |
+| [video-shotcraft](video-shotcraft/) | 电影感产品宣传片：124 张镜头配方卡（附 demo 源码与动态样片）、Ink Press 完整可渲染模板、Freesound 音效选材与节拍同步、六阶段工作流、三种创作模式（套模板/自由创作/共同创作）。基于 Remotion，需 node 与 npm install。 | commands, skills |
 | [voice-clone](voice-clone/) | MiniMax 语音克隆 — 上传 10s+ 音频样本，克隆指定音色 voice_id，用克隆音色朗读任意文本（含试听与 TTS 合成）。 | commands, skills |
-| [web-artifacts-builder](web-artifacts-builder/) | 复杂交互式 HTML 页面构建 — React + Tailwind + shadcn/ui，含状态管理/路由。 | skills |
-| [web-design-skills](web-design-skills/) | 网页设计技能——使用 HTML/CSS/JavaScript/React 构建和重新设计高质量的视觉网页作品。 | skills |
-| [webapp-testing](webapp-testing/) | Web 应用 E2E 测试 — 浏览器自动化 + Playwright/Chrome DevTools MCP + 测试策略 + 截图验证 + 调试技巧。 | skills |
+| [web-artifacts-builder](web-artifacts-builder/) | 复杂交互式 HTML 页面构建 — React + Tailwind + shadcn/ui，含状态管理/路由。 | commands, skills |
+| [web-design-skills](web-design-skills/) | 网页设计技能——使用 HTML/CSS/JavaScript/React 构建和重新设计高质量的视觉网页作品。 | commands, skills |
+| [webapp-testing](webapp-testing/) | Web 应用 E2E 测试 — 浏览器自动化 + Playwright/Chrome DevTools MCP + 测试策略 + 截图验证 + 调试技巧。 | commands, skills |
 
 ## 事件钩子
 

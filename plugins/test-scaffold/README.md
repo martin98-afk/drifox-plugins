@@ -2,12 +2,16 @@
 
 DriFox 的测试脚手架生成插件，自动为代码生成测试用例骨架、分析覆盖率缺口、推荐边界测试场景，加速测试驱动开发（TDD）流程。
 
+## 输入与结果
+
+`/generate` 沿用已有测试布局并增补用例，可选测试框架和类型。`/coverage` 支持路径排除和表格、Markdown、JSON 输出，未实测的覆盖率在 JSON 中为 `null`。
+
 ## 功能
 
 | 功能 | 说明 |
 |------|------|
-| 📝 **测试骨架生成** | `/test-scaffold:generate` 自动为源文件/函数生成测试用例模板 |
-| 📊 **覆盖率分析** | `/test-scaffold:coverage` 分析项目测试覆盖缺口，识别高风险模块 |
+| 📝 **测试骨架生成** | `/generate` 自动为源文件/函数生成测试用例模板 |
+| 📊 **覆盖率分析** | `/coverage` 分析项目测试覆盖缺口，识别高风险模块 |
 | 🎯 **边界场景推荐** | 自动识别需要补充的边界测试用例 |
 | 🛠️ **多框架支持** | 支持 pytest、unittest、jest、vitest 等主流测试框架 |
 | 📐 **多种测试风格** | 支持单元测试、集成测试、端到端测试 |
@@ -21,7 +25,7 @@ DriFox 的测试脚手架生成插件，自动为代码生成测试用例骨架�
 ### 生成测试骨架
 
 ```bash
-/test-scaffold:generate --file=src/utils.py --framework=pytest --style=unit
+/generate --file=src/utils.py --framework=pytest --style=unit
 ```
 
 参数说明：
@@ -33,7 +37,7 @@ DriFox 的测试脚手架生成插件，自动为代码生成测试用例骨架�
 ### 分析覆盖率
 
 ```bash
-/test-scaffold:coverage --min=80 --format=table
+/coverage --min=80 --format=table
 ```
 
 参数说明：
@@ -69,7 +73,7 @@ DriFox 的测试脚手架生成插件，自动为代码生成测试用例骨架�
 ### 生成单元测试
 
 ```bash
-/test-scaffold:generate --file=src/calculator.py --framework=pytest --style=unit
+/generate --file=src/calculator.py --framework=pytest --style=unit
 ```
 
 输出：
@@ -92,7 +96,7 @@ class TestCalculator:
 ### 分析覆盖率
 
 ```bash
-/test-scaffold:coverage --min=80
+/coverage --min=80
 ```
 
 输出：
@@ -116,7 +120,7 @@ class TestCalculator:
 
 ```
 源代码
-  │  (/test-scaffold:generate)
+  │  (/generate)
   ▼
 AST 解析 → 分析函数签名、依赖、异常
   │

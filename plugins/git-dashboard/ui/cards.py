@@ -24,7 +24,7 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from drifox_zero.sdk import AppIcon, IconWidget, ScrollArea, StrongBodyLabel, TransparentToolButton, isDarkTheme
+from drifox_zero.sdk import AppIcon, LineEdit, IconWidget, ScrollArea, StrongBodyLabel, TransparentToolButton, isDarkTheme
 from loguru import logger
 
 PLUGIN_NAME = "git-dashboard"
@@ -684,6 +684,8 @@ class _CommitListWidget(QWidget):
 
     COMMIT_LINE_HEIGHT = 30
 
+    empty_hint = "暂无提交"
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._lines: List[str] = []
@@ -707,28 +709,26 @@ class _CommitListWidget(QWidget):
         avail_w = max(100, self.width() - 16)
         total_h = 42
         for line in self._lines:
-            lines_needed = self._calc_lines(line, avail_w)
-            total_h += lines_needed * self.COMMIT_LINE_HEIGHT
+            total_h += self._row_height(line, avail_w)
         total_h = max(total_h, 60)
         # setWidgetResizable=False 时需要显式设高度
-        self.setFixedHeight(min(total_h, 3000))
+        self.setFixedHeight(total_h)
         self.updateGeometry()
 
-    def _calc_lines(self, line: str, avail_w: int) -> int:
+    def _row_height(self, line: str, avail_w: int) -> int:
         if avail_w <= 0 or not line:
-            return 1
+            return self.COMMIT_LINE_HEIGHT
         hash_end = line.find(" ")
         if hash_end <= 0:
-            return 1
+            return self.COMMIT_LINE_HEIGHT
         msg = line[hash_end:].strip()
         if not msg:
-            return 1
+            return self.COMMIT_LINE_HEIGHT
         fm = QFontMetrics(QFont(self._font_family, 11))
-        msg_w = fm.width(msg)
-        line_w = avail_w - 48
-        if line_w <= 0 or msg_w <= line_w:
-            return 1
-        return (msg_w // line_w) + 1
+        hash_width = QFontMetrics(QFont("Consolas", 10)).horizontalAdvance(line[:hash_end])
+        rect = fm.boundingRect(0, 0, max(1, avail_w - 32 - hash_width), 500,
+                               Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, msg)
+        return max(self.COMMIT_LINE_HEIGHT, rect.height() + 10)
 
     def sizeHint(self) -> QSize:
         return QSize(300, 200)
@@ -761,7 +761,7 @@ class _CommitListWidget(QWidget):
             painter.setFont(QFont(self._font_family, 11))
             painter.setPen(colors["text_secondary"])
             painter.drawText(QRectF(pad + 8, 42, w - pad * 2 - 16, self.height() - 50),
-                             Qt.AlignLeft | Qt.AlignTop, "(暂无数据)")
+                             Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, self.empty_hint)
             painter.end()
             return
 
@@ -801,9 +801,7 @@ class _CommitListWidget(QWidget):
                 msg_rect = QRectF(hash_w, y, w - hash_w - pad - 4, 500)
                 painter.drawText(msg_rect, Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, msg_part)
 
-                br = painter.boundingRect(msg_rect, Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, msg_part)
-                used = max(1, int(br.height() / self.COMMIT_LINE_HEIGHT + 0.5))
-                y += used * self.COMMIT_LINE_HEIGHT
+                y += self._row_height(line, max(100, w - 16))
             else:
                 painter.setFont(list_font)
                 painter.setPen(colors["text_secondary"])
@@ -838,8 +836,8 @@ class GitDashboardCard(QWidget):
     def _setup_ui(self):
         self.setObjectName("git-dashboard-card")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.MinimumExpanding)
-        self.setMinimumHeight(650)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMinimumHeight(250)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -908,6 +906,7 @@ class GitDashboardCard(QWidget):
         self._body_widget = QWidget()
         self._body_widget.setStyleSheet("background: transparent;")
         bl = QHBoxLayout(self._body_widget)
+        self._body_layout = bl
         bl.setContentsMargins(0, 10, 0, 0)
         bl.setSpacing(16)
 
@@ -919,6 +918,7 @@ class GitDashboardCard(QWidget):
         self._calendar_scroll.setFrameShape(QFrame.NoFrame)
         self._calendar = _CalendarWidget()
         self._calendar_scroll.setWidget(self._calendar)
+        self._calendar_scroll.setFixedWidth(CAL_WIDTH + 8)
         bl.addWidget(self._calendar_scroll)
 
         # 右提交（独立滚动，False 防止撑出空白）
@@ -931,7 +931,35 @@ class GitDashboardCard(QWidget):
         self._commits_scroll.setWidget(self._commits_widget)
         # 监听视口宽度变化 → 更新换行
         self._commits_scroll.viewport().installEventFilter(self)
-        bl.addWidget(self._commits_scroll, 1)
+        right = QVBoxLayout()
+        right.setSpacing(6)
+        self._query = LineEdit()
+        self._query.setPlaceholderText("筛选提交号或提交说明")
+        self._query.setAccessibleName("搜索最近提交")
+        self._query.setClearButtonEnabled(True)
+        self._query.textChanged.connect(self._filter_commits)
+        right.addWidget(self._query)
+        right.addWidget(self._commits_scroll, 1)
+        bl.addLayout(right, 1)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        narrow = event.size().width() < 630
+        self._body_layout.setDirection(QHBoxLayout.TopToBottom if narrow else QHBoxLayout.LeftToRight)
+        self._calendar_scroll.setMaximumHeight(190 if narrow else 16777215)
+        self._branch_icon.setVisible(not narrow)
+        self._branch_label.setVisible(not narrow)
+        self._body_layout.setAlignment(self._calendar_scroll, Qt.AlignHCenter if narrow else Qt.AlignLeft)
+
+    def _filter_commits(self):
+        words = self._query.text().casefold().split()
+        items = (self._data or {}).get("commits", [])
+        lines = [line for line in items if all(w in line.casefold() for w in words)]
+        self._commits_widget.empty_hint = "没有匹配的提交，试试更短的关键词" if words else "暂无提交"
+        self._commits_widget.set_lines(lines)
+        if words:
+            self._commits_scroll.verticalScrollBar().setValue(0)
+        self._commits_widget.setToolTip(f"匹配 {len(lines)} / {len(items)} 条提交")
 
     def _refresh_styles(self):
         self._colors = _resolve_colors(self._context)
@@ -989,7 +1017,7 @@ class GitDashboardCard(QWidget):
 
         if self._data:
             self._calendar.set_data(self._data.get("calendar", {}))
-            self._commits_widget.set_lines(self._data.get("commits", []))
+            self._filter_commits()
 
     def set_context_provider(self, provider: Callable[[], Dict[str, str]]):
         self._context_provider = provider
@@ -1062,7 +1090,7 @@ class GitDashboardCard(QWidget):
         self._branch_label.setText(bt)
         self._status_label.setText("")
         self._calendar.set_data(data.get("calendar", {}))
-        self._commits_widget.set_lines(data.get("commits", []))
+        self._filter_commits()
 
     def _on_data_error(self, err: str):
         self._loading = False
@@ -1086,7 +1114,7 @@ class GitDashboardCard(QWidget):
             self._refresh_data()
         elif self._data:
             self._calendar.set_data(self._data.get("calendar", {}))
-            self._commits_widget.set_lines(self._data.get("commits", []))
+            self._filter_commits()
         self._refresh_styles()
         self.update()
 

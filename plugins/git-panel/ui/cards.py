@@ -357,6 +357,14 @@ class _InfoBarStack:
     def addWidget(self, bar):
         if bar not in self._bars:
             self._bars.append(bar)
+            bar.closedSignal.connect(lambda: self.removeWidget(bar))
+            # 旧版宿主没有边界检测，多条常驻会把文件列表完全挡住。
+            if len(self._bars) > 2:
+                self._bars[0].close()
+
+    def clear(self):
+        for bar in tuple(self._bars):
+            bar.close()
 
     def removeWidget(self, bar):
         if bar in self._bars:
@@ -2673,7 +2681,8 @@ class GitPanelCard(QWidget):
     def _build_body(self, root: QVBoxLayout, graph_layout: QVBoxLayout):
         """更改与源代码管理图使用独立的折叠区，共享侧栏高度。"""
         self._path_filter = QLineEdit(self)
-        self._path_filter.setPlaceholderText("筛选文件路径")
+        self._path_filter.setPlaceholderText("筛选路径或状态，例如 状态:未暂存 src .py")
+        self._path_filter.setToolTip("空格组合新旧路径关键词，可加 状态:已暂存、状态:未暂存 或 状态:冲突")
         self._path_filter.setAccessibleName("筛选变更文件路径")
         self._path_filter.setClearButtonEnabled(True)
         root.addWidget(self._path_filter)
@@ -3040,6 +3049,7 @@ class GitPanelCard(QWidget):
             self.updateGeometry()
 
     def hideEvent(self, event):
+        self._info_bar_layout.clear()
         self._poll_timer.stop()
         debounce = getattr(self, "_refresh_debounce", None)
         if debounce is not None:
@@ -3348,7 +3358,7 @@ class GitPanelCard(QWidget):
             override_model=override[1] if override else None,
         )
         if not llm:
-            self._show_info_bar("info", "AI 生成", "未找到模型配置，请先在系统设置配置模型")
+            self._show_info_bar("info", "AI 生成", "请先在设置中配置模型")
             return
         system = load_plugin_text_config("commit_prompt", DEFAULT_COMMIT_PROMPT)
         pool = QThreadPool.globalInstance()
@@ -3955,41 +3965,29 @@ class GitPanelCard(QWidget):
 
     # ── InfoBar 提示 ──
 
+    def notification_area(self) -> QRect:
+        """提示只占用卡片里较大的内容面板，避开提交输入和操作行。"""
+        panes = (self._changes_stage, self._scroll, self._pane_filler)
+        visible = [pane for pane in panes if pane.isVisibleTo(self)]
+        if visible:
+            pane = max(visible, key=lambda widget: widget.height())
+            if pane.height() >= 96:
+                return QRect(pane.mapTo(self, QPoint()), pane.size()).intersected(self.rect())
+        return self.rect()
+
     def _show_info_bar(self, kind: str, title: str, content: str = ""):
-        """在主程序窗口底部显示悬浮 InfoBar（success 6s / error 8s / info 不自动消失）
-
-        InfoBar 不加入布局（避免占位），由 InfoBarManager 按 BOTTOM 位置
-        悬浮定位在父窗口底部，带动画，自动/手动关闭后清理。
-        parent 经 _dialog_parent 挂到调用方窗口，
-        无宿主环境（测试/独立运行）回退调用方顶层窗口。
-
-        位置必须是 BOTTOM：TOP 中心位落在对话区第一条消息卡片上，
-        推送/拉取完成的提示会把消息卡片遮住 6~8 秒；宿主全部 InfoBar
-        （app/main_widget.py、能力池 ui.notify）都走 BOTTOM。
-        """
+        """在发起操作的 Git 卡片内提示，后台完成时不弹到其他窗口。"""
+        if not self.isVisible():
+            return
         try:
-            host = _dialog_parent(self)
-            if kind == "success":
-                bar = InfoBar.success(title, content, parent=host, duration=6000,
-                                      position=InfoBarPosition.BOTTOM)
-            elif kind == "error":
-                bar = InfoBar.error(title, content, parent=host, duration=8000,
-                                    position=InfoBarPosition.BOTTOM)
-            else:
-                bar = InfoBar.info(title, content, parent=host, duration=0,
-                                   position=InfoBarPosition.BOTTOM)
+            show, duration = {
+                "success": (InfoBar.success, 3000),
+                "error": (InfoBar.error, 7000),
+            }.get(kind, (InfoBar.info, 4200))
+            bar = show(title, content, parent=self, duration=duration, position=InfoBarPosition.BOTTOM)
             self._info_bar_layout.addWidget(bar)
-            bar.closedSignal.connect(lambda: self._cleanup_info_bar(bar))
-            bar.show()
-        except Exception as e:
-            logger.error(f"[git-panel] InfoBar 显示失败: {e}")
-
-    def _cleanup_info_bar(self, bar):
-        try:
-            self._info_bar_layout.removeWidget(bar)
-            bar.deleteLater()
-        except RuntimeError:
-            pass
+        except RuntimeError as exc:
+            logger.warning(f"[git-panel] 显示操作结果失败: {exc}")
 
     def _reset_status(self):
         if not self._is_loading:

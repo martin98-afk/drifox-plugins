@@ -16,6 +16,7 @@ live_data — 实时数据查询工具集（live-data 插件）。
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 import urllib.error
@@ -121,7 +122,18 @@ _INDEX_MAP = {
 }
 
 
+def _currency(value: str) -> str:
+    name = str(value).strip().upper()
+    code = next((code for code, label in _CCY.items() if label == name), name)
+    if not (code.isascii() and code.isalpha() and len(code) == 3):
+        raise LiveDataError(f"无法识别币种「{value}」，请用三位代码或常见中文名，如 USD 或 美元")
+    return code
+
+
 def _fx(base: str, target: str, amount: float) -> str:
+    base, target = _currency(base), _currency(target)
+    if not math.isfinite(amount):
+        raise LiveDataError("换算金额必须为有限数字")
     data = _get_json(f"https://open.er-api.com/v6/latest/{base.upper()}")
     if data.get("result") != "success":
         raise LiveDataError(f"汇率接口返回异常：{data.get('error-type', '未知')}")
@@ -130,7 +142,9 @@ def _fx(base: str, target: str, amount: float) -> str:
     if t not in rates:
         raise LiveDataError(f"不支持的目标币种「{target}」，可用币种见 open.er-api.com")
     rate = float(rates[t])
-    inv = 1.0 / rate if rate else 0.0
+    if not math.isfinite(rate) or rate <= 0:
+        raise LiveDataError("报价无效，请稍后重新查询")
+    inv = 1.0 / rate
     updated = data.get("time_last_update_utc", "")
     lines = [
         f"💱 汇率  {_ccy_name(base.upper())} → {_ccy_name(t)}",
@@ -262,8 +276,12 @@ def _gold() -> str:
 
 def _finance(kind: str, kwargs: dict) -> str:
     if kind == "汇率":
-        return _fx(kwargs.get("base") or "USD", kwargs.get("target") or "CNY",
-                   float(kwargs.get("amount") or 100))
+        try:
+            raw = kwargs.get("amount")
+            amount = 100.0 if raw is None or raw == "" else float(raw)
+        except (ValueError, TypeError, OverflowError):
+            raise LiveDataError("请输入数字金额，例如 100.50") from None
+        return _fx(kwargs.get("base") or "USD", kwargs.get("target") or "CNY", amount)
     if kind == "股票":
         return _stock(kwargs.get("code") or "")
     if kind == "指数":
@@ -639,6 +657,9 @@ def _run_tool(tool: str, kwargs: dict) -> ToolResult:
                 return ToolResult(False, error=f"kind 必须是 {'/'.join(_MISC_KINDS)} 之一，收到「{kind}」")
             return ToolResult(True, content=_misc(kind, kwargs.get("target") or ""))
         return ToolResult(False, error=f"未知工具：{tool}")
+    except HttpStatusError as exc:
+        hint = {404: "请核对名称或代码", 429: "查询过于频繁，请稍后再试"}.get(exc.status, "数据源暂不可用")
+        return ToolResult(False, error=f"{exc}，{hint}")
     except LiveDataError as e:
         return ToolResult(False, error=str(e))
     except (KeyError, IndexError, ValueError) as e:

@@ -23,6 +23,7 @@ models_dev_id 留空：模型名虽与官方一致，但合并 models.dev 表会
 灌进「获取模型列表」。
 """
 
+import math
 from typing import Any, Dict, List, Optional
 
 from drifox_zero.sdk import ProviderDef, QuotaField
@@ -154,7 +155,7 @@ def _fetch_quota_per_unit(timeout: float = 10.0) -> float:
             return float(_DEFAULT_QUOTA_PER_UNIT)
         data = (resp.json() or {}).get("data") or {}
         unit = float(data.get("quota_per_unit") or 0)
-        return unit if unit > 0 else float(_DEFAULT_QUOTA_PER_UNIT)
+        return unit if math.isfinite(unit) and unit > 0 else float(_DEFAULT_QUOTA_PER_UNIT)
     except Exception:
         return float(_DEFAULT_QUOTA_PER_UNIT)
 
@@ -197,15 +198,19 @@ def _fetch_oaipro_balance(config: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         payload = resp.json() or {}
     except Exception:
         return {"hide": True, "tooltip": "余额查询异常：响应不是 JSON"}
+    if not isinstance(payload, dict):
+        return {"hide": True, "tooltip": "余额响应格式异常"}
     if not payload.get("success"):
         message = str(payload.get("message") or "").strip()
         if "登录" in message or "无权" in message:
             return {"hide": True, "tooltip": "Cookie 已失效，请重新从浏览器复制"}
-        return {"hide": True, "tooltip": message or "余额查询失败"}
+        return {"hide": True, "tooltip": "无法获取额度，请检查登录状态后重试"}
     user = payload.get("data") or {}
     try:
-        raw_quota = float(user.get("quota") or 0)
-    except (TypeError, ValueError):
+        raw_quota = float(user["quota"])
+        if not math.isfinite(raw_quota):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, OverflowError):
         return {"hide": True, "tooltip": "余额字段异常"}
 
     unit = _fetch_quota_per_unit()

@@ -6,7 +6,7 @@ type: prompt
 
 # Configure Hookify Rules
 
-**Load hookify:writing-rules skill first** to understand rule format.
+**Load hookify:writing-hookify-rules skill first** to understand rule format.
 
 Enable or disable existing hookify rules using an interactive interface.
 

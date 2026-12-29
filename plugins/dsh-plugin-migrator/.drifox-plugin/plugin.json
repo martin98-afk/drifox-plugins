@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "DriFox Contributor"
     },
@@ -25,6 +25,7 @@
         "plugin"
     ],
     "components": {
+        "commands": true,
         "skills": true
     }
 }

@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "Anthropic",
         "url": "https://github.com/anthropics/skills/tree/main/skills/webapp-testing"
@@ -24,7 +24,7 @@
         "自动化测试"
     ],
     "components": {
-        "commands": false,
+        "commands": true,
         "skills": true
     },
     "homepage": "https://playwright.dev"

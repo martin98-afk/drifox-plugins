@@ -224,7 +224,10 @@ class BreakoutCard(QWidget):
     # ── 游戏控制 ──
 
     def _on_start_clicked(self):
-        self._port.submit("dispatch", ["start"], self._display)
+        if self._state == "playing":
+            self._pause()
+        else:
+            self._port.submit("dispatch", ["start"], self._display)
         self._game_canvas.setFocus()
 
     def _on_restart(self):
@@ -244,7 +247,8 @@ class BreakoutCard(QWidget):
     def _display(self, state):
         if state.get("motion") == self._motion:
             self._pointer = None
-        previous, self._state = self._state, state["state"]
+        self._state = state["state"]
+        self._status_bar.set_state(self._state)
         self._game_canvas.set_game_data(state)
         self._status_bar.set_score(state["score"])
         self._status_bar.set_lives(state["lives"])
@@ -253,24 +257,27 @@ class BreakoutCard(QWidget):
                 self._timer.start()
         else:
             self._timer.stop()
-            if self._state in ("lost", "won"):
-                self._status_bar.show_restart_button()
-            elif previous == "playing":
-                self._status_bar.show_start_button()
+
 
     def mouse_move_handler(self, x: int):
         self._motion += 1
         self._pointer = x
 
     def mouse_click_handler(self):
-        if self._state == "ready":
+        if self._state in ("ready", "paused"):
             self._on_start_clicked()
         elif self._state in ("won", "lost"):
             self._on_restart()
 
-    def hideEvent(self, event):
+    def _pause(self):
         self._timer.stop()
         self._keys_pressed.clear()
+        self._pointer = None
+        if hasattr(self, "_port"):
+            self._port.submit("dispatch", ["pause"], self._display)
+
+    def hideEvent(self, event):
+        self._pause()
         super().hideEvent(event)
 
     def showEvent(self, event):
@@ -283,15 +290,23 @@ class BreakoutCard(QWidget):
     def keyPressEvent(self, event):
         """键盘按下"""
         key = event.key()
+        if event.modifiers():
+            return super().keyPressEvent(event)
         if key == Qt.Key_Left or key == Qt.Key_A:
             self._keys_pressed.add("left")
         elif key == Qt.Key_Right or key == Qt.Key_D:
             self._keys_pressed.add("right")
-        elif key == Qt.Key_Space:
-            if self._state == "ready":
-                self._on_start_clicked()
+        elif key in (Qt.Key_Space, Qt.Key_P):
+            if not event.isAutoRepeat():
+                if self._state == "playing":
+                    self._pause()
+                else:
+                    self.mouse_click_handler()
         elif key == Qt.Key_R:
-            self._on_restart()
+            if not event.isAutoRepeat():
+                self._on_restart()
+        else:
+            return super().keyPressEvent(event)
         event.accept()
 
     def keyReleaseEvent(self, event):

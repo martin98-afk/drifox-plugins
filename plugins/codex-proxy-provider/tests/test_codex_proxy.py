@@ -237,95 +237,31 @@ class CodexProxyProviderTests(unittest.TestCase):
             self.assertIn("401", out["tooltip"])
 
     def test_fallback_import_against_real_host_provider_registry(self):
-        """模拟宿主没有 drifox_zero 包：应回退 import 真实 app.plugins 里的 ProviderDef。"""
-        host_root = Path(r"D:/work/DriFox")
-        pr_file = host_root / "app/plugins/registries/provider_registry.py"
-        ma_file = host_root / "app/plugins/contracts/model_adapter.py"
-        if not pr_file.is_file() or not ma_file.is_file():
-            self.skipTest("本机未检出 DriFox 宿主源码")
+        """在支持的宿主上核实真实类型，防止意外加载旧接口。"""
+        sdk = sys.modules["drifox_zero.sdk"]
+        if not hasattr(sdk, "sdk_stability"):
+            self.skipTest("需要先配置 DriFox 0.8.0 或更高版本的真实 SDK")
+        self.assertIs(self.provider.ProviderDef, sdk.ProviderDef)
+        self.assertIs(self.router.ProtocolFlags, sdk.ProtocolFlags)
+        reg = _FakeRegistry()
+        self.provider.register(reg)
+        self.router.register(reg)
+        pd = reg.providers[0]
+        self.assertIsInstance(pd, sdk.ProviderDef)
+        self.assertEqual(pd.name, "朗坤 Codex")
+        default_cfg = pd.to_default_config()
+        self.assertEqual(default_cfg["模型名称"], "gpt-6.3-astra")
+        self.assertEqual(default_cfg["认证方式"], "bearer")
+        flags = reg.adapters[0].protocol_flags(default_cfg)
+        self.assertIsInstance(flags, sdk.ProtocolFlags)
+        self.assertTrue(flags.use_responses_api)
 
-        # 用最小假包映射 app.plugins.*，避免拉起 Qt 主程序
-        fake_pkgs = {
-            "app": host_root / "app",
-            "app.plugins": host_root / "app/plugins",
-            "app.plugins.registries": host_root / "app/plugins/registries",
-            "app.plugins.contracts": host_root / "app/plugins/contracts",
-        }
-        saved = {}
-        for k in list(sys.modules):
-            if (
-                k == "drifox_zero"
-                or k.startswith("drifox_zero.")
-                or k in fake_pkgs
-                or k in (
-                    "app.plugins.registries.provider_registry",
-                    "app.plugins.contracts.model_adapter",
-                )
-            ):
-                saved[k] = sys.modules[k]
-
-        try:
-            # 故意塞入 None 令 `import drifox_zero.sdk` 立即抛 ImportError
-            sys.modules["drifox_zero"] = None
-            sys.modules["drifox_zero.sdk"] = None
-            for pkg_name, pkg_path in fake_pkgs.items():
-                m = types.ModuleType(pkg_name)
-                m.__path__ = [str(pkg_path)]
-                sys.modules[pkg_name] = m
-
-            spec_pr = importlib.util.spec_from_file_location(
-                "app.plugins.registries.provider_registry", pr_file
-            )
-            mod_pr = importlib.util.module_from_spec(spec_pr)
-            sys.modules["app.plugins.registries.provider_registry"] = mod_pr
-            spec_pr.loader.exec_module(mod_pr)
-
-            spec_ma = importlib.util.spec_from_file_location(
-                "app.plugins.contracts.model_adapter", ma_file
-            )
-            mod_ma = importlib.util.module_from_spec(spec_ma)
-            sys.modules["app.plugins.contracts.model_adapter"] = mod_ma
-            spec_ma.loader.exec_module(mod_ma)
-
-            # 重新从磁盘加载两个插件文件（清掉顶层缓存）
-            for name in list(sys.modules):
-                if name.startswith(("codex_proxy_test_provider_fb", "codex_proxy_test_router_fb")):
-                    sys.modules.pop(name, None)
-            prov_fb = _load_module(
-                "codex_proxy_test_provider_fb", _PROVIDER_FILE
-            )
-            rout_fb = _load_module(
-                "codex_proxy_test_router_fb", _ROUTER_FILE
-            )
-            self.assertIs(prov_fb.ProviderDef, mod_pr.ProviderDef)
-            self.assertIs(rout_fb.ProtocolFlags, mod_ma.ProtocolFlags)
-
-            reg = _FakeRegistry()
-            prov_fb.register(reg)
-            rout_fb.register(reg)
-            pd = reg.providers[0]
-            self.assertEqual(pd.name, "朗坤 Codex")
-            default_cfg = pd.to_default_config()
-            self.assertEqual(default_cfg["模型名称"], "gpt-6.3-astra")
-            self.assertEqual(default_cfg["认证方式"], "bearer")
-            flags = reg.adapters[0].protocol_flags(default_cfg)
-            self.assertTrue(flags.use_responses_api)
-        finally:
-            for k in list(sys.modules):
-                if (
-                    k in fake_pkgs
-                    or k == "drifox_zero"
-                    or k.startswith("drifox_zero.")
-                    or k.startswith("codex_proxy_test_provider_fb")
-                    or k.startswith("codex_proxy_test_router_fb")
-                    or k in (
-                        "app.plugins.registries.provider_registry",
-                        "app.plugins.contracts.model_adapter",
-                    )
-                ):
-                    sys.modules.pop(k, None)
-            sys.modules.update(saved)
-            _install_sdk_stub()
+    def test_missing_sdk_does_not_load_private_host_modules(self):
+        """公开 SDK 缺失时，不能把其他安装目录的旧版宿主混入当前进程。"""
+        with mock.patch.dict(sys.modules, {"drifox_zero.sdk": None}):
+            for path in (_PROVIDER_FILE, _ROUTER_FILE):
+                with self.subTest(path=path), self.assertRaisesRegex(ImportError, "drifox_zero"):
+                    _load_module("codex_proxy_test_missing_sdk", path)
 
 
 if __name__ == "__main__":

@@ -14,12 +14,12 @@ description: SkillHub 内网技能注册中心工作流 — 发布/上传技能�
 1. `skillhub --version`（PowerShell 用 `Get-Command skillhub`，bash 用 `command -v`）
    - 不存在 → `npm i -g @astron-team/skillhub`，仍失败 → 硬停止（需 Node.js ≥ 18）
 2. `skillhub whoami`
-   - 提示 not logged in 且 registry 不是目标地址 → 向用户要 API Token，执行
+   - 提示 not logged in 且 registry 不是目标地址 → 请用户在本机终端登录，不要在对话中提供 Token。命令示意
      `skillhub login --token <token> --registry http://168.168.10.49`
    - 连接超时/不可达 → 硬停止（需连接 work 网）
 3. 默认 registry 是 `https://skill.xfyun.cn`，内网部署必须显式带 `--registry http://168.168.10.49`
 
-Token 只在用户消息或屏幕上出现时读取，不写进任何文件与 commit。
+不在聊天中索取、读取或复述 Token，只核对本地 CLI 的登录状态。
 
 ## 任务路由
 
@@ -28,7 +28,7 @@ Token 只在用户消息或屏幕上出现时读取，不写进任何文件与 c
 1. 确认路径是**技能目录**（含 `SKILL.md` 的目录，如 `plugins/<plugin>/skills/<name>/`），禁止传插件根目录
 2. `skillhub publish <技能目录> --dry-run` 看校验结果；`resolvedSlug`/`resolvedVersion` 出现即格式通过
 3. 失败项对照 `references/registry-notes.md` 的失败分类处理，处理后重跑 dry-run
-4. dry-run 通过 → 去掉 `--dry-run` 正式发布 → 报告结果并提醒：需管理员审核后才能被其他用户搜到
+4. 只要求预检时返回结果并结束。已明确要求正式发布且 dry-run 通过 → 去掉 `--dry-run` 正式发布 → 报告结果并提醒：需管理员审核后才能被其他用户搜到
 
 ### 批量发布（仓库级）
 
@@ -52,7 +52,7 @@ python scripts/batch_publish.py <仓库根目录> [数量上限]   # 0 或省略
 
 - CLI 装不上（无 Node.js/npm）
 - registry 不可达（未连 work 网），向用户说明后停止，不重试超过 2 次
-- 用户无法提供 Token
+- 当前环境尚未登录
 - 批量发布中限流重试 4 次仍失败：跳过该技能继续，最后汇总失败清单，不整体中断
 
 ## 边界

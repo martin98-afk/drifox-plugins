@@ -5,6 +5,47 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-marketing --role=` 可以从 29 项职责中筛选。例如 `/experts-marketing --role=增长实验 预算固定时如何验证新落地页能提高注册率`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| 广告创意 | `@ad-creative-strategist` |
+| 广告归因 | `@ad-tracking-expert` |
+| 应用商店 | `@app-store-optimization-expert` |
+| 百度搜索 | `@baidu-seo-expert` |
+| 品牌管理 | `@brand-guardian` |
+| 轮播内容 | `@carousel-content-growth-expert` |
+| 国内电商 | `@china-ecommerce-operations-expert` |
+| 内容变现 | `@content-monetization-team-lead` |
+| 跨境电商 | `@cross-border-ecommerce-expert` |
+| 文化策略 | `@cultural-intelligence-strategist` |
+| 开发者推广 | `@developer-evangelist` |
+| 增长实验 | `@growth-hacker` |
+| 身份图谱 | `@identity-graph-operator` |
+| 领英 | `@linked-in-content-creator` |
+| 直播电商 | `@livestream-ecommerce-coach` |
+| 营销活动 | `@marketing-campaign-expert` |
+| 营销统筹 | `@marketing-director` |
+| 媒体审计 | `@paid-media-auditor` |
+| 点击出价 | `@ppc-bidding-strategist` |
+| 私域营销 | `@private-domain-marketing-expert` |
+| 私域运营 | `@private-domain-operations-expert` |
+| 程序化广告 | `@programmatic-ad-buyer` |
+| Reddit | `@reddit-community-builder` |
+| 搜索词分析 | `@search-term-analyst` |
+| 搜索内容团队 | `@seo-content-team-lead` |
+| 搜索优化 | `@seo-expert` |
+| 社交广告 | `@social-ad-strategist` |
+| 社交互动 | `@social-engagement-team-lead` |
+| 社媒策略 | `@social-media-strategist` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

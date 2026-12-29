@@ -2,6 +2,12 @@
 
 mattpocock 工程技能中文版精选 11 个：TDD、代码审查、领域建模、缺陷诊断、原型、研究、写作等可直接调用的开发方法。
 
+## DriFox 快速命令
+
+`/engineering-task --task=诊断 登录失败后刷新仍显示上一个用户`
+
+按工程任务选择诊断、测试驱动、评审或建模流程。输入 `--task=` 可选诊断、测试驱动、评审、领域建模，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 迁移来源
 
 - 上游仓库：https://github.com/FeatherHunter/dsh-mattpocock-skills-deck

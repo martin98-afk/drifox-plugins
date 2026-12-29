@@ -353,7 +353,14 @@ _CSS_TEMPLATE = """
 .tu-refresh:hover { text-decoration: underline; }
 .tu-panel { border: 1px solid {border}; border-radius: 10px; background: {panel}; padding: 12px 14px 14px; }
 .tu-window { font-size: {fs_base}px; color: {muted}; margin-bottom: 12px; }
+ .tu-tabs { display: flex; margin: 0 0 14px; }
+.tu-tabs button { font: inherit; font-size: 12px; color: {muted}; padding: 5px 13px; border-radius: 7px; background: transparent; border: 1px solid {border}; cursor: pointer; margin-right: 6px; }
+.tu-tabs button[aria-pressed=true], .tu-tabs button:hover { color: {accent}; border-color: {accent}; }
+.tu-panel [hidden] { display: none !important; }
+.tu-trend { font-size: {fs_base}px; color: {muted}; margin: 12px 0 6px; }
 .tu-metrics { display: flex; margin: 0 -8px; }
+.tu-metric:first-child .tu-metric-value { color: {accent}; }
+@media (max-width: 500px) { .tu-metrics { flex-wrap: wrap; } .tu-panel .tu-metric { flex: 1 1 42%; padding-bottom: 8px; } }
 .tu-metric { flex: 1 1 0; padding: 0 8px; min-width: 0; }
 .tu-metric-label { font-size: {fs_small}px; color: {faint}; white-space: nowrap; }
 .tu-metric-value { font-size: {fs_value}px; font-weight: 600; color: {text}; margin-top: 2px;
@@ -450,7 +457,32 @@ def render_html(ctx: Optional[dict], data: dict) -> str:
     if not has_usage:
         return _empty_html(is_dark) + f"<style>{_css(is_dark)}</style>"
 
-    summary = sum_window(daily, _METRIC_DAYS, today)
+    def period(days):
+        summary = sum_window(daily, days, today)
+        previous = sum_window(daily, days, today - timedelta(days=days))
+        base = previous["total"]
+        current = summary["total"]
+        trend = f'较前 {days} 天 {current / base - 1:+.1%}' if base else "前期无用量记录"
+        average = _fmt_k(current // summary["requests"]) if summary["requests"] else "—"
+        hidden = "" if days == _METRIC_DAYS else " hidden"
+        return (
+            f'<div data-period="{days}"{hidden}>'
+            f'<div class="tu-window">过去 {days} 天 · {summary["active_days"]} 天有活动</div>'
+            f'{_render_metrics(summary, p)}'
+            f'<div class="tu-trend">{trend} · 每次请求平均 {average} Token</div></div>'
+        )
+
+    periods = "".join(period(days) for days in (7, _METRIC_DAYS, 90))
+    tabs = "".join(
+        f'<button type="button" aria-pressed="{str(days == _METRIC_DAYS).lower()}" data-days="{days}">{days} 天</button>'
+        for days in (7, _METRIC_DAYS, 90)
+    )
+    switch = (
+        "var b=event.target,d=b.getAttribute('data-days');if(d){"
+        "var p=this.parentNode,items=p.querySelectorAll('[data-period]'),btns=this.querySelectorAll('button');"
+        "for(var i=0;i<items.length;i++){items[i].hidden=items[i].getAttribute('data-period')!==d;"
+        "btns[i].setAttribute('aria-pressed',btns[i]===b?'true':'false');}}"
+    )
 
     return (
         f'<div class="tu-wrap">'
@@ -459,14 +491,13 @@ def render_html(ctx: Optional[dict], data: dict) -> str:
         f'<span class="context-tag tu-refresh" data-type="{_ACTION_REFRESH}" data-content="refresh">刷新用量</span>'
         f"</div>"
         f'<div class="tu-panel">'
-        f'<div class="tu-window">过去 {_METRIC_DAYS} 天 · '
-        f"{summary['active_days']} 天有活动 · 覆盖 {data.get('sessions', 0)} 个会话</div>"
-        f"{_render_metrics(summary, p)}"
+        f'<div class="tu-tabs" onclick="{switch}">{tabs}</div>'
+        f"{periods}"
         f"{_fox_activity(ctx)}"
         f'<div class="tu-divider"></div>'
         f'<div class="tu-heat-head">'
         f'<span class="tu-heat-title">每日活动</span>'
-        f'<span class="tu-heat-range">过去一年</span>'
+        f'<span class="tu-heat-range">过去一年 · 已扫描 {int(data.get("sessions") or 0)} 个会话</span>'
         f"</div>"
         f"{_render_heatmap(daily, today, _HEATMAP_DAYS, p)}"
         f"</div></div>"
@@ -485,6 +516,9 @@ def render_tab(ctx: Optional[dict] = None) -> str:
     is_dark = bool(ctx.get("is_dark")) if isinstance(ctx, dict) else False
     cached = collector.get_cached()
     if cached is not None:
+        # 先显示上次结果，数据库变化时才后台重算，避免长期停在首次空状态。
+        if collector._is_stale():
+            collector.get_collector().start()
         if cached.get("error"):
             return _error_html(cached["error"], is_dark) + f"<style>{_css(is_dark)}</style>"
         return render_html(ctx, cached)

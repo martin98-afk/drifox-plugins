@@ -454,8 +454,8 @@ class TestInfoBar(P1UITestBase):
         card.show()
         card._show_info_bar("success", "测试成功", "")
         self.assertGreaterEqual(card._info_bar_layout.count(), 1)
-        # 等待自动关闭后清理（success 的 duration=6s，等待窗口须留余量：
-        # 恰好 6000ms 时自动关闭计时器与轮询超时同刻竞争，必然取到 count()!=0）
+        # 等待自动关闭后清理（success 的 duration=3s，等待窗口须留余量：
+        # 恰好 3000ms 时自动关闭计时器与轮询超时同刻竞争，必然取到 count()!=0）
         wait_until(lambda: card._info_bar_layout.count() == 0, timeout_ms=12000)
         self.assertEqual(card._info_bar_layout.count(), 0)
         card.deleteLater()

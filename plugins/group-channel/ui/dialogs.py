@@ -23,6 +23,7 @@ from PyQt5.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -66,6 +67,74 @@ def _model_label(spec: str) -> str:
     return spec
 
 
+def show_form(owner, dialog, accepted):
+    """用临时滚动页替换当前卡片内容，结束后保留原列表的滚动位置。"""
+    if getattr(owner, "_inline_form", None):
+        dialog.deleteLater()
+        return
+    owner._inline_form = dialog
+    root = owner.layout()
+    previous = [root.itemAt(i).widget() for i in range(root.count())]
+    previous = [widget for widget in previous if widget and not widget.isHidden()]
+    for widget in previous:
+        widget.hide()
+    margins = root.contentsMargins()
+    if isinstance(owner, QDialog):
+        root.setContentsMargins(0, 0, 0, 0)
+    page = QScrollArea(owner)
+    page.viewport().setAutoFillBackground(False)
+    page.setFrameShape(QFrame.NoFrame)
+    page.setWidgetResizable(True)
+    dialog.setModal(False)
+    dialog.setWindowFlags(Qt.Widget)
+    dialog.setObjectName("gcInlineForm")
+    dialog.setAttribute(Qt.WA_StyledBackground, True)
+    page.setWidget(dialog)
+    root.addWidget(page, 1)
+    page.show()
+
+    def finish(result):
+        owner._inline_form = None
+        root.removeWidget(page)
+        root.setContentsMargins(margins)
+        page.hide()
+        for widget in previous:
+            widget.show()
+        if result == QDialog.Accepted:
+            accepted()
+        page.deleteLater()
+
+    dialog.finished.connect(finish)
+
+
+def confirm_delete(owner, channel, accepted):
+    dialog = QDialog(owner)
+    dialog.setStyleSheet(dialog_qss(owner._theme))
+    layout = QVBoxLayout(dialog)
+    layout.addStretch(1)
+    title = QLabel("删除频道", dialog)
+    title.setObjectName("gcDialogTitle")
+    layout.addWidget(title)
+    message = QLabel(f"确定删除「{channel.name}」及其全部消息？此操作无法撤销。", dialog)
+    message.setTextFormat(Qt.PlainText)
+    message.setWordWrap(True)
+    message.setObjectName("gcDialogDesc")
+    layout.addWidget(message)
+    cancel = QPushButton("取消", dialog)
+    cancel.setObjectName("gcGhost")
+    cancel.clicked.connect(dialog.reject)
+    remove = QPushButton("确认删除", dialog)
+    remove.setObjectName("gcDanger")
+    remove.setAutoDefault(False)
+    remove.setStyleSheet(f"color: {owner._theme.danger}; font-weight: 600;")
+    remove.clicked.connect(dialog.accept)
+    layout.addWidget(cancel)
+    layout.addWidget(remove)
+    layout.addStretch(1)
+    show_form(owner, dialog, accepted)
+    cancel.setFocus()
+
+
 class ModelPickerDialog(QDialog):
     """服务商 → 模型两级选择；返回空串表示跟随默认。"""
 
@@ -92,7 +161,9 @@ class ModelPickerDialog(QDialog):
         hint.setObjectName("gcDialogDesc")
         layout.addWidget(hint)
 
-        columns = QHBoxLayout()
+        compact = self.parentWidget() is not None and self.parentWidget().width() < 600
+        columns = QVBoxLayout() if compact else QHBoxLayout()
+        hint.setWordWrap(True)
         columns.setSpacing(12)
 
         left = QVBoxLayout()
@@ -101,7 +172,8 @@ class ModelPickerDialog(QDialog):
         left_label.setObjectName("gcDialogLabel")
         self._provider_list = QListWidget(self)
         self._provider_list.setObjectName("gcPickerList")
-        self._provider_list.setFixedWidth(240)
+        if not compact:
+            self._provider_list.setFixedWidth(240)
         left.addWidget(left_label)
         left.addWidget(self._provider_list, 1)
         columns.addLayout(left)
@@ -117,12 +189,18 @@ class ModelPickerDialog(QDialog):
         columns.addLayout(right, 1)
         layout.addLayout(columns, 1)
 
-        buttons = QHBoxLayout()
+        if compact:
+            layout.setContentsMargins(12, 12, 12, 12)
+            for view in (self._provider_list, self._model_list):
+                view.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+                view.setMinimumHeight(56)
+        buttons = QVBoxLayout() if compact else QHBoxLayout()
         follow = QPushButton("跟随默认", self)
         follow.setObjectName("gcGhost")
         follow.clicked.connect(self._accept_default)
         buttons.addWidget(follow)
-        buttons.addStretch(1)
+        if not compact:
+            buttons.addStretch(1)
         box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, Qt.Horizontal, self)
         box.button(QDialogButtonBox.Ok).setText("确定")
         box.button(QDialogButtonBox.Cancel).setText("取消")
@@ -179,6 +257,7 @@ class ModelPickerDialog(QDialog):
             self._model_list.addItem(item)
 
     def _accept_default(self) -> None:
+        self._provider_list.setCurrentRow(0)
         self._spec = ""
         self.accept()
 
@@ -188,7 +267,7 @@ class ModelPickerDialog(QDialog):
             value = item.data(Qt.UserRole)
             if value:
                 return str(value)
-        return self._spec
+        return self._spec if self._provider_list.currentRow() > 0 else ""
 
 
 class _AgentPickRow(QWidget):
@@ -258,6 +337,7 @@ class AgentPickerDialog(QDialog):
         title.setObjectName("gcDialogTitle")
         layout.addWidget(title)
         hint = QLabel("勾选要加入频道的智能体。已在频道里的不会重复出现。", self)
+        hint.setWordWrap(True)
         hint.setObjectName("gcDialogDesc")
         layout.addWidget(hint)
 
@@ -341,19 +421,28 @@ class _MemberRow(QFrame):
         self.model_btn = QPushButton(self)
         self.model_btn.setObjectName("gcModelBtn")
         self.model_btn.setToolTip("为这个成员单独指定模型")
-        self.model_btn.setFixedWidth(168)
+        self.model_btn.setMaximumWidth(168)
         self.model_btn.clicked.connect(self._pick_model)
-        layout.addWidget(self.model_btn, 0, Qt.AlignTop)
+        name.setWordWrap(True)
+        text_col.addWidget(self.model_btn, 0, Qt.AlignLeft)
         self._refresh_model_text()
 
     def _refresh_model_text(self) -> None:
         self.model_btn.setText(_model_label(self._model_spec))
 
     def _pick_model(self) -> None:
-        dialog = ModelPickerDialog(self._theme, self._model_spec, self)
-        if dialog.exec_() == QDialog.Accepted:
+        owner = self.parentWidget()
+        while owner and not isinstance(owner, ChannelDialog):
+            owner = owner.parentWidget()
+        if not owner:
+            return
+        dialog = ModelPickerDialog(self._theme, self._model_spec, owner)
+
+        def selected():
             self._model_spec = dialog.selected_spec()
             self._refresh_model_text()
+
+        show_form(owner, dialog, selected)
 
     def is_checked(self) -> bool:
         return self.check.isChecked()
@@ -408,6 +497,7 @@ class ChannelDialog(QDialog):
         layout.addWidget(self.name_edit)
 
         member_label = QLabel("成员（勾选智能体，可为单个成员指定模型）", self)
+        member_label.setWordWrap(True)
         member_label.setObjectName("gcDialogLabel")
         layout.addWidget(member_label)
 

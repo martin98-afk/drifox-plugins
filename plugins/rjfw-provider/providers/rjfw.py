@@ -32,6 +32,7 @@
 models_dev_id 留空：模型名与官方一致，但本站是聚合站，接 models.dev 会把
 站外模型灌进「获取模型列表」。
 """
+import math
 from typing import Any, Dict, List, Optional
 
 from drifox_zero.sdk import ProviderDef
@@ -167,11 +168,13 @@ def _fetch_models(config: Dict[str, Any]) -> List[str]:
     try:
         resp = requests.get(_MODELS_URL, headers=_headers(api_key), timeout=20)
     except Exception as e:
-        raise RuntimeError(f"读取模型列表失败：{e}") from e
+        raise RuntimeError("读取模型列表失败，请检查网络和代理后重试") from e
     if resp.status_code == 401:
         raise RuntimeError("API Key 无效")
     if resp.status_code == 403:
-        raise RuntimeError("站点拒绝请求：余额不足或该 Key 被限流，请先充值")
+        raise RuntimeError("站点拒绝访问，请核对分组权限和余额（HTTP 403）")
+    if resp.status_code == 429:
+        raise RuntimeError("请求过于频繁，请稍后重试（HTTP 429）")
     if resp.status_code != 200:
         raise RuntimeError(f"读取模型列表失败 (HTTP {resp.status_code})")
     try:
@@ -179,12 +182,12 @@ def _fetch_models(config: Dict[str, Any]) -> List[str]:
     except Exception as e:
         raise RuntimeError("读取模型列表失败：响应不是 JSON") from e
     items = payload.get("data") if isinstance(payload, dict) else payload
-    models = [
-        str(item.get("id") or "").strip()
-        for item in (items or [])
-        if isinstance(item, dict)
-    ]
-    models = [m for m in models if m and not _is_media_model(m)]
+    if not isinstance(items, list):
+        raise RuntimeError("模型目录格式异常，请检查是否返回了错误页面")
+    ids = (item.get("id") if isinstance(item, dict) else item for item in items)
+    models = list(dict.fromkeys(
+        mid.strip() for mid in ids if isinstance(mid, str) and mid.strip() and not _is_media_model(mid)
+    ))
     if not models:
         raise RuntimeError("站点返回空模型列表：当前 Key 所属分组没有可用模型")
     return models
@@ -215,14 +218,19 @@ def _fetch_rjfw_balance(config: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         data = resp.json() or {}
     except Exception:
         return {"hide": True, "tooltip": "余额查询异常：响应不是 JSON"}
+    if not isinstance(data, dict):
+        return {"hide": True, "tooltip": "余额响应格式异常"}
     if data.get("isValid") is False:
         return {"hide": True, "tooltip": "API Key 已失效"}
     try:
-        balance = float(data.get("balance", data.get("remaining")) or 0)
-    except (TypeError, ValueError):
+        raw = data.get("balance")
+        balance = float(data.get("remaining") if raw is None else raw)
+        if not math.isfinite(balance):
+            raise ValueError
+    except (TypeError, ValueError, OverflowError):
         return {"hide": True, "tooltip": "余额字段异常"}
     unit = str(data.get("unit") or "USD").strip().upper()
-    currency = "¥" if unit in ("CNY", "RMB") else "$"
+    currency = {"CNY": "¥", "RMB": "¥", "USD": "$"}.get(unit, unit)
     return {"balance": round(balance, 2), "currency": currency}
 
 

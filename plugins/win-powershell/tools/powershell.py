@@ -21,6 +21,7 @@
 自包含：纯标准库实现（subprocess/base64），不依赖主程序 services。
 """
 import base64
+import os
 import functools
 import re
 import shutil
@@ -157,10 +158,15 @@ def _powershell_impl(tool_ctx, **kwargs):
     if not script or not str(script).strip():
         return ToolResult(False, error="command 不能为空")
 
-    cwd = tool_ctx.get("workdir")
+    cwd = (tool_ctx or {}).get("workdir")
     if cwd is not None:
         cwd = str(cwd)
-    timeout = int(kwargs.get("timeout") or 120)
+        if not os.path.isdir(cwd):
+            return ToolResult(False, error=f"工作目录不可用，请检查当前项目路径：{cwd}")
+    try:
+        timeout = int(kwargs.get("timeout", 120))
+    except (ValueError, TypeError, OverflowError):
+        return ToolResult(False, error="timeout 需要整数秒，例如 120")
     timeout = max(1, min(timeout, 3600))  # 防御：1s ~ 1h
 
     exe = _detect_powershell()
@@ -199,20 +205,26 @@ def _powershell_impl(tool_ctx, **kwargs):
         )
     except FileNotFoundError:
         return ToolResult(False, error=f"未找到 PowerShell 可执行文件：{exe}")
+    except OSError as exc:
+        return ToolResult(False, error=f"启动 PowerShell 失败，请核对执行权限：{exc}")
 
     try:
         stdout_raw, stderr_raw = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as timeout_error:
         _kill_tree(proc.pid)
         # 收尸：taskkill 是同步强杀，返回时杀树已完成，正常情况管道随即关闭。
         # 只给短窗口（2s）排空余量，杀不掉的 detached 孙进程仍持管道写端，
         # 等满它毫无意义——护栏以 timeout 为准，不能退化成 timeout+15。
         try:
-            proc.communicate(timeout=2)
-        except subprocess.TimeoutExpired:
+            stdout_raw, stderr_raw = proc.communicate(timeout=2)
+        except subprocess.TimeoutExpired as extra:
             proc.kill()
+            stdout_raw = extra.output or timeout_error.output
+            stderr_raw = extra.stderr or timeout_error.stderr
+        partial = _strip_clixml(_decode_output((stdout_raw or b"") + b"\n" + (stderr_raw or b""))).strip()
+        tail = f"\n终止前的最后输出：\n{partial[-1500:]}" if partial else ""
         return ToolResult(
-            False, error=f"PowerShell 执行超时（>{timeout}s 已终止，含子进程树）"
+            False, error=f"PowerShell 执行超时（>{timeout}s，已请求终止进程树）{tail}"
         )
     except Exception as e:  # noqa: BLE001
         return ToolResult(False, error=f"执行失败：{e}")

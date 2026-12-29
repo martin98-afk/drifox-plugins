@@ -1,5 +1,8 @@
 # Security Guidance
 
+静态提醒识别 write、edit、multi_edit 及原有工具名。跳过未成功的写入与格式异常的条目，多处编辑命中相同规则时只提示一次。
+
+
 > 原插件：Anthropic 官方 [security-guidance](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/security-guidance)（MIT，作者 David Dworken）
 
 **Security Guidance** 对 AI 生成的代码做安全审查，覆盖常见 Web 漏洞类：注入攻击、XSS、SSRF、硬编码密钥、IDOR、认证绕过、不安全反序列化、路径穿越等。

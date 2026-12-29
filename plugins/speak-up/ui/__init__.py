@@ -26,4 +26,8 @@ def unload_ui(registry):
     """卸载回调（实体见 speakup_ui.unload_ui）。"""
     from .speakup_ui import unload_ui as _impl
 
-    return _impl(registry)
+    _impl(registry)
+    # 结束生命周期后再清理，避免注册中途拆成两份定时器及能力绑定。
+    for key in list(sys.modules):
+        if key == "speakup_core" or key.startswith("speakup_core."):
+            sys.modules.pop(key, None)

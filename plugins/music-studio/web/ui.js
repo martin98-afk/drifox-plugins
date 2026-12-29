@@ -89,6 +89,8 @@ const UI = (() => {
       queueList: $('#queueList'),
       queueCount: $('#queueCount'),
       queueClear: $('#queueClear'),
+      queueLocate: $('#queueLocate'),
+      queueFeedback: $('#queueFeedback'),
 
       // 视图容器
       viewMarket: $('#viewMarket'),
@@ -105,6 +107,13 @@ const UI = (() => {
       playerError: $('#playerError'),
     };
     bindEvents();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return;
+      feedbackGeneration++;
+      clearFeedback();
+      hideContextMenu();
+      if (cancelPlaylist) cancelPlaylist();
+    });
     updateNowPlayingLike();
   }
 
@@ -238,6 +247,13 @@ const UI = (() => {
 
     // 队列
     els.btnQueue.addEventListener('click', () => toggleQueue());
+    els.queueLocate.addEventListener('click', () => {
+      const row = els.queueList.querySelector('.track-row.playing');
+      if (!row) return;
+      const panel = els.queueList.parentElement;
+      const offset = row.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+      panel.scrollTop += offset - (panel.clientHeight - row.offsetHeight) / 2;
+    });
     els.queueClear.addEventListener('click', () => Player.clearQueue());
 
     // 播放栏喜爱按钮：切当前曲目的喜欢态
@@ -299,6 +315,7 @@ const UI = (() => {
 
     // 键盘快捷键（避免与编码冲突：只在播放器内且非输入框时生效）
     document.addEventListener('keydown', (e) => {
+      if (cancelPlaylist) return;
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
       // 只处理无修饰键，避免抢宿主快捷键
@@ -816,6 +833,9 @@ const UI = (() => {
 
   // ── 视图切换 ────────────────────────────────────────────
   function switchView(view) {
+    feedbackGeneration++;
+    clearFeedback();
+    if (cancelPlaylist) cancelPlaylist();
     const s = Store.get();
     // 进详情时记住来源，返回能回到用户真正来的那个视图
     if (view === 'detail' && s.view !== 'detail') Store.setQuiet({ detailFrom: s.view });
@@ -925,6 +945,8 @@ const UI = (() => {
 
   // ── 队列 ────────────────────────────────────────────────
   function toggleQueue() {
+    feedbackGeneration++;
+    clearFeedback();
     const open = !els.queuePanel.classList.contains('open');
     els.queuePanel.classList.toggle('open', open);
     els.btnQueue.classList.toggle('active', open);
@@ -935,6 +957,8 @@ const UI = (() => {
 
   function renderQueue() {
     const s = Store.get();
+    els.queueLocate.disabled = !s.queue[s.queueIndex];
+    els.queueClear.disabled = !s.queue.length;
     els.queueCount.textContent = `${s.queue.length} 首`;
     if (!s.queue.length) {
       releaseLazyImages(els.queueList);
@@ -954,9 +978,11 @@ const UI = (() => {
   function updateQueueActive() {
     if (!els.queueList) return;
     const s = Store.get();
+    els.queueLocate.disabled = !s.queue[s.queueIndex];
     $$('.track-row', els.queueList).forEach((row) => {
       const idx = parseInt(row.dataset.index, 10);
       row.classList.toggle('playing', idx === s.queueIndex);
+      row.setAttribute('aria-current', String(idx === s.queueIndex));
     });
   }
 
@@ -973,7 +999,7 @@ const UI = (() => {
 
     return `
       <div class="track-row ${isCurrent ? 'playing' : ''} ${unplayable ? 'unplayable' : ''}"
-           data-index="${index}" data-key="${esc(Store.trackKey(track))}">
+           ${inQueue ? 'aria-current="' + isCurrent + '"' : ''} data-index="${index}" data-key="${esc(Store.trackKey(track))}">
         <div class="track-index">
           <span class="track-index-num">${index + 1}</span>
           <span class="playing-bars"><span></span><span></span><span></span></span>
@@ -1064,6 +1090,7 @@ const UI = (() => {
 
   // ── 喜欢 ────────────────────────────────────────────────
   async function toggleFavorite(track) {
+    const feedback = feedbackScope();
     try {
       const result = await Bridge.callSync('toggle_favorite', JSON.stringify(track));
       const s = Store.get();
@@ -1072,11 +1099,11 @@ const UI = (() => {
       else s.favorites.delete(key);
       Store.emit(['favorites']);
       refreshTrackStates();
-      toast(result.favorite ? '已加入我喜欢' : '已取消喜欢');
+      feedback(result.favorite ? '已加入我喜欢' : '已取消喜欢');
       // 若当前在歌单视图且看的是「我喜欢的音乐」，刷新列表
       if (s.view === 'library' && s.activePlaylistId === '__favorites__' && typeof Library !== 'undefined') Library.render();
     } catch (e) {
-      toast(e.message || '操作失败', 'error');
+      feedback(e.message || '操作失败', 'error');
     }
   }
 
@@ -1092,28 +1119,29 @@ const UI = (() => {
     showContextMenu(rect.left - 80, rect.bottom + 4, items);
   }
 
-  async function addToPlaylist(playlistId, track) {
+  async function addToPlaylist(playlistId, track, feedback = feedbackScope()) {
     try {
       const result = await Bridge.callSync('add_to_playlist', playlistId, JSON.stringify(track));
-      if (result.duplicate) toast('已在该歌单中');
-      else if (result.ok) toast('已加入歌单');
-      else toast('加入失败', 'error');
+      if (result.duplicate) feedback('已在该歌单中');
+      else if (result.ok) feedback('已加入歌单');
+      else feedback('加入失败', 'error');
       if (typeof Library !== 'undefined') await Library.reloadPlaylists();
       if (Store.get().view === 'library' && typeof Library !== 'undefined') Library.render();
     } catch (e) {
-      toast(e.message || '加入失败', 'error');
+      feedback(e.message || '加入失败', 'error');
     }
   }
 
   async function createPlaylistAndAdd(track) {
-    const name = prompt('新歌单名称', '我的歌单');
+    const feedback = feedbackScope();
+    const name = await playlistDialog('新建歌单', '我的歌单');
     if (!name) return;
     try {
       const pl = await Bridge.callSync('create_playlist', name);
       if (typeof Library !== 'undefined') await Library.reloadPlaylists();
-      if (track) await addToPlaylist(pl.id, track);
+      if (track) await addToPlaylist(pl.id, track, feedback);
     } catch (e) {
-      toast(e.message || '创建失败', 'error');
+      feedback(e.message || '创建失败', 'error');
     }
   }
 
@@ -1124,7 +1152,8 @@ const UI = (() => {
     const rect = anchorEl.getBoundingClientRect();
     const items = [
       { label: '立即播放', action: () => Player.setQueue([track], 0, true) },
-      { label: '下一首播放', action: () => Player.enqueue([track]) },
+      { label: '排到下一首', action: () => Player.queueNext(track) },
+      { label: '添加到队尾', action: () => Player.enqueue([track]) },
       { label: liked ? '取消喜欢' : '喜欢', action: () => toggleFavorite(track) },
       { label: '加入歌单…', action: () => showAddToPlaylistMenu(anchorEl, track) },
     ];
@@ -1205,7 +1234,8 @@ const UI = (() => {
     const liked = s.favorites.has(Store.trackKey(track));
     const items = [
       { label: '立即播放', action: () => Player.setQueue([track], 0, true) },
-      { label: '加入队列', action: () => Player.enqueue([track]) },
+      { label: '排到下一首', action: () => Player.queueNext(track) },
+      { label: '添加到队尾', action: () => Player.enqueue([track]) },
       { label: liked ? '取消喜欢' : '喜欢', action: () => toggleFavorite(track) },
       { sep: true },
       { label: '加入歌单…', action: () => showAddToPlaylistMenu(els.contextMenu, track) },
@@ -1231,8 +1261,8 @@ const UI = (() => {
     const rect = menu.getBoundingClientRect();
     const maxX = window.innerWidth - rect.width - 8;
     const maxY = window.innerHeight - rect.height - 8;
-    menu.style.left = `${Math.min(x, maxX)}px`;
-    menu.style.top = `${Math.min(y, maxY)}px`;
+    menu.style.left = `${Math.max(4, Math.min(x, maxX))}px`;
+    menu.style.top = `${Math.max(4, Math.min(y, maxY))}px`;
 
     $$('.context-item', menu).forEach((el) => {
       el.addEventListener('click', (e) => {
@@ -1253,28 +1283,94 @@ const UI = (() => {
   }
 
   // ── Toast ───────────────────────────────────────────────
-  // 连续失败时每条错误都会来一个 toast，屏上会叠成一列（实测 5 条）。
-  // 相同文案只保留最新一条，总数也压到 3 条以内。
-  const TOAST_MAX = 3;
-  let lastToast = { msg: '', at: 0 };
+  let feedbackTimer = 0;
+  let cancelPlaylist = null;
+
+  let feedbackGeneration = 0;
+
+  // 异步回调只更新原来那一页，避免操作结果落到新打开的队列或标签。
+  function feedbackScope() {
+    const generation = feedbackGeneration;
+    return (message, type) => {
+      if (generation === feedbackGeneration) toast(message, type);
+    };
+  }
+
+  function clearFeedback() {
+    clearTimeout(feedbackTimer);
+    els.toastHost.textContent = '';
+    els.queueFeedback.textContent = '';
+  }
 
   function toast(msg, type) {
-    const text = String(msg || '');
-    const now = Date.now();
-    if (text === lastToast.msg && now - lastToast.at < 1200) return;
-    lastToast = { msg: text, at: now };
+    if (document.hidden || cancelPlaylist) return;
+    clearFeedback();
+    const host = els.queuePanel.classList.contains('open') ? els.queueFeedback : els.toastHost;
+    const label = document.createElement('div');
+    label.className = type === 'error' ? 'toast error' : 'toast';
+    label.textContent = String(msg || '');
+    host.appendChild(label);
+    feedbackTimer = setTimeout(clearFeedback, 2600);
+  }
 
-    const el = document.createElement('div');
-    el.className = `toast ${type === 'error' ? 'error' : ''}`;
-    el.textContent = text;
-    els.toastHost.appendChild(el);
-    while (els.toastHost.children.length > TOAST_MAX) {
-      els.toastHost.removeChild(els.toastHost.firstChild);
-    }
-    setTimeout(() => {
-      el.classList.add('out');
-      setTimeout(() => el.remove(), 220);
-    }, 2400);
+  // 表单使用插件自身的网页区域，取消或切页不执行任何写入。
+  function playlistDialog(title, initial) {
+    if (cancelPlaylist) cancelPlaylist();
+    clearFeedback();
+    hideContextMenu();
+    const previous = document.activeElement;
+    const deleting = initial === undefined;
+    const layer = document.createElement('div');
+    layer.className = 'playlist-layer';
+    layer.innerHTML = `
+      <form class="playlist-form" role="dialog" aria-modal="true" aria-labelledby="playlist-title">
+        <h3 id="playlist-title"></h3>
+        ${deleting ? '<p>只删除歌单，保留其中的曲目。</p>' : '<input aria-label="歌单名称" placeholder="歌单名称">'}
+        <div><button type="button">取消</button>
+          <button type="submit" class="${deleting ? 'danger' : 'save'}">${deleting ? '确认删除' : '保存'}</button>
+        </div>
+      </form>`;
+    layer.querySelector('h3').textContent = title;
+    const field = layer.querySelector('input');
+    const cancel = layer.querySelector('button[type="button"]');
+    const submit = layer.querySelector('button[type="submit"]');
+    return new Promise((resolve) => {
+      function finish(result) {
+        if (!layer.parentNode) return;
+        layer.remove();
+        cancelPlaylist = null;
+        if (!document.hidden && previous && previous.isConnected && previous.focus) previous.focus();
+        resolve(result);
+      }
+      cancelPlaylist = () => finish(null);
+      cancel.onclick = cancelPlaylist;
+      layer.addEventListener('keydown', (event) => {
+        if (event.isComposing) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          cancelPlaylist();
+        } else if (event.key === 'Tab') {
+          const controls = [field, cancel, submit].filter((el) => el && !el.disabled);
+          const next = controls.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1);
+          event.preventDefault();
+          controls[(next + controls.length) % controls.length].focus();
+        }
+      });
+      layer.querySelector('form').onsubmit = (event) => {
+        event.preventDefault();
+        if (!field || field.value.trim()) finish(field ? field.value.trim() : true);
+      };
+      els.app.appendChild(layer);
+      if (field) {
+        field.value = initial || '';
+        field.oninput = () => { submit.disabled = !field.value.trim(); };
+        field.oninput();
+        field.focus();
+        field.select();
+      } else {
+        cancel.focus();
+      }
+    });
   }
 
   // ── 工具 ────────────────────────────────────────────────
@@ -1315,7 +1411,7 @@ const UI = (() => {
 
   // ── 导出 ────────────────────────────────────────────────
   return {
-    init, ICONS, $, $$, esc, toast, skeletonRows, stateBox,
+    init, ICONS, $, $$, esc, toast, playlistDialog, feedbackScope, skeletonRows, stateBox,
     switchView, renderNowPlaying, renderQueue, updateQueueActive, renderLyrics,
     highlightLyric, updateProgress, updateVolume, setPlaying, updateMode,
     bindTrackRows, trackRowHTML, refreshTrackStates,

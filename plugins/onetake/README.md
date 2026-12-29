@@ -2,6 +2,12 @@
 
 做产品发布片、预告片、功能演示与 UI reel：每一个画面都从上一个画面里长出来，是一整条连续的镜头，不是一张张轮流出场的 PPT。迁移自 [feitangyuan/onetake](https://github.com/feitangyuan/onetake)（v2.0，PolyForm Noncommercial 1.0.0）。
 
+## DriFox 快速命令
+
+`/motion-take --task=诊断 ./promo，找出转场看起来像换页的原因`
+
+把片段连成一个镜头或找出动效的断点。输入 `--task=` 可选诊断、草稿、终版，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 它补的是什么
 
 本仓已有的视频技能各管一段：`hyperframes` / `remotion` 管「怎么渲」，`video-shotcraft` 管镜头配方，`huashu-art-motion` 管导演方法论与门禁。onetake 补的是**画面之间的承接**——把两个镜头的交接处当设计重点，并且**用数字验收**。

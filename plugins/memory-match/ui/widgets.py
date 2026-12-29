@@ -8,7 +8,6 @@
 """
 
 from PyQt5.QtCore import Qt, QPropertyAnimation, pyqtSignal, pyqtProperty
-from PyQt5.QtGui import QMouseEvent
 from PyQt5.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -51,6 +50,9 @@ class FlipableCard(QPushButton):
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.setCursor(Qt.PointingHandCursor)
 
+        self.clicked.connect(self._activate)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setAccessibleName(f"第 {row + 1} 行第 {col + 1} 列")
         # 背面样式
         self._set_back_style()
 
@@ -66,6 +68,7 @@ class FlipableCard(QPushButton):
                 font-size: {max(20, self._cell_size // 3)}px;
                 color: white;
             }}
+            QPushButton:focus {{ border: 3px solid #FFD54F; }}
             QPushButton:hover {{
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
                     stop:0 #818CF8, stop:1 #A78BFA);
@@ -132,7 +135,14 @@ class FlipableCard(QPushButton):
 
     def flip_to_back(self, duration: int = 300):
         """翻转动画：正面 → 背面"""
-        if self._animating or not self._is_flipped:
+        if self._animating:
+            self._anim.stop()
+            if hasattr(self, "_anim2"):
+                self._anim2.stop()
+            self._animating = False
+            self.set_immediate("", False)
+            return
+        if not self._is_flipped:
             return
         self._animating = True
 
@@ -191,11 +201,9 @@ class FlipableCard(QPushButton):
         self._pulse_anim.setKeyValueAt(1, 1.0)
         self._pulse_anim.start()
 
-    def mouseReleaseEvent(self, event: QMouseEvent):
-        """拦截点击事件"""
-        if event.button() == Qt.LeftButton and not self._animating:
+    def _activate(self):
+        if not self._animating and not self._is_matched:
             self.clicked_card.emit(self._row, self._col)
-        super().mouseReleaseEvent(event)
 
     def is_animating(self) -> bool:
         return self._animating
@@ -217,8 +225,8 @@ class MemoryStatusBar(QWidget):
         self._moves_label = QLabel("步数: 0", self)
         self._moves_label.setStyleSheet("""
             QLabel {
-                color: #8B5CF6;
-                background: rgba(99, 102, 241, 0.1);
+                color: #513D96;
+                background: #EBE6FF;
                 padding: 4px 12px;
                 border-radius: 12px;
                 font-size: 13px;
@@ -234,8 +242,8 @@ class MemoryStatusBar(QWidget):
         self._pairs_label = QLabel("0 / 8", self)
         self._pairs_label.setStyleSheet("""
             QLabel {
-                color: #22C55E;
-                background: rgba(34, 197, 94, 0.1);
+                color: #135D46;
+                background: #D5F6E5;
                 padding: 4px 12px;
                 border-radius: 12px;
                 font-size: 13px;
@@ -252,8 +260,8 @@ class MemoryStatusBar(QWidget):
         self._timer_label = QLabel("⏱ 0:00", self)
         self._timer_label.setStyleSheet("""
             QLabel {
-                color: #6366F1;
-                background: rgba(99, 102, 241, 0.1);
+                color: #513D96;
+                background: #EBE6FF;
                 padding: 4px 12px;
                 border-radius: 12px;
                 font-size: 13px;
@@ -322,33 +330,16 @@ class MemoryDifficultySelector(QWidget):
         layout.addStretch(1)
 
     def _btn_style(self, active: bool) -> str:
-        if active:
-            return """
-                QPushButton {
-                    background: rgba(139, 92, 246, 0.3);
-                    border: 1px solid rgba(139, 92, 246, 0.6);
-                    border-radius: 12px;
-                    padding: 4px 12px;
-                    color: #FFFFFF;
-                    font-size: 12px;
-                    font-weight: 500;
-                }
-            """
-        else:
-            return """
-                QPushButton {
-                    background: rgba(128, 128, 128, 0.1);
-                    border: 1px solid transparent;
-                    border-radius: 12px;
-                    padding: 4px 12px;
-                    color: rgba(255, 255, 255, 0.6);
-                    font-size: 12px;
-                }
-                QPushButton:hover {
-                    background: rgba(128, 128, 128, 0.2);
-                    color: rgba(255, 255, 255, 0.9);
-                }
-            """
+        background = "#5641AD" if active else "#E4E8F2"
+        foreground = "#FFFFFF" if active else "#354157"
+        return f"""
+            QPushButton {{
+                background: {background}; color: {foreground};
+                border: 1px solid transparent; border-radius: 8px;
+                padding: 5px 12px; font-size: 12px; font-weight: bold;
+            }}
+            QPushButton:hover, QPushButton:focus {{ border-color: #5377AE; }}
+        """
 
     def _on_difficulty_clicked(self, key: str):
         if key != self._selected:

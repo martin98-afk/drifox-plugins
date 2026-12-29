@@ -7,7 +7,7 @@
 热重载语义（与 UIPluginRegistry.load_plugin 调用约定一致）：
 1. 清理 sys.modules 中残留的 ui_plugin_workbuddy.* 子模块缓存
 2. 注册浮动卡片（自动注册 /artifacts 命令）
-3. 注册 _state 监听者：新 artifact 写入时刷新并弹出已实例化的面板
+3. 注册 _state 监听者：新 artifact 写入时仅刷新所属项目当前可见的产物卡
 4. 通过 FunctionCommandHandlers 覆盖默认 handler，绑定卡片实例
 
 错误隔离：单步异常不影响其余步骤（面板注册失败不阻塞其他 UI 组件加载）
@@ -25,14 +25,14 @@ from PyQt5.QtCore import QObject, pyqtSignal, pyqtSlot, Qt  # noqa: E402
 
 # 模块级 state 监听者句柄（热重载时调用 unregister_listener 清理）
 _UNREGISTER_LISTENER = None
-# 模块级主线程桥接器（后台线程的 state listener 经它触发卡片显示）
+# 模块级主线程桥接器（后台线程的 state listener 经它触发卡片刷新）
 _POPUP_BRIDGE = None
 
 
 class _PopupBridge(QObject):
-    """主线程桥接器：后台线程的 state listener 经它安全地触发卡片显示。"""
+    """主线程桥接器：后台线程的 state listener 经它安全地触发卡片刷新。"""
 
-    _requested = pyqtSignal()
+    _requested = pyqtSignal(str, str)
 
     def __init__(self, registry):
         super().__init__()
@@ -40,7 +40,7 @@ class _PopupBridge(QObject):
         self._requested.connect(self._do_popup, Qt.QueuedConnection)
         # 线程归属加固：插件热重载链路可能在后台线程执行 register_ui，
         # 若 bridge 在非主线程构造，其 QueuedConnection 槽会投递到无事件
-        # 循环的后台线程 → 永不执行（自动弹窗静默失败的根因之一）。
+        # 循环的后台线程 → 永不执行（自动刷新静默失败的根因之一）。
         # 构造后迁移到主线程，保证槽在主线程事件循环中执行。
         try:
             from PyQt5.QtWidgets import QApplication
@@ -51,30 +51,21 @@ class _PopupBridge(QObject):
         except Exception:
             pass
 
-    @pyqtSlot()
-    def _do_popup(self):
+    @pyqtSlot(str, str)
+    def _do_popup(self, workdir, target):
         from .artifact_panel import ArtifactPanelCard
+        import _state
 
-        card = ArtifactPanelCard._instance
-        if card is not None and card.isVisible():
-            card.refresh()
-            card.raise_()
+        if _POPUP_BRIDGE is not self:
             return
-        # 未显示 → 主线程创建/显示（toggle 在隐藏态=显示，不会误隐藏已显示卡片）
-        try:
-            self._registry.toggle_floating_card("artifacts")
-        except Exception:
-            logger.exception("[workbuddy] 弹出产物卡片失败")
-        card = ArtifactPanelCard._instance
-        if card is not None:
-            card.refresh()
-            if not card.isVisible():
-                # registry 路径静默失败（如 host 未就绪）→ 兜底直接显示
-                logger.warning("[workbuddy] toggle 后卡片仍不可见，直接 show 兜底")
-                card.show()
-            card.raise_()
-        else:
-            logger.warning("[workbuddy] 弹窗后仍无卡片实例（floating card 注册可能未生效）")
+        for card in tuple(ArtifactPanelCard._instances):
+            try:
+                if not card.isVisible() or _state._norm(card._resolve_workdir()) != _state._norm(workdir):
+                    continue
+                card.request_focus(target)
+                card.refresh()
+            except RuntimeError:
+                continue  # 销毁与队列回调交错，丢弃过期结果
 
 
 def register_ui(registry):
@@ -117,27 +108,16 @@ def register_ui(registry):
         logger.exception("[workbuddy] 浮动卡片注册失败")
         return
 
-    # 创建主线程桥接器，供 state listener 跨线程安全地弹出卡片
+    # 创建主线程桥接器，供 state listener 跨线程安全地刷新卡片
     _POPUP_BRIDGE = _PopupBridge(registry)
 
-    # 4) 注册 state 监听者：新 artifact 写入时刷新、弹出面板并聚焦对应 tab
+    # 4) 后台仅投递路径，不访问 Qt 控件，不唤起已隐藏的卡片。
     def _on_state_change(workdir: str, entry: dict) -> None:
         items = (entry or {}).get("items") or []
-        if items:
-            # 聚焦本次 present 的最后一个产物（refresh 时消费）
-            ArtifactPanelCard.request_focus(
-                items[-1].get("absolute") or items[-1].get("path", "")
-            )
-        card = ArtifactPanelCard._instance
-        if card is None:
-            # 卡片懒加载尚未实例化 → 经主线程桥接器创建并显示
-            if _POPUP_BRIDGE is not None:
-                _POPUP_BRIDGE._requested.emit()
-            return
-        # 跨线程安全：仅 emit 信号，真正的 UI 操作由 _do_auto_popup 槽
-        # 经 Qt.QueuedConnection 投递到主线程执行，避免后台线程
-        # （ChatWorker / SubAgentWorker）直接操作 Qt 对象导致 C++ 崩溃
-        card._auto_popup.emit()
+        bridge = _POPUP_BRIDGE
+        if items and bridge is not None:
+            target = items[-1].get("absolute") or items[-1].get("path", "")
+            bridge._requested.emit(str(workdir), str(target))
 
     _UNREGISTER_LISTENER = _state.register_listener(_on_state_change)
 
@@ -149,13 +129,16 @@ def register_ui(registry):
 def _handle_artifacts_command(args: str = "", owner=None):
     """/artifacts 命令 handler：刷新并显示产物面板"""
     try:
-        from .artifact_panel import ArtifactPanelCard
-        if ArtifactPanelCard._instance is not None:
-            ArtifactPanelCard._instance.refresh()
-            ArtifactPanelCard._instance.show()
-            ArtifactPanelCard._instance.raise_()
-            return True
-        return False
+        bridge = _POPUP_BRIDGE
+        if bridge is None:
+            return False
+        registry = bridge._registry
+        registry.reveal_floating_card("artifacts", main_widget=owner)
+        card = registry.get_floating_card_widget("artifacts", main_widget=owner)
+        if card is None:
+            return False
+        card.refresh()
+        return True
     except Exception:
         logger.exception("[workbuddy] /artifacts 命令失败")
         return False

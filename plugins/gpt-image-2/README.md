@@ -10,6 +10,12 @@
 
 ---
 
+## DriFox 快速命令
+
+`/image-brief --action=生成 为草莓果酱设计一张方形主图`
+
+根据现有素材生成图像、局部编辑或只整理提示词。输入 `--action=` 可选生成、编辑、只写提示词，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## What it does
 
 This skill is a structured prompt-engineering and image-generation pack built around the GPT Image 2 model (and OpenAI-compatible image endpoints). It only does two image tasks — `POST /images/generations` and `POST /images/edits` — but it does them in three different runtime environments without changing user-facing behavior.

@@ -831,9 +831,12 @@ def test_write_preserves_current_attachments_only(editor):
     card.show_card()
     window._attachments = [r"C:\new\图.png"]
     assert card._write_text_to_input_safely("新稿", append_txt=True)
-    assert window.input_area.toPlainText() == "输入框原稿\n\n新稿\n[[图.png]]"
+    # 仅在附件栏的媒体没有正文占位，写回与撤销都应保留这个附件。
+    assert window.input_area.toPlainText() == "输入框原稿\n\n新稿"
+    assert window._attachments == [r"C:\new\图.png"]
     window.input_area.undo()
     assert window.input_area.toPlainText() == "输入框原稿"
+    assert window._attachments == [r"C:\new\图.png"]
 
 
 def test_direct_path_honors_model_style_and_output_limit(pkg, editor, isolated_utils, monkeypatch):
@@ -890,6 +893,12 @@ def test_servo_workshop_interactions(editor, qapp):
     card.show()
     evaluate, wait_for = _servo_checks(card._web_view)
     wait_for("typeof host !== 'undefined' && !!host && $('draft').value === '输入框原稿'")
+    evaluate("$('draft').value='第一行\\n第二行'; $('draft').oninput(); $('restore').click()")
+    wait_for("!$('undoRestore').hidden && $('draft').value === '输入框原稿'")
+    evaluate("$('undoRestore').click()")
+    wait_for("$('draft').value === '第一行\\n第二行' && $('undoRestore').hidden")
+    evaluate("$('restore').click(); $('draft').oninput()")
+    wait_for("$('undoRestore').hidden")
     card.resize(320, 200)
     wait_for("window.innerWidth === 320 && $('extra').getBoundingClientRect().bottom <= 163")
     card.resize(880, 486)

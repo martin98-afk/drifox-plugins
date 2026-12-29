@@ -4,6 +4,12 @@
 
 源自 [anthropics/skills](https://github.com/anthropics/skills) 4 个文档 skill（docx / pdf / pptx / xlsx）整合。
 
+## DriFox 快速命令
+
+`/office-file --format=pdf 季度总结.docx，另存为 PDF`
+
+读取、创建或转换 Word、PDF、PPT 和表格文件。输入 `--format=` 可选docx、pdf、pptx、xlsx，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 4 大能力
 
 | 文档 | 库 | 用途 |
@@ -25,15 +31,6 @@
 ```bash
 pip install python-docx pypdf pdfplumber python-pptx openpyxl
 ```
-
-## 命令
-
-| 命令 | 用途 |
-|------|------|
-| `/docx-read <file>` | 读取 Word 文档内容 |
-| `/pdf-read <file>` | 读取 PDF 文本 |
-| `/pptx-create <topic>` | 创建 PPT 演示 |
-| `/xlsx-read <file>` | 读取 Excel 数据 |
 
 ## 4 类文档实战
 

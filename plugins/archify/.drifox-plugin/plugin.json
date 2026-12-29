@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "0.1.1",
+    "version": "0.1.3",
     "author": {
         "name": "马丁"
     },
@@ -21,7 +21,7 @@
     ],
     "components": {
         "tools": false,
-        "commands": false,
+        "commands": true,
         "agents": false,
         "skills": true,
         "hooks": false,

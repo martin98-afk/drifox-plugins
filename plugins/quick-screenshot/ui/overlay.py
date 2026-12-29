@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """全屏选区截图遮罩窗（冻结底图方案）。
 
-进入选区时抓主屏全屏作底图：遮罩窗铺底图（所见即所截），选区外叠半透明
+进入选区时抓指针所在屏幕作底图：遮罩窗铺底图（所见即所截），选区外叠半透明
 暗遮罩，松手从底图按高 DPI 换算裁剪物理像素区域，粘贴出去尺寸与屏幕一致。
 """
 
@@ -27,8 +27,8 @@ def _physical_rect(logical: QRect, dpr: float) -> QRect:
     return QRect(
         round(logical.x() * dpr),
         round(logical.y() * dpr),
-        round(logical.width() * dpr),
-        round(logical.height() * dpr),
+        round((logical.x() + logical.width()) * dpr) - round(logical.x() * dpr),
+        round((logical.y() + logical.height()) * dpr) - round(logical.y() * dpr),
     )
 
 
@@ -45,6 +45,7 @@ class _ScreenshotOverlay(QWidget):
     def __init__(self, base_pixmap: QPixmap, screen_rect: QRect):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
         self.setAttribute(Qt.WA_DeleteOnClose)
+        self._finished = False
         self._base = base_pixmap
         self._origin = None  # 拖拽起点（逻辑坐标，None = 未按下）
         self._selection = QRect()  # 当前选区（逻辑坐标）
@@ -64,7 +65,7 @@ class _ScreenshotOverlay(QWidget):
     def mouseMoveEvent(self, event) -> None:
         if self._origin is None:
             return
-        self._selection = QRect(self._origin, event.pos()).normalized()
+        self._selection = QRect(self._origin, event.pos()).normalized().intersected(self.rect())
         self.update()
         event.accept()
 
@@ -72,18 +73,25 @@ class _ScreenshotOverlay(QWidget):
         logger.debug(f"[qs-overlay] release: button={event.button()} origin={self._origin} sel={self._selection}")
         if event.button() != Qt.LeftButton or self._origin is None:
             return
+        # 快速拖放可能没有收到中间的鼠标移动事件。
+        sel = QRect(self._origin, event.pos()).normalized().intersected(self.rect())
         self._origin = None
-        sel = self._selection
         if sel.width() < MIN_SELECTION or sel.height() < MIN_SELECTION:
             logger.debug("[qs-overlay] 选区过小，视为误触取消")
             self._cancel()  # 误触（点击），静默取消
             return
         dpr = float(self._base.devicePixelRatio() or 1.0)
-        shot = self._base.copy(_physical_rect(sel, dpr))
+        pixels = _physical_rect(sel, dpr).intersected(self._base.rect())
+        if pixels.isEmpty():
+            self._cancel()
+            return
+        shot = self._base.copy(pixels)
         shot.setDevicePixelRatio(dpr)
         logger.info(f"[qs-overlay] 选区捕获: {shot.width()}x{shot.height()} dpr={dpr}")
-        self.captured.emit(shot)
+        self._finished = True
+        # 先关闭选区，随后才允许发起页恢复并提示结果。
         self.close()
+        self.captured.emit(shot)
         event.accept()
 
     def keyPressEvent(self, event) -> None:
@@ -95,8 +103,13 @@ class _ScreenshotOverlay(QWidget):
 
     def _cancel(self) -> None:
         logger.debug("[qs-overlay] 遮罩窗取消（Esc/右键/误触）")
-        self.cancelled.emit()
         self.close()
+
+    def closeEvent(self, event):
+        if not self._finished:
+            self._finished = True
+            self.cancelled.emit()
+        super().closeEvent(event)
 
     # ── 绘制 ──
 
@@ -105,6 +118,13 @@ class _ScreenshotOverlay(QWidget):
         # 物理尺寸底图拉伸铺满逻辑窗口（等效缩小 dpr 倍，画面正确）
         p.drawPixmap(self.rect(), self._base)
         if self._selection.isEmpty():
+            p.fillRect(self.rect(), QColor(0, 0, 0, 42))
+            hint = "拖动选区，松开复制  ·  Esc 或右键取消"
+            width = p.fontMetrics().horizontalAdvance(hint) + 32
+            badge = QRect((self.width() - width) // 2, 22, width, 34)
+            p.fillRect(badge, QColor(0, 0, 0, 190))
+            p.setPen(Qt.white)
+            p.drawText(badge, Qt.AlignCenter, hint)
             return
         sel = self._selection
         w, h = self.width(), self.height()
@@ -119,11 +139,12 @@ class _ScreenshotOverlay(QWidget):
         p.setBrush(Qt.NoBrush)
         p.drawRect(sel)
         # 尺寸角标：选区右上角上方，黑底白字
-        label = f"{sel.width()}×{sel.height()}"
+        pixels = _physical_rect(sel, self._base.devicePixelRatio()).intersected(self._base.rect())
+        label = f"{pixels.width()}×{pixels.height()} px"
         fm = p.fontMetrics()
         tw = fm.horizontalAdvance(label) + 10
         ty = max(0, sel.top() - 22)
-        badge = QRect(sel.right() - tw + 1, ty, tw, 20)
+        badge = QRect(max(0, sel.right() - tw + 1), ty, tw, 20)
         p.setPen(Qt.NoPen)
         p.fillRect(badge, QColor(0, 0, 0, 170))
         p.setPen(QColor("#ffffff"))

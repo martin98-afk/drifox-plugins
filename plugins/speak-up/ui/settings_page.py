@@ -24,7 +24,7 @@ if str(_PLUGIN_ROOT) not in sys.path:
 
 from loguru import logger  # noqa: E402
 
-from speakup_core.config import DEFAULTS, FIELD_SPECS, load_config, reset_config, save_config  # noqa: E402
+from speakup_core.config import FIELD_SPECS, load_config, reset_config, save_config  # noqa: E402
 
 PLUGIN_NAME = "speak-up"
 _LABEL_MIN_WIDTH = 120
@@ -66,6 +66,11 @@ if _UI_AVAILABLE:
             row.addWidget(label, 0, Qt.AlignLeft | Qt.AlignVCenter)
             row.addWidget(control, 1)
             outer.addLayout(row)
+            self.error = CaptionLabel("本次修改未保存，请检查插件配置权限", self)
+            self.error.setStyleSheet("color: #cf4858;")
+            self.error.setWordWrap(True)
+            self.error.hide()
+            outer.addWidget(self.error)
             if hint:
                 tip = CaptionLabel(hint, self)
                 tip.setWordWrap(True)
@@ -94,6 +99,11 @@ if _UI_AVAILABLE:
             layout.setContentsMargins(24, 16, 24, 16)
             layout.setSpacing(6)
 
+            self._preview = BodyLabel("", self)
+            self._preview.setTextFormat(Qt.PlainText)
+            self._preview.setWordWrap(True)
+            self._preview.setStyleSheet("padding: 12px; border-radius: 8px; background: rgba(61,131,208,0.11);")
+            layout.addWidget(self._preview)
             layout.addWidget(self._section("基础"))
             layout.addWidget(self._switch_row("enabled", "总开关", "关掉后定时器完全不动"))
             layout.addWidget(
@@ -152,6 +162,14 @@ if _UI_AVAILABLE:
             self._dry_btn.clicked.connect(lambda: self._manual("演练"))
             self._real_btn = PushButton("真发一次", self)
             self._real_btn.clicked.connect(lambda: self._manual("真发"))
+            self._confirm = PushButton("确认发送", self)
+            self._confirm.clicked.connect(self._send_confirmed)
+            self._confirm.hide()
+            self._cancel = PushButton("取消", self)
+            self._cancel.clicked.connect(self._dismiss)
+            self._cancel.hide()
+            actions.addWidget(self._confirm)
+            actions.addWidget(self._cancel)
             actions.addWidget(self._dry_btn)
             actions.addWidget(self._real_btn)
             actions.addStretch(1)
@@ -159,10 +177,16 @@ if _UI_AVAILABLE:
             reset_btn.setFixedWidth(120)
             reset_btn.clicked.connect(self._on_reset)
             actions.addWidget(reset_btn)
+            self._warning = CaptionLabel("将尝试向当前会话发送触发文案。只想看效果请取消后选「演练一次」。", self)
+            self._warning.setWordWrap(True)
+            self._warning.setStyleSheet("background: rgba(235,152,45,0.15); padding: 7px; border-radius: 6px;")
+            self._warning.hide()
+            layout.addWidget(self._warning)
             layout.addLayout(actions)
 
             self._status = CaptionLabel("", self)
             self._status.setWordWrap(True)
+            self._status.setTextFormat(Qt.PlainText)
             layout.addWidget(self._status)
             layout.addStretch(1)
 
@@ -202,10 +226,12 @@ if _UI_AVAILABLE:
 
         def reload(self) -> None:
             """把存储值写回控件（blockSignals 防回显触发保存）。"""
+            self._dismiss()
             config = load_config()
             self._loading = True
             try:
                 for key, control in self._controls.items():
+                    control.parentWidget().error.hide()
                     control.blockSignals(True)
                     try:
                         if key in ("enabled", "dry_run"):
@@ -237,17 +263,50 @@ if _UI_AVAILABLE:
             except Exception as e:  # noqa: BLE001
                 logger.debug(f"[speak-up] 读控件 {key} 失败: {e}")
                 return
-            save_config({key: value})
-            self._refresh_status(f"已保存 {key} = {value}")
+            self._dismiss()
+            ok = save_config({key: value})
+            control.parentWidget().error.setVisible(not ok)
+            if not ok:
+                self._refresh_status("本次修改未保存，请检查插件配置权限", error=True)
+                return
+            self._refresh_status("已保存，空文案使用默认值" if key == "trigger_text" and not value else "已保存")
 
         def _on_reset(self) -> None:
-            reset_config()
+            self._dismiss()
+            if not reset_config():
+                self._refresh_status("恢复默认失败，原值已保留", error=True)
+                return
             self.reload()
             self._refresh_status("已恢复默认")
 
         # ── 手动触发 ─────────────────────────────────
 
+        def _ask(self, pending: bool):
+            for widget in (self._real_btn, self._dry_btn):
+                widget.setVisible(not pending)
+            for widget in (self._warning, self._cancel, self._confirm):
+                widget.setVisible(pending)
+            if pending:
+                self._cancel.setFocus()
+
+        def _dismiss(self):
+            self._ask(False)
+
+        def hideEvent(self, event):
+            self._dismiss()
+            super().hideEvent(event)
+
+        def _send_confirmed(self):
+            if self._confirm.isVisible():
+                self._dismiss()
+                self._roll("真发")
+
         def _manual(self, mode: str) -> None:
+            self._ask(mode == "真发")
+            if mode != "真发":
+                self._roll(mode)
+
+        def _roll(self, mode: str) -> None:
             try:
                 from speakup_core.runtime import get_runner  # type: ignore
 
@@ -255,11 +314,31 @@ if _UI_AVAILABLE:
                 result = runner.roll(source="手动", mode=mode)
             except Exception as e:  # noqa: BLE001
                 logger.exception(f"[speak-up] 手动 {mode} 失败: {e}")
-                self._refresh_status(f"{mode}失败：{e}")
+                self._refresh_status(f"{mode}失败：{e}", error=True)
                 return
             self._refresh_status(result.get("text", ""))
 
-        def _refresh_status(self, message: Optional[str] = None) -> None:
+        def _refresh_status(self, message: Optional[str] = None, error: bool = False) -> None:
+            from speakup_core.dice import hit_line
+
+            values = {key: control.value() for key, control in self._controls.items() if key in FIELD_SPECS}
+            start = values["quiet_start_hour"]
+            end = values["quiet_end_hour"]
+            quiet = "不设安静时段" if start == end else f"安静时段 {start:02d}:00 至 {'次日' if end < start else ''}{end:02d}:00"
+            mode = "试运行" if self._controls["dry_run"].isChecked() else "允许真发"
+            if not self._controls["enabled"].isChecked():
+                mode = "定时已关闭"
+            lines = []
+            for key, period in (("peak_hit", "峰时"), ("valley_hit", "谷时")):
+                rates = [hit_line(values[key], factor, 0, 0, 0)[1] for factor in (
+                    values["near_factor_pct"] / 100, 1, values["far_factor_pct"] / 100,
+                )]
+                lines.append(period + " " + " / ".join(f"{line:g}%" for line in rates))
+            detail = "未计加成，近 / 常规 / 远  ·  " + "    ".join(lines)
+            if values["near_minutes"] > values["far_minutes"]:
+                detail = "近阈值大于远阈值，区间重叠。请调整下方时机与冷却。"
+            self._preview.setText(f"{mode}  ·  每 {values['interval_minutes']} 分钟  ·  {quiet}\n{detail}")
+            self._status.setStyleSheet("color: #cf4858;" if error else "")
             try:
                 from speakup_core.runtime import get_runner  # type: ignore
 

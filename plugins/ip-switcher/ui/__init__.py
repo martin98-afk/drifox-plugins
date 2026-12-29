@@ -6,14 +6,12 @@
 - register_ui 时安装 OpenAI patch（幂等）
 
 热重载语义（对齐 UIPluginRegistry.load_plugin 约定）：
-1. 清理 sys.modules 残留子模块缓存
+1. 由宿主管理当前插件包的模块缓存
 2. 清理 function handlers 残留
 3. 安装 patch（幂等标记防嵌套）
 4. 注册浮动卡片
 5. 懒启动代理池（主循环空闲后）
 """
-
-import sys
 
 from loguru import logger
 
@@ -42,12 +40,6 @@ def register_ui(registry):
         install_redirect()
     except Exception:
         logger.exception("[ip-switcher] monkey patch 安装失败（不影响卡片注册）")
-
-    # 1) 清理旧子模块缓存
-    prefix = "ui_plugin_ip_switcher."
-    stale = [k for k in sys.modules if k.startswith(prefix)]
-    for k in stale:
-        del sys.modules[k]
 
     # 2) 清理 function handlers 残留
     try:

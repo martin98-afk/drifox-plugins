@@ -9,7 +9,7 @@
     },
     "description": "经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片",
     "capabilities": [],
-    "version": "0.3.4",
+    "version": "0.3.6",
     "min_host_version": "0.8.0",
     "author": {
         "name": "DriFox Contributor"

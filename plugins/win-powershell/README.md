@@ -2,6 +2,8 @@
 
 专用 Windows PowerShell 执行工具（DriFox 工具插件）。
 
+启动前区分工作目录不存在、解释器缺失和执行权限错误。超时后会保留终止前最后 1500 个字符，便于判断卡在哪一步。
+
 ## 它解决什么
 
 DriFox 内置的 `bash` 工具在 Windows 下底层也调 PowerShell，但它执行的是**通用 shell 字符串**（cmd / PowerShell 混用、含安全分类与 findstr 修复）。

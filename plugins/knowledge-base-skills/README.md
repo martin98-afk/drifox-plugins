@@ -8,6 +8,12 @@
 
 ![Kb Retriever Skill](https://cdn.jsdelivr.net/gh/ConardLi/assets@main/imgs/kb-retriever-skill.webp)
 
+## DriFox 快速命令
+
+`/kb-answer --answer=比对 在 ./docs 中找出两个版本的退换期限`
+
+从本地知识库定位原文、回答问题或比对版本。输入 `--answer=` 可选问答、原文、比对，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## What it does
 
 Point the agent at a local directory full of mixed-format files (Markdown, PDF, Excel, …) and ask questions in natural language. The skill:

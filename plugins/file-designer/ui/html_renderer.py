@@ -8,7 +8,6 @@
 import json
 from html import escape
 
-from lxml import etree
 
 M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
@@ -81,7 +80,7 @@ _ANNOTATE_CSS = (
     "border-radius: 3px; box-sizing: border-box; pointer-events: none; display: none; z-index: 1; } "
     "body.annotate [data-anchor] { cursor: crosshair; } "
     "body.annotate [data-anchor]:hover { outline: 2px solid rgba(47, 128, 237, .8); outline-offset: 1px; } "
-    "#note-box { position: fixed; z-index: 160; display: flex; align-items: center; gap: 4px; "
+    "#note-box { position: fixed; z-index: 220; display: flex; align-items: center; gap: 4px; "
     "width: 300px; height: 46px; padding: 0 8px; margin: 0; background: #ffffff; "
     "border: 1px solid rgba(0, 0, 0, .06); border-radius: 23px; "
     "box-shadow: 0 12px 34px rgba(0, 0, 0, .18); box-sizing: border-box; "
@@ -98,6 +97,8 @@ _ANNOTATE_CSS = (
     "#note-box button.nb-save { width: 32px; height: 32px; border-radius: 50%; background: #b9bfc7; color: #ffffff; } "
     "#note-box button.nb-save:hover { background: #2f80ed; } "
     "#note-box svg { width: 17px; height: 17px; display: block; pointer-events: none; } "
+    "@media (max-width: 220px) { #note-box { padding: 0 3px; gap: 2px; } "
+    "#note-box button.nb-del, #note-box button.nb-save { width: 24px; height: 24px; } } "
 )
 
 _DEL_SVG = (
@@ -114,7 +115,7 @@ _NOTE_BOX = (
     '<div id="note-box" style="display:none">'
     '<button type="button" class="nb-del" title="删除标注" onclick="window.__deleteNote()">'
     + _DEL_SVG + '</button>'
-    '<input type="text" class="nb-input" placeholder="添加评论…">'
+    '<input type="text" class="nb-input" aria-label="标注评论" placeholder="添加评论…">'
     '<button type="button" class="nb-save" title="保存标注" onclick="window.__closeNote(true)">'
     + _CHECK_SVG + '</button>'
     '</div>'
@@ -408,7 +409,12 @@ window.__refreshMarks = function(){
   if (!r){ badge.style.display = 'none'; return; }
   var onScreen = r.left < vw && r.top < vh && r.right > 0 && r.bottom > 0;
   badge.style.display = onScreen ? 'flex' : 'none';
-  if (onScreen) window.__placeBadge(badge, r.left, r.top); });
+  if (!onScreen) return;
+  if (els[i].closest('table.grid')){
+   badge.classList.add('sheet-note');
+   badge.style.left = (r.right - 23) + 'px';
+   badge.style.top = (r.top + Math.max(0, (r.height - 20) / 2)) + 'px';
+  } else window.__placeBadge(badge, r.left, r.top); });
  var active = window.__hoverSeq || window.__activeSeq;
  if (active){
   var a2 = window.__findBySeq(active);
@@ -419,7 +425,9 @@ window.__renderMarks = function(){
  var layer = window.__noteLayer();
  layer.querySelectorAll('.nbadge').forEach(function(b){ b.parentNode.removeChild(b); });
  window.__badges = {};
+ document.querySelectorAll('table.grid .has-note').forEach(function(el){ el.classList.remove('has-note'); });
  (window.__annotations || []).forEach(function(a, i){
+  window.__elsOf(a).forEach(function(el){ if (el.closest('table.grid')) el.classList.add('has-note'); });
   a.seq = i + 1;
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'nbadge';
@@ -442,9 +450,7 @@ window.__renderMarks = function(){
   window.__badges[String(a.seq)] = b; });
  window.__refreshMarks(); };
 window.__openNoteFor = function(a){
- var els = window.__elsOf(a);
- var r = els.length ? els[0].getBoundingClientRect() : null;
- window.__openNoteMulti(els, r ? r.left : undefined, r ? r.top : undefined); };
+ window.__openNoteMulti(window.__elsOf(a)); };
 window.__styleEl = function(el){
  var nodes = el.querySelectorAll ? el.querySelectorAll('*') : [];
  for (var i = 0; i < nodes.length; i++){
@@ -466,6 +472,44 @@ window.__stylesOf = function(els){
    if (v) d[key] = String(v).slice(0, 120); }
   out[anchor] = d; });
  return out; };
+// 在视口坐标内避开固定顶栏和提示条，最后再换算为受 body.zoom 影响的 CSS 坐标。
+window.__placeNote = function(){
+ if (!window.__noteOpen) return;
+ var box = document.getElementById('note-box');
+ var view = window.visualViewport;
+ var left = view ? view.offsetLeft : 0, top = view ? view.offsetTop : 0;
+ var vw = view ? view.width : (document.documentElement.clientWidth || window.innerWidth);
+ var vh = view ? view.height : (document.documentElement.clientHeight || window.innerHeight);
+ if (!vw || !vh) return;
+ var bar = document.getElementById('fd-bar'), status = document.getElementById('fd-status');
+ var low = Math.max(top, bar ? bar.getBoundingClientRect().bottom : top);
+ var high = top + vh;
+ var h = box.getBoundingClientRect().height;
+ var gap = Math.max(0, Math.min(10, (high - low - h) / 2));
+ low += gap;
+ high -= gap;
+ var zoom = h / box.offsetHeight || 1;
+ var width = Math.min(300, Math.floor((vw - 20) / zoom)) + 'px';
+ if (box.style.width !== width) box.style.width = width;
+ var w = box.getBoundingClientRect().width;
+ if (status && status.classList.contains('on')){
+  var limit = status.getBoundingClientRect().top - 10;
+  if (limit >= low + h) high = Math.min(high, limit); }
+ var el = window.__noteTargets[0], rect = el && el.getBoundingClientRect();
+ var point = window.__notePoint;
+ var px = point ? point.x : (rect ? rect.left + rect.width / 2 : left + vw / 2);
+ var py = point ? point.y : (rect ? rect.top + rect.height / 2 : low + h / 2);
+ var x = px - w - 16;
+ if (x < left + 10) x = px + 32;
+ x = Math.max(left + 10, Math.min(left + vw - w - 10, x));
+ var y = py - h / 2;
+ // 面板过窄、左右放不下时，优先保留正在评论的原文。
+ if (rect && x < rect.right && x + w > rect.left && y < rect.bottom && y + h > rect.top){
+  if (rect.bottom + 8 + h <= high) y = rect.bottom + 8;
+  else if (rect.top - 8 - h >= low) y = rect.top - 8 - h; }
+ y = Math.min(Math.max(low, y), high - h);
+ box.style.left = (x / zoom) + 'px';
+ box.style.top = (Math.max(top, y) / zoom) + 'px'; };
 window.__openNote = function(el, px, py){ window.__openNoteMulti([el], px, py); };
 window.__openNoteMulti = function(els, px, py){
  var box = document.getElementById('note-box');
@@ -488,18 +532,14 @@ window.__openNoteMulti = function(els, px, py){
   : '添加评论…';
  box.querySelector('.nb-del').style.display = existing ? 'inline-flex' : 'none';
  box.style.display = 'flex';
- var vw = window.innerWidth || 1000, vh = window.innerHeight || 800;
- var w = box.offsetWidth || 300, h = box.offsetHeight || 46;
- var x = (typeof px === 'number') ? px - w - 16 : (vw / 2 - w / 2);
- if (typeof px === 'number' && x < 10) x = px + 32;
- x = Math.max(10, Math.min(vw - w - 10, x));
- var y = (typeof py === 'number') ? py - 26 : 72;
- y = Math.max(10, Math.min(vh - h - 10, y));
- box.style.left = x + 'px'; box.style.top = y + 'px';
+ // 键盘、辅助技术和 element.click() 通常传入 (0, 0)，按目标元素定位。
+ window.__notePoint = Number.isFinite(px) && Number.isFinite(py) && (px || py)
+  ? {x: px, y: py} : null;
  window.__noteOpen = true;
  window.__activeSeq = existing ? String(existing.seq) : null;
+ window.__placeNote();
  window.__refreshMarks();
- input.focus(); };
+ input.focus({preventScroll: true}); };
 window.__closeNote = function(commit){
  var box = document.getElementById('note-box');
  var input = box.querySelector('.nb-input');
@@ -560,6 +600,7 @@ window.__renumber = function(){
  (window.__annotations || []).forEach(function(a, i){ a.seq = i + 1; });
  window.__renderMarks(); };
 window.__clearAnnotations = function(){
+ if (window.__noteOpen) window.__closeNote(false);
  window.__annotations = [];
  window.__hoverSeq = null;
  window.__activeSeq = null;
@@ -577,13 +618,18 @@ window.__restoreAnnotations = function(){
   box.addEventListener('click', function(ev){ ev.stopPropagation(); }, false); }
  document.addEventListener('keydown', function(ev){
   if (!window.__noteOpen) return;
-  if (ev.key === 'Enter' && ev.target && ev.target.classList &&
+  if (ev.key === 'Enter' && !ev.isComposing && ev.target && ev.target.classList &&
       ev.target.classList.contains('nb-input')){
    ev.preventDefault(); ev.stopPropagation();
    window.__closeNote(true); } });
- window.addEventListener('scroll', function(){ window.__refreshMarks(); }, true);
- window.addEventListener('resize', function(){ window.__refreshMarks(); });
+ function reposition(){ window.__placeNote(); window.__refreshMarks(); }
+ window.addEventListener('scroll', reposition, true);
+ window.addEventListener('resize', reposition);
+ if (window.visualViewport){
+  window.visualViewport.addEventListener('resize', window.__placeNote);
+  window.visualViewport.addEventListener('scroll', window.__placeNote); }
  setInterval(function(){
+  if (window.__noteOpen) window.__placeNote();
   if (window.__annotations && window.__annotations.length) window.__refreshMarks(); }, 400);
 })();
 window.addEventListener('load', function(){ window.__restoreAnnotations(); });
@@ -811,6 +857,8 @@ def _render_hf_table(b):
     return "".join(parts)
 
 def _render_math(xml_str):
+    from lxml import etree
+
     try:
         el = etree.fromstring(xml_str.encode())
     except etree.XMLSyntaxError:
@@ -833,6 +881,8 @@ def _kids(el):
 
 def omml_to_html(el):
     """OMML 元素 → HTML/CSS 模拟公式。未覆盖结构降级为其子内容的拼接。"""
+    from lxml import etree
+
     try:
         q = etree.QName(el)
     except ValueError:

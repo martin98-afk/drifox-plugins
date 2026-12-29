@@ -11,20 +11,23 @@ Slack 平台适配器（社区插件，万物即插件 Phase E）
 from __future__ import annotations
 
 
-# ── 插件自包含依赖注入：优先加载本插件 deps/ 目录 ────────────────
-# 平台 SDK（slack-sdk 及传递依赖）vendor 到插件根 deps/（即 services/ 的上一级）：
-# 本插件为社区插件，依赖自包含于 <plugin>/deps/；顶层只注入路径，SDK 本体仍在
-# 函数内延迟导入。注意：__file__ 在 services/ 内，需 .. 回退到插件根再进 deps。
-import os as _os, sys as _sys
-_deps = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), '..', 'deps'))
-if _deps not in _sys.path:
-    _sys.path.insert(0, _deps)
+import asyncio
 import os
+import sys
 from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
 from drifox_zero.sdk import BasePlatformAdapter, SendResult
+
+
+# ── 插件自包含依赖注入：优先加载本插件 deps/ 目录 ────────────────
+# 平台 SDK（slack-sdk 及传递依赖）vendor 到插件根 deps/（即 services/ 的上一级）：
+# 本插件为社区插件，依赖自包含于 <plugin>/deps/；顶层只注入路径，SDK 本体仍在
+# 函数内延迟导入。注意：__file__ 在 services/ 内，需 .. 回退到插件根再进 deps。
+_deps = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'deps'))
+if _deps not in sys.path:
+    sys.path.insert(0, _deps)
 
 
 class SlackAdapter(BasePlatformAdapter):
@@ -58,31 +61,26 @@ class SlackAdapter(BasePlatformAdapter):
             from slack_sdk import WebClient
 
             # 创建 Web API 客户端
-            self._client = WebClient(token=self._bot_token)
+            client = WebClient(token=self._bot_token)
 
             # 验证 token
-            self._client.auth_test()
+            await asyncio.to_thread(client.auth_test)
+            self._client = client
+            self._last_error = None
 
             self._connected = True
             logger.info("[Slack] Connected successfully")
             return True
 
         except Exception as e:
-            logger.error("[Slack] Failed to connect: {}", e)
+            self._last_error = f"Slack 验证失败（{type(e).__name__}），请检查 Bot Token、工作区授权与网络"
+            logger.warning("[Slack] {}", self._last_error)
             return False
 
     async def disconnect(self) -> None:
-        """断开连接"""
-        if self._client:
-            try:
-                if hasattr(self._client, "_session"):
-                    # 清理资源
-                    pass
-            except Exception as e:
-                logger.warning("[Slack] Error during disconnect: {}", e)
-
+        self._client = None
+        self._stream_states.clear()
         self._connected = False
-        logger.info("[Slack] Disconnected")
 
     # ── 流式回复（Slack 官方 chat.startStream / appendStream / stopStream） ──
 
@@ -97,7 +95,8 @@ class SlackAdapter(BasePlatformAdapter):
         if not self._client:
             return None
         try:
-            response = self._client.api_call(
+            response = await asyncio.to_thread(
+                self._client.api_call,
                 "chat.startStream",
                 json={"channel": chat_id, "markdown_text": "💭 正在思考…"},
             )
@@ -128,7 +127,8 @@ class SlackAdapter(BasePlatformAdapter):
         if not text or text == state.get("last_text"):
             return True
         try:
-            self._client.api_call(
+            await asyncio.to_thread(
+                self._client.api_call,
                 "chat.appendStream",
                 json={
                     "channel": str(stream_key.split(":", 2)[1]),
@@ -150,7 +150,8 @@ class SlackAdapter(BasePlatformAdapter):
             return SendResult(success=False, error="unknown stream")
         chat_id = str(stream_key.split(":", 2)[1])
         try:
-            self._client.api_call(
+            await asyncio.to_thread(
+                self._client.api_call,
                 "chat.stopStream",
                 json={
                     "channel": chat_id,
@@ -197,17 +198,17 @@ class SlackAdapter(BasePlatformAdapter):
 
             message_ids = []
 
-            for i, chunk in enumerate(chunks):
+            for chunk in chunks:
                 kwargs = {
                     "channel": chat_id,
                     "text": chunk,
                 }
 
                 # 添加线程回复
-                if reply_to and i == 0:
+                if reply_to:
                     kwargs["thread_ts"] = reply_to
 
-                response = self._client.chat_postMessage(**kwargs)
+                response = await asyncio.to_thread(self._client.chat_postMessage, **kwargs)
                 message_ids.append(response["ts"])
 
             return SendResult(
@@ -238,21 +239,15 @@ class SlackAdapter(BasePlatformAdapter):
             return [content]
 
         chunks = []
-        paragraphs = content.split("\n\n")
-        current = ""
-
-        for para in paragraphs:
-            if len(current) + len(para) + 2 <= self.MAX_MESSAGE_LENGTH:
-                current += ("\n\n" if current else "") + para
-            else:
-                if current:
-                    chunks.append(current)
-                current = para
-
-        if current:
-            chunks.append(current)
-
-        return chunks if chunks else [content]
+        while len(content) > self.MAX_MESSAGE_LENGTH:
+            cut = content.rfind("\n", 0, self.MAX_MESSAGE_LENGTH) + 1
+            if cut < self.MAX_MESSAGE_LENGTH // 2:
+                cut = self.MAX_MESSAGE_LENGTH
+            chunks.append(content[:cut])
+            content = content[cut:]
+        if content:
+            chunks.append(content)
+        return chunks
 
     async def send_image(
         self,
@@ -277,12 +272,14 @@ class SlackAdapter(BasePlatformAdapter):
 
                 async with httpx.AsyncClient() as client:
                     response = await client.get(image_url, timeout=30.0)
+                    response.raise_for_status()
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as f:
                         f.write(response.content)
                         temp_path = f.name
 
                 try:
-                    response = self._client.files_upload_v2(
+                    response = await asyncio.to_thread(
+                        self._client.files_upload_v2,
                         channel=chat_id,
                         file=temp_path,
                         title=caption or "Image",
@@ -295,7 +292,8 @@ class SlackAdapter(BasePlatformAdapter):
                     os.unlink(temp_path)
             else:
                 # 本地文件
-                response = self._client.files_upload_v2(
+                response = await asyncio.to_thread(
+                    self._client.files_upload_v2,
                     channel=chat_id,
                     file=image_url,
                     title=caption or "Image",
@@ -314,7 +312,8 @@ class SlackAdapter(BasePlatformAdapter):
         if not self._client:
             return SendResult(success=False, error="Not connected")
         try:
-            response = self._client.files_upload_v2(
+            response = await asyncio.to_thread(
+                self._client.files_upload_v2,
                 channel=chat_id,
                 file=file_path,
                 title=kwargs.get("caption") or None,
@@ -328,17 +327,8 @@ class SlackAdapter(BasePlatformAdapter):
             return SendResult(success=False, error=str(e))
 
     async def send_typing(self, chat_id: str, metadata: Optional[Dict[str, Any]] = None) -> None:
-        """发送 typing 状态"""
-        if self._client:
-            try:
-                self._client.api_call(
-                    "chat.postMessage",
-                    channel=chat_id,
-                    text="...",
-                    unflink=True,
-                )
-            except Exception:
-                pass
+        """Web API 不模拟输入状态，避免在频道留下多条省略号。"""
+        return None
 
     async def get_chat_info(self, chat_id: str) -> Dict[str, Any]:
         """获取聊天信息"""
@@ -346,7 +336,7 @@ class SlackAdapter(BasePlatformAdapter):
             return {"name": "Unknown", "type": "dm"}
 
         try:
-            response = self._client.conversations_info(channel=chat_id)
+            response = await asyncio.to_thread(self._client.conversations_info, channel=chat_id)
             channel = response.get("channel", {})
             return {
                 "name": channel.get("name", chat_id),
@@ -365,13 +355,19 @@ def _config(read=None) -> dict:
     values = (read() if read else {}) or {}
     return {
         "enabled": bool(values.get("enabled")),
-        "bot_token": values.get("bot_token") or "",
-        "app_token": values.get("app_token") or "",
+        "bot_token": str(values.get("bot_token") or "").strip(),
+        "app_token": str(values.get("app_token") or "").strip(),
     }
 
 
 def _validate(cfg: dict) -> tuple:
-    return bool(cfg["bot_token"]), "Bot Token 未配置"
+    if not cfg["bot_token"]:
+        return False, "缺少 Bot Token，请在插件设置中填写"
+    if any(ch.isspace() for ch in cfg["bot_token"]):
+        return False, "Bot Token 中含空格或换行，请在插件设置中填写"
+    if cfg["bot_token"].startswith("xapp-"):
+        return False, "Bot Token 栏填入了 App Token，请改用机器人令牌"
+    return True, ""
 
 
 def definition(read, write):

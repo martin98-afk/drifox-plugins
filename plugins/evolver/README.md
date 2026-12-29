@@ -1,5 +1,8 @@
 # Evolver 自进化引擎 - DriFox 插件
 
+/evolver 无参数只查状态，六种操作可从参数列表中选择。日志按时间与结果摘要展示，启动循环前检查已有实例。
+
+
 将 [Evolver](https://github.com/EvoMap/evolver)（⭐ 8.7k）自进化引擎集成到 DriFox，让 AI Agent 通过捕获会话经验实现持续自我进化。
 
 ## 功能
@@ -11,6 +14,8 @@
 | 🔌 **手动触发**   | `/evolver --run` 随时运行进化循环               |
 | 👁️ **审查模式**  | `/evolver --review` 人工确认后再应用进化          |
 | 📊 **状态查看**   | `/evolver --status` 查看 Evolver 可用性和日志统计 |
+
+会话启动只检测 PATH 中的 evolver。未安装时仍可记录日志，自动循环不会通过 npx 临时下载依赖。安装后每十轮自动扫描会调用本地 CLI，执行上限 25 秒。
 
 ## 安装
 

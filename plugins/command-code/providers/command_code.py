@@ -18,6 +18,7 @@ openai-family，无需自定义 model_adapter。API key 以 Bearer token 传递�
 
 import datetime
 import json
+import math
 import time
 import urllib.parse
 import urllib.request
@@ -51,7 +52,7 @@ def _reset_sec(reset_at: Any, now: float) -> Optional[int]:
         ts = float(reset_at or 0)
     except (TypeError, ValueError):
         return None
-    if ts <= 0:
+    if not math.isfinite(ts) or ts <= 0:
         return None
     if ts > 1e11:  # 毫秒
         ts /= 1000.0
@@ -76,18 +77,18 @@ def _iso_reset_sec(value: Any, now: float) -> Optional[int]:
 
 def _window(limits: Dict[str, Any], key: str, now: float) -> Optional[Dict[str, Any]]:
     """把一个限额窗口转成圆环要的 {percent, reset_sec}；无 cap 视为无数据。"""
-    w = (limits or {}).get(key)
+    w = limits.get(key) if isinstance(limits, dict) else None
     if not isinstance(w, dict):
         return None
     try:
-        used = float(w.get("used") or 0)
+        used = float(w.get("used"))
         cap = float(w.get("cap") or 0)
     except (TypeError, ValueError):
         return None
-    if cap <= 0:
+    if not math.isfinite(used) or not math.isfinite(cap) or used < 0 or cap <= 0:
         return None
     return {
-        "percent": max(0, min(100, round(used / cap * 100))),
+        "percent": round(min(1.0, used / cap) * 100),
         "reset_sec": _reset_sec(w.get("resetAt"), now),
     }
 
@@ -111,7 +112,8 @@ def _fetch_commandcode_usage(config: Dict[str, Any]) -> Optional[Dict[str, Any]]
         whoami = _get("/alpha/whoami", api_key)
     except Exception:
         return None
-    org_id = str(((whoami or {}).get("org") or {}).get("id") or "").strip()
+    org = whoami.get("org") if isinstance(whoami, dict) else None
+    org_id = str(org.get("id") or "").strip() if isinstance(org, dict) else ""
     suffix = "?orgId=" + urllib.parse.quote(org_id) if org_id else ""
 
     try:
@@ -123,9 +125,6 @@ def _fetch_commandcode_usage(config: Dict[str, Any]) -> Optional[Dict[str, Any]]
     except Exception:
         subscription = None
 
-    if not isinstance(credits, dict) and not isinstance(subscription, dict):
-        return None
-
     result: Dict[str, Any] = {"rolling": None, "weekly": None, "monthly": None}
     if not isinstance(credits, dict):
         return None
@@ -134,14 +133,7 @@ def _fetch_commandcode_usage(config: Dict[str, Any]) -> Optional[Dict[str, Any]]
     result["rolling"] = _window(limits, "fiveHour", now)
     result["weekly"] = _window(limits, "weekly", now)
 
-    bal = credits.get("credits") or {}
-    remaining = 0.0
-    for k in ("monthlyCredits", "purchasedCredits", "freeCredits"):
-        try:
-            remaining += float(bal.get(k) or 0)
-        except (TypeError, ValueError):
-            continue
-
+    remaining = _credit_total(credits)
     period_start = ""
     period_end_sec = None
     data = (subscription or {}).get("data") if isinstance(subscription, dict) else None
@@ -151,7 +143,7 @@ def _fetch_commandcode_usage(config: Dict[str, Any]) -> Optional[Dict[str, Any]]
 
     # summary 不限定周期会拿到历史累计，成本口径就失真了，所以有起点才查
     summary = None
-    if period_start:
+    if period_start and remaining is not None:
         try:
             summary = _get(
                 "/alpha/usage/summary?since=" + urllib.parse.quote(period_start), api_key
@@ -159,15 +151,15 @@ def _fetch_commandcode_usage(config: Dict[str, Any]) -> Optional[Dict[str, Any]]
         except Exception:
             summary = None
 
-    if isinstance(summary, dict):
+    if isinstance(summary, dict) and remaining is not None:
         try:
-            spent = float(summary.get("totalCost") or 0)
-        except (TypeError, ValueError):
-            spent = 0.0
+            spent = float(summary.get("totalCost"))
+        except (TypeError, ValueError, OverflowError):
+            spent = -1
         granted = remaining + spent
-        if granted > 0:
+        if spent >= 0 and math.isfinite(granted) and granted > 0:
             result["monthly"] = {
-                "percent": max(0, min(100, round(spent / granted * 100))),
+                "percent": round(min(1.0, spent / granted) * 100),
                 "reset_sec": period_end_sec,
             }
 
@@ -184,22 +176,24 @@ def _fetch_commandcode_balance(config: Dict[str, Any]) -> Optional[Dict[str, Any
     try:
         payload = _get("/alpha/billing/credits", api_key)
     except Exception:
-        return {"hide": True}
-    bal = (payload or {}).get("credits") or {}
-    remaining = 0.0
-    found = False
-    for k in ("monthlyCredits", "purchasedCredits", "freeCredits"):
-        v = bal.get(k)
-        if v is None:
-            continue
-        try:
-            remaining += float(v)
-            found = True
-        except (TypeError, ValueError):
-            continue
-    if not found:
-        return {"hide": True}
+        return {"hide": True, "tooltip": "余额查询失败，请检查连接和账号授权"}
+    remaining = _credit_total(payload)
+    if remaining is None:
+        return {"hide": True, "tooltip": "额度数据不完整，请稍后刷新"}
     return {"balance": round(remaining, 2), "currency": "$"}
+
+
+def _credit_total(payload):
+    """余额与月度用量共用相同口径。某项异常时不展示不完整的合计。"""
+    credits = payload.get("credits") if isinstance(payload, dict) else None
+    if not isinstance(credits, dict):
+        return None
+    try:
+        values = [float(credits[k]) for k in ("monthlyCredits", "purchasedCredits", "freeCredits") if k in credits]
+    except (TypeError, ValueError, OverflowError):
+        return None
+    total = sum(values)
+    return total if values and math.isfinite(total) else None
 
 
 def register(registry):

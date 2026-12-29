@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "bailian-amap"
+    "bailian-amap",
+    "筛选沿途地点",
+    "查出行天气",
+    "百炼 API Key"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://dashscope.aliyuncs.com/api/v1/mcps/amap-maps/mcp"

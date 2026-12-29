@@ -2,6 +2,12 @@
 
 省 Token 的代码手术引擎技能。用 gf_read/gf_edit/gf_exec/gf_macro 四个 MCP 工具替代整文件读取与全量测试，六语言真 AST、爆炸半径守卫。
 
+## DriFox 快速命令
+
+`/trace-symbol --operation=影响 src/cart.ts#total，找出直接调用方`
+
+查符号、核对调用影响或运行受影响测试。输入 `--operation=` 可选定位、影响、测试，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 迁移来源
 
 - 上游仓库：https://github.com/Roarpeng/GraphFlow
@@ -14,7 +20,7 @@
 
 ## 运行时依赖
 
-技能内的 `scripts/run.ps1` / `scripts/run.sh` 会调用上游 CLI（需 Node 22+ 或预装二进制）。首次使用前按技能正文的配置章节填入服务商 API Key。
+按需连接提供 gf_read、gf_edit、gf_exec、gf_macro 的 GraphFlow MCP 服务。本包只提供技能和命令，不安装 MCP 服务。
 
 ## 与 dsh 原包的差异
 

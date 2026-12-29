@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "type": "user",
     "license": "MIT",
     "author": {
@@ -23,6 +23,7 @@
         "prototype"
     ],
     "components": {
+        "commands": true,
         "skills": true
     },
     "min_host_version": "0.5.0"

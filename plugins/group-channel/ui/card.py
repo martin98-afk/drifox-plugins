@@ -15,11 +15,9 @@ from typing import Any, Callable, Dict, List, Optional
 
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal
 from PyQt5.QtWidgets import (
-    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -28,7 +26,7 @@ from PyQt5.QtWidgets import (
 from loguru import logger
 
 from . import conversation, runtime, state, stickers
-from .dialogs import ChannelDialog
+from .dialogs import ChannelDialog, show_form, confirm_delete
 from .runner import ChannelRunner
 from .store import Channel, Message, get_store
 from .theme import Theme, from_ctx
@@ -249,6 +247,8 @@ class ChannelPage(QWidget):
             state.set_current_channel(channel_id)
 
     def _on_state_channel(self, channel_id: str) -> None:
+        if getattr(self, "_inline_form", None):
+            self._inline_form.reject()
         self._clear_quote()
         self._stop_runner()
         self._load_channel(channel_id)
@@ -693,8 +693,10 @@ class ChannelPage(QWidget):
 
     def _create_channel(self) -> None:
         dialog = ChannelDialog(self._theme, self._agents(), None, self)
-        if dialog.exec_() != QDialog.Accepted:
-            return
+        show_form(self, dialog, lambda: self._save_channel(dialog))
+        dialog.name_edit.setFocus()
+
+    def _save_channel(self, dialog) -> None:
         channel = self._store.create_channel(dialog.channel_name(), dialog.selected_members())
         state.set_current_channel(channel.id)
         state.notify_channels_changed()
@@ -704,15 +706,9 @@ class ChannelPage(QWidget):
         channel = self._store.get_channel(self._channel_id)
         if channel is None:
             return
-        ret = QMessageBox.question(
-            self,
-            "删除频道",
-            f"确定删除「{channel.name}」及其全部消息？",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if ret != QMessageBox.Yes:
-            return
+        confirm_delete(self, channel, lambda: self._confirm_delete(channel))
+
+    def _confirm_delete(self, channel) -> None:
         self._stop_runner()
         self._store.delete_channel(channel.id)
         state.set_current_channel("")

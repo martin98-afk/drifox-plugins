@@ -1830,16 +1830,24 @@ def _config(read=None) -> dict:
     values = (read() if read else {}) or {}
     return {
         "enabled": bool(values.get("enabled")),
-        "app_id": values.get("app_id") or "",
-        "app_secret": values.get("app_secret") or "",
-        "encrypt_key": values.get("encrypt_key") or "",
-        "verification_token": values.get("verification_token") or "",
+        "app_id": str(values.get("app_id") or "").strip(),
+        "app_secret": str(values.get("app_secret") or "").strip(),
+        "encrypt_key": str(values.get("encrypt_key") or "").strip(),
+        "verification_token": str(values.get("verification_token") or "").strip(),
         "require_mention": bool(values.get("require_mention", True)),
     }
 
 
 def _validate(cfg: dict) -> tuple:
-    return bool(cfg["app_id"] and cfg["app_secret"]), "AppID/Secret 未配置"
+    if not cfg["app_id"]:
+        return False, "缺少 App ID，请在设置卡重新扫码登录"
+    if any(ch.isspace() for ch in cfg["app_id"]):
+        return False, "App ID 中含空格或换行，请在设置卡重新扫码登录"
+    if not cfg["app_secret"]:
+        return False, "缺少 App Secret，请在设置卡重新扫码登录"
+    if any(ch.isspace() for ch in cfg["app_secret"]):
+        return False, "App Secret 中含空格或换行，请在设置卡重新扫码登录"
+    return True, ""
 
 
 def definition(read, write, capture=None):

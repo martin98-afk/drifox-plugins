@@ -5,6 +5,42 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-game --role=` 可以从 24 项职责中筛选。例如 `/experts-game --role=关卡设计 设计一个只靠光影提示方向的原创谜题`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| 声音设计 | `@game-audio-engineer` |
+| 玩法设计 | `@game-designer` |
+| Godot脚本 | `@godot-game-script-engineer` |
+| Godot联机 | `@godot-multiplayer-engineer` |
+| Godot着色器 | `@godot-shader-developer` |
+| 关卡设计 | `@level-designer` |
+| Metal空间计算 | `@mac-os-spatial-metal-engineer` |
+| 叙事设计 | `@narrative-designer` |
+| Roblox形象 | `@roblox-avatar-creator` |
+| Roblox体验 | `@roblox-experience-designer` |
+| Roblox脚本 | `@roblox-system-script-engineer` |
+| 技术美术 | `@technical-artist` |
+| Unity架构 | `@unity-architect` |
+| Unity编辑器 | `@unity-editor-tool-developer` |
+| Unity联机 | `@unity-multiplayer-engineer` |
+| Unity着色器 | `@unity-shader-graph-artist` |
+| Unreal联机 | `@unreal-multiplayer-architect` |
+| Unreal系统 | `@unreal-system-engineer` |
+| Unreal美术 | `@unreal-technical-artist` |
+| Unreal场景 | `@unreal-world-builder` |
+| 视觉空间计算 | `@vision-os-spatial-engineer` |
+| XR座舱 | `@xr-cockpit-interaction-expert` |
+| XR沉浸开发 | `@xr-immersive-developer` |
+| XR界面 | `@xr-interface-architect` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

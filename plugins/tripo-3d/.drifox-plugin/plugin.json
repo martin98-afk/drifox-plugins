@@ -3,13 +3,13 @@
   "display_name": {
       "zh": "Tripo 3D 生成"
   },
-  "description": "Generate textured, rig-ready 3D models from text or images; export GLB/FBX/OBJ/STL/USDZ/3MF.",
+  "description": "从文字或图片生成 3D 模型，查询任务进度并导出 GLB、FBX 等格式。需要 OAuth 授权，生成可能计费。",
   "icon": {
     "light": "icon.png",
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "Tripo 3D",
     "url": "https://www.tripo3d.ai"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "tripo-3d"
+    "tripo-3d",
+    "查看模型生成进度",
+    "比较导出方案",
+    "OAuth"
   ],
   "components": {
+    "commands": true,
     "mcp": true,
     "skills": true
   },

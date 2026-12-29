@@ -18,6 +18,7 @@ from PyQt5.QtCore import (
     pyqtSignal,
 )
 from PyQt5.QtGui import (
+    QKeySequence,
     QBrush,
     QColor,
     QLinearGradient,
@@ -31,6 +32,7 @@ from PyQt5.QtWidgets import (
     QLabel,
     QProgressBar,
     QScrollArea,
+    QShortcut,
     QSizePolicy,
     QTextEdit,
     QVBoxLayout,
@@ -160,6 +162,11 @@ class AutoLoopConfigCard(QFrame):
         # 刷新 BodyLabel 字体大小
         for label in self.findChildren(BodyLabel):
             label.setStyleSheet(f"color: {Colors.TEXT_SECONDARY}; {FONT_CSS} font-size: {scale_font_size(14)}px;")
+        self._feedback.setStyleSheet(
+            f"color: {Colors.TEXT_SECONDARY}; background: {Colors.TOOLBAR_BG};"
+            f"border-left: 3px solid {Colors.INPUT_FOCUS_BORDER}; padding: 5px 9px;"
+            f"border-radius: 4px; {FONT_CSS} font-size: {scale_font_size(12)}px;"
+        )
         # 刷新按钮
         radius = Colors.SEND_BTN_RADIUS
         self._start_btn.setStyleSheet(f"""
@@ -172,6 +179,9 @@ class AutoLoopConfigCard(QFrame):
                 padding: 4px 14px;
                 {FONT_CSS} font-size: {scale_font_size(12)}px;
                 font-weight: bold;
+            }}
+            PrimaryPushButton:disabled {{
+                background: {Colors.TOOLBAR_BG}; color: {Colors.TEXT_MUTED};
             }}
             PrimaryPushButton:hover {{
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
@@ -234,8 +244,8 @@ class AutoLoopConfigCard(QFrame):
             pass
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(6, 5, 6, 5)
-        layout.setSpacing(3)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(8)
 
         # ---- 标题栏（含开始按钮） ----
         title_layout = QHBoxLayout()
@@ -303,6 +313,7 @@ class AutoLoopConfigCard(QFrame):
         self._token_spin = SpinBox()
         self._token_spin.setRange(1000, 100000000)
         self._token_spin.setValue(_default_config.max_tokens)
+        self._token_spin.setGroupSeparatorShown(True)
         self._token_spin.setSingleStep(100000)
         self._token_spin.setFixedHeight(28)
         self._token_spin.setStyleSheet(self._spin_style())
@@ -347,7 +358,7 @@ class AutoLoopConfigCard(QFrame):
 
         # ---- 任务描述 ----
         self._prompt_edit = QTextEdit()
-        self._prompt_edit.setPlaceholderText("📝 描述 AutoLoop 要完成的任务...")
+        self._prompt_edit.setPlaceholderText("要完成什么？请写下目标、约束和验收标准…")
         self._prompt_edit.setMinimumHeight(40)
         Colors.refresh()
         self._prompt_edit.setStyleSheet(f"""
@@ -364,6 +375,31 @@ class AutoLoopConfigCard(QFrame):
             }}
         """)
         layout.addWidget(self._prompt_edit)
+        self._feedback = QLabel()
+        self._feedback.setTextFormat(Qt.PlainText)
+        self._feedback.setWordWrap(True)
+        layout.addWidget(self._feedback)
+        for signal in (self._prompt_edit.textChanged, self._iteration_spin.valueChanged,
+                       self._threshold_spin.valueChanged, self._path_edit.textChanged):
+            signal.connect(self._update_feedback)
+        self._start_key = QShortcut(QKeySequence("Ctrl+Return"), self._prompt_edit)
+        self._start_key.setContext(Qt.WidgetShortcut)
+        self._start_key.setAutoRepeat(False)
+        self._start_key.activated.connect(self._on_start)
+        self._update_feedback()
+
+    def _update_feedback(self):
+        ready = bool(self._prompt_edit.toPlainText().strip())
+        self._start_btn.setEnabled(ready)
+        if not ready:
+            hint = "请先填写任务目标和完成标准"
+        elif self._threshold_spin.value() > self._iteration_spin.value():
+            hint = "确认次数超过总轮数，建议增加轮数或降低确认次数"
+        else:
+            shortcut = self._start_key.key().toString(QKeySequence.NativeText)
+            hint = f"输入框内按 {shortcut} 开始 · 到达任一上限时停止"
+        self._feedback.setText(hint)
+
 
     def _build_title_icon(self, size: int):
         """标题图标：优先插件 manifest 图标（plugin_icon，随主题深浅），
@@ -381,12 +417,21 @@ class AutoLoopConfigCard(QFrame):
         return IconWidget(get_icon("无限"))
 
     def _on_start(self):
+        if not self._prompt_edit.toPlainText().strip():
+            self._prompt_edit.setFocus()
+            return
+        path = os.path.expanduser(self._path_edit.text().strip())
+        if path and not os.path.isdir(path):
+            self._feedback.setText("项目目录不可用，请检查路径或点文件夹按钮重新选择")
+            self._path_edit.setFocus()
+            self._path_edit.selectAll()
+            return
         config = AutoLoopConfig(
             max_iterations=self._iteration_spin.value(),
             max_tokens=self._token_spin.value(),
             max_duration_minutes=self._duration_spin.value(),
             completion_threshold=self._threshold_spin.value(),
-            project_path=self._path_edit.text().strip(),
+            project_path=os.path.abspath(path) if path else "",
             task_prompt=self._prompt_edit.toPlainText().strip(),
         )
         # 把当前配置落到 autoloop 自管 JSON（独立于主程序系统设置）
@@ -406,7 +451,9 @@ class AutoLoopConfigCard(QFrame):
                 pass
         from .controller import AutoLoopController
 
-        AutoLoopController.get_instance().request_start(config, self._last_ctx)
+        error = AutoLoopController.get_instance().request_start(config, self._last_ctx)
+        if error:
+            self._feedback.setText(error)
 
     def _browse_folder(self):
         """打开文件夹选择对话框"""
@@ -639,7 +686,7 @@ class AutoLoopRunningCard(QFrame):
         icon_label = self._build_title_icon(20)
         title_bar.addWidget(icon_label)
         Colors.refresh()
-        title = QLabel("AutoLoop 运行中")
+        title = self._title_label = QLabel("AutoLoop 运行中")
         title.setStyleSheet(f"color: {Colors.TEXT_PRIMARY}; {font_size_css(14)} font-weight: bold; {FONT_CSS}")
         title_bar.addWidget(title)
         title_bar.addStretch()
@@ -679,6 +726,11 @@ class AutoLoopRunningCard(QFrame):
         """)
         self._stop_btn.clicked.connect(self.stopRequested.emit)
         title_bar.addWidget(self._stop_btn)
+        self._dismiss = PrimaryPushButton("返回对话", self)
+        self._dismiss.hide()
+        self._dismiss.clicked.connect(self._dismiss_result)
+        self._on_dismiss = None
+        title_bar.addWidget(self._dismiss)
         layout.addLayout(title_bar)
 
         # ---- 任务目标（显示任务描述前60字）----
@@ -770,6 +822,8 @@ class AutoLoopRunningCard(QFrame):
         status_layout2.setSpacing(6)
         status_layout2.addWidget(QLabel("📊"))
         self._status_label = QLabel("▶ 准备中...")
+        self._status_label.setTextFormat(Qt.PlainText)
+        self._status_label.setWordWrap(True)
         Colors.refresh()
         self._status_label.setStyleSheet(f"color: {Colors.TEXT_PRIMARY}; {font_size_css(13)} {FONT_CSS}")
         status_layout2.addWidget(self._status_label)
@@ -872,6 +926,11 @@ class AutoLoopRunningCard(QFrame):
 
     def start_animation(self):
         """开始彩虹动画和计时器"""
+        self._dismiss.hide()
+        self._on_dismiss = None
+        self._title_label.setText("AutoLoop 运行中")
+        self._status_label.setText("▶ 准备中…")
+        self._log_label.clear()
         self._start_timestamp = time.time()
         self._anim.start()
         self._timer.start()
@@ -1038,6 +1097,24 @@ class AutoLoopRunningCard(QFrame):
     def hide_archive_button(self):
         """隐藏归档按钮"""
         self._archive_btn.hide()
+
+    def _dismiss_result(self):
+        if self._on_dismiss:
+            close, self._on_dismiss = self._on_dismiss, None
+            close()
+
+    def show_result(self, message, dismiss):
+        """只更新本轮卡片，不切换用户当前页面。"""
+        self.stop_animation()
+        self._title_label.setText("AutoLoop · 本轮结束")
+        self._archive_btn.hide()
+        self._stop_btn.hide()
+        self._phase_label.setText("已结束")
+        self._status_label.setText("运行结果")
+        self._log_label.setText(message)
+        self._log_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self._on_dismiss = dismiss
+        self._dismiss.show()
 
     def show_completed(self, message: str):
         """显示完成状态"""

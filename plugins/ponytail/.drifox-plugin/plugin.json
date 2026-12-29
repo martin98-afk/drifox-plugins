@@ -5,7 +5,7 @@
     },
     "description": "Lazy senior dev 模式 — YAGNI/stdlib/原生优先的最简实现哲学，6 个命令 + 6 个技能（适配 DriFox 提示词层）。",
     "capabilities": [],
-    "version": "4.8.6",
+    "version": "4.8.8",
     "author": {
         "name": "Dietrich Gebert",
         "url": "https://github.com/DietrichGebert"

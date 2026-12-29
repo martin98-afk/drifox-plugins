@@ -151,7 +151,7 @@ class MusicCard(QWidget):
 
         config = self._load_plugin_config()
         self._config = dict(config)
-        bridge = MusicBridge(config, view.page())
+        bridge = MusicBridge(config, view.page(), player=view)
         channel = QWebChannel(view.page())
         channel.registerObject("music", bridge)
         view.page().setWebChannel(channel)
@@ -431,5 +431,3 @@ class MusicCard(QWidget):
 
     def sizeHint(self) -> QSize:  # noqa: N802
         return QSize(420, 640)
-
-

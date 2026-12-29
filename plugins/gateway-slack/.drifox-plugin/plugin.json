@@ -8,7 +8,7 @@
         "zh": "Slack 网关"
     },
     "description": "Slack 平台适配器（社区插件，万物即插件 Phase E）：使用 Slack Web API 收发消息，支持 Block Kit 格式、长消息分片；基于 slack-sdk。",
-    "version": "1.3.3",
+    "version": "1.3.5",
     "author": {
         "name": "DriFoxx Team"
     },
@@ -32,21 +32,23 @@
                 "label": "Bot Token",
                 "type": "password",
                 "default": "",
-                "placeholder": "Slack App Bot Token (xoxb-)"
+                "placeholder": "机器人令牌 · xoxb- 开头",
+                "required": true
             },
             {
                 "key": "app_token",
                 "label": "App Token",
                 "type": "password",
                 "default": "",
-                "placeholder": "Slack App Token (xapp-)"
+                "placeholder": "应用级令牌 · xapp- 开头",
+                "required": true
             },
             {
                 "key": "create_bot",
                 "label": "创建应用",
                 "type": "link",
                 "url": "https://api.slack.com/apps",
-                "placeholder": "前往 Slack API 创建"
+                "placeholder": "管理 Slack 应用"
             }
         ]
     },

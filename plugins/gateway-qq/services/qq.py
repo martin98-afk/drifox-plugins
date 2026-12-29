@@ -215,7 +215,7 @@ class QqAdapter(BasePlatformAdapter):
             # 预取 access_token（IDENTIFY 需要）
             token = await self._get_access_token()
             if not token:
-                raise RuntimeError("Failed to get access_token")
+                raise RuntimeError(self._last_error or "QQ 授权失败，请重新扫码")
 
             # WebSocket 连接
             self._session = aiohttp.ClientSession(trust_env=True)
@@ -226,9 +226,12 @@ class QqAdapter(BasePlatformAdapter):
             )
 
             # HELLO(op=10) → 取心跳间隔
-            hello = await self._recv_json()
+            try:
+                hello = await asyncio.wait_for(self._recv_json(), timeout=CONNECT_TIMEOUT)
+            except asyncio.TimeoutError:
+                raise RuntimeError("QQ 网关未响应，请检查 WebSocket 地址或网络后重试") from None
             if not hello or hello.get("op") != OP_HELLO:
-                raise RuntimeError(f"Expected HELLO(op=10), got: {hello}")
+                raise RuntimeError("QQ 网关握手格式异常，请检查 WebSocket 地址")
             interval_ms = (hello.get("d") or {}).get("heartbeat_interval", 30000)
             self._heartbeat_interval = max(interval_ms / 1000.0, 5.0)
 
@@ -265,6 +268,7 @@ class QqAdapter(BasePlatformAdapter):
 
             logger.info("[QQ] Connected successfully")
 
+            self._last_error = None
             self._connected = True
             self._running = True
             self._backoff_idx = 0
@@ -372,7 +376,10 @@ class QqAdapter(BasePlatformAdapter):
                 token = data.get("access_token", "")
                 expires_in = int(data.get("expires_in", 0))
                 if not token:
-                    logger.error("[QQ] getAppAccessToken failed: {}", data)
+                    code = data.get("code")
+                    suffix = f"（错误码 {code}）" if isinstance(code, int) else ""
+                    self._last_error = f"QQ 授权未通过{suffix}，请检查机器人凭据或重新扫码"
+                    logger.error("[QQ] {}", self._last_error)
                     return ""
 
                 self._access_token = token
@@ -381,7 +388,8 @@ class QqAdapter(BasePlatformAdapter):
                 return token
 
             except Exception as e:
-                logger.exception("[QQ] getAppAccessToken error: {}", e)
+                self._last_error = f"获取 QQ 授权失败（{type(e).__name__}），请检查网络后重试"
+                logger.error("[QQ] {}", self._last_error)
                 return ""
 
     # ── 监听与心跳 ───────────────────────────────────────
@@ -1003,14 +1011,31 @@ def _config(read=None) -> dict:
     values = (read() if read else {}) or {}
     return {
         "enabled": bool(values.get("enabled")),
-        "appid": values.get("appid") or "",
-        "app_secret": values.get("app_secret") or "",
-        "websocket_url": values.get("websocket_url") or "",
+        "appid": str(values.get("appid") or "").strip(),
+        "app_secret": str(values.get("app_secret") or "").strip(),
+        "websocket_url": str(values.get("websocket_url") or "").strip(),
     }
 
 
 def _validate(cfg: dict) -> tuple:
-    return bool(cfg["appid"] and cfg["app_secret"]), "AppID/AppSecret 未配置"
+    if not cfg["appid"]:
+        return False, "缺少 App ID，请在设置卡重新扫码登录"
+    if any(ch.isspace() for ch in cfg["appid"]):
+        return False, "App ID 中含空格或换行，请在设置卡重新扫码登录"
+    if not cfg["app_secret"]:
+        return False, "缺少 App Secret，请在设置卡重新扫码登录"
+    if any(ch.isspace() for ch in cfg["app_secret"]):
+        return False, "App Secret 中含空格或换行，请在设置卡重新扫码登录"
+    if cfg["websocket_url"]:
+        from urllib.parse import urlsplit
+
+        try:
+            url = urlsplit(cfg["websocket_url"])
+            if url.scheme not in ("ws", "wss") or not url.hostname or url.port == 0:
+                raise ValueError
+        except ValueError:
+            return False, "WebSocket 地址格式有误，请填写完整的 wss:// 地址或留空使用默认值"
+    return True, ""
 
 
 def definition(read, write):

@@ -28,9 +28,7 @@ _title_cache: dict = {}
 def _db_path(tool_ctx) -> Path:
     app_data = (tool_ctx or {}).get("env", {}).get("app_data_dir")
     if app_data:
-        p = Path(app_data) / "sessions.db"
-        if p.exists():
-            return p
+        return Path(app_data) / "sessions.db"
     return Path.home() / ".drifox" / "sessions.db"
 
 
@@ -39,7 +37,7 @@ def _connect(tool_ctx):
     if not p.exists():
         return None, f"未找到会话库：{p}"
     try:
-        conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=3)
+        conn = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=3)
         conn.row_factory = sqlite3.Row
         return conn, None
     except sqlite3.Error as e:
@@ -128,18 +126,19 @@ def _clean_messages(raw: list | None) -> list:
     return out
 
 
-def _fetch_clean(conn, where: str, params: tuple, order_desc: bool = True):
-    """取会话行并解压清洗 messages，返回 (row_dict, clean_msgs) 列表。"""
+def _fetch_clean(conn, where: str, params: tuple, order_desc: bool = True, limit=None):
+    """逐行解压会话，检索足够命中后不再读取后续消息。"""
     sql = (
         "SELECT session_id, title, project, message_count, created_at, updated_at, preview, messages "
         f"FROM sessions {where} ORDER BY updated_at {'DESC' if order_desc else 'ASC'}"
     )
-    out = []
+    if limit is not None:
+        sql += " LIMIT ?"
+        params = (*params, limit)
     for row in conn.execute(sql, params):
         d = dict(row)
         d["msgs"] = _clean_messages(_deserialize_messages(d.pop("messages")))
-        out.append(d)
-    return out
+        yield d
 
 
 # ── 格式化 ────────────────────────────────────────────────
@@ -184,7 +183,8 @@ def _list_impl(conn, kwargs: dict) -> ToolResult:
         params.append(f"%{project}%")
     clause = ("WHERE " + " AND ".join(where)) if where else ""
 
-    rows = _fetch_clean(conn, clause, tuple(params))
+    total = conn.execute(f"SELECT COUNT(*) FROM sessions {clause}", tuple(params)).fetchone()[0]
+    rows = list(_fetch_clean(conn, clause, tuple(params), limit=limit))
     if not rows:
         return ToolResult(False, error="该范围内没有会话")
 
@@ -196,7 +196,6 @@ def _list_impl(conn, kwargs: dict) -> ToolResult:
             f"（{d['project']}，{len(d['msgs'])} 轮）id={d['session_id']}"
             + (f" 开头：{first_user}" if first_user else "")
         )
-    total = len(rows)
     header = f"找到 {total} 个会话（显示最近 {min(limit, total)} 个）"
     return ToolResult(True, content=header + "\n" + "\n".join(lines))
 
@@ -264,9 +263,11 @@ def _read_impl(conn, kwargs: dict) -> ToolResult:
     max_msgs = min(_to_int(kwargs.get("max_messages"), 200), 500)
     max_chars = min(_to_int(kwargs.get("max_chars"), 20000), 60000)
 
-    rows = _fetch_clean(conn, "WHERE session_id = ?", (sid,))
+    rows = list(_fetch_clean(conn, "WHERE session_id = ?", (sid,), limit=1))
     if not rows:
-        rows = _fetch_clean(conn, "WHERE session_id LIKE ?", (sid + "%",))
+        rows = list(_fetch_clean(conn, "WHERE substr(session_id, 1, ?) = ?", (len(sid), sid), limit=2))
+        if len(rows) > 1:
+            return ToolResult(False, error=f"会话前缀 {sid} 命中多个结果，请用 list 或 search 复制完整 ID")
     if not rows:
         return ToolResult(False, error=f"没有找到会话 {sid}")
     d = rows[0]
@@ -274,21 +275,33 @@ def _read_impl(conn, kwargs: dict) -> ToolResult:
     if not msgs:
         return ToolResult(False, error=f"会话 {d['session_id']} 内没有符合条件的消息")
 
-    lines = [
-        f"「{d['title'] or '(无标题)'}」 project={d['project']} 共 {len(msgs)} 轮（截取前 {max_msgs} 轮 / {max_chars} 字）",
-    ]
-    used = 0
-    for m in msgs[:max_msgs]:
-        text = m["text"]
-        if len(text) > 3000:
-            text = text[:3000] + f"…（该轮过长，剩 {len(text) - 3000} 字）"
+    offset = _to_int(kwargs.get("offset"), 0)
+    char_offset = _to_int(kwargs.get("char_offset"), 0)
+    if offset >= len(msgs) or char_offset >= len(msgs[offset]["text"]):
+        return ToolResult(False, error="读取位置已超出对话范围，请检查 offset 和 char_offset")
+    if not max_chars or not max_msgs:
+        return ToolResult(False, error="max_chars 与 max_messages 必须大于零")
+    lines = [f"「{d['title'] or '(无标题)'}」 project={d['project']} 共 {len(msgs)} 轮，从第 {offset + 1} 轮读取"]
+    remaining = max_chars
+    end = min(offset + max_msgs, len(msgs))
+    for index in range(offset, end):
+        m = msgs[index]
+        start = char_offset if index == offset else 0
+        text = m["text"][start:start + remaining]
         ts = _fmt_ts(m["ts"])[11:] or "--:--"
-        line = f"[{ts}] {m['role']}: {text}"
-        if used + len(line) > max_chars:
-            lines.append(f"…（已达 {max_chars} 字上限，后面还有 {len(msgs) - msgs.index(m)} 轮未展示）")
+        lines.append(f"[{ts}] {m['role']}: {text}")
+        remaining -= len(text)
+        if start + len(text) < len(m["text"]):
+            lines.append(f"继续读取：offset={index}, char_offset={start + len(text)}")
             break
-        lines.append(line)
-        used += len(line)
+        if not remaining:
+            end = index + 1
+            if end < len(msgs):
+                lines.append(f"继续读取：offset={end}, char_offset=0")
+            break
+    else:
+        if end < len(msgs):
+            lines.append(f"继续读取：offset={end}, char_offset=0")
     return ToolResult(True, content="\n\n".join(lines))
 
 
@@ -344,6 +357,8 @@ _SCHEMA = {
                     "enum": ["all", "user", "assistant"],
                     "description": "read 时按角色过滤（默认 all）",
                 },
+                "offset": {"type": "integer", "description": "read 跳过的消息数，按角色过滤后计数"},
+                "char_offset": {"type": "integer", "description": "read 首条消息内的续读字符位置"},
                 "max_messages": {
                     "type": "integer",
                     "description": "read 最多读几轮（默认 200）",
@@ -371,7 +386,7 @@ def _session_title(session_id: str) -> str:
     p = _db_path({})
     try:
         if p.exists():
-            conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True, timeout=3)
+            conn = sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, timeout=3)
             try:
                 row = conn.execute(
                     "SELECT title FROM sessions WHERE session_id = ?", (sid,)

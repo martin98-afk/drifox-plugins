@@ -5,20 +5,22 @@
 > 由 HanaAgent 官方市场连接器迁移而来。指向服务方自营的远程 MCP 服务器，
 > 本插件不含服务端代码，也不托管任何凭据。
 
-## 启用
+## 首次连接
 
-设置 → MCP 连接器 → 找到本插件 → 启用。工具名前缀 `mcp__tencent-docs__`。
+打开「能力管理 → MCP」，确认总开关已开启，搜索并展开 `tencent-docs`。点「获取 Key」取得腾讯文档目标空间的 MCP Token，只填原文，不加 Bearer。填入「空间令牌」后点到输入框外自动保存。选择「按需连接」或「始终连接」。
 
-## 认证
+[打开凭据申请页](https://docs.qq.com/scenario/open-claw.html?authType=2)。凭据保存在宿主的本地插件配置中，勿粘贴到对话。电脑端可在目标空间的「使用MCP」里获取对应令牌。宿主将令牌原文放入 `Authorization` 请求头。
 
-腾讯文档 MCP 官方已下线 OAuth，仅支持空间级 MCP token（credential 机制，Key 不落配置文件）：
+## 快捷命令
 
-1. 电脑端打开 docs.qq.com 空间列表，进入目标空间
-2. 右上角「≡」→「使用MCP」→「获取MCP token」（需超级会员/超级会员Plus，token 一年有效）
-3. 设置 → MCP 连接器 → 本插件 → 填入 Token（「申请页」按钮直达一键复制页）
-4. 宿主按 `credential.inject` 把 Token 以 `Authorization: <token>` 头注入（无 Bearer 前缀）
+输入 `/mcp-tencent-docs` 可让助手查看连接状态。加 `--setup` 只看设置步骤。下面两种任务任选一个，把示例换成自己的查询内容。
 
-注意：token 是空间级的，一个空间一个 token；多空间需配置多个 server entry。
+- **在当前空间找文档**  `/mcp-tencent-docs --find 季度总结`
+- **按列汇总表格**  `/mcp-tencent-docs --table 项目进度表 按负责人统计`
+
+这些提示词命令按只读方式设计，仍使用当前会话的工具权限。实际支持的操作以连接后列出的 `mcp__tencent-docs__` 工具为准。
+
+「按需连接」等待调用时无需重连。Token 与空间绑定，查不到目标文档时核对空间和共享范围。输入框只填令牌原文。
 
 ## 上游
 

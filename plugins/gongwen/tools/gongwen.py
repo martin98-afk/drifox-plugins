@@ -6,6 +6,7 @@
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -105,9 +106,11 @@ def _build_argv(kwargs):
     raw_extra = kwargs.get("extra")
     if raw_extra:
         try:
-            extra = json.loads(raw_extra) if isinstance(raw_extra, str) else dict(raw_extra)
+            extra = json.loads(raw_extra) if isinstance(raw_extra, str) else raw_extra
         except (TypeError, ValueError):
-            return None, f"extra 不是合法 JSON 对象：{raw_extra!r}"
+            return None, 'extra 应为 JSON 对象，例如 {"doc-type":"notice"}'
+        if not isinstance(extra, dict) or not all(isinstance(k, str) and k.strip("- ") for k in extra):
+            return None, "extra 需要一个包含有效参数名的 JSON 对象"
         for key, val in extra.items():
             flag = key if key.startswith("-") else f"--{key}"
             if isinstance(val, bool):
@@ -136,7 +139,15 @@ def _gongwen_impl(tool_ctx, **kwargs):
     env["PYTHONUTF8"] = "1"
 
     workdir = (tool_ctx or {}).get("workdir") or str(_PKG_ROOT)
-    cmd = [sys.executable, "-m", "gongwen", command, *argv]
+    python = sys.executable
+    if getattr(sys, "frozen", False):
+        python = shutil.which("python3") or shutil.which("python")
+        if not python:
+            return ToolResult(False, error="打包版需要可用的 Python 解释器，请启用 python-runtime 后重试")
+    cmd = [python, "-m", "gongwen", command, *argv]
+    output = kwargs.get("output")
+    target = (Path(workdir) / str(output)).resolve() if output else None
+    before = target.stat().st_mtime_ns if target and target.is_file() else None
 
     try:
         proc = subprocess.run(
@@ -144,6 +155,7 @@ def _gongwen_impl(tool_ctx, **kwargs):
             cwd=workdir,
             env=env,
             capture_output=True,
+            stdin=subprocess.DEVNULL,
             text=True,
             timeout=600,
             encoding="utf-8",
@@ -161,16 +173,19 @@ def _gongwen_impl(tool_ctx, **kwargs):
         detail = stderr or stdout or f"退出码 {proc.returncode}"
         return ToolResult(False, error=f"gongwen {command} 执行失败：\n{detail[:4000]}")
 
-    if stdout[:1] in "{[":
+    artifacts = []
+    if target and target.is_file() and target.stat().st_mtime_ns != before:
+        artifacts.append({"path": str(target), "name": target.name, "kind": "file"})
+    if stdout and stdout[:1] in "{[":
         try:
-            return ToolResult(True, content=json.dumps(json.loads(stdout), ensure_ascii=False, indent=2))
+            return ToolResult(True, content=json.dumps(json.loads(stdout), ensure_ascii=False, indent=2), artifacts=artifacts)
         except ValueError:
             pass
 
     content = stdout or "（命令执行成功，无输出）"
     if stderr:
         content = f"{content}\n\n[stderr]\n{stderr[:2000]}"
-    return ToolResult(True, content=content)
+    return ToolResult(True, content=content, artifacts=artifacts)
 
 
 def register(registry):

@@ -1,8 +1,42 @@
 ---
-description: Guided feature development with codebase understanding and architecture focus
+description: "开发新功能、只做方案或接着未完成的任务继续"
 type: prompt
-argument-hint: Optional feature description
+parameters:
+  - name: "--mode="
+    param_type: value
+    description: "选择处理方式，留空时按任务判断"
+    required: false
+    value_options: ["快速", "方案", "续做", "完整"]
+  - name: "<task>"
+    description: "目标、范围或材料"
+    param_type: positional
+    required: false
+prompt_sections:
+  --mode=:
+    快速: choice-0
+    方案: choice-1
+    续做: choice-2
+    完整: choice-3
 ---
+
+先明确要解决的用户问题和可观察的验收标准。优先从项目证据填补已知上下文，只询问会改变实现的关键选择。未指定模式时，沿现有项目模式完成需求、实现和回归检查，复杂任务先给影响范围。结束时交付改动、测试结果和剩余风险。
+
+可选项为 快速、方案、续做、完整。未提供任务且无法从上下文确定目标时，给出一条可复制示例。选项无法识别时请用户从列表中选择。
+
+<!-- section:choice-0 -->
+选择「快速」时，对边界清晰的小需求复用已有模式，只改必要文件，直接运行最相关检查。
+<!-- end -->
+
+<!-- section:choice-1 -->
+选择「方案」时，只读梳理关键调用链，比较可选方案的影响、迁移成本和可测试性，给出推荐及验收步骤。到此停止，不改文件。
+<!-- end -->
+
+<!-- section:choice-2 -->
+选择「续做」时，检查工作树、现有任务和上次验证结果，先确认哪些已经完成。保留用户改动，只继续未完成部分并重新验证。
+<!-- end -->
+
+<!-- section:choice-3 -->
+选择「完整」时，按以下七阶段执行。未提供多智能体工具时按相同分工顺序完成。
 
 # Feature Development
 
@@ -124,3 +158,4 @@ If the user says "whatever you think is best", provide your recommendation and g
    - Suggested next steps
 
 ---
+<!-- end -->

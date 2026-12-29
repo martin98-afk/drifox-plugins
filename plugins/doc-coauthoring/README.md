@@ -4,6 +4,12 @@
 
 源自 [anthropics/skills/doc-coauthoring](https://github.com/anthropics/skills/tree/main/skills/doc-coauthoring)。
 
+## DriFox 快速命令
+
+`/cowrite --stage=起草 给客服写一页新功能上线指南`
+
+从草稿推进到可供读者独立理解的文档。输入 `--stage=` 可选起草、修订、试读，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 何时使用
 
 - 写技术文档、规范文档、决策文档

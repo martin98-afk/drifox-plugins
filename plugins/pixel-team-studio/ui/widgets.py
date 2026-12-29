@@ -24,7 +24,6 @@ from PyQt5.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLayout,
-    QMenu,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -229,8 +228,12 @@ class AgentTile(_DragSource):
         self._palette = palette or make_palette(None)
         self.setFixedSize(88, 112)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip(f"{agent_name}\n{description}\n\n双击加入激活团队 · 拖拽加入指定团队")
+        self.set_description(description)
         self._build_ui()
+
+    def set_description(self, description):
+        self._description = description
+        self.setToolTip(f"{self.agent_name}\n{description}\n\n双击加入激活团队 · 拖拽加入指定团队")
 
     def _build_ui(self):
         v = QVBoxLayout(self)
@@ -284,7 +287,8 @@ class MemberTile(_DragSource):
 
     activated = pyqtSignal(str)  # window_id（双击切窗口）
     drag_out_requested = pyqtSignal(str)  # window_id（拖出面板释放）
-    message_requested = pyqtSignal(str, str)  # (window_id, text)（右键发消息）
+    message_requested = pyqtSignal(str, str)  # (window_id, agent_name)
+    actions_requested = pyqtSignal(str, str)
 
     def __init__(self, member: dict, palette: Optional[dict] = None, parent=None):
         super().__init__(parent)
@@ -403,52 +407,11 @@ class MemberTile(_DragSource):
         super().mouseDoubleClickEvent(event)
 
     def contextMenuEvent(self, event):
-        menu = QMenu(self)
-        menu.setStyleSheet(
-            f"QMenu {{ background: {rgba(self._palette['panel_bg'])}; "
-            f"color: {rgba(self._palette['text'])}; border-radius: 8px; padding: 4px; }}"
-            f"QMenu::item {{ padding: 5px 22px 5px 14px; border-radius: 6px; }}"
-            f"QMenu::item:selected {{ background: {rgba(self._palette['accent'], 60)}; }}"
-        )
-        act_open = menu.addAction("切到该成员窗口")
-        act_msg = menu.addAction("✉ 给这个成员发消息…")
-        menu.addSeparator()
-        act_remove = menu.addAction("移除成员（窗口保留）")
-        chosen = menu.exec_(event.globalPos())
-        if chosen is act_open:
-            self.activated.emit(self.window_id)
-        elif chosen is act_msg:
-            self._prompt_message()
-        elif chosen is act_remove:
-            self.drag_out_requested.emit(self.window_id)
+        self.actions_requested.emit(self.window_id, self.agent_name)
+        event.accept()
 
     def _prompt_message(self):
-        """弹多行输入框，确认后发射 message_requested(window_id, text)"""
-        from drifox_zero.sdk import FormDialog, StrongBodyLabel, BodyLabel
-
-        dlg = FormDialog(self.window())
-        title = StrongBodyLabel(f"给 {self.agent_name} 发消息", dlg)
-        dlg.viewLayout.addWidget(title)
-        hint = BodyLabel("消息将直接发送到该成员会话（不切换窗口）", dlg)
-        dlg.viewLayout.addWidget(hint)
-        from PyQt5.QtWidgets import QPlainTextEdit
-
-        editor = QPlainTextEdit(dlg)
-        editor.setPlaceholderText("输入要发给该成员的消息…")
-        editor.setFixedHeight(120)
-        editor.setStyleSheet(
-            f"QPlainTextEdit {{ background: {rgba(self._palette['card_bg'])}; "
-            f"color: {rgba(self._palette['text'])}; border: 1px solid {rgba(self._palette['border'])}; "
-            f"border-radius: 8px; padding: 6px; {self._palette.get('font_css', '')} }}"
-        )
-        dlg.viewLayout.addWidget(editor)
-        dlg.yesButton.setText("发送")
-        dlg.cancelButton.setText("取消")
-        editor.setFocus()
-        if dlg.exec():
-            text = editor.toPlainText().strip()
-            if text:
-                self.message_requested.emit(self.window_id, text)
+        self.message_requested.emit(self.window_id, self.agent_name)
 
     def _on_drag_finished(self, result):
         """拖拽结束：释放到无效区域（未 drop 到任何接受点）且鼠标在团队面板外 → 移除"""
@@ -486,7 +449,7 @@ class TrashZone(QFrame):
         self.setFixedSize(120, 96)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
-        self._label = QLabel("🗑 移除成员\n拖入后离开团队\n（同时关闭其窗口）", self)
+        self._label = QLabel("🗑 移除成员\n拖入后确认离队\n（保留会话）", self)
         self._label.setAlignment(Qt.AlignCenter)
         self._label.setWordWrap(True)
         lay.addWidget(self._label)
@@ -543,8 +506,7 @@ class TeamPanel(QFrame):
     右键标题行 → 团队级操作（广播消息 / 解散团队）。
     """
 
-    broadcast_requested = pyqtSignal(str, str)  # (run_id, team_label)
-    dissolve_requested = pyqtSignal(str, str)  # (run_id, team_label)
+    actions_requested = pyqtSignal(str, str, int)
 
     def __init__(self, palette: Optional[dict] = None, parent=None):
         super().__init__(parent)
@@ -700,24 +662,8 @@ class TeamPanel(QFrame):
         self._fold_btn.setToolTip("展开成员区" if collapsed else "折叠成员区")
 
     def contextMenuEvent(self, event):
-        """标题区右键：团队级操作（广播消息 / 解散团队）"""
-        menu = QMenu(self)
-        menu.setStyleSheet(
-            f"QMenu {{ background: {rgba(self._palette['panel_bg'])}; "
-            f"color: {rgba(self._palette['text'])}; border-radius: 8px; padding: 4px; }}"
-            f"QMenu::item {{ padding: 5px 22px 5px 14px; border-radius: 6px; }}"
-            f"QMenu::item:selected {{ background: {rgba(self._palette['accent'], 60)}; }}"
-        )
-        act_broadcast = menu.addAction(f"📣 广播消息到 {self._member_count} 个成员…")
-        act_broadcast.setEnabled(self._member_count > 0)
-        menu.addSeparator()
-        act_dissolve = menu.addAction("解散团队（逐成员移除并关闭窗口）")
-        act_dissolve.setEnabled(self._member_count > 0)
-        chosen = menu.exec_(event.globalPos())
-        if chosen is act_broadcast:
-            self.broadcast_requested.emit(self._run_id, self._label)
-        elif chosen is act_dissolve:
-            self.dissolve_requested.emit(self._run_id, self._label)
+        self.actions_requested.emit(self._run_id, self._label, self._member_count)
+        event.accept()
 
     def apply_palette(self, palette: dict):
         self._palette = palette
@@ -746,6 +692,7 @@ class TeamPanel(QFrame):
                 tile.activated.connect(self._on_activate)
                 tile.drag_out_requested.connect(self._on_remove)
                 tile.message_requested.connect(self._on_message)
+                tile.actions_requested.connect(self._on_member_menu)
                 self._tiles[wid] = tile
                 self._flow.insertWidget(self._flow.count() - 1, tile)
             else:
@@ -798,4 +745,5 @@ class TeamPanel(QFrame):
     _on_add: Any = lambda self, a, rid, lb: None  # noqa: E731
     _on_remove: Any = lambda self, w: None  # noqa: E731
     _on_activate: Any = lambda self, w: None  # noqa: E731
+    _on_member_menu: Any = lambda self, w, n: None  # noqa: E731
     _on_message: Any = lambda self, w, t: None  # noqa: E731

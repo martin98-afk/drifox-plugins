@@ -87,12 +87,22 @@ class ActivityDialog(QDialog):
         self.history = QPlainTextEdit(readOnly=True)
         self.history.setPlaceholderText("本次运行的会话活动会显示在这里")
         layout.addWidget(self.history, 1)
+        self.latest = QPushButton("↓ 查看最新活动")
+        self.latest.setObjectName("latest")
+        self.latest.setAutoDefault(False)
+        self.latest.setCursor(Qt.PointingHandCursor)
+        self.latest.hide()
+        self.latest.clicked.connect(self.jump_to_latest)
+        layout.addWidget(self.latest, 0, Qt.AlignRight)
+        bar = self.history.verticalScrollBar()
+        bar.valueChanged.connect(self.update_latest)
+        bar.rangeChanged.connect(self.update_latest)
         self.request_layout = QVBoxLayout()
         layout.addLayout(self.request_layout)
         self.files = QListWidget()
         self.files.setMaximumHeight(65)
         self.files.setToolTip("双击移除附件")
-        self.files.itemDoubleClicked.connect(lambda item: self.files.takeItem(self.files.row(item)))
+        self.files.itemDoubleClicked.connect(self.remove_file)
         self.files.setVisible(False)
         layout.addWidget(self.files)
         composer = QFrame()
@@ -167,6 +177,8 @@ class ActivityDialog(QDialog):
             QPushButton {{ color: {c.TEXT_SECONDARY_HOVER}; background: transparent; border: none;
                            border-radius: 8px; padding: 4px 10px; {font_size_css(13)} }}
             QPushButton:hover, QPushButton:focus {{ color: {c.TEXT_PRIMARY}; background: {c.HOVER_BG}; }}
+            QPushButton#latest {{ background: {c.SELECTED_BG}; color: {c.TEXT_PRIMARY};
+                                 border: 1px solid {c.BORDER_ACCENT}; font-weight: 600; }}
             QPushButton:pressed {{ background: {c.SELECTED_BG}; }}
             QComboBox {{
                 background: {c.CONTENT_BG}; color: {c.TEXT_PRIMARY}; border: 1px solid {c.BORDER};
@@ -204,9 +216,20 @@ class ActivityDialog(QDialog):
         self.feedback.setText(text)
         self.feedback.setVisible(bool(text))
 
+    def update_latest(self, *_):
+        bar = self.history.verticalScrollBar()
+        self.latest.setVisible(
+            not self.inline and not self.history.isHidden() and bar.value() < bar.maximum() - 1
+        )
+
+    def jump_to_latest(self):
+        bar = self.history.verticalScrollBar()
+        bar.setValue(bar.maximum())
+
     def toggle_history(self):
         show = self.history.isHidden()
         self.history.setVisible(show)
+        self.update_latest()
         self.details.setText("隐藏活动" if show else "显示活动")
         self.adjustSize()
 
@@ -253,7 +276,8 @@ class ActivityDialog(QDialog):
 
     def choose(self, *_):
         key = self.selector.currentData()
-        if key != self.target:
+        changed = key != self.target
+        if changed:
             if self.target:
                 self.drafts[self.target] = self.input.text(), self.paths()
             self.target = key
@@ -267,8 +291,21 @@ class ActivityDialog(QDialog):
         active = bool(row and not row.closed)
         entries = list(row.entries) if row else []
         self.history.setToolTip(runtime_hint(key[1]) if active else "")
-        self.history.setPlainText("\n\n".join(entries[-1:] if self.inline else entries))
-        self.history.verticalScrollBar().setValue(self.history.verticalScrollBar().maximum())
+        text = "\n\n".join(entries[-1:] if self.inline else entries)
+        if changed or self.history.toPlainText() != text:
+            bar = self.history.verticalScrollBar()
+            position = bar.value()
+            follow = changed or position >= bar.maximum() - 1
+            cursor = self.history.textCursor()
+            anchor, head = cursor.anchor(), cursor.position()
+            self.history.setPlainText(text)
+            if not changed and anchor != head:
+                cursor = self.history.textCursor()
+                limit = self.history.document().characterCount() - 1
+                cursor.setPosition(min(anchor, limit))
+                cursor.setPosition(min(head, limit), cursor.KeepAnchor)
+                self.history.setTextCursor(cursor)
+            bar.setValue(bar.maximum() if follow else position)
         for button in (self.input, self.send, self.new, self.attach):
             button.setEnabled(active)
         self.stop.setEnabled(active and row.state in ("running", "waiting", "review"))
@@ -346,9 +383,19 @@ class ActivityDialog(QDialog):
     def paths(self):
         return [self.files.item(i).text() for i in range(self.files.count())]
 
+    def remove_file(self, item):
+        self.files.takeItem(self.files.row(item))
+        self.files.setVisible(bool(self.files.count()))
+        self.input.setFocus()
+
     def add_files(self):
+        target = self.target
         paths, _ = QFileDialog.getOpenFileNames(self, "添加上下文文件")
-        self.files.addItems([p for p in paths if p not in self.paths()])
+        if target != self.target:
+            self.set_feedback("目标会话已切换，请确认后重新添加附件")
+            return
+        known = set(self.paths())
+        self.files.addItems([p for p in dict.fromkeys(paths) if p not in known])
         self.files.setVisible(bool(self.files.count()))
 
     def send_message(self):

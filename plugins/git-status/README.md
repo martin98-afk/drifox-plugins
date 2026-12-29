@@ -13,25 +13,9 @@
 
 重启 DriFox 或在设置 → 插件中点击"重扫"即可发现。
 
-## 注册到 PreUserMessage 事件
+## 自动运行
 
-在 `plugins/system/hooks/hooks.json` 的 `PreUserMessage` 列表里追加：
-
-```json
-{
-  "hooks": [
-    {
-      "type": "python",
-      "function": ".git_status:hook",
-      "add_output_to_context": true,
-      "statusMessage": "正在注入 Git 状态...",
-      "id": "git_status_inject"
-    }
-  ]
-}
-```
-
-`function` 字段的格式是 `<文件名（不含 .py）>:<函数名>`，DriFox 会从所有已加载的插件目录中查找对应函数。
+插件自带 PreUserMessage 钩子，启用后无需修改系统插件。一次读取分支和文件状态，优先列出合并冲突，中文及带空格路径保留原样。读取状态失败时跳过注入，避免把失败当成工作区干净。没有未暂存文件时跳过 diff。
 
 ## 注入示例
 
@@ -66,7 +50,7 @@
 | 单次命令 3s 超时 | git 卡死不能阻塞 AI 对话 |
 | 输出限制 2000 字符 | 防止撑爆 token 窗口 |
 | 文件清单 30 项后折叠 | 真正重要的状态在前几个文件 |
-| porcelain v1 输出 | 可机器解析、跨版本兼容 |
+| porcelain v2 输出 | 可机器解析、跨版本兼容 |
 | 无 git 仓库时返回空 | 不打扰用户，DriFox 会跳过注入 |
 | 任何异常都吞掉 | hook 永远不能中断主对话流 |
 
@@ -79,5 +63,5 @@
 ## 兼容性
 
 - Python 3.10+
-- Git 2.x（任意较新版本）
+- Git 2.15+
 - Windows / macOS / Linux 全平台（git 命令本身跨平台）

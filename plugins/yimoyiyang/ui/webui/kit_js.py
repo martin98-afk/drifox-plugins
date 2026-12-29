@@ -651,6 +651,7 @@ function closeDrawer() {
     if (!openDrawer) return;
     const { backdrop, node, onClose } = openDrawer;
     openDrawer = null;
+    kit.clearToast();
     backdrop.remove();
     node.remove();
     if (onClose) onClose();
@@ -684,22 +685,29 @@ document.addEventListener('keydown', (e) => {
 
 /* ── 浮层：Toast ──────────────────────────────────── */
 let toastHost = null;
+let toastTimer = 0;
+kit.clearToast = function () {
+    clearTimeout(toastTimer);
+    if (toastHost) toastHost.remove();
+    toastHost = null;
+};
 kit.toast = function (text, opts) {
     const o = opts || {};
-    if (!toastHost) {
-        toastHost = el('div', 'toasts');
-        toastHost.setAttribute('aria-live', 'polite');
-        document.body.appendChild(toastHost);
-    }
+    kit.clearToast();
+    if (document.hidden) return;
+    const body = openDrawer ? openDrawer.node.querySelector('.drawer-body') : document.querySelector('.app-body');
+    if (!body) return;
     const node = el('div', 'toast', text);
+    node.setAttribute('role', 'status');
     if (o.tone) node.dataset.tone = o.tone;
-    toastHost.appendChild(node);
-    setTimeout(() => {
-        node.classList.add('leaving');
-        setTimeout(() => node.remove(), 220);
-    }, o.duration || 2200);
+    body.parentNode.insertBefore(node, body);
+    toastHost = node;
+    toastTimer = setTimeout(kit.clearToast, o.duration || 2600);
     return node;
 };
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) kit.clearToast();
+});
 
 /* ── 分栏拖拽 ─────────────────────────────────────── */
 kit.grip = function (opts) {

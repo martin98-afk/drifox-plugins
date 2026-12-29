@@ -18,7 +18,7 @@ if _PLUGIN_ROOT not in sys.path:
     sys.path.insert(0, _PLUGIN_ROOT)
 
 from core.config_loader import load_rules  # noqa: E402
-from core.rule_engine import RuleEngine  # noqa: E402
+from core.rule_engine import RuleEngine, _normalize_tool_name  # noqa: E402
 
 # 规则引擎实例（复用，避免每次重新创建）
 _engine = RuleEngine()
@@ -26,9 +26,10 @@ _engine = RuleEngine()
 
 def _get_event(tool_name: str) -> str:
     """从工具名推断 hook event"""
-    if tool_name == 'Bash':
+    tool_name = _normalize_tool_name(tool_name)
+    if tool_name == 'bash':
         return 'bash'
-    elif tool_name in ('Edit', 'Write', 'MultiEdit'):
+    elif tool_name in ('edit', 'write', 'multi_edit'):
         return 'file'
     return 'all'
 
@@ -40,8 +41,22 @@ def _evaluate(event: str, context: dict) -> str:
     1. 插件自身的 rules/ 目录
     2. 项目根目录的 .claude/ 目录（向后兼容）
     """
-    event_type = _get_event(context.get('tool_name', ''))
-    rules = load_rules(event=event_type)
+    context = dict(context)
+    tool = context.get("tool_name_native") or context.get("tool_name") or ""
+    event_type = {"UserPromptSubmit": "prompt", "Stop": "stop"}.get(event) or _get_event(tool)
+    if event_type == "prompt":
+        context.setdefault("user_prompt", context.get("message", ""))
+    context["tool_name"] = {"bash": "Bash", "edit": "Edit", "write": "Write",
+                            "multi_edit": "MultiEdit"}.get(_normalize_tool_name(tool), tool)
+    payload = context.get("tool_input")
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except ValueError:
+            payload = None
+    context["tool_input"] = payload if isinstance(payload, dict) else {}
+    root = context.get("project_root")
+    rules = load_rules(event=event_type, search_dirs=[root] if root else None)
     if not rules:
         return ""
     result = _engine.evaluate_rules(rules, context)

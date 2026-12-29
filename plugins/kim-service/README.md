@@ -1,5 +1,8 @@
 # Kim Service
 
+需要原样结果时用「跳过优化」「只输出 JSON」「只返回代码」等开头，本轮不追加三段改写。超过 4000 字符的输入改为简短执行指引，不重复注入整篇材料。
+
+
 **老金（KimYx0207）AI Hook 与 Agent Skills 合集的 DriFox 插件版。**
 
 包含 9 个组件：HookPrompt（提示词自动优化 Hook）+ 8 个 Skill。

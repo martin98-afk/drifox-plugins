@@ -38,6 +38,7 @@ API Key 来源（优先级）:
 """
 import argparse
 import base64
+import json
 import mimetypes
 import os
 import sys
@@ -77,9 +78,11 @@ def get_api_key(cli_key: str | None = None) -> str:
 
 def _to_data_url(path: str) -> str:
     """本地文件 → Data URL（Base64）。返回 None 表示文件不存在。"""
-    if not os.path.exists(path):
+    if not os.path.isfile(path):
         print(f"❌ 文件不存在: {path}")
         sys.exit(1)
+    if not 0 < os.path.getsize(path) <= 48 * 1024 * 1024:
+        sys.exit(f"素材为空或编码后超过请求体上限，请更换文件：{path}")
     mime, _ = mimetypes.guess_type(path)
     mime = mime or "application/octet-stream"
     with open(path, "rb") as f:
@@ -130,24 +133,31 @@ def build_content(args) -> list:
     return content
 
 
-def create_task(args, api_key: str) -> str:
-    """提交生成任务，返回 task_id。"""
+def build_request(args) -> dict:
+    """提交与离线预检共用同一请求构造路径。"""
+    if not args.prompt.strip():
+        sys.exit("请提供非空提示词")
+    if not 4 <= args.duration <= 15:
+        sys.exit("时长必须在 4 到 15 秒之间")
+    if args.wait and args.timeout <= 0:
+        sys.exit("等待超时必须大于 0 秒")
+    frames = args.first_frame or args.last_frame
+    if not frames and not (args.ref_image or args.ref_video or args.ref_audio) and not args.ratio:
+        sys.exit("文生视频必须指定 --ratio，例如 --ratio 16:9")
+    if args.ratio and not frames and args.ratio not in ("21:9", "16:9", "4:3", "1:1", "3:4", "9:16"):
+        sys.exit("请选择支持的宽高比，例如 16:9 或 9:16")
+    if frames and args.ratio not in (None, "adaptive"):
+        sys.exit("首尾帧模式自动适配比例，请移除 --ratio")
+    for label, files, maximum in (("图", args.ref_image, 9), ("视频", args.ref_video, 3), ("音频", args.ref_audio, 3)):
+        if len(files) > maximum:
+            sys.exit(f"参考{label}最多 {maximum} 个，当前 {len(files)} 个")
+    media = [args.first_frame, args.last_frame, *args.ref_image, *args.ref_video, *args.ref_audio]
+    local_size = sum(os.path.getsize(path) for path in media
+                     if path and not path.startswith(("http://", "https://", "data:")) and os.path.isfile(path))
+    if local_size > 48 * 1024 * 1024:
+        sys.exit("本地素材合计超过 48 MB，编码后将超过请求上限，请减少素材")
     content = build_content(args)
-    # 多模态参考：按 API 约束校验数量
-    ref_images = [c for c in content if c.get("role") == "reference_image"]
-    ref_videos = [c for c in content if c.get("role") == "reference_video"]
-    ref_audios = [c for c in content if c.get("role") == "reference_audio"]
-    if len(ref_images) > 9:
-        print(f"❌ 参考图片最多 9 张，当前 {len(ref_images)} 张")
-        sys.exit(1)
-    if len(ref_videos) > 3:
-        print(f"❌ 参考视频最多 3 段，当前 {len(ref_videos)} 段")
-        sys.exit(1)
-    if len(ref_audios) > 3:
-        print(f"❌ 参考音频最多 3 段，当前 {len(ref_audios)} 段")
-        sys.exit(1)
-
-    payload: dict = {
+    payload = {
         "model": "MiniMax-H3",
         "content": content,
         "resolution": args.resolution,
@@ -157,7 +167,16 @@ def create_task(args, api_key: str) -> str:
         payload["ratio"] = args.ratio
     if args.watermark:
         payload["aigc_watermark"] = True
+    if len(json.dumps(payload).encode("utf-8")) > 64 * 1024 * 1024:
+        sys.exit("编码后请求体超过 64 MB，请减少本地素材或改用已授权的素材链接")
+    return payload
 
+
+def create_task(args, api_key: str, payload: dict | None = None) -> str:
+    """提交生成任务，返回 task_id。"""
+    if payload is None:
+        payload = build_request(args)
+    content = payload["content"]
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     resp = requests.post(args.api_base + CREATE_URL, headers=headers, json=payload, timeout=120)
     if resp.status_code != 200:
@@ -265,6 +284,7 @@ def main() -> None:
     p_create.add_argument("--duration", type=int, default=8, help="时长 4-15 秒（默认 8）")
     p_create.add_argument("--ratio", default=None, help="宽高比：21:9/16:9/4:3/1:1/3:4/9:16（文生视频必填；图生视频恒 adaptive）")
     p_create.add_argument("--watermark", action="store_true", help="添加 AIGC 水印")
+    p_create.add_argument("--dry-run", action="store_true", help="离线检查参数与素材，不读取密钥或发起请求")
     p_create.add_argument("--wait", action="store_true", help="提交后阻塞轮询直到完成")
     p_create.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help=f"轮询超时秒数（默认 {DEFAULT_TIMEOUT}）")
     p_create.add_argument("--output", "-o", default=None, help="配合 --wait：完成后保存到该文件")
@@ -279,18 +299,15 @@ def main() -> None:
     p_dl.add_argument("--output", "-o", default="output.mp4", help="输出文件（默认 output.mp4）")
 
     args = parser.parse_args()
-    api_key = get_api_key(getattr(args, "api_key", None))
-
     if args.cmd == "create":
-        # 文生视频必须指定 ratio（非 adaptive）
-        if not args.first_frame and not args.last_frame and not args.ref_image and not args.ref_video and not args.ref_audio:
-            if not args.ratio:
-                print("❌ 文生视频必须指定 --ratio（如 --ratio 16:9）")
-                sys.exit(1)
-        if not 4 <= args.duration <= 15:
-            print("❌ --duration 必须在 4~15 之间")
-            sys.exit(1)
-        task_id = create_task(args, api_key)
+        payload = build_request(args)
+        if args.dry_run:
+            count = len(payload["content"]) - 1
+            print(f"离线预检通过，素材 {count} 个，{args.duration} 秒，{args.resolution}。未提交任务。")
+            return
+    api_key = get_api_key(args.api_key)
+    if args.cmd == "create":
+        task_id = create_task(args, api_key, payload)
         if args.wait:
             wait_and_download(task_id, api_key, args.api_base, args.output, args.timeout)
     elif args.cmd == "query":

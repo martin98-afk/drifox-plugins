@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "zhipu-websearch"
+    "zhipu-websearch",
+    "追踪近期公告",
+    "多源核对说法",
+    "智谱 API Key"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://open.bigmodel.cn/api/mcp/web_search_prime/mcp"

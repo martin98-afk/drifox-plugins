@@ -23,7 +23,7 @@ from typing import Any, Dict, Optional
 import httpx
 from loguru import logger
 
-from config import get_data_dir
+from .config import get_data_dir
 
 _VENDOR_DIR = Path(__file__).resolve().parent / "_vendor" / "proxypool"
 _PYSOCKS_DIR = Path(__file__).resolve().parent / "_vendor" / "pysocks"

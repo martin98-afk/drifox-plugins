@@ -1,5 +1,8 @@
 # context7
 
+/get-docs 可带 --version= 精确指定项目版本，默认参考锁文件。按实际工具签名查询，结果先给版本、最小示例和出处。
+
+
 > 实时拉取任意库的最新 API 文档与代码示例到上下文窗口，省去贴文档链接。
 
 源自 [upstash/context7](https://github.com/upstash/context7)，Helloianneo/awesome-claude-code-skills **必装 Top 10** 第 2 名、intellectronica 出品。

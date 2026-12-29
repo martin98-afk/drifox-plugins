@@ -133,7 +133,8 @@ def _verify(exe: Path, args: list[str], label: str) -> bool:
             [str(exe), *args],
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=10,
+            errors="replace",
             env={
                 **os.environ,
                 "PATH": str(BIN_DIR) + os.pathsep + os.environ.get("PATH", ""),
@@ -145,7 +146,7 @@ def _verify(exe: Path, args: list[str], label: str) -> bool:
     if r.returncode != 0:
         _log(f"{label} 自检失败: {(r.stderr or r.stdout).strip()[:200]}")
         return False
-    first = (r.stdout or "").strip().splitlines()[0] if r.stdout else ""
+    first = (r.stdout or "").strip().splitlines()[0] if (r.stdout or "").strip() else ""
     _log(f"{label} 可用: {first}")
     return True
 
@@ -159,32 +160,21 @@ def ensure_ffmpeg() -> bool:
         _log("系统已有 ffmpeg 与 ffprobe，跳过注入（不覆盖用户自装环境）")
         return True
 
-    has_bundle = bundled_ffmpeg_available() and bundled_ffprobe_available()
-    if not has_bundle:
-        _log(f"随包 ffmpeg 不完整: {BIN_DIR}")
+    available = []
+    for name, installed in ((_FFMPEG_EXE, has_sys_ffmpeg), (_FFPROBE_EXE, has_sys_ffprobe)):
+        if installed:
+            continue
+        exe = BIN_DIR / name
+        if not exe.is_file():
+            _log(f"缺少 {name}，请检查当前平台的随包目录 {BIN_DIR}")
+        elif _verify(exe, ["-version"], f"随包 {name}"):
+            available.append(name)
+
+    if not available or not inject_path(prepend=not (has_sys_ffmpeg or has_sys_ffprobe)):
         return has_sys_ffmpeg
-
-    if has_sys_ffmpeg or has_sys_ffprobe:
-        missing = [
-            name
-            for name, ok in (("ffmpeg", has_sys_ffmpeg), ("ffprobe", has_sys_ffprobe))
-            if not ok
-        ]
-        if inject_path(prepend=False):
-            _log(
-                f"系统缺 {'/'.join(missing)}，已把随包版本追加到 PATH 末尾"
-                "（不改变已有命令的解析优先级）"
-            )
-        return True
-
-    if not _verify(BIN_DIR / _FFMPEG_EXE, ["-version"], "随包 ffmpeg"):
-        return False
-    if not inject_path():
-        return False
     invalidate_host_caches()
-    _log(f"已注入随包 ffmpeg 到 PATH: {BIN_DIR}")
-    _verify(BIN_DIR / _FFPROBE_EXE, ["-version"], "随包 ffprobe")
-    return True
+    _log(f"已补充可用命令 {'、'.join(available)}，目录 {BIN_DIR}")
+    return has_sys_ffmpeg or _FFMPEG_EXE in available
 
 
 def register(_registry=None) -> None:

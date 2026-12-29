@@ -479,29 +479,18 @@ mark.hl { background: var(--highlight); color: #fff; border-radius: 3px; padding
 @keyframes kit-fade { from { opacity: 0; } }
 @keyframes kit-slide { from { transform: translateX(18px); opacity: 0; } }
 
-.toasts {
-    position: fixed;
-    right: var(--sp-3);
-    bottom: var(--sp-3);
-    z-index: 80;
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-2);
-    pointer-events: none;
-}
 .toast {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-2);
-    max-width: 380px;
-    padding: 9px 14px;
-    border: 1px solid var(--border);
+    flex: none;
+    margin: 5px var(--sp-3);
+    padding: 7px 12px;
+    color: var(--text);
+    border-left: 3px solid var(--accent);
+    background: var(--hover);
     border-radius: var(--r-md);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
     font-size: .92em;
-    pointer-events: auto;
-    animation: kit-rise var(--dur-enter) var(--ease-enter);
+    max-height: 15vh;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
 }
 .toast[data-tone="ok"] { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
 .toast[data-tone="danger"] { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }

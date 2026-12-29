@@ -15,13 +15,13 @@ from __future__ import annotations
 import json
 import urllib.request
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from loguru import logger
 
 try:
-    from PyQt5.QtCore import QObject, QThread, Qt, QTimer, pyqtSignal
-    from PyQt5.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QWidget
+    from PyQt5.QtCore import QThread, Qt, QTimer
+    from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
     from drifox_zero.sdk import (
         BodyLabel,
         CaptionLabel,
@@ -34,12 +34,14 @@ try:
         SwitchButton,
         TextEdit,
         ToolButton,
+        isDarkTheme,
+        on_theme_changed,
     )
 
     _UI_AVAILABLE = True
 except Exception:  # noqa: BLE001 — headless 环境不阻断插件加载
     _UI_AVAILABLE = False
-    QObject = object  # type: ignore
+    QWidget = object  # type: ignore
 
 PLUGIN_NAME = "bili-scroll"
 _LABEL_MIN_WIDTH = 120
@@ -128,7 +130,7 @@ def check_online(cred: Dict[str, Any]) -> Tuple[bool, str]:
 def _login_once() -> str:
     from .mcp_handler import mcp_handle
 
-    result = mcp_handle({"name": "bili_login", "arguments": {}})
+    result = mcp_handle({"name": "bili_login", "arguments": {}}, show_login=False)
     text = str(result.get("text") or "")
     if result.get("isError"):
         raise RuntimeError(text or "生成二维码失败")
@@ -138,31 +140,12 @@ def _login_once() -> str:
 def _login_check() -> Tuple[bool, str]:
     from .mcp_handler import mcp_handle
 
-    result = mcp_handle({"name": "bili_login_check", "arguments": {}})
+    result = mcp_handle({"name": "bili_login_check", "arguments": {}}, show_login=False)
     text = str(result.get("text") or "")
     if result.get("isError"):
         raise RuntimeError(text or "检查登录状态失败")
-    try:
-        payload = json.loads(text)
-    except Exception:  # noqa: BLE001 — 非 JSON 视为未完成
-        return False, text
-    return str(payload.get("status") or "") in ("done", "success", "logged_in"), text
-
-
-# ── 后台任务 ────────────────────────────────────────────
-class _Fn(QObject):
-    done = pyqtSignal(object)
-    failed = pyqtSignal(str)
-
-    def __init__(self, fn):
-        super().__init__()
-        self._fn = fn
-
-    def run(self):
-        try:
-            self.done.emit(self._fn())
-        except Exception as e:  # noqa: BLE001 — 错误回主线程展示
-            self.failed.emit(f"{type(e).__name__}: {e}")
+    status = json.loads(text).get("status")
+    return status in ("done", "success", "logged_in", "already_logged_in"), status
 
 
 def _left(widget: QWidget, parent: QWidget) -> QWidget:
@@ -206,18 +189,6 @@ def _group(title: str, parent: QWidget) -> Tuple[QFrame, QVBoxLayout]:
     frame = QFrame(parent)
     frame.setObjectName("biliSettingsGroup")
     frame.setAttribute(Qt.WA_StyledBackground, True)
-    try:
-        from drifox_zero.sdk import isDarkTheme
-
-        dark = isDarkTheme()
-    except Exception:  # noqa: BLE001
-        dark = True
-    frame.setStyleSheet(
-        "QFrame#biliSettingsGroup {"
-        f" background: {'rgba(255,255,255,0.03)' if dark else 'rgba(255,255,255,0.72)'};"
-        f" border: 1px solid {'rgba(255,255,255,0.09)' if dark else 'rgba(0,0,0,0.08)'};"
-        " border-radius: 10px; }"
-    )
     outer = QVBoxLayout(frame)
     outer.setContentsMargins(16, 12, 16, 14)
     outer.setSpacing(2)
@@ -235,14 +206,28 @@ class BiliSettingsCard(QWidget):
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent)
         self._thread: Optional[QThread] = None
-        self._worker: Optional[_Fn] = None
+        self._pending_callback = None
         self._poll_timer: Optional[QTimer] = None
         self._poll_left = 0
         self._polling = False
         self._cfg = _load_all()
         self._setup_ui()
+        self._apply_theme()
+        on_theme_changed(self._apply_theme)
         self._fill_account()
         self._fill_models()
+
+    def _apply_theme(self):
+        dark = isDarkTheme()
+        surface = "#24252b" if dark else "#ffffff"
+        text = "#eff1f7" if dark else "#252834"
+        border = "#3e414d" if dark else "#e2e4ec"
+        self.setStyleSheet(
+            "QFrame#biliSettingsGroup {"
+            f" background: {surface}; border: 1px solid {border}; border-radius: 12px; }}"
+            f"QFrame#biliSettingsGroup QLabel:enabled {{ color: {text}; }}"
+        )
+        self._status_lb.setStyleSheet("")
 
     # ── 组装 ────────────────────────────────────────────
     def _setup_ui(self):
@@ -254,6 +239,7 @@ class BiliSettingsCard(QWidget):
         account, account_layout = _group("账号", self)
         self._status_lb = CaptionLabel("正在检查登录状态…", self)
         self._status_lb.setWordWrap(True)
+        self._status_lb.setTextFormat(Qt.PlainText)
         self._login_btn = PrimaryPushButton("扫码登录", self)
         self._login_btn.setFixedWidth(120)
         self._login_btn.clicked.connect(self.start_login)
@@ -268,6 +254,12 @@ class BiliSettingsCard(QWidget):
         status_line.addWidget(self._refresh_btn, 0)
         status_line.addWidget(self._login_btn, 0)
         account_layout.addWidget(_row("登录状态", status_box, self))
+        self._login_preview = QLabel(account)
+        self._login_preview.setAccessibleName("B站登录二维码")
+        self._login_preview.setAlignment(Qt.AlignCenter)
+        self._login_preview.setStyleSheet("background: white; padding: 8px; border-radius: 8px;")
+        self._login_preview.hide()
+        account_layout.addWidget(self._login_preview, 0, Qt.AlignHCenter)
         self._account_group = account
         root.addWidget(account)
 
@@ -306,14 +298,13 @@ class BiliSettingsCard(QWidget):
         self._keywords = TextEdit(self)
         self._keywords.setMinimumHeight(88)
         self._keywords.setPlaceholderText("一行一个关键词；留空则刷账号首页推荐流")
-        self._keywords.textChanged.connect(lambda: self._debounce(lambda: self._save_text("keywords", self._keywords.toPlainText())))
+        self._keywords.textChanged.connect(lambda: self._debounce("keywords", self._keywords.toPlainText()))
         pick_layout.addWidget(_row("关注关键词", self._keywords, self))
         self._quota = SpinBox(self)
         self._quota.setRange(0, 50)
         self._quota.setSuffix(" 条 / 天")
-        self._quota.setFixedWidth(180)
         self._quota.valueChanged.connect(lambda v: _save({"daily_quota": int(v)}))
-        pick_layout.addWidget(_row("每天最多挑几条", _left(self._quota, self), self, "0 表示只在手动点「跑一轮」时才挑"))
+        pick_layout.addWidget(_row("每天最多挑几条", self._quota, self, "0 表示只在手动点「跑一轮」时才挑"))
         self._report_mode = ComboBox(self)
         for value, label in _REPORT_MODES:
             self._report_mode.addItem(label, userData=value)
@@ -344,14 +335,13 @@ class BiliSettingsCard(QWidget):
         self._auto_comment.setOffText("关")
         self._auto_comment.checkedChanged.connect(self._on_auto_comment)
         comment_layout.addWidget(
-            _row("自动评论并 @ 我", _left(self._auto_comment, self), self, "用你的账号发言，默认关闭；关闭时下面两项置灰")
+            _row("自动评论并 @ 我", _left(self._auto_comment, self), self, "用你的账号发言，默认关闭；关闭时下面三项置灰")
         )
         self._comment_quota = SpinBox(self)
         self._comment_quota.setRange(1, 20)
         self._comment_quota.setSuffix(" 条 / 轮")
-        self._comment_quota.setFixedWidth(180)
         self._comment_quota.valueChanged.connect(lambda v: _save({"comment_quota": int(v)}))
-        self._comment_quota_row = _row("每轮最多几条", _left(self._comment_quota, self), self)
+        self._comment_quota_row = _row("每轮最多几条", self._comment_quota, self)
         comment_layout.addWidget(self._comment_quota_row)
         self._delivery = ComboBox(self)
         for value, label in _DELIVERIES:
@@ -363,7 +353,7 @@ class BiliSettingsCard(QWidget):
         comment_layout.addWidget(self._delivery_row)
         self._uid = LineEdit(self)
         self._uid.setPlaceholderText("自动评论 @ 与私信投递的目标 UID")
-        self._uid.textChanged.connect(lambda: self._debounce(lambda: self._save_text("my_uid", self._uid.text())))
+        self._uid.textChanged.connect(lambda: self._debounce("my_uid", self._uid.text()))
         self._uid_row = _row("我的 B站 UID", self._uid, self)
         comment_layout.addWidget(self._uid_row)
         self._reply_comments = SwitchButton(self)
@@ -378,13 +368,13 @@ class BiliSettingsCard(QWidget):
         self._persona = TextEdit(self)
         self._persona.setMinimumHeight(88)
         self._persona.setPlaceholderText("留空按中性口吻，例如：简短、具体、不吹捧")
-        self._persona.textChanged.connect(lambda: self._debounce(lambda: self._save_text("persona", self._persona.toPlainText())))
+        self._persona.textChanged.connect(lambda: self._debounce("persona", self._persona.toPlainText()))
         style_layout.addWidget(_row("它按什么说话", self._persona, self))
         root.addWidget(style_group)
 
         root.addStretch(1)
         self._json_timer: Optional[QTimer] = None
-        self._pending_save: Optional[Callable[[], None]] = None
+        self._pending_save: Dict[str, str] = {}
         self._apply_values()
 
     # ── 回显 ────────────────────────────────────────────
@@ -427,24 +417,20 @@ class BiliSettingsCard(QWidget):
             combo.blockSignals(False)
         self._sync_comment_enabled()
 
-    def _debounce(self, fn: Callable[[], None]):
-        """文本框改动 500ms 防抖写盘；只保留最后一次回调，避免连接累积。"""
+    def _debounce(self, key: str, text: str):
+        """按字段合并短时间内的编辑，避免切到下一行时丢掉前一项。"""
         if self._json_timer is None:
             self._json_timer = QTimer(self)
             self._json_timer.setSingleShot(True)
             self._json_timer.setInterval(500)
             self._json_timer.timeout.connect(self._flush_pending)
-        self._pending_save = fn
+        self._pending_save[key] = (text or "").strip()
         self._json_timer.start()
 
     def _flush_pending(self):
-        fn = getattr(self, "_pending_save", None)
-        self._pending_save = None
-        if callable(fn):
-            fn()
-
-    def _save_text(self, key: str, text: str):
-        _save({key: (text or "").strip()})
+        if self._pending_save:
+            values, self._pending_save = self._pending_save, {}
+            _save(values)
 
     def _on_auto_comment(self, checked: bool):
         _save({"auto_comment": bool(checked)})
@@ -461,6 +447,8 @@ class BiliSettingsCard(QWidget):
         self.refresh_status()
 
     def refresh_status(self):
+        if self._polling:
+            return
         self._status_lb.setText("正在检查登录状态…")
         cred = read_credential()
         self._start(lambda: check_online(cred), self._on_status)
@@ -468,26 +456,63 @@ class BiliSettingsCard(QWidget):
     def _on_status(self, result):
         ok, text = result
         self._status_lb.setText(text)
-        self._status_lb.setStyleSheet("color: #2ea043;" if ok else "color: #d29922;")
+        color = ("#76da9c" if ok else "#ffd07a") if isDarkTheme() else ("#157344" if ok else "#865719")
+        self._status_lb.setStyleSheet(f"color: {color};")
         self._login_btn.setText("重新扫码" if ok else "扫码登录")
 
     def start_login(self):
         if self._polling:
+            self._finish_login("已停止扫码，可重新登录", False)
             return
         self._polling = True
-        self._login_btn.setEnabled(False)
-        self._login_btn.setText("等待扫码")
-        self._status_lb.setText("二维码已弹出，请用 B站 App 扫码")
-        self._start(_login_once, lambda _t: self._begin_poll())
+        self._refresh_btn.setEnabled(False)
+        self._login_btn.setText("取消扫码")
+        self._status_lb.setStyleSheet("")
+        self._status_lb.setText("正在获取二维码…")
+        self._start(_login_once, self._begin_poll)
 
-    def _begin_poll(self):
-        self._poll_left = 60
+    def hideEvent(self, event):
+        self._flush_pending()
+        if self._polling:
+            self._finish_login("已停止扫码，可重新登录", False)
+        super().hideEvent(event)
+
+    def _begin_poll(self, text):
+        from .qrcode_popup import decode_qrcode
+
+        if not self._polling or not self.isVisible():
+            return
+        result = json.loads(text)
+        if result.get("status") == "already_logged_in":
+            self._finish_login("已有登录凭证，正在校验…", True)
+            return
+        image = decode_qrcode(result.get("qrcode_image"))
+        if image is None:
+            self._finish_login("二维码生成失败，请重试", False)
+            return
+        in_view = not self._login_btn.visibleRegion().isEmpty()
+        self._login_preview.setPixmap(image.scaled(192, 192, Qt.KeepAspectRatio, Qt.FastTransformation))
+        self._login_preview.show()
+        self._status_lb.setText("用 B站 App 扫码，在手机上确认登录")
+        if in_view:
+            QTimer.singleShot(0, self._reveal_preview)
+        self._poll_left = 90
         if self._poll_timer is None:
             self._poll_timer = QTimer(self)
             self._poll_timer.setInterval(2000)
             self._poll_timer.timeout.connect(self._poll_once)
         self._poll_timer.start()
         self._poll_once()
+
+    def _reveal_preview(self):
+        if not self._polling or not self._login_preview.isVisible():
+            return
+        parent = self.parentWidget()
+        while parent is not None:
+            if isinstance(parent, QScrollArea):
+                parent.ensureWidgetVisible(self._login_preview, 4, 8)
+                return
+            parent = parent.parentWidget()
 
     def _poll_once(self):
         if not self._polling:
@@ -501,22 +526,29 @@ class BiliSettingsCard(QWidget):
         self._start(_login_check, self._on_login_check)
 
     def _on_login_check(self, result):
-        done, text = result
+        done, status = result
         if done:
             self._finish_login("登录成功，正在校验有效性…", True)
-        elif "timeout" in text.lower() or "expired" in text.lower():
+        elif status in ("timeout", "expired", "no_session"):
             self._finish_login("二维码已过期，请重新扫码", False)
+        elif status == "scanning":
+            self._status_lb.setText("已扫码，请在手机上确认")
+        elif status == "confirming":
+            self._status_lb.setText("已确认，正在完成登录…")
 
     def _finish_login(self, message: str, success: bool):
         self._polling = False
+        self._thread = None
+        self._pending_callback = None
+        self._login_preview.hide()
+        self._login_preview.clear()
+        self._refresh_btn.setEnabled(True)
         if self._poll_timer is not None:
             self._poll_timer.stop()
-        self._login_btn.setEnabled(True)
+        self._login_btn.setText("扫码登录")
         self._status_lb.setText(message)
         if success:
             self.refresh_status()
-        else:
-            self._login_btn.setText("扫码登录")
 
     # ── 模型下拉 ────────────────────────────────────────
     def _models_from_host(self) -> List[Dict[str, Any]]:
@@ -621,37 +653,29 @@ class BiliSettingsCard(QWidget):
 
     # ── 线程 ────────────────────────────────────────────
     def _start(self, fn, on_done):
-        worker = _Fn(fn)
-        thread = QThread(self)
-        worker.moveToThread(thread)
-        thread.started.connect(worker.run)
-        worker.done.connect(lambda value: self._on_done(value, on_done))
-        worker.failed.connect(self._on_failed)
-        worker.done.connect(thread.quit)
-        worker.failed.connect(thread.quit)
-        worker.done.connect(worker.deleteLater)
-        worker.failed.connect(worker.deleteLater)
-        thread.finished.connect(lambda: self._cleanup(thread))
-        self._worker, self._thread = worker, thread
+        # 与工作台共用线程保活机制，面板销毁时由 Qt 断开接收槽。
+        from .cards import _Worker
+
+        thread = _Worker(fn)
+        self._thread = thread
+        self._pending_callback = on_done
+        thread.finished.connect(self._on_done, Qt.QueuedConnection)
+        thread.active.add(thread)
         thread.start()
 
-    def _on_done(self, value, on_done):
+    def _on_done(self):
+        thread = self.sender()
+        if thread is not self._thread:
+            return
+        callback = self._pending_callback
+        self._thread = self._pending_callback = None
         try:
-            on_done(value)
-        except Exception as e:  # noqa: BLE001 — 回调异常不阻断轮询
-            logger.exception(f"[bili-scroll] 设置卡回调失败: {e}")
-
-    def _on_failed(self, message: str):
-        logger.warning(f"[bili-scroll] 账号操作失败: {message}")
-        if self._polling:
-            self._finish_login(f"操作失败：{message}", False)
-        else:
-            self._status_lb.setText(f"操作失败：{message}")
-            self._login_btn.setEnabled(True)
-            self._login_btn.setText("扫码登录")
-
-    def _cleanup(self, thread):
-        if self._thread is thread:
-            self._thread = None
-            self._worker = None
-        thread.deleteLater()
+            if thread.error or not thread.has_result:
+                raise RuntimeError("账号服务暂不可用")
+            callback(thread.result)
+        except Exception as exc:
+            logger.warning(f"[bili-scroll] 账号操作失败: {type(exc).__name__}")
+            if self._polling:
+                self._finish_login("登录失败，请检查网络后重新扫码", False)
+            else:
+                self._status_lb.setText("校验失败，请检查网络后重试")

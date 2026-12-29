@@ -8,7 +8,9 @@
 
 ```
 /adhd              开启，直到本会话结束或你说关闭
-/adhd --off        关闭
+/adhd --off        关闭，保留任务进度
+/adhd --once 把这份会议记录整理成下一步行动   仅本条生效
+/adhd 帮我整理本周工作   开启并立即处理任务
 ```
 
 也可以直接说「切到 ADHD 模式」「我注意力差，结论先说」。
@@ -32,7 +34,7 @@
 
 上游用 `disable-model-invocation: true` 锁死自动调用，只允许显式触发。DriFox 的 manifest 没有这个字段，所以本插件把显式入口做成 `/adhd` 命令，技能 description 也写明「仅在明确要求时使用」，避免普通对话被这套规则改写。
 
-规则只有一份，放在 `skills/i-have-adhd/SKILL.md`；命令正文只负责触发与关闭。
+规则只有一份，放在 `skills/i-have-adhd/SKILL.md`；命令负责本轮使用、持续开启与关闭。
 
 ## 目录
 

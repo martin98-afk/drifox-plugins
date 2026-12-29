@@ -91,24 +91,32 @@ class _Collector(QObject):
         self._cache: Optional[dict] = None
         self._cache_key: tuple = ()
         self._cache_ts: float = 0.0  # 缓存写入时间（error TTL 用）
+        # 刷新事件可能同时通知多个窗口，保留各自的结果，防止两页反复触发采集。
+        self._previous = {}
 
     def get_cached(self, cache_key: tuple) -> Optional[dict]:
         """缓存命中返回 data，否则 None
 
         error 结果带 TTL：过期视为未命中，允许自动重采恢复。
         """
-        if self._cache is not None and self._cache_key == cache_key:
-            if self._cache.get("error"):
-                if time.monotonic() - self._cache_ts < _ERROR_TTL:
-                    return self._cache
-                return None  # error 过期 → 触发重采
-            return self._cache
-        return None
+        if self._cache_key == cache_key:
+            data, timestamp = self._cache, self._cache_ts
+        else:
+            data, timestamp = self._previous.get(cache_key, (None, 0.0))
+        if data and data.get("error") and time.monotonic() - timestamp >= _ERROR_TTL:
+            return None
+        return data
 
     def start(self, project_root: str, is_dark: bool, cache_key: tuple):
         """启动后台采集（幂等：正在跑则跳过）"""
         if self._thread is not None and self._thread.isRunning():
             return
+        if self._cache is not None and self._cache_key != cache_key:
+            self._previous[self._cache_key] = (self._cache, self._cache_ts)
+            if len(self._previous) > 16:
+                self._previous.pop(next(iter(self._previous)))
+        # 新数据就绪前，同一个 key 的第二次渲染只能看见加载态。
+        self._cache = None
         self._cache_key = cache_key
         self._cleanup()
         w = _CollectWorker(project_root, is_dark, self)

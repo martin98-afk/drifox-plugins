@@ -51,7 +51,6 @@ PATH 里就跳过」判据，重复调用是安全的。
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -103,7 +102,7 @@ def system_git_available() -> bool:
     return False
 
 
-def _apply_runtime_env() -> None:
+def _apply_runtime_env(env=None) -> None:
     """Unix 平台额外设置动态库与 helper 搜索路径。
 
     Windows 的 DLL 搜索会先看 exe 所在目录，无需额外变量。Linux/macOS 不会，
@@ -119,6 +118,8 @@ def _apply_runtime_env() -> None:
     if _PLATFORM == "win32":
         return
 
+    if env is None:
+        env = os.environ
     target = str(BIN_DIR)
     lib_dir = BIN_DIR / "lib"
     lib_var = "DYLD_LIBRARY_PATH" if _PLATFORM == "darwin" else "LD_LIBRARY_PATH"
@@ -127,14 +128,12 @@ def _apply_runtime_env() -> None:
     if lib_dir.is_dir():
         paths.append(str(lib_dir))
 
-    cur = os.environ.get(lib_var, "")
-    joined = os.pathsep.join(paths + ([cur] if cur else []))
-    if os.environ.get(lib_var) != joined:
-        os.environ[lib_var] = joined
+    current = env.get(lib_var, "").split(os.pathsep)
+    env[lib_var] = os.pathsep.join([*paths, *(item for item in current if item and item not in paths)])
 
     core = BIN_DIR / "libexec" / "git-core"
     if core.is_dir():
-        os.environ["GIT_EXEC_PATH"] = str(core)
+        env["GIT_EXEC_PATH"] = str(core)
 
 
 def inject_path() -> bool:
@@ -181,13 +180,17 @@ def invalidate_git_caches() -> None:
 def _verify_bundled_git() -> bool:
     """实际跑一次自带 git，确认它能执行（防「文件在但跑不起来」）。"""
     exe = BIN_DIR / _GIT_EXE
+    probe = dict(os.environ)
+    probe["PATH"] = str(BIN_DIR) + os.pathsep + probe.get("PATH", "")
+    _apply_runtime_env(probe)
     try:
         r = subprocess.run(
             [str(exe), "--version"],
             capture_output=True,
             text=True,
             timeout=15,
-            env={**os.environ, "PATH": str(BIN_DIR) + os.pathsep + os.environ.get("PATH", "")},
+            env=probe,
+            errors="replace",
         )
     except (OSError, subprocess.SubprocessError) as e:
         _log(f"自带 git 无法执行: {e}")

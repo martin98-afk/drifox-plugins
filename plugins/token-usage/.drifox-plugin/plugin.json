@@ -8,7 +8,7 @@
         "light": "icon.png",
         "dark": "icon_dark.png"
     },
-    "version": "0.2.0",
+    "version": "0.2.2",
     "capabilities": [
         "service.fox-runtime:totals",
         "storage.data_dir"

@@ -9,8 +9,8 @@
       "env": {},
       "headers": {},
       "credential": {
-        "label": "API Key",
-        "placeholder": "百度智能云 API Key",
+        "label": "百度 API Key",
+        "placeholder": "百度智能云 API Key，只填 Key，不含 api_key=",
         "getUrl": "https://console.bce.baidu.com/qianfan/ais/cloud/api-key",
         "inject": {
           "type": "query",

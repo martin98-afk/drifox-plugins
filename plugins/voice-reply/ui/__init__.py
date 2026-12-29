@@ -167,32 +167,32 @@ def _reset_playing_button() -> None:
 
 
 def _notify(main_widget, kind: str, title: str, msg: str) -> None:
-    """提示优先走宿主 ui.notify 能力（parent=当前标签页窗口），旧宿主回退自绘。"""
-    try:
-        from drifox_zero.sdk import caps_for
-
-        fn = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
-        if callable(fn):
-            fn(title, msg, kind=kind, duration=3000)
-            return
-    except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示
-        logger.debug(f"[voice-reply] ui.notify 不可用: {e}")
+    """只向发起操作的对话反馈，忽略切页或销毁后迟到的结果。"""
+    if main_widget is None:
+        return
     try:
         from drifox_zero.sdk import InfoBar, InfoBarPosition
 
+        if not main_widget.isVisible():
+            return
+        for previous in main_widget.findChildren(InfoBar):
+            if previous.parentWidget() is main_widget and previous.property("voiceSource") == PLUGIN_NAME:
+                previous.close()
         factory = {
             "success": InfoBar.success,
             "warning": InfoBar.warning,
             "error": InfoBar.error,
             "info": InfoBar.info,
         }.get(kind, InfoBar.info)
-        factory(
+        bar = factory(
             title,
             msg,
             parent=main_widget,
-            position=InfoBarPosition.BOTTOM,
-            duration=3000,
+            position=InfoBarPosition.TOP,
+            duration=3500,
         )
+        if bar is not None:
+            bar.setProperty("voiceSource", PLUGIN_NAME)
     except Exception as e:  # noqa: BLE001 — 提示失败不影响主流程
         logger.warning(f"[voice-reply] InfoBar 提示失败: {e}")
 
@@ -393,7 +393,7 @@ def _start_api(cfg: Dict[str, str], text: str, ctx: Dict[str, Any], btn) -> None
         )
         return
     if not cfg.get("api_key"):
-        _notify(ctx.get("main_widget"), "warning", "语音播报", "未配置 API Key，请到 设置 → 语音播报配置 填写")
+        _notify(ctx.get("main_widget"), "warning", "语音播报", "请在插件设置中填写播报 API Key")
         return
     from .tts_engine import ApiTtsWorker
 

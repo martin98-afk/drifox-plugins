@@ -36,8 +36,8 @@ src = agent_file.read_text(encoding="utf-8")
 assert re.search(r'\bid:\s*"drifox"', src), "agent.id 必须是 drifox（与 agent_link.AGENT_ID 一致）"
 assert re.search(r'\bconfig:\s*"', src), "agent.config 必填（加载期校验）"
 assert re.search(r'\bformat:\s*"(json|yaml|env)"', src), "agent.format 必须是 json/yaml/env"
-# 刻意不声明 model：模型留在 DriFox 自己设置里选
-assert not re.search(r'^\s*model:\s*"', src, re.M), "不应声明 agent.model"
+# 只允许在插件专用标记文件中声明候选模型，不能代改 DriFox 全局默认。
+assert re.findall(r'^\s*model:\s*"([^"]+)"', src, re.M) == ["drifoxGateway.model"]
 
 # config 不能指向 DriFox 的 app.config（密文 + 内存缓存整文件覆盖）
 m = re.search(r'\bconfig:\s*"([^"]+)"', src)

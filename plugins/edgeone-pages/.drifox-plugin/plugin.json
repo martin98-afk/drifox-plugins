@@ -9,7 +9,7 @@
     "dark": "icon.png"
   },
   "capabilities": [],
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": {
     "name": "liliMozi",
     "url": "https://github.com/liliMozi/hana-connectors"
@@ -20,9 +20,13 @@
   "keywords": [
     "mcp",
     "connector",
-    "edgeone-pages"
+    "edgeone-pages",
+    "检查发布条件",
+    "预览发布参数",
+    "直连"
   ],
   "components": {
+    "commands": true,
     "mcp": true
   },
   "homepage": "https://mcp-on-edge.edgeone.app/mcp-server"

@@ -16,9 +16,9 @@ from typing import Any, Optional
 from loguru import logger
 
 # 绝对导入（与 conftest.py 加载方式一致：sys.path 含 ui 目录）
-from config import get_config
-from proxy_pool import get_manager
-from state import get_state
+from .config import get_config
+from .proxy_pool import get_manager
+from .state import get_state
 
 # ── 幂等标记 ──────────────────────────────────────────────
 _installed = False

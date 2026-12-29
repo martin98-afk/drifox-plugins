@@ -14,13 +14,11 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QButtonGroup,
     QCheckBox,
-    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QFileDialog,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QSpinBox,
@@ -30,7 +28,7 @@ from PyQt5.QtWidgets import (
 from loguru import logger
 
 from . import runtime, state
-from .dialogs import AgentPickerDialog, ModelPickerDialog
+from .dialogs import AgentPickerDialog, ModelPickerDialog, show_form, confirm_delete
 from .store import Channel, Member, get_store
 from .theme import Theme, from_ctx
 from .widgets import MemberLine
@@ -81,6 +79,8 @@ class ChannelInfoPanel(QWidget):
         self.setStyleSheet(theme.style())
 
     def set_channel(self, channel: Optional[Channel]) -> None:
+        if getattr(self, "_inline_form", None) and getattr(channel, "id", None) != getattr(self._channel, "id", None):
+            self._inline_form.reject()
         self._channel = channel
         self._rebuild()
 
@@ -389,8 +389,9 @@ class ChannelInfoPanel(QWidget):
             return
         existing = {m.key() for m in self._channel.members}
         dialog = AgentPickerDialog(self._theme, self._agents(), existing, self)
-        if dialog.exec_() != QDialog.Accepted:
-            return
+        show_form(self, dialog, lambda: self._apply_members(dialog))
+
+    def _apply_members(self, dialog) -> None:
         additions = [
             Member(
                 agent=agent.get("agent") or agent.get("name") or "",
@@ -426,8 +427,9 @@ class ChannelInfoPanel(QWidget):
         if self._channel is None:
             return
         dialog = ModelPickerDialog(self._theme, member.model, self)
-        if dialog.exec_() != QDialog.Accepted:
-            return
+        show_form(self, dialog, lambda: self._apply_member_model(member, dialog))
+
+    def _apply_member_model(self, member, dialog) -> None:
         spec = dialog.selected_spec()
         for item in self._channel.members:
             if item.key() == member.key():
@@ -444,8 +446,9 @@ class ChannelInfoPanel(QWidget):
         if self._channel is None:
             return
         dialog = ModelPickerDialog(self._theme, self._channel.model_override, self)
-        if dialog.exec_() != QDialog.Accepted:
-            return
+        show_form(self, dialog, lambda: self._apply_channel_model(dialog))
+
+    def _apply_channel_model(self, dialog) -> None:
         self._save(model_override=dialog.selected_spec())
         # 按钮文本在 _rebuild 里生成，_save 只写库不刷新控件
         self._rebuild()
@@ -458,15 +461,9 @@ class ChannelInfoPanel(QWidget):
         channel = self._channel
         if channel is None:
             return
-        ret = QMessageBox.question(
-            self,
-            "删除频道",
-            f"确定删除「{channel.name}」及其全部消息？",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if ret != QMessageBox.Yes:
-            return
+        confirm_delete(self, channel, lambda: self._confirm_delete(channel))
+
+    def _confirm_delete(self, channel) -> None:
         get_store().delete_channel(channel.id)
         state.set_current_channel("")
         channels = get_store().list_channels()

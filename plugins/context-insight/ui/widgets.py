@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from PyQt5.QtCore import QPoint, QRect, QSize, Qt, pyqtSignal
+from PyQt5.QtCore import QPoint, QRect, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PyQt5.QtWidgets import (
     QFrame,
@@ -29,6 +29,35 @@ def css(color: QColor) -> str:
 def css_html(color: QColor) -> str:
     """HTML/CSS 用：alpha 为 0~1（QSS 用 css() 的 0~255 会失效）。"""
     return f"rgba({color.red()},{color.green()},{color.blue()},{color.alpha() / 255:.3f})"
+
+
+class HeaderNotice(QLabel):
+    """提示固定在面板标题下方，扫描进度和滚动内容互不覆盖。"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setTextFormat(Qt.PlainText)
+        self.setWordWrap(True)
+        self.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self._timer = QTimer(self, singleShot=True)
+        self._timer.timeout.connect(self.hide)
+        self.hide()
+
+    def display(self, text: str, palette: Palette):
+        if not self.parentWidget().isVisible():
+            return
+        self.setStyleSheet(
+            f"color: {css(palette.text_primary)}; font-size: {palette.fs(-1)}px;"
+            f"background: {css(palette.alpha(palette.accent, 24))};"
+            f"border-left: 3px solid {css(palette.accent)}; border-radius: 4px; padding: 6px 9px;"
+        )
+        self.setText(text)
+        self.show()
+        self._timer.start(5000)
+
+    def hideEvent(self, event):
+        self._timer.stop()
+        super().hideEvent(event)
 
 
 def repolish(widget: QWidget) -> None:

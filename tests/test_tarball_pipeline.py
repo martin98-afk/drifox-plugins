@@ -525,3 +525,20 @@ class TestGenerateWithoutStaleTarball:
         written = __import__("json").loads(mp_file.read_text(encoding="utf-8"))["plugins"][0]
         assert "darwin" in (written.get("tarball") or {}), "同版本 tarball 必须保留"
 
+
+
+def test_empty_local_dependency_folder_uses_backup(tmp_path):
+    builder = _load_tool("build_plugin_tarballs")
+    plugin = _make_plugin(tmp_path)
+    local = plugin / "deps"
+    cache = local / "mss" / "__pycache__"
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "sample.pyc").write_bytes(b"cache")
+    backup = tmp_path / "backup"
+    deps = backup / plugin.name / "deps"
+    deps.mkdir(parents=True)
+    assert builder.resolve_deps_dir(plugin, backup) == (None, "")
+    (deps / "library.py").touch()
+    assert builder.resolve_deps_dir(plugin, backup) == (deps, "backup")
+    (local / "library.py").touch()
+    assert builder.resolve_deps_dir(plugin, backup) == (local, "local")

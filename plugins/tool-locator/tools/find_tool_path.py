@@ -17,8 +17,8 @@ registry.register("工具名", ...) 的第一个参数（或关键字 name=）�
 """
 import ast
 import json
-import glob
-import os
+import difflib
+from functools import lru_cache
 from pathlib import Path
 
 from drifox_zero.sdk import ToolResult
@@ -76,9 +76,16 @@ def _iter_plugin_files(root: Path):
 def _extract_registered_names(py: Path):
     """AST 提取单文件内 registry.register("name", ...) 的全部工具名"""
     try:
-        tree = ast.parse(py.read_text(encoding="utf-8-sig"))
-    except (OSError, SyntaxError):
+        stat = py.stat()
+        return list(_parse_tools(py, stat.st_mtime_ns, stat.st_size))
+    except (OSError, SyntaxError, UnicodeError):
         return []
+
+
+@lru_cache(maxsize=512)
+def _parse_tools(py: Path, mtime_ns: int, size: int):
+    """缓存单个文件的解析结果，增删文件和修改组件开关会在下次扫描生效。"""
+    tree = ast.parse(py.read_text(encoding="utf-8-sig"))
     names = []
     for node in ast.walk(tree):
         if (
@@ -93,7 +100,7 @@ def _extract_registered_names(py: Path):
                     if kw.arg == "name" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
                         names.append(kw.value.value)
                         break
-    return names
+    return tuple(names)
 
 
 def _scan_tools():
@@ -105,7 +112,7 @@ def _scan_tools():
     for root, kind in _plugin_roots():
         for plugin_name, py in _iter_plugin_files(root):
             for name in _extract_registered_names(py):
-                if name not in mapping or mapping[name][2] != kind:
+                if name not in mapping or (kind == "user" and mapping[name][2] == "system"):
                     mapping[name] = (plugin_name, str(py.resolve()), kind)
     return mapping
 
@@ -141,7 +148,10 @@ def _impl(tool_ctx, **kwargs):
 
         if tool_name not in mapping:
             known = sorted(mapping)
-            hint = "已知工具：" + (", ".join(known) if known else "（无）")
+            nearby = [name for name in known if tool_name.casefold() in name.casefold()]
+            nearby.extend(difflib.get_close_matches(tool_name, known, n=5, cutoff=0.5))
+            suggestions = list(dict.fromkeys(nearby))[:6]
+            hint = "你可能在找：" + "、".join(suggestions) if suggestions else f"共发现 {len(known)} 个工具。"
             return ToolResult(
                 False,
                 error=f"未找到工具「{tool_name}」。{hint}\n可用 list_all=true 查看全部。",

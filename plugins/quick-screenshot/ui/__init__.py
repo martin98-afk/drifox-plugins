@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """quick-screenshot UI 插件：输入框按钮 → 全屏选区截图 → 复制到剪贴板。
 
-交互流：点按钮 → grabWindow 抓主屏底图 → 全屏遮罩窗拖框 → 松手复制剪贴板
+交互流：点按钮 → grabWindow 抓指针所在屏幕底图 → 全屏遮罩窗拖框 → 松手复制剪贴板
 → InfoBar 提示。Esc/右键取消。单实例防护：重复点击先关旧遮罩窗。
 按钮位置锚定新建会话按钮左侧（position="before:new_session"）。
 右键按钮：隐藏主窗 → 延迟抓屏 → 选区 → 恢复主窗（截 DriFox 身后的画面）。
@@ -27,6 +27,8 @@ _HIDE_CAPTURE_DELAY_MS = 280
 
 # 存活遮罩窗引用（模块级，单实例防护）
 _active_overlay = None
+_pending_window = None
+_pending_timer = None
 
 
 def _icons_dir() -> Path:
@@ -34,57 +36,54 @@ def _icons_dir() -> Path:
     return Path(__file__).resolve().parent / "icons"
 
 
-def _clear_ref(*_args: Any) -> None:
-    """遮罩窗 destroyed 后清引用（WA_DeleteOnClose → C++ 对象已销毁）。"""
+def _clear_ref(overlay) -> None:
+    """旧遮罩的延迟销毁不能清掉后来启动的选区。"""
     global _active_overlay
-    _active_overlay = None
+    if _active_overlay is overlay:
+        _active_overlay = None
 
 
 def _close_active_overlay() -> None:
-    global _active_overlay
+    global _active_overlay, _pending_timer, _pending_window
+    if _pending_timer is not None:
+        _pending_timer.stop()
+        _pending_timer.deleteLater()
+        _pending_timer = None
+    if _pending_window is not None:
+        _restore_window(_pending_window)
+        _pending_window = None
     if _active_overlay is not None:
         try:
             _active_overlay.close()
         except RuntimeError:
-            pass  # C++ 对象已被 Qt 销毁
+            pass
         _active_overlay = None
 
-def _notify_copy_done(context: Dict[str, Any], pixmap) -> None:
-    """复制成功提示：优先宿主 ui.notify 能力（parent 解析当前标签页窗口，
-    多标签下不会弹到非激活标签页）；旧宿主无能力时回退 InfoBar/QToolTip。"""
-    title = "选区截图"
-    msg = f"截图已复制到剪贴板 {pixmap.width()}×{pixmap.height()}"
-    ctx = context or {}
-    try:
-        notify = ctx.get("capabilities", {}).get("ui.notify")
-        if notify is None:
-            from drifox_zero.sdk import caps_for
 
-            notify = caps_for("ui.notify", plugin=PLUGIN_NAME, surface="ui")
-        if notify is not None:
-            notify(title, msg)
-            return
-    except Exception as e:  # noqa: BLE001 — 能力池不可用不阻塞提示，走兜底
-        logger.debug(f"[quick-screenshot] ui.notify 不可用: {e}")
+def _notify_result(context, message, *, failed=False):
+    """选区已经关闭，只在发起截图的界面显示结果，不追随后来激活的窗口。"""
+    owner = (context or {}).get("main_widget")
+    if owner is None:
+        return
     try:
         from drifox_zero.sdk import InfoBar, InfoBarPosition
 
-        main_widget = ctx.get("main_widget")
-        if main_widget is not None:
-            InfoBar.success(
-                title,
-                msg,
-                parent=main_widget,
-                position=InfoBarPosition.BOTTOM,
-                duration=2500,
-            )
+        if not owner.isVisible():
             return
-    except Exception as e:  # noqa: BLE001 — InfoBar 失败不影响剪贴板结果
-        logger.warning(f"[quick-screenshot] InfoBar 提示失败，降级 QToolTip: {e}")
-    from PyQt5.QtGui import QCursor
-    from PyQt5.QtWidgets import QToolTip
+        for previous in owner.findChildren(InfoBar):
+            if previous.parentWidget() is owner and previous.property("quickScreenshotResult"):
+                previous.close()
+        show = InfoBar.error if failed else InfoBar.success
+        bar = show("选区截图", message, parent=owner, position=InfoBarPosition.BOTTOM, duration=2500)
+        if bar is not None:
+            bar.setProperty("quickScreenshotResult", True)
+    except (ImportError, RuntimeError, TypeError, AttributeError) as exc:
+        logger.debug(f"[quick-screenshot] 截图发起页已关闭或无法显示结果 {exc}")
 
-    QToolTip.showText(QCursor.pos(), msg)
+
+def _notify_copy_done(context: Dict[str, Any], pixmap) -> None:
+    _notify_result(context, f"已复制到剪贴板 · {pixmap.width()}×{pixmap.height()} 像素")
+
 
 def _restore_window(window) -> None:
     """恢复主窗显示并尝试抢回前台（退出中窗口已销毁则静默）。"""
@@ -97,129 +96,92 @@ def _restore_window(window) -> None:
 
 
 def _on_screenshot_clicked(context: Dict[str, Any]) -> None:
-    """按钮点击：抓主屏 → 全屏遮罩选区 → 剪贴板。"""
-    global _active_overlay
-    _close_active_overlay()  # 防叠加
-    main_widget = context.get("main_widget")
-
-    try:
-        from PyQt5.QtGui import QCursor
-        from PyQt5.QtWidgets import QApplication, QToolTip
-
-        from .overlay import _ScreenshotOverlay  # 运行时由主程序以包形式加载
-
-        screen = QApplication.primaryScreen()
-        if screen is None:
-            QToolTip.showText(QCursor.pos(), "截图失败：未找到主屏幕")
-            return
-        base = screen.grabWindow(0)
-        if base.isNull():
-            QToolTip.showText(QCursor.pos(), "截图失败：抓屏为空")
-            return
-        logger.info(f"[quick-screenshot] 抓屏完成: {base.width()}x{base.height()} dpr={base.devicePixelRatio()}")
-
-        overlay = _ScreenshotOverlay(base, screen.geometry())
-        _active_overlay = overlay
-
-        def _on_captured(pixmap) -> None:
-            # 存 QImage 而非 setPixmap：同进程剪贴板回读时 QPixmap 不走系统
-            # CF_DIB 转换，paste 端拿到的类型是 QPixmap；转 QImage 保持通用语义
-            QApplication.clipboard().setImage(pixmap.toImage())
-            # 读回验证：确认 Qt 层剪贴板确有图像（定位"复制了但粘贴板空"类问题）
-            back = QApplication.clipboard().image()
-            logger.info(
-                f"[quick-screenshot] 剪贴板写入: {pixmap.width()}x{pixmap.height()} "
-                f"读回 isNull={back.isNull()} size={back.width()}x{back.height()}"
-            )
-            _notify_copy_done(context, pixmap)
-
-        overlay.captured.connect(_on_captured)
-        overlay.cancelled.connect(lambda: logger.debug("[quick-screenshot] 选区已取消"))
-        overlay.destroyed.connect(_clear_ref)
-        overlay.show()
-        logger.debug("[quick-screenshot] 选区遮罩窗已弹出")
-    except Exception as e:  # noqa: BLE001 — 全流程兜底，不允许残留全屏置顶窗
-        logger.error(f"[quick-screenshot] 启动选区截图失败: {e}")
-        _close_active_overlay()
+    _close_active_overlay()
+    _start_capture(context)
 
 
 def _on_screenshot_hidden_clicked(context: Dict[str, Any]) -> None:
-    """右键：隐藏 DriFox 主窗 → 延迟抓屏选区 → 完成/取消后恢复主窗。"""
-    global _active_overlay
-    _close_active_overlay()  # 防叠加
-    main_widget = context.get("main_widget")
-    window = main_widget.window() if main_widget is not None else None
-    if window is None:
-        _on_screenshot_clicked(context)  # 兼底退化为普通截图
-        return
-    window.hide()
+    """等窗口合成完成再截屏。新请求可取消等待，并恢复之前隐藏的主窗。"""
     from PyQt5.QtCore import QTimer
 
-    QTimer.singleShot(
-        _HIDE_CAPTURE_DELAY_MS, lambda: _start_hidden_capture(context, window)
-    )
+    global _pending_timer, _pending_window
+    _close_active_overlay()
+    main_widget = context.get("main_widget")
+    if main_widget is None:
+        _start_capture(context)
+        return
+    window = main_widget.window()
+    window.hide()
+    _pending_window = window
+    _pending_timer = QTimer()
+    _pending_timer.setSingleShot(True)
+
+    def capture():
+        global _pending_timer, _pending_window
+        _pending_timer.deleteLater()
+        _pending_window = _pending_timer = None
+        _start_capture(context, window)
+
+    _pending_timer.timeout.connect(capture)
+    _pending_timer.start(_HIDE_CAPTURE_DELAY_MS)
 
 
-def _start_hidden_capture(context: Dict[str, Any], window) -> None:
-    """延迟抓屏（主窗已隐藏）：成功走遮罩选区，任何失败路径都恢复主窗。"""
+def _start_capture(context, hidden_window=None):
+    """默认截取指针当前所在的屏幕，成功、取消和失败统一恢复主窗。"""
+    from PyQt5.QtGui import QCursor
+    from PyQt5.QtWidgets import QApplication
+
+    global _active_overlay
+
+    def restore():
+        if hidden_window is not None:
+            _restore_window(hidden_window)
+
+    def captured(pixmap):
+        restore()
+        QApplication.clipboard().setImage(pixmap.toImage())
+        _notify_copy_done(context, pixmap)
+
     try:
-        from PyQt5.QtGui import QCursor
-        from PyQt5.QtWidgets import QApplication, QToolTip
-
         from .overlay import _ScreenshotOverlay
 
-        screen = QApplication.primaryScreen()
+        screen = QApplication.screenAt(QCursor.pos()) or QApplication.primaryScreen()
         if screen is None:
-            raise RuntimeError("未找到主屏幕")
+            raise RuntimeError("未找到可用屏幕")
         base = screen.grabWindow(0)
         if base.isNull():
-            raise RuntimeError("抓屏为空")
-        logger.info(
-            f"[quick-screenshot] 隐藏主窗后抓屏: {base.width()}x{base.height()} "
-            f"dpr={base.devicePixelRatio()}"
-        )
-
+            raise RuntimeError("抓屏为空，请检查系统录屏权限")
         overlay = _ScreenshotOverlay(base, screen.geometry())
-        global _active_overlay
         _active_overlay = overlay
-
-        def _on_captured(pixmap) -> None:
-            _restore_window(window)  # 先恢复主窗，InfoBar 挂在主窗上才可见
-            QApplication.clipboard().setImage(pixmap.toImage())
-            back = QApplication.clipboard().image()
-            logger.info(
-                f"[quick-screenshot] 剪贴板写入: {pixmap.width()}x{pixmap.height()} "
-                f"读回 isNull={back.isNull()} size={back.width()}x{back.height()}"
-            )
-            _notify_copy_done(context, pixmap)
-
-        overlay.captured.connect(_on_captured)
-        overlay.cancelled.connect(lambda: _restore_window(window))
-        overlay.destroyed.connect(_clear_ref)
+        overlay.captured.connect(captured)
+        overlay.cancelled.connect(restore)
+        overlay.destroyed.connect(lambda: _clear_ref(overlay))
         overlay.show()
-        logger.debug("[quick-screenshot] 隐藏模式选区遮罩窗已弹出")
-    except Exception as e:  # noqa: BLE001 — 失败必须恢复主窗，不允许窗口消失
-        logger.error(f"[quick-screenshot] 隐藏窗口截图失败: {e}")
-        _restore_window(window)
-        from PyQt5.QtGui import QCursor
-        from PyQt5.QtWidgets import QToolTip
-
-        QToolTip.showText(QCursor.pos(), f"截图失败：{e}")
+        overlay.activateWindow()
+    except Exception as exc:
+        _close_active_overlay()
+        restore()
+        logger.error(f"[quick-screenshot] 截图失败 {exc}")
+        _notify_result(context, f"截图失败：{exc}", failed=True)
 
 
 def _on_screenshot_command(args: str = "") -> None:
     """命令入口（/quick-screenshot 或自定义快捷键触发）。
 
-    无按钮点击上下文：从 window_registry 取首个存活窗口作 InfoBar parent 兜底。
+    命令没有按钮上下文，仅记录当时激活的宿主界面。
     """
+    from PyQt5.QtWidgets import QApplication
+
     main_widget = None
     try:
         from drifox_zero.sdk import alive_window_instances
 
-        wins = alive_window_instances()
-        if wins:
-            main_widget = wins[0]
-    except Exception as e:  # noqa: BLE001 — 取不到宿主窗口不阻塞截图
+        active = QApplication.activeWindow()
+        if active is not None:
+            main_widget = next(
+                (w for w in alive_window_instances() if w.isVisible() and w.window() is active), None
+            )
+    except Exception as e:  # noqa: BLE001 — 取不到发起页也可以截图
         logger.debug(f"[quick-screenshot] 命令触发未取到宿主窗口: {e}")
     _on_screenshot_clicked({"main_widget": main_widget})
 

@@ -42,7 +42,7 @@ from .scrollbars import scrollbar_style
 from .plugin_config import get_config, set_data_root
 from .teamcomms import append_snapshot, build_lane_roster, gather_team_comms, load_snapshot
 from .theme import Palette, apply_tooltip_palette
-from .widgets import LegendChips, SegmentedControl, SectionCard, TabStrip, css
+from .widgets import HeaderNotice, LegendChips, SegmentedControl, SectionCard, TabStrip, css
 
 
 def _optional(caps, key):
@@ -166,6 +166,8 @@ class ContextPanel(QWidget):
         self._summary.setWordWrap(True)
         summary.addWidget(self._summary, 1)
         head.addLayout(summary)
+        self._notice = HeaderNotice(header)
+        head.addWidget(self._notice)
         root.addWidget(header)
 
         self._tabs_bar = TabStrip(
@@ -667,20 +669,17 @@ class ContextPanel(QWidget):
 
     # ── 交互 ──
     def _switch_tab(self, key: str) -> None:
+        self._notice.hide()
         page = self._tabs.get(key)
         if page is not None:
             self._stack.setCurrentWidget(page)
 
     def _open_settings(self) -> None:
-        caps = self._ctx.get("capabilities") or {}
-        notify = _optional(caps, "ui.notify")
-        if callable(notify):
-            try:
-                notify("上下文洞察", "请到 设置 → 插件 → 上下文洞察偏好 修改", "info")
-                return
-            except Exception:
-                pass
-        self._summary.setText("请在 设置 → 插件 → 上下文洞察偏好 中修改")
+        self._notice.display("偏好设置位置  ·  设置 → 插件 → 上下文洞察偏好", self._palette)
+
+    def hideEvent(self, event):
+        self._notice.hide()
+        super().hideEvent(event)
 
     # ── 信号订阅 ──
     def _subscribe_once(self) -> None:

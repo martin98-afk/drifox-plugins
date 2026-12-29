@@ -90,9 +90,15 @@ def _log(msg: str) -> None:
         print(f"[python-runtime] {msg}", file=sys.stderr)
 
 
+def _python_path() -> Path:
+    """兼容 Unix 标准目录与旧版平铺包。"""
+    nested = BIN_DIR / "bin" / _PYTHON_EXE
+    return nested if _PLATFORM != "win32" and nested.is_file() else BIN_DIR / _PYTHON_EXE
+
+
 def bundled_python_available() -> bool:
     """随包 Python 是否完整可用（文件存在性检查）。"""
-    return (BIN_DIR / _PYTHON_EXE).is_file()
+    return _python_path().is_file()
 
 
 def bundled_uv_available() -> bool:
@@ -106,9 +112,9 @@ def bundled_uvx_available() -> bool:
 
 def _system_has(name: str) -> bool:
     """PATH 里是否已有该可执行文件（**不含**本插件目录）。"""
-    bin_norm = os.path.normcase(str(BIN_DIR))
+    bundled = {os.path.normcase(str(p)) for p in _inject_dirs()}
     for entry in os.environ.get("PATH", "").split(os.pathsep):
-        if not entry or os.path.normcase(entry) == bin_norm:
+        if not entry or os.path.normcase(os.path.normpath(entry)) in bundled:
             continue
         cand = os.path.join(entry, name)
         if os.path.isfile(cand) and os.access(cand, os.X_OK):
@@ -164,10 +170,10 @@ def inject_path(prepend: bool = True) -> bool:
     # 情况下改变系统解释器的解析结果
     want = [str(d) for d in (_inject_dirs() if prepend else [BIN_DIR])]
     entries = [p for p in os.environ.get("PATH", "").split(os.pathsep) if p]
-    want_norm = {os.path.normcase(p) for p in want}
+    want_norm = {os.path.normcase(str(p)) for p in _inject_dirs()}
 
     probe = entries[: len(want)] if prepend else entries[len(entries) - len(want):]
-    if [os.path.normcase(p) for p in probe] == [os.path.normcase(p) for p in want]:
+    if prepend and [os.path.normcase(p) for p in probe] == [os.path.normcase(p) for p in want]:
         return True
 
     # 移除历史条目再插入：插件更新换目录后不留重复项
@@ -205,7 +211,8 @@ def _verify(exe: Path, args: list[str], label: str) -> bool:
             [str(exe), *args],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=10,
+            errors="replace",
             env={**os.environ, "PATH": str(BIN_DIR) + os.pathsep + os.environ.get("PATH", "")},
         )
     except (OSError, subprocess.SubprocessError) as e:
@@ -214,7 +221,7 @@ def _verify(exe: Path, args: list[str], label: str) -> bool:
     if r.returncode != 0:
         _log(f"{label} 自检失败: {(r.stderr or r.stdout).strip()[:200]}")
         return False
-    _log(f"{label} 可用: {(r.stdout or '').strip().splitlines()[0] if r.stdout else ''}")
+    _log(f"{label} 可用: {(r.stdout or '').strip().splitlines()[0] if (r.stdout or '').strip() else ''}")
     return True
 
 
@@ -234,6 +241,7 @@ def ensure_python() -> bool:
         if not system_uvx_available() and bundled_uvx_available():
             missing.append("uvx")
         if missing and inject_path(prepend=False):
+            invalidate_host_caches()
             _log(
                 f"系统缺 {'/'.join(missing)}，已把随包版本追加到 PATH 末尾"
                 "（不改变 python 的解析优先级）"
@@ -244,7 +252,7 @@ def ensure_python() -> bool:
         _log(f"无系统 Python，且随包 Python 不完整: {BIN_DIR}")
         return False
 
-    if not _verify(BIN_DIR / _PYTHON_EXE, ["--version"], "随包 Python"):
+    if not _verify(_python_path(), ["--version"], "随包 Python"):
         return False
 
     if not inject_path():

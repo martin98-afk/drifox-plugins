@@ -19,13 +19,12 @@ from typing import Callable, Optional
 import time
 
 from PyQt5.QtCore import QEvent, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QIcon, QCursor, QPainter, QPen, QColor
+from PyQt5.QtGui import QIcon, QPainter, QPen, QColor
 from PyQt5.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMenu,
     QPushButton,
     QScrollArea,
     QSplitter,
@@ -37,14 +36,11 @@ from drifox_zero.sdk import (
     AppIcon,
     IconWidget,
     LineEdit,
-    ConfirmDialog,
-    FormDialog,
-    StrongBodyLabel,
-    BodyLabel,
     TransparentToolButton,
 )
 
 from . import team_data
+from .action_pane import ActionPane
 from .palette import make_palette, rgba
 from .widgets import AgentTile, FlowLayout, TeamPanel, TrashZone, parse_drag_mime
 
@@ -104,9 +100,6 @@ class PixelTeamStudioCard(QWidget):
         self._empty_sprites: Optional["_EmptySpriteRow"] = None
         # 隐藏保护：添加成员/建团后短暂窗口内拒绝被切 tab 隐藏（monotonic 截止时刻）
         self._suppress_hide_until: float = 0.0
-        # 恢复 tab 轮询状态
-        self._restore_win = None
-        self._restore_attempts = 0
         self._setup_ui()
 
         self._refresh_timer = QTimer(self)
@@ -205,7 +198,7 @@ class PixelTeamStudioCard(QWidget):
             event.ignore()
 
     def _panel_drop(self, event):
-        """空白区松手：弹输入框命名团队，创建并加入该成员"""
+        """空白区松手：卡内输入框命名团队，创建并加入该成员"""
         data = parse_drag_mime(event.mimeData())
         if not data or data.get("action") != "add":
             event.ignore()
@@ -215,30 +208,19 @@ class PixelTeamStudioCard(QWidget):
         QTimer.singleShot(0, lambda: self._on_blank_drop_create_team(agent))
 
     def _on_blank_drop_create_team(self, agent_name: str):
-        """空白区 drop 建团：弹输入框确认团队名，创建团队并加入首个成员"""
+        """空白区 drop 建团：卡内输入框确认团队名，创建团队并加入首个成员"""
         if not agent_name:
             return
-        dlg = FormDialog(self.window())
-        title = StrongBodyLabel("新建团队", dlg)
-        dlg.viewLayout.addWidget(title)
-        hint = BodyLabel(f"将创建新团队并加入「{agent_name}」作为首个成员", dlg)
-        dlg.viewLayout.addWidget(hint)
-        editor = LineEdit(dlg)
-        editor.setPlaceholderText("团队名称")
-        editor.setClearButtonEnabled(True)
-        editor.setText(f"{agent_name} 团队")
-        dlg.viewLayout.addWidget(editor)
-        dlg.yesButton.setText("创建")
-        dlg.cancelButton.setText("取消")
-        editor.setFocus()
-        if not dlg.exec():
-            return
-        label = editor.text().strip() or "新团队"
-        self._snapshot_origin()
+        self._present(
+            "新建团队", "创建", lambda label: self._create_with_label(agent_name, label),
+            hint=f"将加入首个成员「{agent_name}」", editor=self._actions.name, value=f"{agent_name} 团队",
+        )
+
+    def _create_with_label(self, agent_name, label):
         run_id = team_data.create_team_with_label(agent_name, label)
         if run_id:
             self._set_status(f"已创建团队「{label}」并加入 {agent_name}")
-            self._restore_origin_tab(shield_seconds=5.0)
+            self._suppress_hide_until = time.monotonic() + 5.0
         else:
             self._set_status("创建团队失败：请确认主窗口已就绪")
         self._refresh()
@@ -284,6 +266,7 @@ class PixelTeamStudioCard(QWidget):
         for tile in self._agent_tiles.values():
             tile.apply_palette(pal)
         self._apply_new_team_btn_style()
+        self._actions.apply_palette(pal)
 
     # ── 界面搭建 ──
 
@@ -300,7 +283,7 @@ class PixelTeamStudioCard(QWidget):
         # ── 背景面板（跟随文字亮度自洽深浅 + 圆角边框）──
         self._panel = QFrame(self)
         self._panel.setObjectName("ptsPanel")
-        # 空白区接受 add 拖放：松手 → 弹框命名 → 新建团队并加入（团队面板外的广域目标）
+        # 空白区接受 add 拖放：松手 → 卡内命名 → 新建团队并加入（团队面板外的广域目标）
         self._panel.setAcceptDrops(True)
         self._panel.dragEnterEvent = self._panel_drag_enter
         self._panel.dragMoveEvent = self._panel_drag_enter
@@ -331,10 +314,6 @@ class PixelTeamStudioCard(QWidget):
         hly.addWidget(self._stats_label)
         hly.addStretch(1)
 
-        self._status_label = QLabel("", header)
-        self._status_label.setObjectName("ptsStatus")
-        hly.addWidget(self._status_label)
-
         refresh_btn = TransparentToolButton(AppIcon.SYNC, header)
         refresh_btn.setFixedSize(28, 28)
         refresh_btn.setToolTip("立即刷新")
@@ -346,6 +325,11 @@ class PixelTeamStudioCard(QWidget):
         close_btn.clicked.connect(self._on_close)
         hly.addWidget(close_btn)
         ply.addWidget(header)
+        self._status_label = QLabel(self._panel, objectName="ptsStatus")
+        self._status_label.setTextFormat(Qt.PlainText)
+        self._status_label.setWordWrap(True)
+        self._status_label.hide()
+        ply.addWidget(self._status_label)
 
         # ── 团队区标题行 + 新建按钮 ──
         tabs_row = QWidget(self._panel)
@@ -427,9 +411,28 @@ class PixelTeamStudioCard(QWidget):
         sly = QVBoxLayout(shelf_host)
         sly.setContentsMargins(0, 0, 0, 0)
         sly.setSpacing(6)
-        self._shelf_title = QLabel("▦ 智能体库 — 双击加入激活团队 · 拖拽加入指定团队", shelf_host)
+        search_row = QHBoxLayout()
+        self._shelf_title = QLabel("智能体库", shelf_host)
         self._shelf_title.setObjectName("ptsShelfTitle")
-        sly.addWidget(self._shelf_title)
+        search_row.addWidget(self._shelf_title)
+        self._agent_search = LineEdit(shelf_host)
+        self._agent_search.setClearButtonEnabled(True)
+        self._agent_search.setAccessibleName("搜索智能体")
+        self._agent_search.setStyleSheet("""
+            QLineEdit { background: rgba(118, 134, 168, 0.1); color: palette(window-text);
+                padding: 5px 24px 5px 10px; border: 1px solid rgba(118, 134, 168, 0.35);
+                border-radius: 8px; }
+            QLineEdit:focus { border: 1px solid #518BDB; }
+        """)
+        self._agent_search.setPlaceholderText("搜索名称或描述 · 双击加入，拖动指定团队")
+        self._agent_search.textChanged.connect(self._filter_agents)
+        search_row.addWidget(self._agent_search, 1)
+        sly.addLayout(search_row)
+        self._agent_empty = QLabel("没有匹配的智能体，请更换关键词", shelf_host)
+        self._agent_empty.setAlignment(Qt.AlignCenter)
+        self._agent_empty.setStyleSheet("color: palette(window-text); background: rgba(118,134,168,0.12); padding: 6px; border-radius: 8px;")
+        self._agent_empty.hide()
+        sly.addWidget(self._agent_empty)
 
         self._shelf_scroll = QScrollArea(shelf_host)
         self._shelf_scroll.setWidgetResizable(True)
@@ -446,7 +449,7 @@ class PixelTeamStudioCard(QWidget):
 
         # 垃圾桶：平时隐藏（省空间），拖拽进行时浮现（拖出面板释放也可移除）
         self._trash_zone = TrashZone(self._palette)
-        self._trash_zone._on_remove = self._on_remove_member
+        self._trash_zone._on_remove = self._request_remove
         self._trash_zone.setVisible(False)
         bly.addWidget(self._trash_zone, 0, Qt.AlignBottom)
         splitter.addWidget(bottom)
@@ -456,7 +459,12 @@ class PixelTeamStudioCard(QWidget):
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 0)
         splitter.setSizes([1000, 170])
+        self._splitter = splitter
+        self._tabs_row = tabs_row
+        self._actions = ActionPane(self._panel)
+        self._actions.closed.connect(self._return_to_teams)
         ply.addWidget(splitter, 1)
+        ply.addWidget(self._actions, 1)
 
         # 全局拖拽监听：拖起 remove 型像素小人时浮出垃圾桶
         QApplication.instance().installEventFilter(self)
@@ -517,11 +525,11 @@ class PixelTeamStudioCard(QWidget):
             if panel is None:
                 panel = TeamPanel(self._palette)
                 panel._on_add = self._on_add_member
-                panel._on_remove = self._on_remove_member
+                panel._on_remove = self._request_remove
                 panel._on_activate = self._on_member_activated
-                panel._on_message = self._on_member_message
-                panel.broadcast_requested.connect(self._on_broadcast_team)
-                panel.dissolve_requested.connect(self._on_dissolve_team)
+                panel._on_message = self._prompt_member_message
+                panel._on_member_menu = self._member_menu
+                panel.actions_requested.connect(self._team_menu)
                 self._panels[rid] = panel
                 self._teams_layout.insertWidget(self._teams_layout.count() - 1, panel)
             panel.set_team(rid, team.get("label", ""), team.get("is_active", False), len(team["members"]))
@@ -547,36 +555,41 @@ class PixelTeamStudioCard(QWidget):
 
     # ── 新建团队 ──
 
-    def _on_new_team_clicked(self):
-        menu = QMenu(self.window())
-        menu.setToolTipsVisible(True)  # 模板描述存 tooltip，必须显式开启才显示
-        menu.setStyleSheet(
-            f"QMenu {{ background: {rgba(self._palette['panel_bg'])}; "
-            f"color: {rgba(self._palette['text'])}; border-radius: 8px; padding: 4px; }}"
-            f"QMenu::item {{ padding: 6px 24px 6px 14px; border-radius: 6px; }}"
-            f"QMenu::item:selected {{ background: {rgba(self._palette['accent'], 60)}; }}"
-        )
-        templates = team_data.list_templates()
-        if not templates:
-            act = menu.addAction("无可用团队模板")
-            if act is not None:
-                act.setEnabled(False)
-        for t in templates:
-            count = t.get("agent_count", 0)
-            act = menu.addAction(f"「{t.get('name', '?')}」 — {count} 个角色")
-            if act is None:
-                continue
-            act.setToolTip(t.get("description", ""))
-            act._template_name = t.get("name", "")
-        chosen = menu.exec_(self._new_team_btn.mapToGlobal(self._new_team_btn.rect().bottomLeft()))
-        if chosen is None or not getattr(chosen, "_template_name", ""):
+    def _present(self, *args, **kwargs):
+        if not self.isVisible():
             return
-        name = chosen._template_name
-        self._snapshot_origin()
+        self._set_status("")
+        self._tabs_row.hide()
+        self._splitter.hide()
+        self._actions.apply_palette(self._palette or make_palette())
+        self._actions.present(*args, **kwargs)
+
+    def _return_to_teams(self):
+        self._tabs_row.show()
+        self._splitter.show()
+
+    def hideEvent(self, event):
+        if not self._actions.isHidden():
+            self._actions.dismiss()
+        self._set_status("")
+        super().hideEvent(event)
+
+    def _on_new_team_clicked(self):
+        templates = [t for t in team_data.list_templates() if t.get("name")]
+        if not templates:
+            self._set_status("没有可用团队模板。也可以拖动智能体到空白处新建团队。")
+            return
+        self._present(
+            "选择团队模板", "创建团队", lambda row: self._create_template(templates[row]["name"]),
+            choices=[(f"{t['name']}  ·  {t.get('agent_count', 0)} 个角色", t.get("description", ""))
+                     for t in templates],
+        )
+
+    def _create_template(self, name):
         count = team_data.create_team_from_template(name)
         if count > 0:
             self._set_status(f"已创建团队「{name}」({count} 个成员会话)")
-            self._restore_origin_tab(shield_seconds=5.0)
+            self._suppress_hide_until = time.monotonic() + 5.0
         else:
             self._set_status("创建团队失败：请确认主窗口已就绪")
         self._refresh()
@@ -586,82 +599,72 @@ class PixelTeamStudioCard(QWidget):
     def _on_agent_activated(self, agent_name: str):
         active = team_data.get_active_team()
         if not active:
-            # 无激活团队：弹团队选择菜单，一步到位不再只提示
+            # 无激活团队：在卡内选择团队，一步到位不再只提示
             self._pick_team_and_add(agent_name)
             return
         self._on_add_member(agent_name, active["run_id"], active["label"])
 
     def _pick_team_and_add(self, agent_name: str):
-        """弹团队选择菜单（仅列非空有效 run_id 的团队），选中即加入"""
+        """在卡内选择团队（仅列非空有效 run_id 的团队），选中即加入"""
         teams = [t for t in team_data.get_teams() if t.get("run_id")]
         if not teams:
             self._set_status("还没有团队：请先「＋ 新建团队」")
             return
-        menu = QMenu(self.window())
-        menu.setStyleSheet(
-            f"QMenu {{ background: {rgba(self._palette['panel_bg'])}; "
-            f"color: {rgba(self._palette['text'])}; border-radius: 8px; padding: 4px; }}"
-            f"QMenu::item {{ padding: 6px 24px 6px 14px; border-radius: 6px; }}"
-            f"QMenu::item:selected {{ background: {rgba(self._palette['accent'], 60)}; }}"
-        )
-        menu.addAction(f"把 {agent_name} 加入哪个团队？").setEnabled(False)
-        menu.addSeparator()
-        for t in teams:
-            mark = "⭐ " if t.get("is_active") else ""
-            act = menu.addAction(f"{mark}{t.get('label', '?')}（{len(t.get('members', []))} 成员）")
-            if act is not None:
-                act._target_team = t
-        chosen = menu.exec_(QCursor.pos())
-        if chosen is None or not hasattr(chosen, "_target_team"):
-            return
-        t = chosen._target_team
-        self._on_add_member(agent_name, t["run_id"], t.get("label", ""))
+        def add(row):
+            team = teams[row]
+            self._on_add_member(agent_name, team["run_id"], team.get("label", ""))
 
-    # ── 团队级操作 ──
+        self._present(
+            f"将 {agent_name} 加入团队", "加入", add,
+            choices=[(f"{t.get('label', '?')}  ·  {len(t.get('members', []))} 名成员", "") for t in teams],
+        )
+
+    def _team_menu(self, run_id, label, count):
+        if not count:
+            self._set_status("团队暂无成员")
+            return
+        actions = [self._on_broadcast_team, self._on_dissolve_team]
+        self._present(
+            label or run_id[:8], "继续", lambda row: actions[row](run_id, label),
+            choices=[(f"广播给 {count} 名成员", "编辑消息后再发送"), ("解散团队", "会话将保留，下一步需要确认")],
+        )
+
+    def _member_menu(self, window_id, name):
+        actions = [
+            lambda: self._on_member_activated(window_id),
+            lambda: self._prompt_member_message(window_id, name),
+            lambda: self._request_remove(window_id, name),
+        ]
+        self._present(
+            name, "继续", lambda row: actions[row](),
+            choices=[("切到该成员会话", ""), ("给成员发消息", ""), ("移除成员", "会话将保留，下一步需要确认")],
+        )
+
+    def _prompt_member_message(self, window_id, name):
+        self._present(
+            f"给 {name} 发消息", "发送", lambda text: self._on_member_message(window_id, text),
+            hint="仅发送到该成员会话，不切换窗口。", editor=self._actions.message,
+        )
 
     def _on_broadcast_team(self, run_id: str, team_label: str):
-        """团队面板右键广播：弹多行输入框，逐成员发送"""
-        if not run_id:
-            return
-        dlg = FormDialog(self.window())
-        title = StrongBodyLabel(f"广播消息到「{team_label or run_id[:8]}」", dlg)
-        dlg.viewLayout.addWidget(title)
-        hint = BodyLabel("消息将逐个发送到团队每个成员会话（不切当前会话）", dlg)
-        dlg.viewLayout.addWidget(hint)
-        from PyQt5.QtWidgets import QPlainTextEdit
+        if run_id:
+            self._present(
+                f"广播到「{team_label or run_id[:8]}」", "发送", lambda text: self._broadcast(run_id, text),
+                hint="消息将逐个发送给当前团队的所有成员。", editor=self._actions.message,
+            )
 
-        editor = QPlainTextEdit(dlg)
-        editor.setPlaceholderText("输入要广播的消息…")
-        editor.setFixedHeight(120)
-        editor.setStyleSheet(
-            f"QPlainTextEdit {{ background: {rgba(self._palette['card_bg'])}; "
-            f"color: {rgba(self._palette['text'])}; border: 1px solid {rgba(self._palette['border'])}; "
-            f"border-radius: 8px; padding: 6px; {self._palette.get('font_css', '')} }}"
-        )
-        dlg.viewLayout.addWidget(editor)
-        dlg.yesButton.setText("发送")
-        dlg.cancelButton.setText("取消")
-        editor.setFocus()
-        if not dlg.exec():
-            return
-        text = editor.toPlainText().strip()
-        if not text:
-            return
+    def _broadcast(self, run_id, text):
         ok = team_data.broadcast_to_team(run_id, text)
         self._set_status(f"广播完成：{ok} 个成员已送达" if ok else "广播失败：无可用成员会话")
 
     def _on_dissolve_team(self, run_id: str, team_label: str):
-        """团队面板右键解散：确认后逐成员移除（离队后会话保留）"""
         label = team_label or run_id[:8]
-        box = ConfirmDialog(
-            "解散团队",
-            f"确定解散团队「{label}」？\n所有成员将移出团队，会话保留为普通对话。",
-            confirm_text="解散",
-            cancel_text="取消",
-            parent=self.window(),
+        self._present(
+            f"确定解散「{label}」？", "确认解散", lambda _: self._dissolve(run_id, label),
+            hint="所有成员将移出团队，会话保留为普通对话。",
         )
-        if not box.exec_():
-            return
+
+    def _dissolve(self, run_id, label):
         ok = team_data.dissolve_team(run_id)
         self._set_status(f"已解散「{label}」：{ok} 个成员移除" if ok else "解散失败：无可用成员")
         self._refresh()
@@ -681,95 +684,29 @@ class PixelTeamStudioCard(QWidget):
         preview = text if len(text) <= 18 else text[:17] + "…"
         self._set_status(f"已发送「{preview}」到成员会话" if ok else "发送失败：成员会话可能已关闭/忙")
 
-    def _snapshot_origin(self):
-        """记录当前激活窗口（添加成员/建团后恢复，避免 full 卡片被切走关闭）"""
-        self._origin_window_ref = None
-        try:
-            from drifox_zero.sdk import TabManagerWindow
-
-            tmw = TabManagerWindow.get_instance()
-            if tmw is not None:
-                win = tmw.get_current_window()
-                if win is not None and not getattr(win, "_is_destroyed", False):
-                    self._origin_window_ref = win
-        except Exception:  # noqa: BLE001
-            pass
-
-    def _restore_origin_tab(self, shield_seconds: float = 2.5):
-        """添加成员/建团后：武装隐藏保护 + 轮询霸屏切回发起窗口 tab
-
-        主程序 _spawn_team_members 结束时会无条件切到首个新成员窗口；
-        本轮询每次都强制切回原 tab（幂等），保证"添加成员/建团不跳走"，
-        直到发起窗口 join 全部完成（_pending_arrange_count 归零）。
-        """
-        self._suppress_hide_until = time.monotonic() + shield_seconds
-        win = getattr(self, "_origin_window_ref", None)
-        self._origin_window_ref = None
-        if win is None:
-            return
-        self._restore_win = win
-        self._restore_attempts = 0
-        QTimer.singleShot(100, self._poll_restore_tab)
-
-    def _poll_restore_tab(self):
-        """轮询：每次强制切回原 tab（对抗主程序 spawn 后的强制切 tab），
-        直到 join 全部完成（_pending_arrange_count 归零）停止。
-
-        缓冲 300ms 确保 join 补注册（chat_engine 就绪轮询最长 1.5s）收尾。
-        超时 6s 兜底停止霸屏。
-        """
-        win = self._restore_win
-        if win is None or getattr(win, "_is_destroyed", False):
-            self._restore_win = None
-            return
-        self._restore_attempts += 1
-        # 霸屏：主程序已同步切到新成员 tab，这里立刻切回（已激活时幂等无操作）
-        self._force_activate_tab(win)
-        pending = getattr(win, "_pending_arrange_count", 0) or 0
-        if pending <= 0 or self._restore_attempts >= 40:
-            self._restore_win = None
-            if self._restore_attempts >= 40:
-                logger.debug("[pixel-team-studio] 恢复 tab 轮询超时，停止霸屏")
-            QTimer.singleShot(300, self._switch_back_origin)
-        else:
-            QTimer.singleShot(150, self._poll_restore_tab)
-
-    def _force_activate_tab(self, win) -> bool:
-        """把 TabManagerWindow 激活 tab 强制切到指定窗口（非当前激活时才切，幂等）"""
-        try:
-            from drifox_zero.sdk import TabManagerWindow
-
-            tmw = TabManagerWindow.get_instance()
-            if tmw is None:
-                return False
-            idx = tmw._window_to_index.get(id(win), -1)
-            if idx < 0:
-                return False
-            if tmw.get_current_window() is win:
-                return True  # 已激活，无需切
-            tmw._tab_panel.set_active_index(idx)
-            return True
-        except Exception as e:  # noqa: BLE001
-            logger.debug(f"[pixel-team-studio] 强制切 tab 失败: {e}")
-            return False
-
-    def _switch_back_origin(self):
-        """收尾：切回发起操作的窗口 tab（卡片可见记录在 sync 投影下自动恢复显示）"""
-        win = getattr(self, "_restore_win", None)
-        self._restore_win = None
-        if win is not None:
-            self._force_activate_tab(win)
-
     def _on_add_member(self, agent_name: str, run_id: str, team_label: str):
         """拖放/双击添加成员（run_id/team_label 由目标团队面板注入）"""
         if not agent_name or not run_id:
             return
-        self._snapshot_origin()
         ok = team_data.add_member(agent_name, run_id, team_label)
         self._set_status(f"已添加成员 {agent_name} 到「{team_label or run_id[:8]}」" if ok else f"添加成员 {agent_name} 失败")
         if ok:
-            self._restore_origin_tab(shield_seconds=2.5)
+            self._suppress_hide_until = time.monotonic() + 2.5
         self._refresh()
+
+    def _request_remove(self, window_id, name=""):
+        if not window_id or not self._actions.isHidden():
+            return
+        if not name:
+            tile = next((p._tiles[window_id] for p in self._panels.values() if window_id in p._tiles), None)
+            if tile is None:
+                self._set_status("成员列表已更新，请重新选择。")
+                return
+            name = tile.agent_name
+        self._present(
+            f"移除 {name}？", "确认移除", lambda _: self._on_remove_member(window_id),
+            hint="会话将保留为普通对话。",
+        )
 
     def _on_remove_member(self, window_id: str):
         ok = team_data.remove_member(window_id)
@@ -785,7 +722,10 @@ class PixelTeamStudioCard(QWidget):
     def _set_status(self, text: str, sticky: bool = False):
         if self._status_label is None:
             return
+        if text and not self.isVisible():
+            return
         self._status_label.setText(text)
+        self._status_label.setVisible(bool(text))
         if sticky or not text:
             self._status_timer.stop()
         else:
@@ -833,6 +773,7 @@ class PixelTeamStudioCard(QWidget):
         agents = team_data.list_agents()
         current_names = set(self._agent_tiles.keys())
         new_names = {a["name"] for a in agents}
+        changed = current_names != new_names
         for name in current_names - new_names:
             tile = self._agent_tiles.pop(name)
             self._shelf_layout.removeWidget(tile)
@@ -844,7 +785,25 @@ class PixelTeamStudioCard(QWidget):
                 tile = AgentTile(name, a.get("description", ""), self._palette)
                 tile.activated.connect(self._on_agent_activated)
                 self._agent_tiles[name] = tile
-                self._shelf_layout.insertWidget(self._shelf_layout.count() - 1, tile)
+                self._shelf_layout.insertWidget(self._shelf_layout.count(), tile)
+            elif tile._description != a.get("description", ""):
+                tile.set_description(a.get("description", ""))
+                changed = True
+        if changed or not agents:
+            self._filter_agents()
+
+    def _filter_agents(self, *_):
+        words = self._agent_search.text().casefold().split()
+        count = 0
+        for name, tile in self._agent_tiles.items():
+            text = f"{name} {tile._description}".casefold()
+            match = all(word in text for word in words)
+            tile.setVisible(match)
+            count += int(match)
+        self._shelf_title.setText(f"智能体库 {count}/{len(self._agent_tiles)}")
+        self._agent_empty.setText("没有匹配的智能体，请更换关键词" if self._agent_tiles else "当前没有可用智能体")
+        self._agent_empty.setVisible(count == 0)
+        self._shelf_layout.invalidate()
 
     def _advance_anim(self):
         if not self.isVisible():

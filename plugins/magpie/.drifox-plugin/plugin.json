@@ -7,8 +7,8 @@
     "display_name": {
         "zh": "magpie 网关"
     },
-    "description": "magpie 本地网关 — 接入聚合后的全部订阅账号与路由组，一键启动 magpie web（自动固定 key），内嵌网页界面直接管理模型与配额，并让 magpie 认得 DriFox（Agents 页有身份、Usage 按会话分组）",
-    "version": "0.7.6",
+    "description": "内嵌 Magpie 管理账号、路由和用量，自动准备本机网关并同步模型。按 DriFox 会话查看调用，搜索本机历史并继续对话。",
+    "version": "0.7.8",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -17,7 +17,12 @@
     "api_version": 2,
     "capabilities": [
         "input.write",
-        "ui.notify",
+        "ui.provider.connect_local",
+        "ui.settings.open",
+        "model.set",
+        "session.history",
+        "session.manage",
+        "ui.card.hide",
         "process.start",
         "plugin.config.read",
         "plugin.config.write"
@@ -40,6 +45,20 @@
         "title": "magpie 网页界面",
         "fields": [
             {
+                "key": "auto_start",
+                "label": "打开时准备本机服务",
+                "type": "bool",
+                "default": true,
+                "description": "先复用已有服务或命令。缺少时从官方发行页下载对应平台的 CLI，校验后由 DriFox 请求启动。仅在打开工作页时执行。"
+            },
+            {
+                "key": "auto_connect",
+                "label": "同步到 DriFox 模型选择器",
+                "type": "bool",
+                "default": true,
+                "description": "连接后同步本机默认网关的可用模型，保留已有的手动配置和当前选择。"
+            },
+            {
                 "key": "web_port",
                 "label": "网页端口",
                 "type": "number",
@@ -55,7 +74,7 @@
                 "type": "password",
                 "default": "",
                 "env": "MAGPIE_WEB_KEY",
-                "placeholder": "留空则不加 ?k= 参数",
+                "placeholder": "插件启动时自动生成，外部服务按需填写",
                 "description": "magpie web 每次启动会换随机 key；设环境变量 MAGPIE_WEB_KEY 可固定，把同一个值填这里。"
             }
         ]

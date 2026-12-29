@@ -211,7 +211,7 @@ class TetrisCard(QWidget):
         self._start_btn.setCursor(Qt.PointingHandCursor)
         self._start_btn.setStyleSheet("""
             QPushButton {
-                background: rgba(76, 175, 80, 0.3);
+                background: #146B55;
                 border: 1px solid rgba(76, 175, 80, 0.6);
                 border-radius: 14px;
                 padding: 6px 16px;
@@ -220,7 +220,7 @@ class TetrisCard(QWidget):
                 font-weight: bold;
             }
             QPushButton:hover {
-                background: rgba(76, 175, 80, 0.5);
+                background: #13534B;
             }
         """)
         self._start_btn.clicked.connect(self._on_start_clicked)
@@ -230,7 +230,7 @@ class TetrisCard(QWidget):
         preview_lbl = QLabel("下一块", sidebar)
         preview_lbl.setStyleSheet("""
             QLabel {
-                color: rgba(255,255,255,0.5);
+                color: palette(window-text);
                 font-size: 12px;
                 background: transparent;
             }
@@ -238,7 +238,7 @@ class TetrisCard(QWidget):
         sidebar_layout.addWidget(preview_lbl)
 
         self._preview_canvas = PreviewCanvas(size=100, parent=sidebar)
-        sidebar_layout.addWidget(self._preview_canvas)
+        sidebar_layout.addWidget(self._preview_canvas, 0, Qt.AlignHCenter)
 
         # 状态栏
         self._status_bar = StatusBar(sidebar)
@@ -280,7 +280,10 @@ class TetrisCard(QWidget):
         self._send("soft")
 
     def _on_hard_drop(self):
-        self._send("hard")
+        if self._state and self._state["state"] in ("paused", "ready", "game_over"):
+            self._on_start_clicked()
+        elif not self._board_canvas.is_animating():
+            self._send("hard")
 
     def _on_pause(self):
         self._on_start_clicked()
@@ -290,7 +293,7 @@ class TetrisCard(QWidget):
         self._sync_timer()
 
     def _sync_timer(self):
-        if self._state["state"] != "playing" or self._board_canvas.is_animating():
+        if not self.isVisible() or self._state["state"] != "playing" or self._board_canvas.is_animating():
             self._auto_drop_timer.stop()
         elif not self._auto_drop_timer.isActive() or self._auto_drop_timer.interval() != self._state["interval"]:
             self._auto_drop_timer.start(self._state["interval"])
@@ -309,6 +312,12 @@ class TetrisCard(QWidget):
         self._sync_timer()
 
     # ── 关闭 ──
+
+    def hideEvent(self, event):
+        self._auto_drop_timer.stop()
+        if hasattr(self, "_port"):
+            self._send("suspend")
+        super().hideEvent(event)
 
     def _on_close(self):
         self._auto_drop_timer.stop()

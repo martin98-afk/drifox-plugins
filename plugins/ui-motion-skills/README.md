@@ -4,6 +4,12 @@
 
 源自 [emilkowalski/skills](https://github.com/emilkowalski/skills)（MIT License，28k+ stars）。
 
+## DriFox 快速命令
+
+`/ui-motion-check --action=改进 侧栏快速开关时内容跳动`
+
+寻找动效机会、评审现有动画或改进手感。输入 `--action=` 可选找机会、评审、改进、新建，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 功能
 
 | 技能 | 说明 | 触发方式 |

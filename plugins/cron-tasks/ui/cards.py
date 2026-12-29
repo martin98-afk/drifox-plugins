@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from loguru import logger
-from PyQt5.QtCore import Qt, QSize, QTimer, pyqtSignal
+from PyQt5.QtCore import QPoint, QRect, Qt, QSize, QTimer, pyqtSignal
 from PyQt5.QtWidgets import (
     QStyle,
     QStyleOptionComboBox,
@@ -37,6 +37,8 @@ from drifox_zero.sdk import (
     ComboBox,
     CardWidget,
     AppIcon,
+    InfoBar,
+    InfoBarPosition,
     LineEdit,
     PrimaryPushButton,
     PushButton,
@@ -470,6 +472,7 @@ class JobRowCard(QFrame):
         # Row 3: 时间信息行（上次 / 下次，弱化 CaptionLabel）
         self._time_label = CaptionLabel("")
         self._time_label.setWordWrap(True)
+        self._time_label.setTextFormat(Qt.PlainText)
         self._time_label.setStyleSheet(
             f"color: {Colors.TEXT_MUTED}; {font_size_css(11)} {FONT_CSS}"
         )
@@ -562,6 +565,11 @@ class JobRowCard(QFrame):
             f"padding: {_CHIP_PADDING_V}px {_CHIP_PADDING_H}px; "
             f"{font_size_css(11)} {FONT_CSS}"
         )
+        if not self._running and self._job.last_status in ("error", "timeout"):
+            error = " ".join((self._job.last_error or "").split())
+            if error:
+                summary = error[:44] + ("…" if len(error) > 44 else "")
+                time_text = summary if time_text == "—" else f"{time_text}  ·  {summary}"
         self._time_label.setText(time_text)
 
     def _on_run_clicked(self):
@@ -1544,6 +1552,7 @@ class CronTasksCard(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("cronTasksCard")
+        self._notice = None
         self._ctx_provider = None
         self._last_ctx: Dict[str, Any] = {}
         self._rows: Dict[str, JobRowCard] = {}
@@ -1775,6 +1784,23 @@ class CronTasksCard(QFrame):
         plo_layout = QVBoxLayout(page_list_outer)
         plo_layout.setContentsMargins(0, 0, 0, 0)
         plo_layout.setSpacing(0)
+        filters = QHBoxLayout()
+        filters.setContentsMargins(0, 8, 0, 8)
+        filters.setSpacing(8)
+        self._search = LineEdit()
+        self._search.setPlaceholderText("搜索任务、提示词、目录或智能体")
+        self._search.setClearButtonEnabled(True)
+        self._search.setAccessibleName("搜索定时任务")
+        self._scope = ComboBox()
+        self._scope.setAccessibleName("按任务状态筛选")
+        for label, key in (("全部", ""), ("已启用", "on"), ("已停用", "off"),
+                           ("执行中", "running"), ("上次异常", "error")):
+            self._scope.addItem(label, userData=key)
+        filters.addWidget(self._search, 1)
+        filters.addWidget(self._scope)
+        self._scope.currentIndexChanged.connect(self._filter_jobs)
+        self._search.textChanged.connect(self._filter_jobs)
+        plo_layout.addLayout(filters)
         plo_layout.addWidget(self._list_stack, 1)
 
         # 模板区（常驻）：Flow 布局快捷模板按钮（带模式图标）
@@ -1789,10 +1815,12 @@ class CronTasksCard(QFrame):
             f"color: {Colors.TEXT_SECONDARY}; {font_size_css(12)} {FONT_CSS}; font-weight: 500;"
         )
         tpl_layout.addWidget(tpl_header)
+        self._template_buttons = []
         self._tpl_flow = FlowLayout()
         self._tpl_flow.setContentsMargins(0, 0, 0, 0)
         for tpl in JOB_TEMPLATES:
             btn = PushButton(tpl["name"])
+            self._template_buttons.append(btn)
             btn.setIcon(_tpl_icon_for_mode(tpl.get("mode", "daily")))
             btn.clicked.connect(lambda _c, t=tpl: self._on_template_clicked(t))
             self._tpl_flow.addWidget(btn)
@@ -1895,6 +1923,7 @@ class CronTasksCard(QFrame):
         from .controller import CronTasksController
 
         ctrl = CronTasksController.get_instance()
+        ctrl.bind_card(self)
         err = ctrl.save_job(job)
         if err:
             self._edit_panel._title.setText(f"编辑任务 — ❗ {err}")
@@ -1932,7 +1961,25 @@ class CronTasksCard(QFrame):
         except Exception as e:
             logger.warning(f"[cron-tasks] poll_tick: {e}")
 
+    def notification_area(self) -> QRect:
+        """任务列表反馈避开模板、搜索和右上角新建按钮。"""
+        area = self._list_stack if self._list_stack.isVisibleTo(self) else self._stack
+        return QRect(area.mapTo(self, QPoint()), area.size()).intersected(self.rect())
+
+    def show_notice(self, title: str, message: str):
+        if self._notice is not None:
+            self._notice.close()
+        self._notice = InfoBar.info(
+            title, message, parent=self, position=InfoBarPosition.BOTTOM, duration=4500,
+        )
+        self._notice.closedSignal.connect(self._forget_notice)
+
+    def _forget_notice(self):
+        self._notice = None
+
     def hideEvent(self, event):
+        if self._notice is not None:
+            self._notice.close()
         super().hideEvent(event)
         self._stop_poll()
 
@@ -1943,12 +1990,60 @@ class CronTasksCard(QFrame):
             job.display_label(),
             job.schedule_desc(),
             job.enabled,
+            job.prompt, job.workdir, job.next_run_at, job.last_error,
             job.last_status,
             job.last_run_at,
             job.agent,
             job.model_key,
             running,
         )
+
+    def _filter_jobs(self):
+        scope = self._scope.currentData()
+        words = self._search.text().casefold().split()
+        shown = 0
+        for row in self._rows.values():
+            job = row._job
+            match = {
+                "on": job.enabled, "off": not job.enabled, "running": row._running,
+                "error": job.last_status in ("error", "timeout"),
+            }.get(scope, True)
+            if match and words:
+                fields = (job.display_label(), job.prompt, job.agent, job.workdir,
+                          job.schedule_desc(), job.model_key, job.last_error)
+                text = " ".join(filter(None, fields)).casefold()
+                match = all(word in text for word in words)
+            row.setVisible(match)
+            shown += int(match)
+        summary = getattr(self, "_summary_text", "")
+        if words or scope in ("on", "off", "running", "error"):
+            summary = f"匹配 {shown} / {len(self._rows)} 个任务"
+        if self._subtitle.text() != summary:
+            self._subtitle.setText(summary)
+        self._empty_label.setText("没有匹配的任务" if self._rows else "暂无定时任务")
+        self._empty_hint.setText("清空关键词或切换到全部状态" if self._rows else "从下方模板快速开始，或点击右上角「新建任务」")
+        self._list_stack.setCurrentIndex(1 if shown else 0)
+
+    def _new_job_row(self, job):
+        """多个窗口都显示任务中心时，操作和即时反馈要落在同一张卡上。"""
+        from .controller import CronTasksController
+
+        def invoke(action, job_id):
+            ctrl = CronTasksController.get_instance()
+            ctrl.bind_card(self)
+            getattr(ctrl, action)(job_id)
+
+        row = JobRowCard(job)
+        row.editRequested.connect(self._on_edit)
+        row.historyRequested.connect(self._on_history)
+        for signal, action in (
+            (row.toggleRequested, "toggle_job"),
+            (row.deleteRequested, "delete_job"),
+            (row.runNowRequested, "run_now"),
+            (row.stopRequested, "stop_job"),
+        ):
+            signal.connect(lambda job_id, method=action: invoke(method, job_id))
+        return row
 
     def refresh_jobs(self, force: bool = False):
         """刷新任务列表
@@ -1967,10 +2062,11 @@ class CronTasksCard(QFrame):
         jobs = ctrl.scheduler.get_jobs()
         running_id = ctrl.scheduler.is_running_job() and ctrl.scheduler._executor._job.id or ""
         enabled_cnt = sum(1 for j in jobs if j.enabled)
-        sub = f"· {len(jobs)} 个任务 / {enabled_cnt} 启用" + (
+        sub = f"{len(jobs)} 个任务 · {enabled_cnt} 已启用" + (
             " · 任务执行中…" if running_id else ""
         )
 
+        self._summary_text = sub
         if not force:
             new_ids = {j.id for j in jobs}
             for jid in [k for k in self._rows if k not in new_ids]:
@@ -1984,20 +2080,12 @@ class CronTasksCard(QFrame):
                 if row is not None and self._row_states.get(job.id) == state:
                     continue  # 无变化：不碰（开关不闪、不重 connect）
                 if row is None:
-                    row = JobRowCard(job)
-                    row.toggleRequested.connect(ctrl.toggle_job)
-                    row.editRequested.connect(self._on_edit)
-                    row.historyRequested.connect(self._on_history)
-                    row.deleteRequested.connect(ctrl.delete_job)
-                    row.runNowRequested.connect(ctrl.run_now)
-                    row.stopRequested.connect(ctrl.stop_job)
+                    row = self._new_job_row(job)
                     self._jobs_layout.insertWidget(self._jobs_layout.count() - 1, row)
                     self._rows[job.id] = row
                 row.refresh(job, running=(job.id == running_id))
                 self._row_states[job.id] = state
-            if self._subtitle.text() != sub:
-                self._subtitle.setText(sub)
-            self._list_stack.setCurrentIndex(0 if not jobs else 1)
+            self._filter_jobs()
             return
 
         # 全量重建（任务数量小，简单粗暴即可）
@@ -2010,20 +2098,13 @@ class CronTasksCard(QFrame):
         self._row_states.clear()
 
         for job in jobs:
-            row = JobRowCard(job)
-            row.toggleRequested.connect(ctrl.toggle_job)
-            row.editRequested.connect(self._on_edit)
-            row.historyRequested.connect(self._on_history)
-            row.deleteRequested.connect(ctrl.delete_job)
-            row.runNowRequested.connect(ctrl.run_now)
-            row.stopRequested.connect(ctrl.stop_job)
+            row = self._new_job_row(job)
             row.refresh(job, running=(job.id == running_id))
             self._jobs_layout.insertWidget(self._jobs_layout.count() - 1, row)
             self._rows[job.id] = row
             self._row_states[job.id] = self._row_snapshot(job, job.id == running_id)
 
-        self._subtitle.setText(sub)
-        self._list_stack.setCurrentIndex(0 if not jobs else 1)
+        self._filter_jobs()
 
     def update_running_row_elapsed(self):
         """心跳专用：仅更新运行中那一行的秒数文字，不重建整表
@@ -2087,6 +2168,20 @@ class CronTasksCard(QFrame):
             }}
             QScrollArea > QWidget > QWidget {{ background: transparent; }}
         """)
+        template_style = f"""
+            QPushButton {{
+                color: {Colors.TEXT_PRIMARY};
+                background-color: {Colors.CARD_BG_SOLID};
+                border: 1px solid {Colors.BORDER};
+                padding: 5px 10px;
+                border-radius: 9px;
+                {font_size_css(13)}
+            }}
+            QPushButton:hover, QPushButton:focus {{ border-color: {Colors.INPUT_FOCUS_BORDER}; }}
+            QPushButton:pressed {{ background-color: {Colors.SELECTED_BG}; }}
+        """
+        for button in self._template_buttons:
+            button.setStyleSheet(template_style)
         self._subtitle.setStyleSheet(f"color: {Colors.TEXT_SECONDARY}; {font_size_css(12)}")
         self._empty_label.setStyleSheet(
             f"color: {Colors.TEXT_PRIMARY}; {font_size_css(14)}; background: transparent;"

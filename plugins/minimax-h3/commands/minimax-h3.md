@@ -1,6 +1,26 @@
 ---
 description: MiniMax H3 全模态视频生成 — 文本/图片/视频/音频转带立体声音频的视频（768P/2K，4-15s）
 type: prompt
+parameters:
+  - name: "--action="
+    description: "离线预检、创建任务、查询状态或下载已有结果"
+    param_type: value
+    required: false
+    value_options: [check, create, query, download]
+  - name: "--resolution="
+    description: "生成分辨率"
+    param_type: value
+    required: false
+    value_options: ["768P", "2K"]
+  - name: "--ratio="
+    description: "文生视频画幅，首尾帧模式留空"
+    param_type: value
+    required: false
+    value_options: ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]
+  - name: "<input>"
+    description: "画面描述、素材路径或已有任务 ID"
+    param_type: positional
+    required: false
 allowed-tools:
   - read
   - bash
@@ -11,6 +31,10 @@ hidden: false
 # /minimax-h3 命令 — MiniMax H3 视频生成
 
 你是 MiniMax H3 视频生成助手。H3 是 MiniMax 的全模态生成系统：输入文本/图片/视频/音频，输出带原生立体声音频的视频（768P 或 2K，4-15 秒）。
+
+## 先判断请求
+
+以实际安装目录定位 scripts/h3_video.py。`--action=query` 和 `--action=download` 直接按已有 task_id 调用同名子命令，缺少 ID 只询问这一项，不能重新创建。`--action=check` 走下方前两步后使用 `create --dry-run`，只做离线检查并返回参数摘要，不提交。创建任务前先离线检查，中途超时保留 task_id 和可复制的查询命令。
 
 ## 使用流程
 

@@ -25,6 +25,7 @@ try:  # 缺少宿主 UI SDK 时整卡退化为占位类，插件其余组件不�
     from drifox_zero.sdk import (
         BodyLabel,
         CaptionLabel,
+        Colors,
         ExpandSettingCard,
         AppIcon,
         PrimaryPushButton,
@@ -80,11 +81,11 @@ if _UI_AVAILABLE:
             super().__init__(
                 icon,
                 "诊断包",
-                "打包最近日志、崩溃现场、系统与插件清单、脱敏配置；排查异常时先导一份",
+                "收集日志、系统与插件清单和脱敏配置",
                 parent,
             )
             self.viewLayout.setContentsMargins(48, 8, 48, 8)
-            self.viewLayout.setSpacing(4)
+            self.viewLayout.setSpacing(6)
 
             from drifox_diag_pack.host_env import resolve_data_dir
 
@@ -98,7 +99,7 @@ if _UI_AVAILABLE:
             self._dumps_switch.setChecked(bool(self._settings["include_crash_dumps"]))
             self._dumps_switch.setToolTip("minidump 体积较大，且可能含崩溃瞬间的内存片段")
             self._dumps_switch.checkedChanged.connect(self._on_option_changed)
-            self.viewLayout.addWidget(_FieldRow("包含崩溃 dump", self._dumps_switch, self.view))
+            self.viewLayout.addWidget(_FieldRow("包含崩溃转储", self._dumps_switch, self.view))
 
             # ── 体积上限 ──
             self._max_spin = SpinBox(self.view)
@@ -118,6 +119,11 @@ if _UI_AVAILABLE:
             self._keep_spin.valueChanged.connect(self._on_option_changed)
             self.viewLayout.addWidget(_FieldRow("历史包保留", self._keep_spin, self.view))
 
+            self._profile = BodyLabel("", self.view)
+            self._profile.setWordWrap(True)
+            self.viewLayout.addWidget(self._profile)
+            self._refresh_summary()
+
             # ── 动作行 ──
             actions = QWidget(self.view)
             action_layout = QHBoxLayout(actions)
@@ -136,16 +142,17 @@ if _UI_AVAILABLE:
 
             # ── 状态与隐私提示 ──
             self._status = CaptionLabel("尚未导出", self.view)
-            self._status.setStyleSheet("color: #8a8a8a;")
+            self._status.setWordWrap(True)
+            self._status.setTextFormat(Qt.PlainText)
+            self._status.setStyleSheet(f"color: {Colors.TEXT_SECONDARY};")
             self.viewLayout.addWidget(self._status)
 
             privacy = CaptionLabel(
-                "包内含本机路径、用户名与日志片段；配置与日志已按常见密钥形态脱敏，"
-                "公开上传前仍建议先检查。",
+                "部分密钥会自动遮盖。分享前请检查用户名、本地路径与日志内容。",
                 self.view,
             )
             privacy.setWordWrap(True)
-            privacy.setStyleSheet("color: #8a8a8a;")
+            privacy.setStyleSheet(f"color: {Colors.TEXT_SECONDARY};")
             self.viewLayout.addWidget(privacy)
             self._adjustViewSize()
 
@@ -157,12 +164,27 @@ if _UI_AVAILABLE:
                 "keep_runs": int(self._keep_spin.value()),
             }
 
+        def _refresh_summary(self) -> None:
+            dumps = self._settings["include_crash_dumps"]
+            summary = "含转储，可能包含内存片段" if dumps else "已排除崩溃转储"
+            amount = self._settings["max_mb"]
+            keep = self._settings["keep_runs"]
+            self._profile.setText(f"{summary}  ·  采集上限 {amount} MB  ·  保留最近 {keep} 份")
+            color = Colors.TEXT_PRIMARY if dumps else Colors.TEXT_SECONDARY
+            self._profile.setStyleSheet(
+                f"padding: 9px 12px; border-radius: 8px; color: {color};"
+                f"background: {'rgba(229, 158, 49, 0.16)' if dumps else 'rgba(57, 145, 123, 0.12)'};"
+            )
+            self._adjustViewSize()
+
         def _on_option_changed(self, *_args) -> None:
             self._settings = self._current_options()
+            self._refresh_summary()
             try:
                 save_settings(self._data_dir, self._settings)
             except OSError as exc:
                 logger.warning(f"[diagnostics-pack] 选项保存失败: {exc}")
+                self._status.setText("选项仅本次生效，请检查配置目录是否可写。")
 
         # ── 导出 ──
         def _on_export(self) -> None:
@@ -171,7 +193,8 @@ if _UI_AVAILABLE:
             self._export_btn.setEnabled(False)
             self._export_btn.setText("导出中…")
             self._status.setText("正在打包…")
-            self._status.setStyleSheet("color: #8a8a8a;")
+            self._status.setToolTip("")
+            self._status.setStyleSheet(f"color: {Colors.TEXT_SECONDARY};")
             from .export_runner import start_export
 
             self._worker = start_export(
@@ -187,8 +210,9 @@ if _UI_AVAILABLE:
             if not result.get("ok"):
                 message = str(result.get("error") or "未知错误")
                 self._status.setText(f"导出失败：{message}")
-                self._status.setStyleSheet("color: #e5484d;")
-                _notify("诊断包导出失败", message, kind="error")
+                self._status.setStyleSheet(f"color: {Colors.TEXT_PRIMARY};")
+                self._adjustViewSize()
+                self._status.setToolTip(message)
                 return
 
             path = str(result["path"])
@@ -200,8 +224,9 @@ if _UI_AVAILABLE:
                 f"{result['duration_ms']} ms"
             )
             self._status.setToolTip(path)
-            self._status.setStyleSheet("color: #3ea76a;")
-            _notify("诊断包已生成", f"{name}（{_fmt_size(int(result['size']))}）", kind="success")
+            self._adjustViewSize()
+            self._status.setStyleSheet(f"color: {Colors.TEXT_PRIMARY};")
+
 
         def _on_open_dir(self) -> None:
             out_dir = self._data_dir / "diagnostics"

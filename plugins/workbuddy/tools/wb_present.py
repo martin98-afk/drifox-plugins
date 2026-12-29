@@ -99,10 +99,18 @@ def _count_lines(p: Path, limit_bytes: int = 2 * 1024 * 1024) -> int | None:
 def _build_manifest(workdir: Path | None, paths: list[str]) -> tuple[list[dict], list[str]]:
     items: list[dict] = []
     errors: list[str] = []
+    seen = set()
     for raw in paths:
         if not raw:
             continue
-        full = _resolve(workdir, raw)
+        try:
+            full = _resolve(workdir, raw)
+        except (ValueError, RuntimeError, OSError) as exc:
+            errors.append(f"无法解析路径 {raw}：{exc}")
+            continue
+        if full in seen:
+            continue
+        seen.add(full)
         if not full.exists():
             errors.append(f"未找到：{raw}")
             continue
@@ -190,11 +198,11 @@ def _present_impl(tool_ctx, **kwargs):
     paths = kwargs.get("paths") or []
     if not isinstance(paths, list) or not paths:
         return ToolResult(False, error="paths 必须是非空字符串列表")
-    paths = [str(p) for p in paths]
-    message = kwargs.get("message") or ""
+    paths = [p for p in paths if isinstance(p, str) and p.strip()]
+    message = str(kwargs.get("message") or "")
     items, errors = _build_manifest(workdir, paths)
-    if not items and not errors:
-        return ToolResult(False, error="paths 为空或全部无效")
+    if not items:
+        return ToolResult(False, error="没有可呈现的文件，请检查路径。\n" + "\n".join(errors))
     content = _render_manifest(items, errors, message.strip() or None)
     # 写入共享 store，供 UI 面板渲染
     if workdir:

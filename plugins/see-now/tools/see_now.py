@@ -71,6 +71,11 @@ def _get_loop():
 
 def _see_now_impl(tool_ctx, **kwargs):
     action = str(kwargs.get("action") or "watch").strip().lower()
+    if action not in ("once", "watch"):
+        return ToolResult(False, error="action 请选择 once 或 watch")
+    cancelled = (tool_ctx or {}).get("is_cancelled")
+    if callable(cancelled) and cancelled():
+        return ToolResult(False, error="已取消看屏幕")
     say = str(kwargs.get("say") or "").strip()
     try:
         timeout = float(kwargs.get("timeout") or 30)
@@ -97,7 +102,11 @@ def _see_now_impl(tool_ctx, **kwargs):
             if sheet is None:
                 return ToolResult(False, error="抓屏失败（可能没有屏幕访问权限）")
         else:
-            sheet = _watch(loop, timeout)
+            sheet = _watch(loop, timeout, cancelled)
+            if callable(cancelled) and cancelled():
+                return ToolResult(False, error="已取消等待屏幕变化")
+            if not loop.is_running():
+                return ToolResult(False, error="采集已停止，请检查插件开关和录屏权限")
             if sheet is None:
                 return ToolResult(
                     True,
@@ -110,6 +119,8 @@ def _see_now_impl(tool_ctx, **kwargs):
         logger.exception(f"[see-now] 工具执行异常: {e}")
         return ToolResult(False, error=f"see_now 执行失败：{e}")
 
+    if not load_config().enabled or (callable(cancelled) and cancelled()):
+        return ToolResult(False, error="已关闭或取消，未返回屏幕画面")
     b64 = base64.b64encode(sheet.png).decode("ascii")
     content = f"{_say_prefix(say)}{sheet.describe()}"
     return ToolResult(
@@ -123,18 +134,22 @@ def _say_prefix(say: str) -> str:
     return f"{say}\n\n" if say else ""
 
 
-def _watch(loop, timeout: float):
+def _watch(loop, timeout: float, cancelled=None):
     """等攒够帧再出图；超时返回 None（画面没变化）。
 
     每 0.25 秒取一次，同时刷新采集循环的活跃时间——watch 期间线程不会被空闲自停。
     """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
+        if (callable(cancelled) and cancelled()) or not loop.is_running():
+            return None
         sheet = loop.take(min_frames=1)
         if sheet is not None:
             return sheet
         time.sleep(0.25)
     # 最后一次机会：超时那一刻若刚好攒到帧，也给出去
+    if callable(cancelled) and cancelled():
+        return None
     return loop.take(min_frames=1)
 
 

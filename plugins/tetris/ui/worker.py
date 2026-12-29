@@ -33,7 +33,10 @@ def _calc_ghost(current, board):
 
 def dispatch(command):
     result = None
-    if command == "toggle":
+    if command == "suspend":
+        if game.state == GameState.PLAYING:
+            game.pause()
+    elif command == "toggle":
         if game.state == GameState.GAME_OVER:
             game.reset()
         if game.state == GameState.READY:

@@ -150,13 +150,16 @@ mutex_groups:
 
 ### YAML 格式
 
-`prompt_sections` 的值是**短引用字符串**：
+`prompt_sections` 可以直接引用段名，也可以给 `param_type: value` 的参数按枚举值指定段名。键名与参数定义完全一致，保留末尾的等号。枚举值应与 `value_options` 一致。
 
 ```yaml
 prompt_sections:
   --tests: "tests"
   --build: "build"
   --all: "all"
+  --role=:
+    前端开发: frontend
+    后端架构: backend
 ```
 
 ### body 标记语法
@@ -181,7 +184,8 @@ prompt_sections:
 
 | 用户输入 | 发送给 AI 的内容 |
 |----------|-----------------|
-| `/verify`（无参数） | 完整 body |
+| `/verify`（无参数） | 有分段映射时只保留公共部分，未配置分段时使用完整正文 |
+| `/verify --role=前端开发` | 公共部分 + `frontend` 段。值无法匹配时只保留公共部分 |
 | `/verify --tests` | 公共部分 + `--tests` 段 |
 | `/verify --tests --build` | 公共部分 + `--tests` 段（mode 互斥） |
 | `/verify --quick --html` | 公共部分 + `--quick` + `--html` 段（不同组叠加） |

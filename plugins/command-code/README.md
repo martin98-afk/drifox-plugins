@@ -2,6 +2,10 @@
 
 Command Code 服务商插件，将 Command Code 聚合网关接入 DriFox。数据（icon / API URL / 默认参数 / 模型列表 / family 能力 / 用量查询）全部由本插件声明，DriFox 运行时不再硬编码。
 
+## 使用提示
+
+额度字段不完整或数值无效时隐藏相应统计，其他有效的用量窗口仍可显示。缺失本周期消费时不显示月度百分比。
+
 ## 是什么
 
 Command Code 是一个模型聚合网关：把 Claude / GPT / Gemini / DeepSeek / Kimi / GLM / MiniMax 等主流与开源模型统一在一个 OpenAI 兼容 API 下，按量付费、无加价，deal 自动生效。本插件通过 Provider API 把任意模型暴露给 DriFox。

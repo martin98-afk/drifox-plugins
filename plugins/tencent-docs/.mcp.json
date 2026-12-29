@@ -9,8 +9,8 @@
       "env": {},
       "headers": {},
       "credential": {
-        "label": "MCP Token",
-        "placeholder": "腾讯文档空间 MCP Token",
+        "label": "空间令牌",
+        "placeholder": "腾讯文档目标空间的 MCP Token，只填原文，不加 Bearer",
         "getUrl": "https://docs.qq.com/scenario/open-claw.html?authType=2",
         "inject": {
           "type": "header",

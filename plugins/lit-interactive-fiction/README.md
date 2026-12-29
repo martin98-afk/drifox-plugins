@@ -4,6 +4,12 @@
 
 迁移自 [LindseyyZhang/lit-interactive-fiction](https://github.com/LindseyyZhang/lit-interactive-fiction)（MIT），正文为上游英文原文，`assets/game-template.html` 是 48KB 的单文件游戏引擎。
 
+## DriFox 快速命令
+
+`/branch-story --stage=分支设计 一座会迁徙的图书馆，读者只能带走一本书`
+
+把故事改编成可离线游玩的分支小说。输入 `--stage=` 可选分支设计、可玩版、路线复测，也可以直接描述需求。示例中的素材、文件名和链接可替换为自己的内容。
+
 ## 它和另外两个的区别
 
 | | 产出 | 特点 |

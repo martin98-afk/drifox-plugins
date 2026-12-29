@@ -18,7 +18,7 @@
   const STRINGS = {
     "zh-CN": {
       newNote: "新建",
-      searchPlaceholder: "搜索笔记",
+      searchPlaceholder: "搜索标题、正文或项目",
       clearSearch: "清除搜索",
       tabInbox: "收件箱",
       tabProject: "项目",
@@ -286,6 +286,8 @@
     document.title = state.locale === "zh-CN" ? "笔记" : "Notes";
     els.newNoteLabel.textContent = t("newNote");
     els.searchInput.placeholder = t("searchPlaceholder");
+    els.searchInput.title = state.locale === "en" ? 'Combine words, "exact phrase", is:pinned · Enter to open'
+      : '空格组合关键词，双引号匹配短语，is:pinned 只看置顶，回车打开首条';
     els.clearSearch.setAttribute("aria-label", t("clearSearch"));
     els.tabInbox.textContent = t("tabInbox");
     els.tabProject.textContent = t("tabProject");
@@ -377,7 +379,7 @@
 
   function itemNode(meta) {
     const wrap = el("div");
-    wrap.className = "item-wrap";
+    wrap.className = meta.pinned ? "item-wrap pinned" : "item-wrap";
 
     const button = el("button");
     button.type = "button";
@@ -397,7 +399,17 @@
     if (meta.excerpt) {
       const excerpt = el("div");
       excerpt.className = "item-excerpt";
-      excerpt.textContent = meta.excerpt;
+      const words = state.query.toLowerCase().replace(/"/g, "").split(/\s+/).filter(w => w && w !== "is:pinned");
+      const lower = meta.excerpt.toLowerCase();
+      const word = words.find(w => lower.includes(w));
+      if (word) {
+        const start = lower.indexOf(word);
+        const mark = el("mark");
+        mark.textContent = meta.excerpt.slice(start, start + word.length);
+        excerpt.append(meta.excerpt.slice(0, start), mark, meta.excerpt.slice(start + word.length));
+      } else {
+        excerpt.textContent = meta.excerpt;
+      }
       button.append(excerpt);
     }
 
@@ -474,10 +486,14 @@
    * 让旧笔记先闪一下）；options.token 与当前同步令牌不一致时整个结果作废，
    * 免得慢回来的旧响应盖掉新项目的状态。
    */
+  let listVersion = 0;
   async function refreshList(options) {
+    const version = ++listVersion;
+    const {scope, query} = state;
     let data;
     try {
-      data = await call("note:list", { scope: state.scope, query: state.query });
+      data = await call("note:list", {scope, query});
+      if (version !== listVersion || scope !== state.scope || query !== state.query) return null;
     } catch (error) {
       showSnack(errorText(error), null, null, 5000);
       return null;
@@ -1626,7 +1642,16 @@
       }, 160);
     });
 
-    els.searchInput.addEventListener("keydown", (event) => {
+    els.searchInput.addEventListener("keydown", async (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === "Enter" && state.query) {
+        event.preventDefault();
+        event.stopPropagation();
+        clearTimeout(searchTimer);
+        const data = await refreshList();
+        if (state.mode === "list" && data?.items?.length) await openNote(data.items[0].id);
+        return;
+      }
       if (event.key === "Escape" && els.searchInput.value) {
         event.stopPropagation();
         els.searchInput.value = "";

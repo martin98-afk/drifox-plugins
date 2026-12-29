@@ -16,6 +16,7 @@ CLI 安装：
 轮询交给 ``action=query``。
 """
 
+import hashlib
 import json
 import os
 import re
@@ -310,6 +311,25 @@ def _scan_results(directory: Path) -> "list[Path]":
         ]
     except OSError:
         return []
+
+
+def _legacy_downloads(root: Path) -> dict:
+    """旧 CLI 会忽略下载目录。只检查旧版两个固定位置，不访问其他任务的子目录。"""
+    files = {}
+    for folder in (root, root / ".drifox" / "plugin_data" / "jimeng" / "generated"):
+        try:
+            for path in folder.glob("*"):
+                if path.suffix.lower() not in _RESULT_EXTS or not path.is_file():
+                    continue
+                try:
+                    stat = path.stat()
+                    if stat.st_size:
+                        files[path] = stat.st_mtime_ns, stat.st_size
+                except OSError:
+                    continue
+        except OSError:
+            continue
+    return files
 
 
 # ── 参数校验 ──────────────────────────────────────────────────────
@@ -689,14 +709,20 @@ def _query_impl(tool_ctx, kw) -> ToolResult:
     if err_result:
         return err_result
 
-    out_dir = Path(str(kw.get("download_dir") or "").strip() or _output_dir(tool_ctx))
+    requested = str(kw.get("download_dir") or "").strip()
+    if requested:
+        out_dir = (Path(_workdir(tool_ctx)) / Path(requested).expanduser()).resolve()
+    else:
+        task_folder = hashlib.sha256(submit_id.encode("utf-8")).hexdigest()[:20]
+        out_dir = _output_dir(tool_ctx) / task_folder
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
     except OSError as e:
         return ToolResult(False, error=f"下载目录不可用：{out_dir}（{e}）")
 
-    # 目录差异法：并发任务会互相串（已知限制），JSON 路径优先于差异
-    before = {p.name for p in _scan_results(out_dir)}
+    # 指定共享目录时只认本次新增或更新的相对路径，默认目录按任务隔离。
+    before = {p: p.stat().st_mtime_ns for p in _scan_results(out_dir)} if requested else {}
+    legacy = {} if requested else _legacy_downloads(out_dir.parent)
     result, run_err = _run(
         [cmd_path, "query_result", "--submit_id", submit_id, "--download_dir", str(out_dir)],
         str(out_dir),
@@ -710,7 +736,9 @@ def _query_impl(tool_ctx, kw) -> ToolResult:
     if hint:
         return ToolResult(False, error=hint)
 
-    obj = _first_json(text) if isinstance(_first_json(text), dict) else {}
+    obj = _first_json(text)
+    if not isinstance(obj, dict):
+        obj = {}
     status_raw = ""
     fail_reason = ""
     for key in ("gen_status", "genStatus", "status"):
@@ -737,6 +765,8 @@ def _query_impl(tool_ctx, kw) -> ToolResult:
             error=f"生成失败：{fail_reason or text.strip()[:400] or '(无原因)'}",
             data={"submit_id": submit_id, "status": "failed"},
         )
+    if code != 0:
+        return ToolResult(False, error=f"查询失败（退出码 {code}），可用同一 submit_id={submit_id} 重试。{text.strip()[:400]}")
     if status_raw in pending_set or not status_raw:
         return ToolResult(
             True,
@@ -773,19 +803,28 @@ def _query_impl(tool_ctx, kw) -> ToolResult:
                 ]
     paths = []
     for f in files:
-        p = Path(f)
+        p = Path(f.replace(chr(92), "/"))
         if not p.is_absolute():
             # CLI 可能回显自身默认相对路径（如 .drifox\plugins\...），
             # 按原样拼不存在时按文件名兜底
             cand = out_dir / p
             p = cand if cand.exists() else out_dir / p.name
-        if p.exists():
-            paths.append(p)
+        if p.is_file() and p.stat().st_size and p.resolve() not in paths:
+            paths.append(p.resolve())
     if not paths:
         paths = sorted(
-            (p for p in _scan_results(out_dir) if p.name not in before),
+            (p for p in _scan_results(out_dir) if p.stat().st_size and p.stat().st_mtime_ns != before.get(p)),
             key=lambda p: p.name,
         )
+
+    if not paths and not requested:
+        expected = {Path(f.replace(chr(92), "/")).name for f in files}
+        changed = [
+            p for p, stamp in _legacy_downloads(out_dir.parent).items()
+            if stamp != legacy.get(p) and (not expected or p.name in expected)
+        ]
+        if len(changed) == 1 or (expected and len(changed) == len(expected) and {p.name for p in changed} == expected):
+            paths = sorted(changed)
 
     if not paths:
         return ToolResult(
@@ -1239,7 +1278,7 @@ _SCHEMA = {
                     "type": "string",
                     "description": (
                         "成品下载目录（仅 query），留空用 "
-                        "<app_data>/plugin_data/jimeng/generated"
+                        "<app_data>/plugin_data/jimeng/generated/<任务目录>"
                     ),
                 },
                 "gen_status": {

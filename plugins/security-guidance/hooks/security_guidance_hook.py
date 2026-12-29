@@ -29,8 +29,9 @@ def _extract_content(tool_name: str, tool_input: dict) -> str:
         return tool_input.get("new_string", "")
     if tool_name == "MultiEdit":
         edits = tool_input.get("edits", [])
-        if edits:
-            return " ".join(e.get("new_string", "") for e in edits)
+        if isinstance(edits, list):
+            return "\n".join(e["new_string"] for e in edits
+                             if isinstance(e, dict) and isinstance(e.get("new_string"), str))
     return ""
 
 
@@ -70,7 +71,12 @@ def _check_patterns(file_path: str, content: str) -> list[tuple[str, str]]:
 
 def hook_post_tool_use(event: str, context: dict) -> str:
     """PostToolUse 钩子：检查写入内容的安全模式。"""
-    tool_name = context.get("tool_name", "")
+    if context.get("result_success") is False:
+        return ""
+    raw = context.get("tool_name_native") or context.get("tool_name") or ""
+    tool_name = {"write": "Write", "edit": "Edit", "multiedit": "MultiEdit"}.get(
+        str(raw).replace("_", "").casefold()
+    )
     if tool_name not in ("Write", "Edit", "MultiEdit"):
         return ""
     tool_input = context.get("tool_input") or context.get("message") or {}
@@ -79,14 +85,16 @@ def hook_post_tool_use(event: str, context: dict) -> str:
             tool_input = json.loads(tool_input)
         except json.JSONDecodeError:
             tool_input = {}
-    content = _extract_content(tool_name, tool_input)
-    if not content:
+    if not isinstance(tool_input, dict):
         return ""
-    file_path = str(tool_input.get("file_path", "") or tool_input.get("file", "") or "")
+    content = _extract_content(tool_name, tool_input)
+    if not isinstance(content, str) or not content:
+        return ""
+    file_path = str(tool_input.get("file_path", "") or tool_input.get("file", "") or tool_input.get("path") or "")
     matches = _check_patterns(file_path, content)
     if not matches:
         return ""
-    lines = [f"- **{name}**: {reminder}" for name, reminder in matches]
+    lines = [f"- **{name}**: {reminder}" for name, reminder in dict.fromkeys(matches)]
     return (
         "⚠️ Security Guidance 静态检查发现以下潜在安全问题，"
         "请修正或在不适用时明确说明原因：\n" + "\n".join(lines)

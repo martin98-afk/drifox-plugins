@@ -18,6 +18,7 @@ from PyQt5.QtCore import QObject, QThread, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import (
     QFrame,
+    QScrollArea,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
@@ -31,7 +32,6 @@ from drifox_zero.sdk import (
     AppIcon,
     IconWidget,
     LineEdit,
-    FormDialog,
     PrimaryPushButton,
     PushButton,
     StrongBodyLabel,
@@ -164,6 +164,9 @@ class CloudFileRow(QFrame):
         info = QVBoxLayout()
         info.setSpacing(2)
         name = QLabel(self._name)
+        name.setTextFormat(Qt.PlainText)
+        name.setToolTip(self._name)
+        name.setWordWrap(True)
         name.setStyleSheet(_name_css())
         meta_parts = []
         if item.get("size"):
@@ -182,9 +185,10 @@ class CloudFileRow(QFrame):
         self._restore_btn.clicked.connect(lambda: self._on_restore())
         lay.addWidget(self._restore_btn, 0, Qt.AlignVCenter)
 
-        self._delete_btn = TransparentToolButton(AppIcon.DELETE)
+        self._delete_btn = PushButton("删除")
         self._delete_btn.setToolTip("删除此备份")
-        self._delete_btn.setFixedSize(30, 30)
+        self._delete_btn.setFixedHeight(30)
+        self._delete_style = self._delete_btn.styleSheet()
         self._delete_btn.clicked.connect(lambda: self._on_delete())
         lay.addWidget(self._delete_btn, 0, Qt.AlignVCenter)
 
@@ -210,8 +214,9 @@ class CloudFileRow(QFrame):
         self._confirming = "delete"
         self._restore_btn.setEnabled(False)
         self._delete_btn.setToolTip("再次点击确认删除")
+        self._delete_btn.setText("确认删除？")
         self._delete_btn.setStyleSheet(
-            f"TransparentToolButton {{ background: {_color('ERROR', '#ef4444', '#ef4444')}; border-radius: 4px; }}"
+            "QPushButton { background: #bc3047; color: white; border-radius: 5px; padding: 3px 8px; }"
         )
         self._confirm_timer.start(self._CONFIRM_MS)
 
@@ -221,7 +226,8 @@ class CloudFileRow(QFrame):
         self._restore_btn.setEnabled(True)
         self._delete_btn.setEnabled(True)
         self._delete_btn.setToolTip("删除此备份")
-        self._delete_btn.setStyleSheet("")
+        self._delete_btn.setText("删除")
+        self._delete_btn.setStyleSheet(self._delete_style)
 
     def set_busy(self, busy: bool):
         self._confirm_timer.stop()
@@ -232,23 +238,19 @@ class CloudFileRow(QFrame):
 
 
 # ============================================================
-#  恢复收尾指引对话框
+#  卡片内的恢复收尾指引
 # ============================================================
 
 
-class _RestoreGuideDialog(FormDialog):
-    """恢复存在被占用文件时的手动收尾指引：编号步骤 + 脚本路径 + 打开所在文件夹"""
+class _RestoreGuide(QFrame):
+    """以备份中心内页展示恢复收尾步骤；只在用户点击后打开文件夹。"""
 
-    def __init__(self, result: dict, parent=None):
-        # FormDialog 依赖 parent 尺寸（无 parent 时 setGeometry 会炸）；兜底挂到当前活动窗口
-        if parent is None:
-            from PyQt5.QtWidgets import QApplication, QWidget
-
-            parent = QApplication.activeWindow() or QWidget()
+    def __init__(self, result: dict, parent):
         super().__init__(parent)
         self._script = str(result.get("finish_script") or "")
-
-        self.widget.setMinimumWidth(480)
+        self.viewLayout = QVBoxLayout(self)
+        self.viewLayout.setContentsMargins(18, 14, 18, 14)
+        self.viewLayout.setSpacing(10)
         title = StrongBodyLabel("恢复需要手动收尾", self)
         self.viewLayout.addWidget(title)
 
@@ -284,6 +286,7 @@ class _RestoreGuideDialog(FormDialog):
             )
             row.addWidget(step_no, 0, Qt.AlignTop)
             body = BodyLabel(text, self)
+            body.setTextFormat(Qt.PlainText)
             body.setWordWrap(True)
             row.addWidget(body, 1)
             self.viewLayout.addLayout(row)
@@ -291,6 +294,7 @@ class _RestoreGuideDialog(FormDialog):
         if self._script:
             self.viewLayout.addSpacing(6)
             path_label = CaptionLabel(self._script, self)
+            path_label.setTextFormat(Qt.PlainText)
             path_label.setWordWrap(True)
             path_label.setStyleSheet(
                 f"background: {_color('HOVER_BG', 'rgba(0,0,0,0.04)', 'rgba(255,255,255,0.08)')};"
@@ -311,9 +315,16 @@ class _RestoreGuideDialog(FormDialog):
             note.setStyleSheet(_caption_css())
             self.viewLayout.addWidget(note)
 
-        self.yesButton.setText("打开所在文件夹")
+        self.viewLayout.addStretch(1)
+        actions = QHBoxLayout()
+        actions.addStretch(1)
+        self.cancelButton = PushButton("稍后再说", self)
+        self.cancelButton.clicked.connect(lambda: parent._toggle_guide(False))
+        actions.addWidget(self.cancelButton)
+        self.yesButton = PrimaryPushButton("打开所在文件夹", self)
+        actions.addWidget(self.yesButton)
+        self.viewLayout.addLayout(actions)
         self.yesButton.clicked.connect(self._reveal)
-        self.cancelButton.setText("稍后再说")
 
     def _reveal(self):
         if self._script:
@@ -336,6 +347,8 @@ class WebDavBackupCard(QFrame):
         self._thread: Optional[QThread] = None
         self._worker: Optional[_Worker] = None
         self._busy = False
+        self._refresh_pending = False
+        self._dispose_pending = False
         self._rows: List[CloudFileRow] = []
         self._scheduler_connected = False
 
@@ -452,15 +465,27 @@ class WebDavBackupCard(QFrame):
         root.addWidget(ops)
 
         # ── 左右分栏：左云端备份列表 / 右备份选项 ──
-        split = QHBoxLayout()
+        self._split_panel = QWidget(self)
+        split = QHBoxLayout(self._split_panel)
+        split.setContentsMargins(0, 0, 0, 0)
         split.setSpacing(14)
         split.addWidget(self._build_list_card(), 115)
         split.addWidget(self._build_scope_card(), 85)
-        root.addLayout(split, 1)
+        root.addWidget(self._split_panel, 1)
+        self._guide = QScrollArea(self)
+        self._guide.setFrameShape(QFrame.NoFrame)
+        self._guide.setWidgetResizable(True)
+        self._guide.hide()
+        root.addWidget(self._guide, 1)
+        self._steps_btn = PushButton("查看收尾步骤", self)
+        self._steps_btn.clicked.connect(lambda: self._toggle_guide(True))
+        self._steps_btn.hide()
+        btn_row.addWidget(self._steps_btn)
 
         # ── 状态行 ──
         self._status_label = CaptionLabel("")
-        self._status_label.setStyleSheet(_caption_css())
+        self._status_label.setStyleSheet(_caption_css() + "background: rgba(68,139,220,0.10); border-radius: 7px; padding: 8px;")
+        self._status_label.setTextFormat(Qt.PlainText)
         self._status_label.setWordWrap(True)
         root.addWidget(self._status_label)
 
@@ -481,7 +506,11 @@ class WebDavBackupCard(QFrame):
         self._count_label.setStyleSheet(_caption_css())
         head.addWidget(self._count_label)
         lay.addLayout(head)
-
+        self._search = LineEdit(card)
+        self._search.setPlaceholderText("筛选文件名中的日期或关键词")
+        self._search.setClearButtonEnabled(True)
+        self._search.textChanged.connect(self._filter_rows)
+        lay.addWidget(self._search)
         lay.addWidget(CardSeparator())
 
         from drifox_zero.sdk import ScrollArea
@@ -609,7 +638,7 @@ class WebDavBackupCard(QFrame):
                 )
             else:
                 self._subtitle_label.setText(f"服务器：{cfg.get('server_url', '')}")
-                self._set_actions_enabled(True)
+                self._set_actions_enabled(not self._busy)
                 parts = []
                 parts.append("自动备份 开" if cfg.get("auto_backup") else "自动备份 关")
                 parts.append(f"每 {cfg.get('interval_hours', 24)} 小时")
@@ -665,8 +694,22 @@ class WebDavBackupCard(QFrame):
             self._list_lay.insertWidget(self._list_lay.count() - 1, row)
             self._rows.append(row)
 
-        self._empty_label.setVisible(not items)
-        self._count_label.setText(f"{len(items)} 份" if items else "")
+        self._filter_rows(self._search.text())
+
+    def _filter_rows(self, text: str):
+        query = text.strip().casefold()
+        count = 0
+        for row in self._rows:
+            matched = query in row._name.casefold()
+            if not matched and not self._busy:
+                row._reset_buttons()
+            row.setVisible(matched)
+            count += int(matched)
+        total = len(self._rows)
+        self._empty_label.setText("没有匹配项，请调整筛选" if total else "暂无云端备份")
+        self._empty_label.setVisible(not count)
+        self._list_scroll.setVisible(bool(count))
+        self._count_label.setText(f"{count} / {total} 份" if query else f"{total} 份")
 
     # ── 异步执行 ────────────────────────────────────────
 
@@ -682,25 +725,29 @@ class WebDavBackupCard(QFrame):
         self._thread.started.connect(self._worker.run)
         self._worker.finished.connect(on_done)
         self._worker.error.connect(self._on_worker_error)
-        self._worker.finished.connect(self._on_worker_done)
-        self._worker.error.connect(self._on_worker_done)
         self._worker.finished.connect(self._thread.quit)
         self._worker.error.connect(self._thread.quit)
         self._thread.finished.connect(self._worker.deleteLater)
         self._thread.finished.connect(self._thread.deleteLater)
-        self._thread.finished.connect(self._cleanup_worker_refs)
+        self._thread.finished.connect(self._on_worker_done)
         self._thread.start()
 
     def _on_worker_done(self):
-        self._busy = False
-        self._set_actions_enabled(True)
-        self._refresh_info_only()
-
-    def _cleanup_worker_refs(self):
+        # 等旧线程退出后再发起刷新，防止忙碌状态吞掉后续请求或清掉新线程。
         self._thread = None
         self._worker = None
+        self._busy = False
+        if self._dispose_pending:
+            super().deleteLater()
+            return
+        self._refresh_info_only()
+        if self._refresh_pending:
+            self._refresh_pending = False
+            self.refresh_all()
 
     def _on_worker_error(self, err: str):
+        if self._test_result.text() == "测试中…":
+            self._test_result.setText("测试失败，请检查连接后重试")
         self._set_status(f"操作失败: {err}")
 
     # ── 操作 ────────────────────────────────────────────
@@ -713,7 +760,7 @@ class WebDavBackupCard(QFrame):
         ok = bool(result.get("ok"))
         self._set_status(("✓ " if ok else "✗ ") + str(result.get("message", "")))
         if ok:
-            self._run_async(lambda: engine.run_list(), self._on_list_done)
+            self._refresh_pending = True
 
     def _on_test(self):
         self._test_result.setText("测试中…")
@@ -724,10 +771,12 @@ class WebDavBackupCard(QFrame):
 
     def _on_list_done(self, result: dict):
         items = result.get("items", []) if isinstance(result, dict) else []
-        self._render_list(items)
         if result.get("ok"):
+            self._render_list(items)
             self._set_status(f"云端共 {len(items)} 份备份")
         else:
+            self._render_list([])
+            self._empty_label.setText("未能加载备份，请检查连接后刷新")
             self._set_status(f"获取列表失败: {result.get('message', '')}")
 
     def _on_restore(self, name: str):
@@ -751,23 +800,20 @@ class WebDavBackupCard(QFrame):
         self._set_status(str(result.get("message", "")))
         if not ok:
             return
-        self._restart_btn.show()
+        pending = bool(result.get("finish_script"))
+        self._restart_btn.setVisible(not pending)
+        if pending:
+            self._guide.setWidget(_RestoreGuide(result, self))
+        self._toggle_guide(pending)
+        if not pending:
+            self._steps_btn.hide()
 
-        script = str(result.get("finish_script") or "")
-        if not script:
-            return  # 全部文件已覆盖，无需手动收尾
-
-        # 需要用户在 DriFox 之外执行脚本：自动定位 + 明确指引，避免用户找不到文件
-        engine.reveal_path(Path(script))
-        # 延后一帧再弹窗：避开 worker.finished 信号链内的嵌套事件循环
-        QTimer.singleShot(0, lambda: self._show_restore_guide(result))
-    def _show_restore_guide(self, result: dict):
-        try:
-            _RestoreGuideDialog(result, self.window()).exec()
-        except Exception as e:
-            logger.warning(f"[webdav-backup] 收尾指引弹窗失败: {e}")
-            script = result.get("finish_script") or ""
-            self._set_status(f"{result.get('message', '')} 请退出 DriFox 后手动运行：{script}")
+    def _toggle_guide(self, active: bool):
+        self._guide.setVisible(active)
+        self._split_panel.setVisible(not active)
+        self._steps_btn.setVisible(not active and self._restart_btn.isHidden())
+        if active:
+            self._guide.verticalScrollBar().setValue(0)
 
     def _on_delete(self, name: str):
         self._set_status(f"正在删除 {name}…")
@@ -789,14 +835,17 @@ class WebDavBackupCard(QFrame):
         ok = bool(result.get("ok"))
         self._set_status(("✓ " if ok else "✗ ") + str(result.get("message", "")))
         if ok:
-            self._run_async(lambda: engine.run_list(), self._on_list_done)
+            self._refresh_pending = True
 
     # ── 调度器联动（信号来自后台线程，queued 到主线程） ──
 
     def _on_scheduler_result(self, result: dict):
         ok = bool(result.get("ok"))
         self._set_status(("✓ " if ok else "✗ ") + f"自动备份：{result.get('message', '')}")
-        self.refresh_all()
+        if self._busy:
+            self._refresh_pending = True
+        else:
+            self.refresh_all()
 
     # ── 杂项 ────────────────────────────────────────────
 
@@ -824,5 +873,8 @@ class WebDavBackupCard(QFrame):
         self.closed.emit()
 
     def deleteLater(self):  # noqa: D102
-        self._cleanup_worker_refs()
+        if self._busy:
+            self._dispose_pending = True
+            self.hide()
+            return
         super().deleteLater()

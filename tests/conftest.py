@@ -15,43 +15,29 @@ browser 插件的 ui_plugin_browser.* 前缀），测试同样走 importlib。
 对应测试文件按「别名是否在 sys.modules」模块级 skip。
 """
 
-import importlib.util
+import importlib
 import sys
 from pathlib import Path
+from types import ModuleType
 
 _UI_DIR = Path(__file__).resolve().parent.parent / "plugins" / "ip-switcher" / "ui"
+# 只公开本插件的命名空间，避免 plugins/calendar 遮蔽标准库。
+_PACKAGE = "ui_plugin_ip_switcher_tests"
+_package = ModuleType(_PACKAGE)
+_package.__path__ = [str(_UI_DIR)]
+sys.modules[_PACKAGE] = _package
 
-def _load_module(name: str, file_name: str):
-    """从文件路径加载模块并注册到 sys.modules"""
-    path = _UI_DIR / file_name
-    if not path.exists():
-        raise FileNotFoundError(f"模块文件不存在: {path}")
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"无法加载模块: {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
 
-def _try_load(name: str, file_name: str) -> bool:
-    """加载失败（缺依赖）返回 False 而非抛错，保证 pytest 可收集其余测试"""
-    if name in sys.modules:
-        return True
+def _try_load(alias: str, module: str) -> None:
     try:
-        _load_module(name, file_name)
-        return True
-    except ImportError:
-        # 清掉 exec 半程留下的空壳模块，否则「别名存在但为空」会骗过守卫判断
-        sys.modules.pop(name, None)
-        return False
+        sys.modules[alias] = importlib.import_module(f"{_PACKAGE}.{module}")
+    except ModuleNotFoundError as exc:
+        if exc.name and exc.name.startswith(_PACKAGE):
+            raise
+        sys.modules.pop(alias, None)
 
-# 加载插件模块（幂等：热加载时跳过已注册的）
-_try_load("ip_switcher_config", "config.py")
-_try_load("ip_switcher_state", "state.py")
 
-# ip_redirect.py 需要先加载 config/state/proxy_pool（同目录），把 ui 目录加入 sys.path
-if str(_UI_DIR) not in sys.path:
-    sys.path.insert(0, str(_UI_DIR))
-_try_load("ip_switcher_redirect", "ip_redirect.py")
-_try_load("ip_switcher_proxy_pool", "proxy_pool.py")
+_try_load("ip_switcher_config", "config")
+_try_load("ip_switcher_state", "state")
+_try_load("ip_switcher_proxy_pool", "proxy_pool")
+_try_load("ip_switcher_redirect", "ip_redirect")

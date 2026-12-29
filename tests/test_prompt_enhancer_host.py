@@ -27,18 +27,35 @@ def test_host_mentions_and_undo_after_emoji(pkg, isolated_utils):
     from plugins.qt_frontend.widgets.bottom_input_area import SendableTextEdit
 
     area = SendableTextEdit()
-    paths = ["/foo/照片.png", "/bar/照片.png"]
-    before = "请比较[[照片.png]]和[[照片.png]]"
+    paths = ["/foo/报告.txt", "/bar/报告.txt"]
+    before = "请比较[[报告.txt]]和[[报告.txt]]"
     area.setPlainText(before)
     area.convert_placeholders_to_mentions(paths)
     window = types.SimpleNamespace(input_area=area, _attachments=paths)
     workshop_tests._input_caps(window)["input.write"]("🌟整理📝", preserve_mentions=True)
-    assert area.toPlainText() == "🌟整理📝\n[[照片.png]] [[照片.png]]"
+    assert area.toPlainText() == "🌟整理📝\n[[报告.txt]] [[报告.txt]]"
     assert area.document().toRawText().count("\ufffc") == 2
     assert area.textCursor().position() == area.document().characterCount() - 1
     area.undo()
     assert area.toPlainText() == before
     assert area.document().toRawText().count("\ufffc") == 2
+    area.close()
+
+
+def test_host_media_stays_in_attachment_bar(pkg, isolated_utils):
+    from plugins.qt_frontend.widgets.bottom_input_area import SendableTextEdit
+
+    area = SendableTextEdit()
+    paths = ["/foo/照片.png"]
+    area.setPlainText("请比较[[照片.png]]")
+    area.convert_placeholders_to_mentions(paths)
+    assert area.toPlainText() == "请比较"
+    window = types.SimpleNamespace(input_area=area, _attachments=paths.copy())
+    workshop_tests._input_caps(window)["input.write"]("看图", preserve_mentions=True)
+    assert area.toPlainText() == "看图"
+    area.undo()
+    assert area.toPlainText() == "请比较"
+    assert window._attachments == paths
     area.close()
 
 
@@ -101,6 +118,12 @@ def test_settings_in_host_navigation(pkg, qapp, isolated_utils, editor, monkeypa
             assert page.model_selector.isVisible()
             assert 0 <= area.viewport().height() - page.height() < 20
             wait_for(f"innerHeight === {page._view.height()} && DOM.bTry.getBoundingClientRect().bottom <= innerHeight")
+        page.model_selector.saveFailed.emit("保存失败", "未能保存增强模型", "warning")
+        wait_for("DOM.toast.textContent.includes('未能保存增强模型') && DOM.toast.style.display === 'block'")
+        assert evaluate(
+            "((r) => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight)"
+            "(DOM.toast.getBoundingClientRect())"
+        )
         # 点开真实的 Servo 单选弹层，验证菜单和顶部选择器同款，点击后仍能写回。
         x, y = json.loads(evaluate(
             "JSON.stringify((r => [r.right - 10, r.y + r.height / 2])(DOM.gMode.getBoundingClientRect()))"

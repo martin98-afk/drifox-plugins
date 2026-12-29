@@ -3,6 +3,8 @@
 **来源**：[yjh051108/dsh-routing-suite](https://github.com/yjh051108/dsh-routing-suite) 的
 [dsh-super-injector](https://github.com/yjh051108/dsh-super-injector) 组件（v0.3.3，MIT 授权迁移）。
 
+自检按已开启的技能、命令、智能体、工具、UI、MCP 和 LSP 组件逐项核对入口，并提示缺失路径。根目录没有 `__init__.py` 的纯资源插件也能通过。
+
 ## 功能概述
 
 - **会话审计观测**：Hook 在会话生命周期关键点（SessionStart / PostToolUse / PostAssistantMessage / Stop）记录审计日志、轻量异常检测与统计收尾，状态落盘 `memory/` 目录。

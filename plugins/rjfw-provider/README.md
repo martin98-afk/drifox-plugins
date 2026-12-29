@@ -2,6 +2,10 @@
 
 [软件服务AI API中转站](https://s.rjfw.com)（s.rjfw.com，站点副标题 ZLY-Sub2API）服务商插件 — OpenAI 兼容聚合网关，覆盖 GPT / Claude / Gemini / Grok / DeepSeek / Kimi / 智谱。
 
+## 使用提示
+
+获取模型时保留分组顺序并去重。遇到 403 先核对分组权限和余额，429 则稍候刷新。缺少有效余额时不显示虚假的零余额。
+
 ## 功能
 
 - 注册「软件服务AI」服务商到 DriFox 服务商列表（providers 组件）

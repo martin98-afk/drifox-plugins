@@ -58,7 +58,7 @@ PRESET_DECLARATIONS = {
 
 # /dsh-mode 切换指令检测
 _DSH_MODE_RE = re.compile(
-    r"^/?\s*dsh[-_]mode\s+(?P<preset>standard|code|cordis)\s*\.?$",
+    r"^/?\s*dsh[-_]mode\s+(?:--preset=)?(?P<preset>standard|code|cordis|back)\s*\.?$",
     re.IGNORECASE,
 )
 
@@ -149,12 +149,22 @@ def handle_user_prompt_submit(ctx: dict) -> str:
         if isinstance(state.get(sid, {}), dict)
         else DEFAULT_PRESET
     )
+    if new_preset == "back":
+        previous = state.get(sid, {})
+        new_preset = previous.get("prev_preset") if isinstance(previous, dict) else None
+        if new_preset not in VALID_PRESETS:
+            return "当前会话还没有可恢复的预设。"
+    if new_preset == old_preset:
+        return f"当前会话已经使用 {new_preset}，保留上一次切换记录。"
     state[sid] = {
         "preset": new_preset,
         "updated_at": _now_iso(),
         "prev_preset": old_preset,
     }
-    _save_state(state)
+    try:
+        _save_state(state)
+    except OSError:
+        return "预设保存失败，请检查状态目录的写入权限。当前会话保留原预设。"
 
     return (
         f"<DSH-PRESETS-INSTRUCTION>当前会话已从 `{old_preset}` 切换到 `{new_preset}` preset。"
@@ -166,6 +176,14 @@ def handle_user_prompt_submit(ctx: dict) -> str:
 # ============================================================
 # Hook 入口（subprocess 调用约定）
 # ============================================================
+
+
+def hook_build_system_prompt(event, context):
+    return handle_build_system_prompt(context or {})
+
+
+def hook_user_prompt_submit(event, context):
+    return handle_user_prompt_submit(context or {})
 
 
 _HANDLER_MAP = {

@@ -9,7 +9,7 @@
         "dark": "icon_dark.svg"
     },
     "capabilities": [],
-    "version": "0.4.9",
+    "version": "0.4.11",
     "min_host_version": "0.8.0",
     "author": "马丁",
     "platforms": [

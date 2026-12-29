@@ -3,14 +3,22 @@ description: 对 React/Next.js 代码跑 45 条性能优化规则审查，输出
 type: prompt
 parameters:
   - name: "<path>"
-    description: "目标路径（文件或目录），默认 ./
+    description: "目标路径（文件或目录），默认 ./"
     param_type: positional
+    required: false
   - name: "--category="
     description: "聚焦类别：rsc/client/app-router/data/cache/streaming/bundle/seo/diagnostic"
     param_type: value
+    required: false
+    value_options: ["rsc", "client", "app-router", "data", "cache", "streaming", "bundle", "seo", "diagnostic"]
   - name: "--severity="
     description: "最低严重度：info/warning/error"
     param_type: value
+    required: false
+    value_options: ["info", "warning", "error"]
+prompt_sections:
+  "--category=": category
+  "--severity=": severity
 allowed-tools:
   - read
   - grep
@@ -30,12 +38,13 @@ hidden: false
    - `--category=`：聚焦某类（默认全跑）
    - `--severity=`：最低严重度（默认 `info`）
 
-2. **发现目标文件**：
+2. **先识别项目**：核对 package.json、React 与 Next.js 版本、App Router 或 Pages Router、客户端入口边界。普通 React 项目跳过 Next.js 专属规则，路径为空再用当前目录。没有匹配文件时返回查找路径和已排除目录，不生成空分数。忽略依赖、构建产物与生成代码。
+   **发现目标文件**：
    ```
    glob(**/*.{ts,tsx,js,jsx})
    ```
 
-3. **按 45 条规则逐项检查**（按类别）：
+3. **按选定类别检查**。下列线索需结合调用链确认，按 A 到 I 顺序对应参数的九个类别。区分静态发现、运行证据与待测建议，同一根因只报一次。
 
    ### A. Server Components（5 条）
 
@@ -58,7 +67,7 @@ hidden: false
 
    - B.1 仅在需要交互/状态/浏览器 API 时加 `"use client"`
    - B.2 叶子组件优先 client
-   - B.3 不要在 Server Component 中 import client 组件再传 children
+   - B.3 确认跨边界传递的数据和 children 符合当前框架约束
    - B.4 `useState` 不可跨 RSC 边界
    - B.5 `useEffect` 仅在客户端使用
 
@@ -149,7 +158,7 @@ hidden: false
 
 5. **底部汇总**：
    - 各类别命中数
-   - 总分（按严重度加权）
+   - 已检查范围、未适用规则和待实测项。缺少构建或测量结果时不估算提速或体积
    - 优化路线图（按 P0→P1→P2 排序）
 
 ## 子行为

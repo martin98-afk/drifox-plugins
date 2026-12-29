@@ -1,9 +1,13 @@
 ---
-description: Run the ECC formatter quality gate for a single file and report remediation steps.
+description: 单文件格式检查及修复建议，缺少上游脚本时使用项目已有检查器
 type: prompt
 ---
 
-# Quality Gate Command
+# 单文件格式检查
+
+DriFox 入口优先检查实际文件和项目脚本。若没有上游 scripts/hooks/quality-gate.js，跳过下方上游流程，按仓库约定使用已安装的只读格式检查器，例如 Python 的 ruff format --check。没有检查器时说明缺失依赖与验证方法。禁止自动安装、写回或谎报通过。报告文件路径、执行命令、首个错误和复查方式。
+
+## 上游脚本存在时的用法
 
 Operator entry point for the formatter quality gate that normally runs as the
 `post:quality-gate` PostToolUse hook (`scripts/hooks/quality-gate.js`).

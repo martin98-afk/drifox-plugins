@@ -218,7 +218,12 @@ class GameCanvas(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent):
         """处理键盘事件"""
-        self.key_pressed.emit(event.key())
+        if event.key() in (Qt.Key_W, Qt.Key_A, Qt.Key_S, Qt.Key_D, Qt.Key_Left, Qt.Key_Right,
+                           Qt.Key_Up, Qt.Key_Down, Qt.Key_Space) and not event.modifiers():
+            if not event.isAutoRepeat():
+                self.key_pressed.emit(event.key())
+            event.accept()
+            return
         super().keyPressEvent(event)
 
     def focusInEvent(self, event):
@@ -248,7 +253,7 @@ class StatusBar(QWidget):
         self._score_label.setStyleSheet("""
             QLabel {
                 color: #4FC3F7;
-                background: rgba(0, 0, 0, 0.4);
+                background: #202E39;
                 padding: 4px 12px;
                 border-radius: 12px;
                 font-family: 'Microsoft YaHei', sans-serif;
@@ -265,7 +270,7 @@ class StatusBar(QWidget):
         self._speed_label.setStyleSheet("""
             QLabel {
                 color: #81C784;
-                background: rgba(0, 0, 0, 0.4);
+                background: #202E39;
                 padding: 4px 12px;
                 border-radius: 12px;
                 font-family: 'Microsoft YaHei', sans-serif;
@@ -283,38 +288,29 @@ class StatusBar(QWidget):
         self._pause_btn.setCursor(Qt.PointingHandCursor)
         self._pause_btn.clicked.connect(self._on_pause_clicked)
         self._pause_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(79, 195, 247, 0.2);
-                border: 1px solid rgba(79, 195, 247, 0.4);
-                border-radius: 16px;
-                padding: 4px 16px;
-                color: #4FC3F7;
-                font-family: 'Microsoft YaHei', sans-serif;
-                font-size: 13px;
-            }
-            QPushButton:hover {
-                background: rgba(79, 195, 247, 0.3);
-            }
+            QPushButton { color: white; background: #176F57; font-weight: bold;
+                border-radius: 9px; padding: 4px 16px; }
+            QPushButton:hover { background: #10513D; }
         """)
         layout.addWidget(self._pause_btn)
 
         # 重新开始按钮
-        self._restart_btn = QPushButton("🔄 重开", self)
+        self._restart_btn = QPushButton("重开", self)
         self._restart_btn.setFixedHeight(32)
         self._restart_btn.setCursor(Qt.PointingHandCursor)
         self._restart_btn.clicked.connect(self.restart_clicked.emit)
         self._restart_btn.setStyleSheet("""
             QPushButton {
-                background: rgba(129, 199, 132, 0.2);
+                background: #DDF3E8;
                 border: 1px solid rgba(129, 199, 132, 0.4);
                 border-radius: 16px;
                 padding: 4px 16px;
-                color: #81C784;
+                color: #15583B;
                 font-family: 'Microsoft YaHei', sans-serif;
                 font-size: 13px;
             }
             QPushButton:hover {
-                background: rgba(129, 199, 132, 0.3);
+                background: #BFE6D7;
             }
         """)
         layout.addWidget(self._restart_btn)
@@ -323,43 +319,19 @@ class StatusBar(QWidget):
         self.set_paused(not self._is_paused)
         self.pause_clicked.emit()
 
+    def set_state(self, state: str):
+        self.set_paused(state == "paused")
+        self._pause_btn.setText({
+            "ready": "▶ 开始", "playing": "⏸ 暂停", "paused": "▶ 继续",
+        }.get(state, "再来一局"))
+
     def set_paused(self, paused: bool):
         """回显子进程状态时不再发出用户点击信号。"""
         if self._is_paused == paused:
             return
         self._is_paused = paused
-        if self._is_paused:
-            self._pause_btn.setText("▶ 继续")
-            self._pause_btn.setStyleSheet("""
-                QPushButton {
-                    background: rgba(233, 69, 96, 0.2);
-                    border: 1px solid rgba(233, 69, 96, 0.4);
-                    border-radius: 16px;
-                    padding: 4px 16px;
-                    color: #E94560;
-                    font-family: 'Microsoft YaHei', sans-serif;
-                    font-size: 13px;
-                }
-                QPushButton:hover {
-                    background: rgba(233, 69, 96, 0.3);
-                }
-            """)
-        else:
-            self._pause_btn.setText("⏸ 暂停")
-            self._pause_btn.setStyleSheet("""
-                QPushButton {
-                    background: rgba(79, 195, 247, 0.2);
-                    border: 1px solid rgba(79, 195, 247, 0.4);
-                    border-radius: 16px;
-                    padding: 4px 16px;
-                    color: #4FC3F7;
-                    font-family: 'Microsoft YaHei', sans-serif;
-                    font-size: 13px;
-                }
-                QPushButton:hover {
-                    background: rgba(79, 195, 247, 0.3);
-                }
-            """)
+        self._pause_btn.setText("▶ 继续" if paused else "⏸ 暂停")
+
     def set_score(self, score: int):
         """更新分数显示"""
         self._score_label.setText(f"分数: {score}")
@@ -377,17 +349,3 @@ class StatusBar(QWidget):
         self.set_speed(200)
         self._is_paused = False
         self._pause_btn.setText("⏸ 暂停")
-        self._pause_btn.setStyleSheet("""
-            QPushButton {
-                background: rgba(79, 195, 247, 0.2);
-                border: 1px solid rgba(79, 195, 247, 0.4);
-                border-radius: 16px;
-                padding: 4px 16px;
-                color: #4FC3F7;
-                font-family: 'Microsoft YaHei', sans-serif;
-                font-size: 13px;
-            }
-            QPushButton:hover {
-                background: rgba(79, 195, 247, 0.3);
-            }
-        """)

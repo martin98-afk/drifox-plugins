@@ -12,17 +12,19 @@ parameters:
 mutex_groups:
   mode: ["--mode="]
 prompt_sections:
-  --mode=: "mode"
-  spec: "spec"
-  react: "react"
-  mixed: "mixed"
-  weak: "weak"
-  auto: "auto"
+  --mode=:
+    spec: spec
+    react: react
+    mixed: mixed
+    weak: weak
+    auto: auto
 ---
 
 # /route — 思维模式路由选择
 
 你正在处理 `/route` 命令。解析 `$ARGUMENTS` 中的参数，为当前任务选择思维模式路由。核心原则：**build 任务直接产出，fix 任务先查后改**。
+
+显式指定的模式仅作用于本次任务，优先于自动分类。模式名不合法时给出可选值，不擅自按另一种模式执行。没有任务内容时只展示用途和一个示例。
 
 ## 参数解析
 
@@ -38,7 +40,6 @@ prompt_sections:
 - 相等 / 均无 → **weak**（自主路由）
 - 复杂任务（文本 > 120 字符，或命中 `重构|架构|全面|详细|设计|系统|优化|分析|survey|overview|architecture|refactor|comprehensive|detailed|design|system|optimize|analyze`）→ 追加深度引导尾句
 
-<!-- section:mode -->
 ### 模式总览
 
 | 模式 | 行为带 | 适用 |
@@ -48,8 +49,6 @@ prompt_sections:
 | `mixed` | 平衡过渡（不稳定带） | 仅显式选择，禁止自动落入 |
 | `weak` | 自主路由 | 模糊任务、分类不明确 |
 | `auto` | 自动分类 | 不指定时按关键词正则判定 |
-<!-- end -->
-
 <!-- section:spec -->
 ### `--mode=spec` — 计划优先
 

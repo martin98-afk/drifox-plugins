@@ -18,7 +18,7 @@ _CSS = (
     ".tab:hover { color: var(--fd-text, %(ink)s); } "
     ".tab.active { background: var(--fd-accent, var(--accent)); "
     "color: var(--fd-accent-ink, %(tab_active_ink)s); font-weight: 600; } "
-    ".pane { display: none; background: #ffffff; border-radius: 10px; padding: 12px; "
+    ".pane { display: none; color: #1a2a3a; background: #ffffff; border-radius: 10px; padding: 12px; "
     "overflow: auto; box-shadow: 0 1px 2px rgba(0,0,0,0.14), 0 12px 30px rgba(0,0,0,0.24); "
     "font-size: 13px; } "
     ".pane.active { display: block; flex: 1 1 0; min-height: 0; } "
@@ -27,10 +27,13 @@ _CSS = (
     "text-align: left; vertical-align: top; overflow-wrap: break-word; } "
     "table.grid thead th { position: sticky; top: 0; z-index: 2; background: #e8eef6; "
     "color: #1a2a3a; font-weight: bold; } "
+    "table.grid td.has-note, table.grid th.has-note { padding-right: 26px; background: #e8f2ff; } "
+    ".nbadge.sheet-note { width: 20px; height: 20px; border-radius: 6px; border-width: 1px; "
+    "font-size: 11px; box-shadow: none; } "
     "table.grid td.covered { display: none; } "
     ".rowno { background: #f2f5f9; color: #7a889a; text-align: center; width: 46px; } "
     ".warn { flex: 0 0 auto; color: %(warn)s; margin: 4px 0 8px; font-size: 13px; } "
-    ".sheet-caption { flex: 0 0 auto; color: var(--fd-muted, #6b7a90); font-size: 12px; "
+    ".sheet-caption { flex: 0 0 auto; color: #50627a; font-size: 12px; "
     "margin: 0 0 8px; } "
 )
 

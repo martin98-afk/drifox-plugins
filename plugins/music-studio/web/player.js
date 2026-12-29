@@ -45,13 +45,15 @@ const Player = (() => {
     if (!force && now - lastSaveTs < 2000) return;
     lastSaveTs = now;
     const s = Store.get();
+    // 保存上限内保留当前项及其下一首，索引必须相对截取后的列表。
+    const start = Math.max(0, Math.min(s.queueIndex - 100, s.queue.length - 200));
     const payload = {
       volume: s.volume,
       muted: s.muted,
       mode: s.mode,
       current_track: s.currentTrack,
-      queue: s.queue.slice(0, 200),
-      queue_index: s.queueIndex,
+      queue: s.queue.slice(start, start + 200),
+      queue_index: s.queueIndex - start,
       position_ms: Math.round(state.position * 1000),
     };
     Bridge.callSync('save_state', JSON.stringify(payload)).catch(() => {});
@@ -433,41 +435,68 @@ const Player = (() => {
       return;
     }
     Store.set({ queue: s.queue.concat(added) });
+    persistState(true);
     UI.renderQueue();
     UI.toast(`已加入队列 ${added.length} 首`);
     if (playNow && s.queueIndex < 0) playAt(0);
   }
 
+  function queueNext(track) {
+    const s = Store.get();
+    const key = Store.trackKey(track);
+    const current = s.queue[s.queueIndex];
+    if (current && Store.trackKey(current) === key) {
+      UI.toast('已是当前曲目');
+      return;
+    }
+    const queue = s.queue.slice();
+    let queueIndex = current ? s.queueIndex : -1;
+    const existing = queue.findIndex((item) => Store.trackKey(item) === key);
+    if (existing >= 0) {
+      track = queue.splice(existing, 1)[0];
+      if (existing < queueIndex) queueIndex -= 1;
+    }
+    queue.splice(queueIndex + 1, 0, track);
+    Store.set({ queue, queueIndex });
+    persistState(true);
+    UI.renderQueue();
+    UI.toast(current ? '已排在当前曲目之后' : '已移到队首');
+  }
+
   function removeFromQueue(index) {
     const s = Store.get();
     if (index < 0 || index >= s.queue.length) return;
-    const q = s.queue.slice();
-    q.splice(index, 1);
-    let newIdx = s.queueIndex;
-    if (index < s.queueIndex) newIdx -= 1;
-    else if (index === s.queueIndex) {
-      Bridge.callSync('audio_stop').catch(() => {});
-      state.loadedUrl = '';
-      newIdx = Math.min(index, q.length - 1);
-      Store.set({ currentTrack: null, queueIndex: newIdx, queue: q, playing: false });
-      UI.renderQueue();
-      UI.renderNowPlaying(null);
+    const queue = s.queue.slice();
+    queue.splice(index, 1);
+    if (index === s.queueIndex) {
+      resetQueue(queue);
       return;
     }
-    Store.set({ queue: q, queueIndex: newIdx });
+    Store.set({ queue, queueIndex: s.queueIndex - (index < s.queueIndex ? 1 : 0) });
+    persistState(true);
     UI.renderQueue();
   }
 
-  function clearQueue() {
+  function resetQueue(queue) {
+    // 取消旧加载，避免移除后晚到的结果覆盖新队列。
+    loadToken += 1;
+    pendingResumeMs = 0;
     Bridge.callSync('audio_stop').catch(() => {});
-    state.loadedUrl = '';
-    state.position = 0;
-    state.duration = 0;
-    Store.set({ queue: [], queueIndex: -1, currentTrack: null, playing: false, lyrics: [], position: 0, duration: 0 });
+    Object.assign(state, { loadedUrl: '', playing: false, position: 0, duration: 0 });
+    Store.set({
+      queue, queueIndex: -1, currentTrack: null, playing: false, position: 0, duration: 0,
+      streamError: '', lyrics: [], lyricKind: 'none', lyricMessage: '',
+    });
+    persistState(true);
     UI.renderQueue();
     UI.renderNowPlaying(null);
+    UI.updateProgress(0, 0, null);
     UI.renderLyrics();
     resetLyricIndex();
+  }
+
+  function clearQueue() {
+    resetQueue([]);
   }
 
   function seek(sec) {
@@ -571,7 +600,7 @@ const Player = (() => {
   window.__shutdownPlayer = shutdown;
 
   return {
-    attach, playTrack, toggle, pause, next, prev, playAt, setQueue, enqueue,
+    attach, playTrack, toggle, pause, next, prev, playAt, setQueue, enqueue, queueNext,
     removeFromQueue, clearQueue, seek, setVolume, toggleMute, setMode, cycleMode,
     shutdown, restore, fmtTime,
     get state() { return state; },

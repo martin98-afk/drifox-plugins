@@ -15,22 +15,39 @@ import calendar as _calendar
 import sys
 from datetime import datetime
 
-# 上/下月切换 JS（onclick 内联，无 <script> 依赖）。
-# 占位符由 Python 注入：TODAY_Y / TODAY_M / TODAY_D（今天）、DELTA（±1）。
-# 用 DOM API 构建格子（textContent），避免 HTML 字符串引号与 onclick 属性冲突。
-_CAL_SHIFT_JS = """(function(b,dl){{
-var w=b.closest('.cal-wrap'),y=+w.getAttribute('data-y'),m=+w.getAttribute('data-m');
-m+=dl;if(m<1){{m=12;y--}}if(m>12){{m=1;y++}}
-w.setAttribute('data-y',y);w.setAttribute('data-m',m);
-var g=w.querySelector('.cal-grid');g.innerHTML='';
-var off=(new Date(y,m-1,1).getDay()+6)%7,days=new Date(y,m,0).getDate(),pd=new Date(y,m-1,0).getDate();
-var i,n=1;
-function add(num,extra){{var e=document.createElement('div');e.className='cal-cell'+(extra||'');e.textContent=num;g.appendChild(e)}}
-for(i=0;i<off;i++)add(pd-off+1+i,' cal-other');
-for(i=1;i<=days;i++){{if(i===TODAY_D&&y===TODAY_Y&&m===TODAY_M)add(i,' cal-today');else add(i,'')}}
-while(g.children.length<42){{add(n,' cal-other');n++}}
-w.querySelector('.cal-title').textContent=y+' 年 '+m+' 月';
-}})(this,DELTA)"""
+# 片段通过 innerHTML 插入，使用根节点事件委托，切月后无需重绑。
+_CAL_CLICK_JS = """(function(w,e){
+var b=e.target.closest('button');if(!b)return;
+var now=new Date(),y=+w.dataset.y,m=+w.dataset.m,day=+b.dataset.day;
+var t=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+if(b.dataset.move!==undefined){
+  var delta=+b.dataset.move;
+  var a=delta ? new Date(y,m-1+delta,1) : now;
+  y=a.getFullYear();m=a.getMonth()+1;day=delta?0:a.getDate();
+  w.dataset.y=y;w.dataset.m=m;
+  var off=(new Date(y,m-1,1).getDay()+6)%7;
+  var grid=w.querySelector('.cal-grid');grid.innerHTML='';
+  for(var i=0;i<42;i++){
+    var date=new Date(y,m-1,i-off+1),n=date.getDate(),other=date.getMonth()!==m-1;
+    var el=document.createElement(other?'span':'button');
+    el.className='cal-cell'+(other?' cal-other':'');
+    if(!other){
+      el.type='button';el.dataset.day=n;el.setAttribute('aria-label',m+'月'+n+'日');
+      if(Date.UTC(y,m-1,n)===t)el.classList.add('cal-today');
+    }
+    el.textContent=n;grid.appendChild(el);
+  }
+  w.querySelector('.cal-title').textContent=y+' 年 '+m+' 月';
+}
+var prev=w.querySelector('.cal-picked');if(prev)prev.classList.remove('cal-picked');
+var label=w.querySelector('.cal-readout');
+if(!day){label.textContent='选择日期，查看与今天相隔的天数';return;}
+var cell=w.querySelector('[data-day=\\''+day+'\\']');
+if(cell)cell.classList.add('cal-picked');
+var dist=(Date.UTC(y,m-1,day)-t)/86400000;
+var week='日一二三四五六'[new Date(y,m-1,day).getDay()];
+label.textContent=m+' 月 '+day+' 日 · 周'+week+'  /  '+(dist===0?'今天':Math.abs(dist)+' 天'+(dist>0?'后':'前'));
+})(this,event)"""
 
 
 def _build_calendar_cells(year: int, month: int, day: int) -> str:
@@ -49,7 +66,7 @@ def _build_calendar_cells(year: int, month: int, day: int) -> str:
         cells.append(f'<div class="cal-cell cal-other">{prev_days - first_weekday + 1 + i}</div>')
     for d in range(1, days_in_month + 1):
         cls = "cal-cell cal-today" if d == day else "cal-cell"
-        cells.append(f'<div class="{cls}">{d}</div>')
+        cells.append(f'<button type="button" class="{cls}" data-day="{d}" aria-label="{month}月{d}日">{d}</button>')
     # 补齐到 6 行（42 格），保证任意月份高度一致，右侧时钟可按固定高度对齐
     n = 1
     while len(cells) < 42:
@@ -111,39 +128,40 @@ def _render_calendar_html(ctx: dict | None = None) -> str:
     now = datetime.now()
     y, m, d = now.year, now.month, now.day
     cells = _build_calendar_cells(y, m, d)
-    shift = _CAL_SHIFT_JS.replace("TODAY_Y", str(y)).replace("TODAY_M", str(m)).replace("TODAY_D", str(d))
     is_dark = ctx.get("is_dark") if isinstance(ctx, dict) else None
     if is_dark is None:
         is_dark = True
     # 明暗两套 CSS 变量，按 is_dark 注入（不用 prefers-color-scheme，它与 Qt 主题不同步）
     vars_light = (
-        "--cal-text: #333; --cal-muted: #999; --cal-other: #ccc; "
+        "--cal-text: #333; --cal-muted: #63717e; --cal-other: #98a3aa; "
         "--cal-border: rgba(0,0,0,0.12); --cal-nav-bg: rgba(0,0,0,0.04); "
-        "--cal-nav-hover: rgba(0,0,0,0.09); --cal-accent: #2d8cf0; "
+        "--cal-nav-hover: rgba(0,0,0,0.09); --cal-accent: #096b64; "
         "--cal-clock-bg: rgba(0,0,0,0.04); --cal-hand: #333;"
     )
     vars_dark = (
-        "--cal-text: #e6e6e6; --cal-muted: #8a8a8a; --cal-other: #555; "
+        "--cal-text: #e6e6e6; --cal-muted: #8a8a8a; --cal-other: #6b7480; "
         "--cal-border: rgba(255,255,255,0.14); --cal-nav-bg: rgba(255,255,255,0.06); "
-        "--cal-nav-hover: rgba(255,255,255,0.12); --cal-accent: #5aa2f5; "
+        "--cal-nav-hover: rgba(255,255,255,0.12); --cal-accent: #7be3ca; "
         "--cal-clock-bg: rgba(255,255,255,0.06); --cal-hand: #e6e6e6;"
     )
     css_vars = vars_dark if is_dark else vars_light
-    return f"""<div class="cal-wrap" data-y="{y}" data-m="{m}">
+    return f"""<div class="cal-wrap" data-y="{y}" data-m="{m}" onclick="{_CAL_CLICK_JS}">
 <div class="cal-main">
 <div class="cal-head">
-  <button class="cal-nav" onclick="{shift.replace('DELTA', '-1')}" title="上一月">‹</button>
+  <button class="cal-nav" type="button" data-move="-1" aria-label="上个月" title="上个月">‹</button>
   <div class="cal-title">{y} 年 {m} 月</div>
-  <button class="cal-nav" onclick="{shift.replace('DELTA', '1')}" title="下一月">›</button>
+  <button class="cal-nav" type="button" data-move="1" aria-label="下个月" title="下个月">›</button>
 </div>
 <div class="cal-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
 <div class="cal-grid">{cells}</div>
+<div class="cal-foot"><span class="cal-readout" aria-live="polite">选择日期，查看与今天相隔的天数</span>
+<button type="button" class="cal-reset" data-move="0">今天</button></div>
 </div>
 {_build_clock_html(now)}
 </div>
 <style>
-.cal-wrap {{ max-width: 980px; --face: clamp(184px, 26vw, 252px); margin: 0 auto; font-family: inherit; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; }}
-.cal-main {{ flex: 1 1 300px; max-width: 448px; min-width: 280px; }}
+.cal-wrap {{ max-width: 980px; --face: clamp(184px, 26vw, 252px); margin: 0 auto; font-family: inherit; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 24px 7%; color: var(--cal-text); }}
+.cal-main {{ flex: 1 1 300px; max-width: 448px; min-width: 0; }}
 .cal-head {{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }}
 .cal-title {{ font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }}
 .cal-nav {{
@@ -156,14 +174,21 @@ def _render_calendar_html(ctx: dict | None = None) -> str:
 .cal-week span {{ text-align: center; font-size: 11px; color: var(--cal-muted) !important; padding: 4px 0; }}
 .cal-grid {{ display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }}
 .cal-cell {{
-  text-align: center; font-size: 13px; padding: 7px 0; border-radius: 8px;
+  font-family: inherit; border: 0; background: transparent; font-variant-numeric: tabular-nums;
+  text-align: center; font-size: 14px; padding: 8px 0; border-radius: 9px; line-height: 20px;
   color: var(--cal-text) !important;
 }}
+.cal-wrap button {{ cursor: pointer; }}
+.cal-wrap button.cal-cell:hover {{ background: var(--cal-nav-hover); color: var(--cal-accent) !important; }}
+.cal-picked, .cal-wrap button:focus-visible {{ outline: 2px solid var(--cal-accent); outline-offset: -2px; }}
+.cal-foot {{ display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--cal-border); margin-top: 12px; padding-top: 12px; }}
+.cal-reset {{ border: 1px solid var(--cal-border); border-radius: 8px; padding: 5px 12px; font: inherit; font-size: 13px; color: var(--cal-accent); background: var(--cal-nav-bg); }}
+.cal-readout {{ color: var(--cal-muted); font-size: 12px; }}
 .cal-other {{ color: var(--cal-other) !important; }}
 .cal-today {{
-  background: var(--cal-accent); color: #fff !important; font-weight: 700;
+  background: var(--cal-accent); color: {"#10382f" if is_dark else "#fff"} !important; font-weight: 700;
 }}
-.cal-clock {{ flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; margin-left: 96px; }}
+.cal-clock {{ flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; }}
 .clock-face {{
   position: relative; width: var(--face); height: var(--face); border-radius: 50%;
   background: var(--cal-clock-bg); border: 1px solid var(--cal-border);
@@ -178,7 +203,7 @@ def _render_calendar_html(ctx: dict | None = None) -> str:
 .hand-second {{ width: 1.5px; height: 36%; margin-left: -0.75px; background: var(--cal-accent); animation: cal-spin 60s steps(60) infinite; }}
 .clock-dot {{ position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--cal-hand); border: 2px solid var(--cal-clock-bg); }}
 .clock-date {{ margin-top: 12px; font-size: 12px; color: var(--cal-muted); letter-spacing: 0.03em; }}
-:root {{
+.cal-wrap {{
   {css_vars}
 }}
 </style>

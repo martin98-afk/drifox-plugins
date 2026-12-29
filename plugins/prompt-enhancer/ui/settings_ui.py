@@ -52,16 +52,6 @@ def _show_workshop(angle_id: str = "") -> None:
         raise RuntimeError("未能关闭当前工坊设置页")
 
 
-def _notify(title: str, msg: str, kind: str = "info") -> None:
-    try:
-        fn = capability("ui.notify")
-        if callable(fn):
-            fn(title, msg, kind=kind)
-            return
-    except Exception:
-        pass
-
-
 def is_dark_active() -> bool:
     try:
         from drifox_zero.sdk import isDarkTheme
@@ -108,6 +98,7 @@ class _SettingsBridge(QObject):
     """网页里唯一桥方法 ``call(method, argsJson) -> json_text`` + 状态信号 ``stateChanged``。"""
 
     stateChanged = pyqtSignal(str)
+    notice = pyqtSignal(str, str)
 
     def __init__(self, page: "WorkshopSettingsPage", parent: Optional[QObject] = None):
         super().__init__(parent)
@@ -143,6 +134,7 @@ class WorkshopSettingsPage(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         self.model_selector = ModelSelector(self)
+        self.model_selector.saveFailed.connect(self._notify)
         lay.addWidget(self.model_selector)
         lay.addWidget(self._placeholder, 1)
         self._material_status = ""
@@ -447,6 +439,13 @@ class WorkshopSettingsPage(QWidget):
         self._material_status = msg
         self._push_state()
 
+    def _notify(self, title: str, message: str, kind: str = "info"):
+        """设置页内展示，避免原生弹条落到承载它的对话窗口。"""
+        if self.isVisible() and self._bridge is not None and self._ready:
+            self._bridge.notice.emit(f"{title} · {message}", kind)
+        else:
+            logger.info(f"[PromptEnhancer] {title} · {message}")
+
     def _run_json_dialog(self, importing: bool = False) -> None:
         dialogs = capability("ui.dialog")
         if not callable(dialogs):
@@ -459,10 +458,10 @@ class WorkshopSettingsPage(QWidget):
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
             except Exception as e:  # noqa: BLE001
-                _notify("导入失败", f"JSON 文件解析出错：{e}", "error")
+                self._notify("导入失败", f"JSON 文件解析出错：{e}", "error")
                 return
             ok, msg = self._lib.import_bundle(data)
-            _notify("导入成功" if ok else "导入未完成", msg, "success" if ok else "warning")
+            self._notify("导入成功" if ok else "导入未完成", msg, "success" if ok else "warning")
         else:
             path = dialogs()["save_file"](
                 "导出自定义与角度配置备份", "prompt-workshop-backup.json", "JSON (*.json)"
@@ -473,9 +472,9 @@ class WorkshopSettingsPage(QWidget):
             try:
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(self._lib.export_bundle(), f, ensure_ascii=False, indent=2)
-                _notify("导出成功", f"已保存到 {os.path.basename(path)}", "success")
+                self._notify("导出成功", f"已保存到 {os.path.basename(path)}", "success")
             except Exception as e:  # noqa: BLE001
-                _notify("导出失败", str(e), "error")
+                self._notify("导出失败", str(e), "error")
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -485,6 +484,8 @@ class WorkshopSettingsPage(QWidget):
 
 class ModelSelector(QWidget):
     """显示服务商名称，保存真实 ID。用户切换服务商时只清除旧模型。"""
+
+    saveFailed = pyqtSignal(str, str, str)
 
     def __init__(self, parent=None):
         from drifox_zero.sdk import BodyLabel, ComboBox
@@ -569,13 +570,13 @@ class ModelSelector(QWidget):
                 self._fill_m(pid)
             else:
                 self._echo_now()
-                _notify("保存失败", "未能保存增强服务商", "warning")
+                self.saveFailed.emit("保存失败", "未能保存增强服务商", "warning")
 
     def _on_m(self, _idx: int) -> None:
         if not self._echo:
             model = str(self._mcombo.currentData() or "")
             if not self._store().set_values(PLUGIN_NAME, {"enhance_model": model}):
                 self._echo_now()
-                _notify("保存失败", "未能保存增强模型", "warning")
+                self.saveFailed.emit("保存失败", "未能保存增强模型", "warning")
             elif not model and not self._pcombo.currentData():
                 self._mcombo.setEnabled(False)

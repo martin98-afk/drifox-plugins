@@ -5,6 +5,32 @@
 来源：WorkBuddy 专家市场（expert_center.json，基线 2026-08-18T03:00:00Z）。
 基础许可 MIT（github.com/msitarzewski/agency-agents）；腾讯专区条目版权归腾讯所有，仅供个人使用。
 
+## 用中文选专家
+
+输入 `/experts-legal --role=` 可以从 14 项职责中筛选。例如 `/experts-legal --role=文档审校 按条款列出这份服务合同的交付风险`。直接在命令后描述任务可以让助手匹配职责。加上 `--brief` 只生成任务单，适合先检查交给专家的材料。派发取决于当前会话可用的智能体和工具。
+
+<details>
+<summary>查看职责对应的智能体</summary>
+
+| 职责 | 智能体 |
+|---|---|
+| 身份信任 | `@agent-identity-trust-expert` |
+| 区块链审计 | `@blockchain-security-auditor` |
+| 法律咨询 | `@chatlaw-team-lead` |
+| 合规审计 | `@compliance-auditor` |
+| 医疗营销合规 | `@doc-reviewer` |
+| 文档审校 | `@enterprise-legal-lead` |
+| 企业法务 | `@healthcare-marketing-compliance-expert` |
+| 诉讼策略 | `@law-student-coach` |
+| 法学陪练 | `@legal-builder-hub` |
+| 法律技能治理 | `@legal-clinic-supervisor` |
+| 诊所督导 | `@legal-compliance-reviewer` |
+| 法律合规 | `@litigation-legal-strategist` |
+| 税务合规 | `@tax-compliance-team-lead` |
+| 证明管理 | `@zero-knowledge-proof-admin` |
+
+</details>
+
 ## 使用
 
 对话中 `@<名称>` 引用，或由主智能体按 description 自动派发。

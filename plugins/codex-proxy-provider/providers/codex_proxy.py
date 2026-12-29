@@ -35,10 +35,7 @@
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-try:
-    from drifox_zero.sdk import ProviderDef
-except ImportError:  # 兼容 0.8.0 之前的 app.plugins 导入路径
-    from app.plugins.registries.provider_registry import ProviderDef
+from drifox_zero.sdk import ProviderDef
 
 _SITE_URL = "https://cpr.xn--tfs387a.xn--fiqs8s"
 _API_URL = f"{_SITE_URL}/v1"

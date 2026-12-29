@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
 """project-dashboard UI 组件入口 — 欢迎卡片「📊 项目看板」tab
 
-render_func 返回 markdown 片段（概要行 + ```echarts 代码块），
-经欢迎卡片 markdown → CodeWebViewer(QWebEngineView) 管线渲染，
-与 context-stats 插件同款模式：无 iframe、无独立 HTML 文件。
+render_func 始终返回可直接插入欢迎卡片的 HTML，不依赖图表脚本初始化。
 
 数据采集全部异步（QThread）：首次打开显示「加载中」占位，
 后台采集完成自动重渲染欢迎卡片，不阻塞 UI 主线程。
@@ -17,11 +15,7 @@ from loguru import logger
 def _get_project_root() -> str:
     """获取当前项目 git 根（返回 git toplevel，保证是 git 仓库）
 
-    候选链（逐个用 find_git_root 验证，返回第一个有效 git 根）：
-    1. 活跃窗口 provider 的 project_root
-    2. 遍历全部窗口 provider（主程序 welcome tab 渲染时不传 project_root，
-       且活跃窗口可能在多窗口/欢迎卡片场景下解析失败）
-    3. 全局兼容 provider
+    旧宿主未注入当前窗口的项目时，才通过 project.roots 获取候选目录。
     全部无效返回空串（调用方显示友好提示，不启动采集）。
 
     【修复】不再用 os.getcwd() 兜底：软件启动目录（源码根/exe 目录）
@@ -51,54 +45,32 @@ def _get_project_root() -> str:
 
 
 def _render_welcome_tab(ctx: dict = None) -> str:
-    """welcome tab render_func：概要行 + echarts 代码块
+    """完整渲染、增量刷新均使用同一种 HTML 片段。"""
+    from .dashboard import find_git_root
+    from .render import render_dashboard, status_html
 
-    - 缓存命中：直接返回已采集数据的图表
-    - 未命中：返回「加载中」占位 + 启动后台采集（完成后自动重渲染）
-    """
-    is_dark = ctx.get("is_dark") if isinstance(ctx, dict) else None
-    if is_dark is None:
-        is_dark = True  # DriFox 默认深色主题
-
-    root = _get_project_root()
+    context = ctx if isinstance(ctx, dict) else {}
+    dark = context.get("is_dark", True)
+    # 当前窗口有明确的上下文时，不能退回其他窗口的仓库。
+    if "project_root" in context:
+        candidate = context.get("project_root")
+        root = find_git_root(candidate) if candidate else ""
+    else:
+        root = _get_project_root()
     if not root:
-        # 候选链全部无效（registry 未就绪 / 无任何窗口提供项目）→ 不采集，下次渲染重试
-        return "> ⚠️ 未检测到 git 项目，请在对话窗口打开项目后重试\n"
+        return status_html("未检测到 Git 仓库", "请在当前窗口打开 Git 项目后再查看看板。", dark)
 
     from .collector import build_cache_key, get_collector
 
     collector = get_collector()
     cache_key = build_cache_key(root)
     data = collector.get_cached(cache_key)
-
     if data is None:
-        # 未命中：启动后台采集，先显示加载占位
-        collector.start(root, is_dark, cache_key)
-        return "📊 正在采集项目数据…\n\n*首次生成需数秒，完成后自动显示*"
-
+        collector.start(root, dark, cache_key)
+        return status_html("正在采集项目数据…", "首次统计可能需要几秒，完成后会自动显示图表。", dark)
     if data.get("error"):
-        return f"> ⚠️ {data['error']}\n"
-
-    # 概要行
-    import json
-
-    from .dashboard import build_options
-
-    repo = data.get("repo_name", "")
-    branch = data.get("branch", "")
-    generated = data.get("generated_at", "")
-    total = data.get("total_commits", 0)
-    summary = f"**{repo}** · `{branch}` · 生成于 {generated} · 近 30 天 **{total}** commits"
-
-    # 2 个 echarts 代码块（双 grid 合并，各 400px）
-    options = build_options(data, is_dark)
-    parts = [summary, ""]
-    for opt in options:
-        parts.append("```echarts")
-        parts.append(json.dumps(opt, ensure_ascii=False))
-        parts.append("```")
-        parts.append("")
-    return "\n".join(parts)
+        return status_html("暂时无法生成看板", data["error"], dark)
+    return render_dashboard(data, dark)
 
 
 def register_ui(registry):

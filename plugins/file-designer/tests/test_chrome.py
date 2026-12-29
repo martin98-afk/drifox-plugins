@@ -92,8 +92,10 @@ def test_annotate_popup_follows_mouse_position():
     assert "__openNoteMulti = function(els, px, py)" in js
     # 与内置浏览器 annot.js 一致：点击位置左侧弹出，放不下时改到右侧，再夹进视口
     assert "px - w - 16" in js and "x = px + 32" in js
-    assert "Math.min(vw - w - 10, x)" in js and "Math.min(vh - h - 10, y)" in js
-    # 弹窗以屏幕坐标定位，不再以元素 bbox 的左上角决定
+    assert "Math.min(left + vw - w - 10, x)" in js and "Math.min(Math.max(low, y), high - h)" in js
+    # 无坐标时使用目标几何中心，保留顶栏和提示条所占的区域。
+    assert "rect.left + rect.width / 2" in js and "rect.top + rect.height / 2" in js
+    assert "bar.getBoundingClientRect().bottom" in js and "status.getBoundingClientRect().top" in js
     assert "window.innerWidth - 300" not in js
     # Esc 取消、外部点击保存、Enter 提交
     assert "window.__noteOpen){ ev.preventDefault(); ev.stopPropagation();" in mod._PICK_JS

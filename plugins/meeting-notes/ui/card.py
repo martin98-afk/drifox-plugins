@@ -29,7 +29,6 @@ from PyQt5.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
@@ -47,6 +46,7 @@ from drifox_zero.sdk import (
 )
 
 from . import asr, config, recorder as recorder_mod, store, summary as summary_mod
+from .dialogs import Notice
 from .markdown import to_html as md_to_html
 from .store import Meeting
 from .theme import RECORD_RED, Theme
@@ -305,6 +305,9 @@ class MeetingNotesCard(QWidget):
         self._meta_lbl.setStyleSheet(
             f"background: transparent; {t.font(-2)} {t.fg(t.text_muted)}"
         )
+        self._match_info.setStyleSheet(
+            f"background: {t.card_bg}; border-radius: 7px; padding: 6px 9px; {t.font(-2)} {t.fg(t.text_primary)}"
+        )
         self._list_empty.setStyleSheet(
             f"background: transparent; {t.font(-1)} {t.fg(t.text_muted)}"
         )
@@ -439,7 +442,9 @@ class MeetingNotesCard(QWidget):
         lay.setSpacing(10)
 
         self._search = SearchLineEdit(panel)
-        self._search.setPlaceholderText("搜索会议")
+        self._search.setPlaceholderText("标题、日期、发言或纪要")
+        self._search.setToolTip("空格分词，可同时搜索日期、标题、发言人、转写和纪要。回车打开首个匹配项。")
+        self._search.returnPressed.connect(self._open_first_match)
         self._search.setClearButtonEnabled(True)
         self._search.textChanged.connect(self._on_search)
         self._search.setVisible(False)
@@ -469,6 +474,10 @@ class MeetingNotesCard(QWidget):
         btn_row.addWidget(self._search_btn, 0)
         lay.addLayout(btn_row)
         lay.addWidget(self._search)
+        self._match_info = QLabel(panel)
+        self._match_info.setWordWrap(True)
+        self._match_info.hide()
+        lay.addWidget(self._match_info)
 
         # 收起态（46px 窄条）用：与会议方块同尺寸的「+」，只留图标
         self._compact_new_btn = QPushButton(panel)
@@ -528,6 +537,8 @@ class MeetingNotesCard(QWidget):
         self._more_btn.setVisible(False)
         head.addWidget(self._more_btn, 0, Qt.AlignTop)
         lay.addLayout(head)
+        self._notice = Notice(panel)
+        lay.addWidget(self._notice)
 
         # 录音控制卡：状态在左，操作全部右对齐（主按钮三态：录音/暂停/继续）
         self._ctrl_card = QFrame(panel)
@@ -678,7 +689,6 @@ class MeetingNotesCard(QWidget):
             self._items[m.id] = item
 
         self._on_search("" if self._list_compact else self._search.text())
-        self._list_empty.setVisible(not self._list_compact and not meetings)
         if self._meeting:
             self._mark_selected(self._meeting.id)
 
@@ -687,12 +697,26 @@ class MeetingNotesCard(QWidget):
             item.set_selected(key == mid)
 
     def _on_search(self, text: str) -> None:
-        text = (text or "").strip().lower()
+        words = (text or "").casefold().split()
+        matched = 0
         for item in self._items.values():
-            if not text:
-                item.setVisible(True)
-                continue
-            item.setVisible(text in item.search_text)
+            visible = item.matches(words)
+            matched += int(visible)
+            item.setVisible(visible)
+        if not matched:
+            self._list_empty.setText(
+                "没有匹配的会议\n尝试减少关键词或清空搜索" if words
+                else "还没有会议记录\n点上方麦克风开第一场\n或把音频文件直接拖进来"
+            )
+        self._list_empty.setVisible(not self._list_compact and not matched)
+        self._match_info.setText(f"找到 {matched} 场会议 · 回车打开首个结果")
+        self._match_info.setVisible(bool(words and matched and not self._list_compact))
+
+    def _open_first_match(self) -> None:
+        for mid, item in self._items.items():
+            if not item.isHidden():
+                self._on_item_clicked(mid)
+                return
 
     def _on_item_clicked(self, mid: str) -> None:
         if self._recording and self._meeting and mid != self._meeting.id:
@@ -712,6 +736,7 @@ class MeetingNotesCard(QWidget):
     # ══════════════════════════════════════════════════
 
     def _render_current(self) -> None:
+        self._notice.clear()
         self._render_meta()
         self._render_transcript()
         self._render_summary()
@@ -1597,30 +1622,19 @@ class MeetingNotesCard(QWidget):
         self._summary_btn.setEnabled(has_meeting and not busy and has_text)
 
     def _on_more_menu(self) -> None:
-        """更多操作：重命名/导出/删除收进菜单，不占底部空间。"""
-        m = self._meeting
-        if m is None:
-            return
-        from drifox_zero.sdk import Action, CheckableMenu
+        if self._meeting:
+            self._meeting_actions(self._meeting, rename=True)
 
-        menu = CheckableMenu(parent=self)
-        menu.addAction(Action(AppIcon.EDIT, "重命名会议", menu, triggered=self._on_rename))
-        menu.addAction(
-            Action(
-                AppIcon.SAVE, "导出 Markdown", menu, triggered=lambda: self._export_meeting(m.id)
-            )
-        )
-        audio_action = Action(
-            AppIcon.FOLDER, "打开录音位置", menu, triggered=lambda: self._open_audio_of(m.id)
-        )
-        audio_action.setEnabled(store.audio_path_for(m).exists())
-        menu.addAction(audio_action)
-        menu.addSeparator()
-        menu.addAction(
-            Action(AppIcon.DELETE, "删除会议", menu, triggered=lambda: self._delete_meeting(m.id))
-        )
-        menu.aboutToHide.connect(menu.deleteLater)
-        menu.popup(self._more_btn.mapToGlobal(self._more_btn.rect().bottomLeft()))
+    def _meeting_actions(self, meeting, rename=False):
+        actions = []
+        if rename:
+            actions.append(("重命名", self._on_rename, True))
+        actions.extend((
+            ("导出 Markdown", lambda: self._export_meeting(meeting.id), True),
+            ("打开录音位置", lambda: self._open_audio_of(meeting.id), store.audio_path_for(meeting).exists()),
+            ("删除会议", lambda: self._delete_meeting(meeting.id), True),
+        ))
+        self._notice.present(self._theme, "info", "会议操作", meeting.display_title(), actions)
 
     def _on_rename(self) -> None:
         """菜单里的重命名：直接让标题进入就地编辑态（不弹框）。"""
@@ -1662,25 +1676,10 @@ class MeetingNotesCard(QWidget):
             row.update_speaker_label(speaker, label)
 
     def _on_item_menu(self, meeting_id: str, global_pos) -> None:
-        """左栏列表项右键菜单：导出 / 定位录音 / 删除，不用先选中再开 ⋯。"""
-        from drifox_zero.sdk import Action, CheckableMenu
-
-        m = store.load(meeting_id)
-        if m is None:
-            return
-        menu = CheckableMenu(parent=self)
-        menu.addAction(
-            Action(AppIcon.SAVE, "导出 Markdown", menu, triggered=lambda: self._export_meeting(m.id))
-        )
-        audio_action = Action(
-            AppIcon.FOLDER, "打开录音位置", menu, triggered=lambda: self._open_audio_of(m.id)
-        )
-        audio_action.setEnabled(store.audio_path_for(m).exists())
-        menu.addAction(audio_action)
-        menu.addSeparator()
-        menu.addAction(Action(AppIcon.DELETE, "删除会议", menu, triggered=lambda: self._delete_meeting(m.id)))
-        menu.aboutToHide.connect(menu.deleteLater)
-        menu.popup(global_pos)
+        """右键打开当前条目的操作栏，保持目标会议不变。"""
+        meeting = store.load(meeting_id)
+        if meeting:
+            self._meeting_actions(meeting)
 
     def _export_meeting(self, meeting_id: str) -> None:
         m = store.load(meeting_id)
@@ -1737,13 +1736,20 @@ class MeetingNotesCard(QWidget):
         m = store.load(meeting_id)
         if m is None:
             return
-        if not self._confirm(
-            "删除会议",
+        self._notice.present(
+            self._theme, "warning", "删除会议",
             f"确定删除「{m.display_title()}」？录音与纪要会一并删除，不可恢复。",
-            "删除",
-        ):
+            [("确认删除", lambda: self._commit_delete(meeting_id), True)],
+        )
+
+    def _commit_delete(self, meeting_id: str):
+        if self._recording and self._meeting and self._meeting.id == meeting_id:
+            self._notify("info", "正在录音", "先结束这场录音再删除")
             return
-        store.delete(m.id)
+        if not store.delete(meeting_id):
+            self._notify("error", "删除失败", "请检查会议目录的写入权限以及录音文件是否被占用")
+            self._reload_list()
+            return
         if self._meeting is not None and self._meeting.id == meeting_id:
             self._meeting = None
             self._render_current()
@@ -1786,34 +1792,11 @@ class MeetingNotesCard(QWidget):
             return None
 
     def _notify(self, kind: str, title: str, msg: str) -> None:
-        fn = self._cap("ui.notify")
-        if callable(fn):
-            try:
-                fn(title, msg, kind=kind, duration=3200)
-                return
-            except Exception as e:  # noqa: BLE001 — 提示失败不回沮到主流程
-                logger.debug(f"[meeting-notes] ui.notify 调用失败: {e}")
-        logger.info(f"[meeting-notes] {title}: {msg}")
+        self._notice.present(self._theme, kind, title, msg)
 
-    # ── 弹窗 ──
-
-    def _confirm(self, title: str, content: str, confirm_text: str = "确定") -> bool:
-        """系统规范确认框（MaskDialogBase 自绘，跟随主题）。
-
-        不走宿主 ui.dialog：它在卡片拿不到窗口宿主时会静默返回 None，
-        退化成 Windows 原生 QMessageBox（英文 Yes/No），与宿主风格脱节。
-        """
-        try:
-            from .dialogs import confirm_dialog
-
-            parent = self.window() or self
-            return bool(confirm_dialog(parent, self._theme, title, content, confirm_text))
-        except Exception as e:  # noqa: BLE001 — 弹窗失败不应让删除等操作崩掉
-            logger.error(f"[meeting-notes] 自绘确认框失败，回退原生: {e}")
-        ret = QMessageBox.question(
-            self, title, content, QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-        )
-        return ret == QMessageBox.Yes
+    def hideEvent(self, event):
+        self._notice.clear()
+        super().hideEvent(event)
 
     def _pick_file(self, title: str, start_dir: str, file_filter: str) -> str:
         api = self._cap("ui.dialog")

@@ -20,11 +20,14 @@ if str(_PLUGIN_ROOT) not in sys.path:
 from loguru import logger  # noqa: E402
 
 
-def on_user_message(ctx):
-    """用户发送消息后触发（PostUserMessage）。"""
+def on_user_message(ctx=None, *, event="PostUserMessage", context=None):
+    """接收宿主 event/context 关键字，同时兼容旧版直接传入 ctx 的调用。"""
+    if event != "PostUserMessage":
+        return ""
     try:
         from speakup_core.runtime import get_runner  # type: ignore
 
         get_runner().note_user_activity()
     except Exception as e:  # noqa: BLE001 - hook 绝不能影响对话
         logger.debug(f"[speak-up] hook 记录用户活动失败: {e}")
+    return ""

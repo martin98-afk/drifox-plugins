@@ -11,6 +11,10 @@ def dispatch(command):
     op, *args = command
     if op == "init":
         game = BreakoutGame(*args)
+    elif op == "pause" and game.state == GameState.PLAYING:
+        game.state = GameState.PAUSED
+    elif op == "start" and game.state == GameState.PAUSED:
+        game.state = GameState.PLAYING
     elif op == "start" and game.state == GameState.READY:
         game.launch_ball()
     elif op == "reset":

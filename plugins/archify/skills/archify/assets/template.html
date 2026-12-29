@@ -3540,7 +3540,12 @@
     /* Toast — brief feedback for actions like "copied" */
     .archify-toast {
       position: fixed;
-      top: 1rem;
+      bottom: 1.25rem;
+      box-sizing: border-box;
+      width: max-content;
+      max-width: min(32rem, calc(100vw - 2rem));
+      overflow-wrap: anywhere;
+      line-height: 1.5;
       left: 50%;
       transform: translateX(-50%) translateY(-8px);
       background: var(--toolbar-menu-bg);
@@ -3555,6 +3560,9 @@
       z-index: 200;
       pointer-events: none;
       box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+    }
+    .archify-toast[data-failed] {
+      border-inline-start: 4px solid #e35b52;
     }
     .archify-toast.show {
       opacity: 1;
@@ -3574,6 +3582,9 @@
       }
       .toolbar {
         position: relative;
+        top: auto;
+        right: auto;
+        flex-wrap: wrap;
         justify-content: flex-end;
         width: max-content;
         max-width: 100%;
@@ -3915,6 +3926,18 @@
       .toolbar .preset-menu.open,
       .toolbar .export-menu.open { animation: none; }
       .toolbar-chevron { transition: none; }
+    }
+
+    @media (min-width: 361px) and (max-width: 524px) {
+      html:not([data-present="true"]) .toolbar {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .toolbar > button, .toolbar #btn-preset, .toolbar #btn-export {
+        width: 100%;
+        justify-content: center;
+      }
     }
 
     @media (max-width: 360px) {
@@ -6748,14 +6771,19 @@
       document.body.appendChild(toastEl);
       var toastTimer = null;
 
-      function toast(msg) {
+      function reportFailure(msg) {
+        toast(msg, true);
+      }
+
+      function toast(msg, failed) {
+        toastEl.toggleAttribute('data-failed', Boolean(failed));
         toastEl.textContent = '';
         requestAnimationFrame(function () {
           toastEl.textContent = msg;
           toastEl.classList.add('show');
         });
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1500);
+        toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, failed ? 6500 : 2100);
       }
 
       function open(focusLast) {
@@ -6866,7 +6894,7 @@
             toast(viewerText('viewer.export.webmUnavailable'));
             return;
           }
-          alert(viewerText('viewer.export.failed', { message: message }));
+          reportFailure(viewerText('viewer.export.failed', { message: message }));
         });
       }
 
@@ -6888,7 +6916,7 @@
           var message = exportMessage(err);
           document.documentElement.setAttribute('data-last-export-error-format', 'share-card');
           document.documentElement.setAttribute('data-last-export-error', technicalMessage);
-          alert(viewerText('viewer.export.routeFailed', { message: message }));
+          reportFailure(viewerText('viewer.export.routeFailed', { message: message }));
         });
       }
 
@@ -6912,7 +6940,7 @@
           var message = exportMessage(err);
           document.documentElement.setAttribute('data-last-export-error-format', 'share-card');
           document.documentElement.setAttribute('data-last-export-error', technicalMessage);
-          alert(viewerText('viewer.export.reachFailed', { message: message }));
+          reportFailure(viewerText('viewer.export.reachFailed', { message: message }));
         });
       }
 
@@ -6977,7 +7005,7 @@
         close(true);
         clearExportReceipt();
         if (!canCopyImage()) {
-          alert(viewerText('viewer.export.clipboardUnsupported.period'));
+          reportFailure(viewerText('viewer.export.clipboardUnsupported.period'));
           return;
         }
         var blobPromise = rasterizeShareCard();
@@ -6992,7 +7020,7 @@
           var message = exportMessage(err);
           document.documentElement.setAttribute('data-last-export-error-format', 'share-card');
           document.documentElement.setAttribute('data-last-export-error', technicalMessage);
-          alert(viewerText('viewer.export.copyFailed', { message: message }));
+          reportFailure(viewerText('viewer.export.copyFailed', { message: message }));
         });
       }
 
@@ -7000,7 +7028,7 @@
         close(true);
         clearExportReceipt();
         if (!canCopyImage()) {
-          alert(viewerText('viewer.export.clipboardUnsupported.short'));
+          reportFailure(viewerText('viewer.export.clipboardUnsupported.short'));
           return;
         }
         var blobPromise = rasterize('png');
@@ -7008,7 +7036,7 @@
           toast(viewerText('viewer.export.copiedPng'));
         }).catch(function (err) {
           console.error(err);
-          alert(viewerText('viewer.export.copyFailed', {
+          reportFailure(viewerText('viewer.export.copyFailed', {
             message: exportMessage(err)
           }));
         });

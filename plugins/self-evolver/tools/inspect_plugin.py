@@ -9,6 +9,7 @@ evolution_inspect — 自进化工具 3：扫描分析已安装 DriFox 插件。
 自包含：纯标准库实现，扫描根与主加载器一致。
 """
 import json
+import os
 from pathlib import Path
 
 from drifox_zero.sdk import ToolResult
@@ -33,7 +34,7 @@ def _plugin_roots():
     except Exception:
         roots.append((Path.home() / ".drifox" / "plugins", "user"))
     seen, uniq = set(), []
-    for p, kind in roots:
+    for p, kind in sorted(roots, key=lambda item: item[1] != "user"):
         if p.is_dir() and str(p) not in seen:
             seen.add(str(p))
             uniq.append((p, kind))
@@ -47,13 +48,15 @@ def _plugin_summary(base: Path) -> dict | None:
         return None
     try:
         m = json.loads(mf.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+    except (OSError, ValueError):
+        m = {}
+    if not isinstance(m, dict) or not isinstance(m.get("components", {}), dict):
         m = {}
     comps = [k for k, v in (m.get("components") or {}).items() if v]
     return {
         "version": m.get("version", "?"),
         "components": comps or ["?"],
-        "desc": (m.get("description") or "")[:60],
+        "desc": str(m.get("description") or "")[:60],
     }
 
 
@@ -78,6 +81,9 @@ def _list_plugins() -> str:
     return "\n".join(lines)
 
 
+_SKIP = {".git", ".venv", "node_modules", "__pycache__", "deps", ".pytest_cache"}
+
+
 def _dir_tree(base: Path, max_depth: int = _MAX_TREE_DEPTH) -> list:
     """目录树（限深度/行数）"""
     lines = []
@@ -85,13 +91,12 @@ def _dir_tree(base: Path, max_depth: int = _MAX_TREE_DEPTH) -> list:
     def walk(d: Path, prefix: str, depth: int):
         if depth > max_depth or len(lines) >= _MAX_TREE_LINES:
             return
-        entries = sorted(d.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
-        entries = [e for e in entries if e.name != "__pycache__" and not e.name.startswith(".")]
-        # 隐藏目录也要展示（.drifox-plugin/.mcp.json 重要）
-        entries = sorted(
-            [e for e in d.iterdir() if e.name != "__pycache__"],
-            key=lambda p: (p.is_file(), p.name.lower()),
-        )
+        try:
+            entries = sorted((e for e in d.iterdir() if e.name not in _SKIP),
+                             key=lambda e: (e.is_file(), e.name.lower()))
+        except OSError:
+            lines.append(prefix + "（目录不可读）")
+            return
         for i, e in enumerate(entries):
             if len(lines) >= _MAX_TREE_LINES:
                 lines.append(prefix + "…（截断）")
@@ -99,7 +104,7 @@ def _dir_tree(base: Path, max_depth: int = _MAX_TREE_DEPTH) -> list:
             last = i == len(entries) - 1
             mark = "└─ " if last else "├─ "
             lines.append(prefix + mark + e.name + ("/" if e.is_dir() else ""))
-            if e.is_dir():
+            if e.is_dir() and not e.is_symlink():
                 walk(e, prefix + ("   " if last else "│  "), depth + 1)
 
     walk(base, "", 1)
@@ -109,18 +114,19 @@ def _dir_tree(base: Path, max_depth: int = _MAX_TREE_DEPTH) -> list:
 def _find_todos(base: Path) -> list:
     """定位骨架中待填充的 TODO（前 10 处）"""
     todos = []
-    for p in sorted(base.rglob("*")):
-        if (
-            p.is_file()
-            and p.suffix in (".py", ".md", ".json")
-            and "__pycache__" not in str(p)
-            and len(todos) < 10
-        ):
+    for folder, dirs, names in os.walk(base):
+        dirs[:] = sorted(d for d in dirs if d not in _SKIP)
+        for name in sorted(names):
+            p = Path(folder) / name
+            if p.suffix not in (".py", ".md", ".json") or p.is_symlink() or not p.is_file():
+                continue
             try:
-                for ln, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-                    if "TODO" in line and len(todos) < 10:
-                        rel = p.relative_to(base)
-                        todos.append(f"  {rel}:{ln}  {line.strip()[:70]}")
+                with p.open(encoding="utf-8") as source:
+                    for ln, line in enumerate(source, 1):
+                        if "TODO" in line:
+                            todos.append(f"  {p.relative_to(base)}:{ln}  {line.strip()[:70]}")
+                            if len(todos) == 10:
+                                return todos
             except (OSError, UnicodeDecodeError):
                 continue
     return todos
@@ -134,6 +140,8 @@ def _impl(tool_ctx, **kwargs):
         if list_all or not plugin_name:
             return ToolResult(True, content=_list_plugins())
 
+        if not plugin_name or Path(plugin_name).name != plugin_name or plugin_name in (".", ".."):
+            return ToolResult(False, error="请输入插件名，不要使用目录路径")
         base = None
         for root, kind in _plugin_roots():
             cand = root / plugin_name

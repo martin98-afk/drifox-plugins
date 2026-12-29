@@ -90,7 +90,6 @@ class TelegramAdapter(BasePlatformAdapter):
         self._token = cfg["token"]
         self._app = None
         self._bot = None
-        self._polling_task = None
         self._update_id = None
 
         # 群组触发配置
@@ -128,24 +127,24 @@ class TelegramAdapter(BasePlatformAdapter):
             await self._app.initialize()
             await self._app.start()
 
-            # 在后台任务中运行轮询
-            self._polling_task = asyncio.create_task(self._run_polling())
-
-            self._connected = True
-            logger.info("[Telegram] Connected successfully (long polling)")
-            return True
-
-        except Exception as e:
-            logger.error(f"[Telegram] Failed to connect: {e}")
-            return False
-
-    async def _run_polling(self):
-        """轮询接收消息"""
-        try:
+            # Updater 自行管理后台任务，启动握手成功后才能显示为已连接。
             await self._app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
-        except Exception as e:
-            logger.error(f"[Telegram] Polling error: {e}")
-            self._connected = False
+            self._connected = True
+            self._last_error = None
+            return True
+        except asyncio.CancelledError:
+            await self.disconnect()
+            raise
+        except Exception as exc:
+            reason = type(exc).__name__
+            self._last_error = {
+                "InvalidToken": "请核对 BotFather 提供的 Bot Token",
+                "Conflict": "同一机器人正在别处轮询，请先停止另一实例",
+                "TimedOut": "Telegram 连接超时，请检查网络",
+            }.get(reason, f"Telegram 启动失败（{reason}），请检查网络和机器人设置")
+            logger.warning("[Telegram] {}", self._last_error)
+            await self.disconnect()
+            return False
 
     async def _handle_message(self, update, context):
         """处理收到的消息"""
@@ -313,22 +312,21 @@ class TelegramAdapter(BasePlatformAdapter):
 
     async def disconnect(self) -> None:
         """断开连接"""
-        if self._polling_task:
-            self._polling_task.cancel()
-            try:
-                await self._polling_task
-            except asyncio.CancelledError:
-                pass
-
-        if self._app:
-            try:
-                await self._app.stop()
-                await self._app.shutdown()
-            except Exception as e:
-                logger.warning(f"[Telegram] Error during disconnect: {e}")
-
+        app, self._app = self._app, None
+        self._bot = None
         self._connected = False
-        logger.info("[Telegram] Disconnected")
+        self._stream_states.clear()
+        if app:
+            for stage in (app.updater, app):
+                if stage and stage.running:
+                    try:
+                        await stage.stop()
+                    except Exception as exc:
+                        logger.warning("[Telegram] 停止轮询失败（{}）", type(exc).__name__)
+            try:
+                await app.shutdown()
+            except Exception as exc:
+                logger.warning("[Telegram] 释放应用失败（{}）", type(exc).__name__)
 
     async def send(
         self,
@@ -665,13 +663,17 @@ def _config(read=None) -> dict:
     values = (read() if read else {}) or {}
     return {
         "enabled": bool(values.get("enabled")),
-        "token": values.get("token") or "",
+        "token": str(values.get("token") or "").strip(),
         "require_mention": bool(values.get("require_mention", True)),
     }
 
 
 def _validate(cfg: dict) -> tuple:
-    return bool(cfg["token"]), "Token 未配置"
+    if not cfg["token"]:
+        return False, "缺少 Bot Token，请在插件设置中填写"
+    if any(ch.isspace() for ch in cfg["token"]):
+        return False, "Bot Token 中含空格或换行，请在插件设置中填写"
+    return True, ""
 
 
 def definition(read, write, capture=None):

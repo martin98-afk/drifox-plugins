@@ -1,5 +1,8 @@
 # Hookify Plugin
 
+启用对应钩子后，提示词和结束事件分别匹配 prompt 与 stop。文件和终端工具兼容原生小写名称及别名。优先从当前项目读取 .claude 规则，避免误用启动目录里的规则。默认开关不变。简单的 pattern 在 prompt 事件匹配用户消息，在 stop 事件匹配结束原因，在 file 事件匹配写入内容或本次修改的新文本。
+
+
 Easily create custom hooks to prevent unwanted behaviors by analyzing conversation patterns or from explicit instructions.
 
 ## Overview

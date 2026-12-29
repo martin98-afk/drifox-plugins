@@ -9,8 +9,8 @@
       "env": {},
       "headers": {},
       "credential": {
-        "label": "AK",
-        "placeholder": "百度地图 AK",
+        "label": "地图 AK",
+        "placeholder": "百度地图 AK，只填 AK，不含 ak=",
         "getUrl": "https://lbsyun.baidu.com/apiconsole/key",
         "inject": {
           "type": "query",

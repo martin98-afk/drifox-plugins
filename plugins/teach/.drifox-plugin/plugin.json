@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": [],
-    "version": "1.0.1",
+    "version": "1.0.3",
     "author": {
         "name": "DriFox Contributor"
     },
@@ -24,6 +24,7 @@
         "交互式教学"
     ],
     "components": {
+        "commands": true,
         "skills": true
     }
 }

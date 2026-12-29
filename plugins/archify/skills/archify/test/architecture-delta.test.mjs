@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -349,8 +350,15 @@ test('checked-in Checkout compare artifact is reproducible from its authoritativ
     '--json',
   ]);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(fs.readFileSync(artifact, 'utf8'), fs.readFileSync(checkedArtifact, 'utf8'));
-  assert.deepEqual(read(receipt), read(checkedReceipt));
+  if (fs.existsSync(path.resolve(skillRoot, '../../.drifox-plugin/plugin.json'))) {
+    // 插件包不附带上游演示站。在这里锁定示例 HTML 和回执的完整字节，避免分发第二份大文件。
+    const digest = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    assert.equal(digest(artifact), '37f9a7e293fd29f9b1d6339f64f8fa65215bd08b46cbf8f652c9682379f6040b');
+    assert.equal(digest(receipt), '26f644fa49d3c14aeca55c513179eabd80146a27e84988d9dfcd5b0da2914ce1');
+  } else {
+    assert.equal(fs.readFileSync(artifact, 'utf8'), fs.readFileSync(checkedArtifact, 'utf8'));
+    assert.deepEqual(read(receipt), read(checkedReceipt));
+  }
 });
 
 test('artifact validation fails closed on missing, duplicate, or self-blessed review identity', () => {

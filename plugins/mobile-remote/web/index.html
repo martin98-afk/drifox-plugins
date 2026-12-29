@@ -13,16 +13,32 @@
 </head>
 <body>
   <main id="pair">
-    <div class="brand"><img src="/icon.svg" alt="">DriFox</div>
-    <h1>连接电脑</h1>
-    <p>扫描电脑设置页的二维码即可连接，也可以输入「手机远程对话」中的配对码。</p>
-    <form id="pairForm">
-      <label for="pairCode">一次性配对码</label>
-      <input id="pairCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" autocomplete="one-time-code">
+    <div class="pair-hero">
+      <div class="brand"><img src="/icon.svg" alt="">DriFox</div>
+      <h1>连接电脑</h1>
+      <svg viewBox="0 0 124 90" aria-hidden="true" focusable="false">
+        <g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="12" width="86" height="57" rx="6"/>
+          <path d="M37 69v9m16-9v9m-29 0h44"/>
+          <path fill="#cfedbe" stroke="none" d="M21 27h37q5 0 5 5v12q0 5-5 5H36L26 57v-8h-5q-5 0-5-5V32q0-5 5-5Z"/>
+          <path d="M26 35h27m-27 6h16" stroke="#143e38"/>
+          <rect x="77" y="29" width="35" height="57" rx="6" fill="#143e38"/>
+          <path d="M91 79h7m-12-24 6 6 11-12m-5-31 6-10m4 15 11-3"/>
+        </g>
+      </svg>
+    </div>
+    <form id="pairForm" novalidate>
+      <p>在电脑上打开「设置 → 插件 → 手机远程对话」，扫码或在这里输入配对码。</p>
+      <label for="pairCode">一次性配对码 <small id="pairCount">0 / 6</small></label>
+      <input id="pairCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="24" required placeholder="000000" autocomplete="one-time-code" aria-describedby="pairMsg">
       <label for="pairName">设备名称 <small>可选</small></label>
       <input id="pairName" maxlength="40" placeholder="我的手机">
-      <button class="primary" id="pairBtn">连接 DriFox</button>
       <div id="pairMsg" role="status"></div>
+      <button class="primary" id="pairBtn">连接 DriFox</button>
+      <details>
+        <summary>找不到配对码？</summary>
+        <p>先在电脑上启用服务。配对码 5 分钟内只能使用一次，过期后请点电脑端的「重新生成」。</p>
+      </details>
     </form>
   </main>
   <main id="app" hidden>
@@ -33,6 +49,8 @@
       <select id="winSel"></select>
       <div class="status"><i id="dot"></i><span id="activity" role="status">连接中…</span></div>
     </header>
+    <div id="toast" role="status" hidden></div>
+    <aside id="offline" hidden><span>正在重连，草稿会保留</span><button id="retryBtn">立即重试</button></aside>
     <div class="timeline">
     <section id="messages" aria-label="对话内容"><button id="earlierBtn" hidden>查看更早消息</button><div id="messageRows"></div></section>
     <button id="jumpBtn" hidden>↓ 回到最新</button>
@@ -62,10 +80,10 @@
     <select id="projectSel"><option value="">全部项目</option></select>
     <input type="search" id="historySearch" aria-label="搜索会话标题" placeholder="搜索会话标题" autocomplete="off">
     <div class="actions"><button class="primary" id="newSessionBtn">在当前窗口新建</button><button id="refreshBtn">刷新</button></div>
+    <div id="sheetStatus" role="status" hidden></div>
     <div id="historyList"></div>
     <button id="moreBtn" hidden>加载更多会话</button>
     <button id="logoutBtn">断开此设备</button>
   </dialog>
-  <div id="toast" role="status" hidden></div>
 </body>
 </html>

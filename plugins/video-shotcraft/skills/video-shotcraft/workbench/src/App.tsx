@@ -42,7 +42,7 @@ const startSplit = (
 };
 
 /** 导出成片：提交当前工程给 dev server 的 Remotion 渲染任务，轮询进度 */
-const ExportButton: React.FC = () => {
+const ExportButton: React.FC<{ report: (message: string) => void }> = ({ report }) => {
   const t = useT();
   const [job, setJob] = useState<{
     id: string;
@@ -51,6 +51,7 @@ const ExportButton: React.FC = () => {
     lastLine?: string;
     error?: ExportError;
   } | null>(null);
+  const [starting, setStarting] = useState(false);
   const timer = useRef<number | undefined>(undefined);
 
   const poll = (id: string) => {
@@ -64,22 +65,32 @@ const ExportButton: React.FC = () => {
   };
 
   const start = async () => {
-    const project = useStore.getState().project;
-    const r = await fetch("/api/export", { method: "POST", body: JSON.stringify({ project }) });
-    const j = await r.json();
-    if (!r.ok) {
-      const error: ExportError | undefined = j.error;
-      window.alert(error
-        ? t(`export.${error.code}`) + (error.details ? `\n${error.details}` : "")
-        : t("export.startFailed"));
-      return;
+    if (starting) return;
+    setStarting(true);
+    report("");
+    try {
+      const project = useStore.getState().project;
+      const r = await fetch("/api/export", { method: "POST", body: JSON.stringify({ project }) });
+      const j = await r.json();
+      if (!r.ok || !j.id) {
+        const error: ExportError | undefined = j.error;
+        report(error
+          ? t(`export.${error.code}`) + (error.details ? `\n${error.details}` : "")
+          : t("export.startFailed"));
+        return;
+      }
+      setJob({ id: j.id, status: "running", progress: 0 });
+      poll(j.id);
+    } catch {
+      report(t("export.startFailed"));
+    } finally {
+      setStarting(false);
     }
-    setJob({ id: j.id, status: "running", progress: 0 });
-    poll(j.id);
   };
 
   useEffect(() => () => window.clearInterval(timer.current), []);
 
+  if (starting) return <button className="btn primary" disabled>{t("export.running", { pct: 0 })}</button>;
   if (job?.status === "running")
     return (
       <button className="btn primary" disabled>
@@ -137,13 +148,22 @@ export const App: React.FC = () => {
   const updateName = (name: string) =>
     useStore.setState((s) => ({ project: { ...s.project, name } }));
   const fileRef = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<{ message: string; label: string; apply: () => void } | null>(null);
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const ask = (message: string, label: string, apply: () => void) => {
+    setPending({ message, label, apply });
+    confirmation.current?.showModal();
+  };
   const [libW, setLibW] = usePanelSize("wb-lib-w", 224);
   const [inspW, setInspW] = usePanelSize("wb-insp-w", 300);
   const [tlH, setTlH] = usePanelSize("wb-tl-h", 264);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isEditable(e.target)) return;
+      if (confirmation.current?.open || isEditable(e.target)) return;
+      if (e.key === "Escape") setNotice("");
+      if (e.key === " " && e.target instanceof HTMLButtonElement) return;
       const s = useStore.getState();
       if (e.key === " ") {
         e.preventDefault();
@@ -180,16 +200,15 @@ export const App: React.FC = () => {
     URL.revokeObjectURL(a.href);
   };
 
-  const importJson = (file: File) => {
-    file.text().then((text) => {
-      try {
-        const p = JSON.parse(text) as ProjectData;
-        if (!p || !Array.isArray(p.tracks)) throw new Error("bad format");
-        useStore.getState().setProject(p);
-      } catch {
-        window.alert(t("import.invalid"));
-      }
-    });
+  const importJson = async (file: File) => {
+    try {
+      const p = JSON.parse(await file.text()) as ProjectData;
+      if (!p || !Array.isArray(p.tracks)) throw new Error("bad format");
+      useStore.getState().setProject(p);
+      setNotice("");
+    } catch {
+      setNotice(t("import.invalid"));
+    }
   };
 
   return (
@@ -210,12 +229,12 @@ export const App: React.FC = () => {
           {t("redo")}
         </button>
         <span className="tl-sep" />
-        <ExportButton />
+        <ExportButton report={setNotice} />
         <button className="btn" onClick={exportJson}>{t("exportJson")}</button>
         <button className="btn" onClick={() => fileRef.current?.click()}>{t("import")}</button>
         <button
           className="btn"
-          onClick={() => window.confirm(t("reset.confirm")) && resetProject()}
+          onClick={() => ask(t("reset.confirm"), t("reset"), resetProject)}
         >
           {t("reset")}
         </button>
@@ -243,6 +262,24 @@ export const App: React.FC = () => {
           }}
         />
       </header>
+      {notice && (
+        <div className="wb-notice" role="alert">
+          <span>{notice}</span>
+          <button className="btn" onClick={() => setNotice("")}>{t("notice.close")}</button>
+        </div>
+      )}
+      <dialog className="wb-confirm" ref={confirmation} aria-labelledby="wb-action" aria-describedby="wb-question"
+        onClose={() => setPending(null)}>
+        <strong id="wb-action">{pending?.label}</strong>
+        <p id="wb-question">{pending?.message}</p>
+        <div className="wb-actions">
+          <button className="btn" autoFocus onClick={() => confirmation.current?.close()}>{t("notice.cancel")}</button>
+          <button className="btn danger" onClick={() => {
+            confirmation.current?.close();
+            pending?.apply();
+          }}>{pending?.label}</button>
+        </div>
+      </dialog>
 
       <main className="main">
         <div className="panel-wrap" style={{ width: libW }}>
@@ -279,7 +316,7 @@ export const App: React.FC = () => {
         }}
       />
       <div className="panel-wrap" style={{ height: tlH }}>
-        <Timeline />
+        <Timeline ask={ask} />
       </div>
     </div>
   );

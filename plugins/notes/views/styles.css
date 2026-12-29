@@ -1476,3 +1476,14 @@ button {
   max-width: calc(760px / var(--ui-zoom, 1));
   margin: 10px auto 0;
 }
+
+/* 用左侧色带标识置顶，命中片段保持可读，窄卡不挤压搜索输入。 */
+.item-wrap.pinned .item { border-left: 3px solid var(--accent); padding-left: 11px; }
+.item-wrap .item { padding-top: 13px; padding-bottom: 12px; border-radius: 10px; }
+.item-wrap .item-title { font-weight: 650; font-size: 14px; }
+.item-wrap .item-excerpt { color: var(--text-dim); line-height: 1.65; }
+.item-wrap .item-meta { font-variant-numeric: tabular-nums; }
+.group-label { font-weight: 600; font-size: 11px; margin-top: 14px; }
+.item mark { color: var(--accent); background: var(--accent-soft); border-radius: 3px; }
+.item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 380px) { #newNoteLabel { display: none; } .bar-line .search { min-width: 0; } }

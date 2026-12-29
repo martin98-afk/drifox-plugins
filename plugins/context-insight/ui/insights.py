@@ -30,7 +30,7 @@ from .panel import ContextPanel
 from .plugin_config import get_config, set_data_root
 from .scrollbars import scrollbar_style
 from .theme import Palette, apply_tooltip_palette, parse_color
-from .widgets import clear_layout, ElidedLabel, EmptyState, KpiCard, LegendList, SectionCard, SegmentedControl, TabStrip, css, css_html, make_label
+from .widgets import HeaderNotice, clear_layout, ElidedLabel, EmptyState, KpiCard, LegendList, SectionCard, SegmentedControl, TabStrip, css, css_html, make_label
 
 try:
     from drifox_zero.sdk import ComboBox as _SortCombo
@@ -254,6 +254,8 @@ class InsightsPage(QWidget):
         self._status = QLabel("", header)
         self._status.setStyleSheet("font-size: 10px; background: transparent;")
         head.addWidget(self._status)
+        self._notice = HeaderNotice(header)
+        head.addWidget(self._notice)
         root.addWidget(header)
 
         self._scroll = QScrollArea(self)
@@ -409,6 +411,12 @@ class InsightsPage(QWidget):
         )
         self._title.setStyleSheet(f"color: {css(p.text_primary)}; font-size: {p.fs(2)}px; font-weight: 700;")
         self._subtitle.setStyleSheet(f"color: {css(p.text_secondary)}; font-size: {p.fs(-2)}px;")
+        for button in (self._btn_refresh, self._btn_settings):
+            button.setStyleSheet(
+                f"QPushButton {{ color: {css(p.text_primary)}; background: {css(p.alpha(p.text_primary, 18))};"
+                f" border: 1px solid {css(p.border)}; border-radius: 6px; padding: 4px 10px; }}"
+                f"QPushButton:hover, QPushButton:focus {{ border-color: {css(p.accent)}; }}"
+            )
         self._status.setStyleSheet(f"color: {css(p.text_secondary)}; font-size: {p.fs(-3)}px;")
         self._filter_hint.setStyleSheet(f"color: {css(p.accent)}; font-size: {p.fs(-3)}px;")
         self._range_control.set_palette_obj(p)
@@ -750,6 +758,7 @@ class InsightsPage(QWidget):
     def _on_top_tab(self, key: str) -> None:
         if key not in ("insights", "session"):
             return
+        self._notice.hide()
         self._current_top = key
         self._top_tabs.set_current(key)
         self._stack.setCurrentIndex(1 if key == "session" else 0)
@@ -806,18 +815,14 @@ class InsightsPage(QWidget):
                 except Exception:
                     pass
         else:
-            self._status.setText("打开会话失败（宿主未提供 session.manage 能力）")
+            self._notice.display("暂时无法打开这个会话，请刷新后重试。", self._palette)
 
     def _open_settings(self) -> None:
-        caps = self._ctx.get("capabilities") or {}
-        notify = caps.get("ui.notify") if hasattr(caps, "get") else None
-        if callable(notify):
-            try:
-                notify("上下文洞察", "请到 设置 → 插件 → 上下文洞察偏好 修改", "info")
-                return
-            except Exception:
-                pass
-        self._status.setText("请在 设置 → 插件 → 上下文洞察偏好 中修改")
+        self._notice.display("偏好设置位置  ·  设置 → 插件 → 上下文洞察偏好", self._palette)
+
+    def hideEvent(self, event):
+        self._notice.hide()
+        super().hideEvent(event)
 
     def _read_default_range(self) -> str:
         value = get_config("default_range", "7d")

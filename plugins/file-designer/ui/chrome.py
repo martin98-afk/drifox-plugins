@@ -177,12 +177,36 @@ body {
 .fd-btn:focus { outline: none; }
 .fd-btn:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: -2px; }
 .fd-btn svg { width: 15px; height: 15px; flex: 0 0 auto; }
+/* Servo 切换深浅色时给 SVG 图元显式指定颜色。 */
+.fd-btn svg path, .fd-mi svg path { stroke: var(--fd-text2); }
+.fd-btn.primary svg path, .fd-btn:hover svg path, .fd-mi:hover svg path { stroke: var(--fd-text); }
+.fd-btn.on svg path { stroke: var(--fd-accent); }
+#fd-btn-retry svg path { stroke: var(--fd-danger); }
+#fd-btn-send svg path { stroke: var(--fd-accent-ink); }
+#fd-btn-more svg circle { fill: var(--fd-text2); }
 .fd-btn.on {
   background: var(--fd-accent-soft); color: var(--fd-accent);
   border-color: var(--fd-accent-soft);
 }
 .fd-btn.primary { border-color: var(--fd-border); background: var(--fd-surface); color: var(--fd-text); }
 .fd-btn.primary:hover { background: var(--fd-hover); }
+#fd-btn-send { background: var(--fd-accent); color: var(--fd-accent-ink); font-weight: 600; }
+#fd-btn-retry { color: var(--fd-danger); border-color: var(--fd-danger); }
+#fd-btn-send:hover, #fd-btn-retry:hover { opacity: .84; }
+#fd-bar .fd-btn[hidden] { display: none; }
+@media (max-width: 700px) {
+  #fd-btn-open span, #fd-btn-pick span, #fd-btn-annotate span:first-of-type { display: none; }
+  #fd-bar .fd-actions { gap: 2px; }
+}
+@media (max-width: 500px) {
+  #fd-bar { padding-inline: 6px; gap: 4px; }
+  #fd-bar .fd-btn { padding-inline: 6px; gap: 3px; }
+  #fd-bar .fd-doc { gap: 4px; }
+}
+@media (max-width: 380px) {
+  #fd-bar #fd-kind, #fd-bar #fd-btn-send span, #fd-bar #fd-btn-retry span { display: none; }
+  #fd-bar .fd-btn { padding-inline: 4px; }
+}
 .fd-btn.icon { width: 30px; padding: 0; }
 .fd-btn[disabled] { opacity: .38; pointer-events: none; }
 
@@ -319,6 +343,10 @@ def _toolbar_html():
         ' title="标注：点击元素写注释，可批量发送给模型（Esc 退出）">'
         + _ICON_PENCIL + '<span>标注</span>'
         '<span id="fd-ann-count" class="fd-badge" style="display:none">0</span></button>'
+        '<button type="button" id="fd-btn-retry" class="fd-btn" hidden title="草稿仅保留在当前窗口">'
+        + _ICON_REFRESH + "<span>重试保存</span></button>"
+        '<button type="button" id="fd-btn-send" class="fd-btn" hidden title="将标注引用放进对话输入框">'
+        + _ICON_SEND + "<span>发送标注</span></button>"
         '<button type="button" id="fd-btn-more" class="fd-btn icon" title="更多">'
         + _ICON_MORE + "</button>"
         "</div>"
@@ -407,6 +435,8 @@ _JS = r"""
         $('fd-mi-send').querySelector('.k').textContent = S.count > 0 ? (S.count + ' 条') : '';
       }
       var on = S.ready;
+      $('fd-btn-send').hidden = !on || S.count <= 0;
+      if ('dirty' in p) $('fd-btn-retry').hidden = !p.dirty;
       $('fd-btn-pick').disabled = !on;
       $('fd-btn-annotate').disabled = !on;
       $('fd-mi-send').disabled = !on || S.count <= 0;
@@ -451,6 +481,8 @@ _JS = r"""
     if (commit && fn) fn();
   }
 
+  $('fd-btn-send').addEventListener('click', function () { call('ui_send_annotations'); });
+  $('fd-btn-retry').addEventListener('click', function () { call('ui_retry_save'); });
   $('fd-btn-open').addEventListener('click', function () { call('ui_open'); });
   $('fd-btn-pick').addEventListener('click', function () { call('ui_toggle_pick'); });
   $('fd-btn-annotate').addEventListener('click', function () { call('ui_toggle_annotate'); });

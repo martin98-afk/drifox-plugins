@@ -197,7 +197,8 @@ class DingTalkAdapter(BasePlatformAdapter):
             return True
 
         except Exception as e:
-            logger.error(f"[DingTalk] Connection failed: {e}", exc_info=True)
+            self._last_error = f"钉钉连接失败（{type(e).__name__}），请检查应用凭据和 Stream 配置"
+            logger.warning("[DingTalk] {}", self._last_error)
             await self._cleanup()
             return False
 
@@ -253,7 +254,10 @@ class DingTalkAdapter(BasePlatformAdapter):
 
     async def _cleanup(self) -> None:
         """清理资源"""
+        self._connected = False
         self._session_webhooks.clear()
+        self._stream_states.clear()
+        self._chat_types.clear()
 
         if self._http_client:
             await self._http_client.aclose()
@@ -690,7 +694,7 @@ class DingTalkAdapter(BasePlatformAdapter):
         webhook_info = self._session_webhooks.get(chat_id)
         if not webhook_info:
             logger.warning(f"[DingTalk] No session webhook for chat_id={chat_id[:30]}")
-            return SendResult(success=False, error="No session webhook available", retryable=True)
+            return SendResult(success=False, error="钉钉会话回复地址已过期或不存在，请先在该会话给机器人发一条消息", retryable=False)
 
         webhook, expired_time = webhook_info
 
@@ -722,7 +726,7 @@ class DingTalkAdapter(BasePlatformAdapter):
         """发送图片"""
         webhook_info = self._session_webhooks.get(chat_id)
         if not webhook_info:
-            return SendResult(success=False, error="No session webhook available", retryable=True)
+            return SendResult(success=False, error="钉钉会话回复地址已过期或不存在，请先在该会话给机器人发一条消息", retryable=False)
 
         webhook, _ = webhook_info
 
@@ -776,7 +780,7 @@ class DingTalkAdapter(BasePlatformAdapter):
         """发送文件"""
         webhook_info = self._session_webhooks.get(chat_id)
         if not webhook_info:
-            return SendResult(success=False, error="No session webhook available", retryable=True)
+            return SendResult(success=False, error="钉钉会话回复地址已过期或不存在，请先在该会话给机器人发一条消息", retryable=False)
 
         webhook, _ = webhook_info
 
@@ -914,13 +918,21 @@ def _config(read=None) -> dict:
     values = (read() if read else {}) or {}
     return {
         "enabled": bool(values.get("enabled")),
-        "client_id": values.get("client_id") or "",
-        "client_secret": values.get("client_secret") or "",
+        "client_id": str(values.get("client_id") or "").strip(),
+        "client_secret": str(values.get("client_secret") or "").strip(),
     }
 
 
 def _validate(cfg: dict) -> tuple:
-    return bool(cfg["client_id"] and cfg["client_secret"]), "ClientID/Secret 未配置"
+    if not cfg["client_id"]:
+        return False, "缺少 Client ID，请在设置卡重新扫码登录"
+    if any(ch.isspace() for ch in cfg["client_id"]):
+        return False, "Client ID 中含空格或换行，请在设置卡重新扫码登录"
+    if not cfg["client_secret"]:
+        return False, "缺少 Client Secret，请在设置卡重新扫码登录"
+    if any(ch.isspace() for ch in cfg["client_secret"]):
+        return False, "Client Secret 中含空格或换行，请在设置卡重新扫码登录"
+    return True, ""
 
 
 def definition(read, write):

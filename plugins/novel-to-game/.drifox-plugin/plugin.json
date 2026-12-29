@@ -5,7 +5,7 @@
     },
     "description": "把任意语言的小说做成忠于原著的可玩游戏：通读拆书、玩法与美术策划、用本机工具构建、新玩家盲玩验收。支持网页、桌面与移动端、微信/抖音小游戏、TapTap 制造。5 个技能分级协作，quick/director/resume 三种模式。",
     "capabilities": [],
-    "version": "0.9.1",
+    "version": "0.9.3",
     "type": "user",
     "license": "MIT",
     "author": {
@@ -27,6 +27,7 @@
         "skills"
     ],
     "components": {
+        "commands": true,
         "skills": true
     },
     "min_host_version": "0.5.0"
