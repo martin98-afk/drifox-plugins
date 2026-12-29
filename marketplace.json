@@ -3163,7 +3163,14 @@
                 "ui.card.show",
                 "ui.artifacts.show"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-drawio-v0.1.1/drawio-0.1.1-all.tar.gz",
+                    "sha256": "dfa389e2fed16c000e497648dffdce0aa6ed31edd2df49a54719c302fbad1703",
+                    "size": 20135
+                }
+            }
         },
         {
             "name": "dream-view",
@@ -5945,7 +5952,14 @@
                 "ui.artifacts.show",
                 "input.read"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gradio-spaces-v0.1.0/gradio-spaces-0.1.0-all.tar.gz",
+                    "sha256": "40156d0a2a60fb2c65574035cf039d14449bcbb3d7b3b02a70d40a5a9991f256",
+                    "size": 18345
+                }
+            }
         },
         {
             "name": "graphflow",
