@@ -1,7 +1,7 @@
 ---
 mode: subagent
 display_name: Codex ACP 外部助手
-description: 仅在用户指定 Codex 时使用。其他本地助手使用 local-acp。
+description: 兼容旧版 Codex 外部助手和原有自定义命令。新任务使用 local-acp。
 executor:
   kind: codex-acp
   legacy_codex: true

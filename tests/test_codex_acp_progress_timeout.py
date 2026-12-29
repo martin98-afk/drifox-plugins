@@ -196,7 +196,7 @@ class TestPermissionProtocol:
 class TestLeanPackagingAndReuse:
     def test_manifest_depends_on_node_runtime(self):
         mf = json.loads((PLUGIN_DIR / ".drifox-plugin" / "plugin.json").read_text(encoding="utf-8"))
-        assert mf["version"] == "0.3.0"
+        assert mf["version"].startswith("0.3.")
         deps_plugins = mf["dependencies"]["plugins"]
         assert "node-runtime" in deps_plugins
         assert "storage.data_dir" in mf["capabilities"]
@@ -256,6 +256,22 @@ class TestLocalHarnesses:
         assert argv == ([path, flag] if flag else [path])
         assert "CODEX_PATH" not in env and "CLAUDE_CODE_EXECUTABLE" not in env
 
+    def test_finder_launch_uses_bundled_cli_without_exposing_app_path(self, mod, monkeypatch, tmp_path):
+        monkeypatch.setattr(mod.harness.sys, "platform", "darwin")
+        monkeypatch.setattr(mod.harness, "search_dirs", lambda: (tmp_path,))
+        app = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+        monkeypatch.setattr(mod.shutil, "which", lambda path: path if path == app else None)
+        assert mod.harness.discover() == {"codex": app}
+        assert mod.harness.locate("claude") is None
+        monkeypatch.setattr(mod, "find_node_binary", lambda: "/usr/bin/node")
+        monkeypatch.setattr(mod, "_existing_acp_entry", lambda relative: tmp_path / relative)
+        _, env = mod._launch("codex", {}, {"codex": app}, check=True)
+        assert env["CODEX_PATH"] == app
+        assert env["PATH"] == str(tmp_path)
+        local = str(tmp_path / "codex")
+        monkeypatch.setattr(mod.shutil, "which", lambda path: path if path in (local, app) else None)
+        assert mod.harness.discover() == {"codex": local}
+
     def test_old_settings_and_explicit_choice(self, mod, tmp_path):
         installed = {"gemini": "/bin/gemini", "opencode": "/bin/opencode"}
         choose = mod.harness.choose
@@ -306,7 +322,25 @@ class TestLocalHarnesses:
         select, *advanced = manifest["config_schema"]["fields"]
         assert select["default"] == "auto"
         assert [opt["value"] for opt in select["options"]] == ["auto", *mod.harness.HARNESS, "custom"]
-        assert all(field["collapsed_group"] for field in advanced)
+        assert {field["collapsed_group"] for field in advanced} == {"高级设置"}
+        assert not any(field.get("required") for field in manifest["config_schema"]["fields"])
+
+    def test_explicit_name_only_for_new_preset_and_no_fallback(self, mod):
+        pick = mod.harness.select_for_task
+        auto = {"named_task": True}
+        found = {"codex": "/bin/codex", "gemini": "/bin/gemini"}
+        assert pick({}, auto, found, "@Gemini 检查代码") == "gemini"
+        assert pick({}, auto, found, "检查 @gemini 的输出") == "codex"
+        assert pick({}, {}, found, "@gemini 检查代码") == "codex"
+        assert pick({}, auto, found, "") == "codex"
+        with pytest.raises(ValueError, match="未找到"):
+            pick({}, auto, found, "@opencode 解释代码")
+        with pytest.raises(ValueError, match="没有这个"):
+            pick({}, auto, found, "@custom 检查代码")
+        with pytest.raises(ValueError, match="已固定"):
+            pick({"harness": "codex"}, auto, found, "@gemini 检查代码")
+        with pytest.raises(ValueError, match="已固定"):
+            pick({"command": "/my/program"}, auto, found, "@gemini 检查代码")
 
     def test_check_does_not_send_prompt(self, mod, monkeypatch):
         config = {"harness": "custom", "command": shutil.which("node"), "args": str(PLUGIN_DIR / "demo.mjs")}

@@ -640,7 +640,9 @@ class StdioExecutor(ExternalSubAgentExecutor):
                 self.argv = launch_args(True, {})
             else:
                 available = _available()
-                self.provider = harness.choose(self.config, self.executor_spec, available)
+                self.provider = harness.select_for_task(
+                    self.config, self.executor_spec, available, getattr(self, "task_description", "")
+                )
                 self.detected = [harness.title(key) for key in available]
                 self.argv, self.extra_env = _launch(self.provider, self.config, available, check=self.check_only)
                 # 已保存的 Codex 沙箱模式与自动批准设置不自动继承给其他供应商。
@@ -741,7 +743,7 @@ class StdioExecutor(ExternalSubAgentExecutor):
                 "initialize",
                 protocolVersion=1,
                 clientCapabilities={},
-                clientInfo={"name": "drifox-local-acp", "version": "0.3.0"},
+                clientInfo={"name": "drifox-local-acp", "version": "0.3.1"},
                 idle_timeout=handshake_idle,
                 max_timeout=handshake_idle,
             )

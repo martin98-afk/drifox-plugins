@@ -3,8 +3,8 @@
   "display_name": {
     "zh": "本地 ACP 助手"
   },
-  "version": "0.3.0",
-  "description": "自动发现本机 Codex、Claude Code、Gemini、OpenCode 等助手，选择后通过 ACP 调用，支持连接检查、进度和取消。",
+  "version": "0.3.1",
+  "description": "直接在对话中使用已登录的 Codex、Claude Code、Gemini 等本地助手，自动查找，支持指定助手。",
   "api_version": 2,
   "components": {
     "ui": true,
@@ -25,12 +25,12 @@
       {
         "key": "harness",
         "type": "select",
-        "label": "本地助手",
+        "label": "默认助手",
         "default": "auto",
         "options": [
           {
             "value": "auto",
-            "label": "自动选择（推荐）"
+            "label": "自动选择"
           },
           {
             "value": "codex",
@@ -94,64 +94,68 @@
           },
           {
             "value": "custom",
-            "label": "自定义 ACP 程序"
+            "label": "自定义"
           }
         ],
-        "description": "默认优先复用 Codex、Claude Code，再按列表顺序查找。对话中可先让「本地 ACP 连接检查」确认实际使用哪一个。"
+        "description": "直接说「用本地助手帮我检查代码」即可。"
       },
       {
         "key": "command",
         "type": "text",
-        "label": "程序路径",
+        "label": "自定义程序",
         "default": "",
-        "description": "仅用于自定义程序。选择自动时优先使用原有自定义配置，其他内置选项会忽略它。",
-        "collapsed_group": "自定义 ACP 程序"
-      },
-      {
-        "key": "codex_path",
-        "type": "text",
-        "label": "Codex 执行路径（可选）",
-        "default": "",
-        "description": "留空即可自动寻找 codex。明确选择 Codex 且本机未安装时，首次任务会尝试下载 CLI 到插件缓存。",
-        "collapsed_group": "Codex 高级设置"
-      },
-      {
-        "key": "codex_version",
-        "type": "text",
-        "label": "自动缓存的 Codex 版本",
-        "default": "",
-        "description": "仅在需插件自动拉取 Codex CLI（未找到本机 codex）时生效；留空用内置推荐版本 0.172.0，也可填 0.174.0 等 npm 版本号。",
-        "collapsed_group": "Codex 高级设置"
+        "description": "仅在选择「自定义」时填写。",
+        "collapsed_group": "高级设置",
+        "placeholder": "ACP 可执行文件路径"
       },
       {
         "key": "args",
         "label": "启动参数",
         "type": "textarea",
         "default": "",
-        "description": "可留空。每行一个参数，路径里有空格也不用引号。兼容旧版 JSON 数组。",
-        "collapsed_group": "自定义 ACP 程序"
+        "description": "每行一个，可留空。",
+        "collapsed_group": "高级设置",
+        "rows": 2
+      },
+      {
+        "key": "codex_path",
+        "type": "text",
+        "label": "Codex 路径",
+        "default": "",
+        "description": "留空自动查找。",
+        "collapsed_group": "高级设置",
+        "placeholder": "自动"
+      },
+      {
+        "key": "codex_version",
+        "type": "text",
+        "label": "Codex 版本",
+        "default": "",
+        "description": "仅首次下载时使用。",
+        "collapsed_group": "高级设置",
+        "placeholder": "推荐版本"
       },
       {
         "key": "timeout_minutes",
-        "label": "单任务总超时（分钟）",
+        "label": "任务时限（分钟）",
         "type": "number",
         "default": 25,
         "min": 0,
         "max": 300,
         "step": 1,
-        "description": "单次派发的最大运行分钟数，0 表示不设总上限。默认 25 分钟，避免大模型长代码任务在 5 分钟处被误杀。",
-        "collapsed_group": "超时和权限"
+        "description": "0 表示不限。",
+        "collapsed_group": "高级设置"
       },
       {
         "key": "idle_timeout_minutes",
-        "label": "空闲无响应超时（分钟）",
+        "label": "无响应时限（分钟）",
         "type": "number",
         "default": 15,
         "min": 0,
         "max": 120,
         "step": 1,
-        "description": "连续多少分钟完全没有模型输出、推理或工具活动才判死，0 表示不设。默认 15 分钟。",
-        "collapsed_group": "超时和权限"
+        "description": "0 表示不限。",
+        "collapsed_group": "高级设置"
       },
       {
         "key": "permission_policy",
@@ -172,12 +176,12 @@
             "label": "取消回合"
           }
         ],
-        "description": "默认拒绝单次请求。其他本地助手始终拒绝外部权限请求。",
-        "collapsed_group": "超时和权限"
+        "description": "其他助手默认拒绝权限请求。",
+        "collapsed_group": "高级设置"
       },
       {
         "key": "permission_mode",
-        "label": "Codex 会话权限模式",
+        "label": "Codex 运行模式",
         "type": "select",
         "default": "default",
         "options": [
@@ -202,8 +206,8 @@
             "label": "完全访问"
           }
         ],
-        "description": "只应用于 Codex，默认沿用其自身模式。",
-        "collapsed_group": "超时和权限"
+        "description": "",
+        "collapsed_group": "高级设置"
       }
     ]
   },

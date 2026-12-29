@@ -31,7 +31,7 @@
 | [calendar](calendar/) | 日历插件：在欢迎卡片注入日历 tab，支持上/下月切换、今天高亮与圆形时钟 | ui |
 | [chat-companion](chat-companion/) | 桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。 | ui, skills |
 | [chinese-chess](chinese-chess/) | 中国象棋 — 与大模型对弈的浮动卡片游戏 | ui |
-| [codex-acp](codex-acp/) | 自动发现本机 Codex、Claude Code、Gemini、OpenCode 等助手，选择后通过 ACP 调用，支持连接检查、进度和取消。 | ui, agents |
+| [codex-acp](codex-acp/) | 直接在对话中使用已登录的 Codex、Claude Code、Gemini 等本地助手，自动查找，支持指定助手。 | ui, agents |
 | [computer-use](computer-use/) | 默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。 | tools, ui |
 | [context-insight](context-insight/) | 上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令 | ui, hooks |
 | [context-stats](context-stats/) | 欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，展示近 14 天的会话、项目、压缩比例及上下文 Token 和消息量趋势 | ui |

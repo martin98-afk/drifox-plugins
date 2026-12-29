@@ -43,7 +43,9 @@ def search_dirs():
         dirs.extend((home / "AppData/Roaming/npm", home / "scoop/shims"))
     else:
         dirs.extend((Path("/opt/homebrew/bin"), Path("/usr/local/bin"), home / ".npm-global/bin"))
-    dirs.extend(home / p for p in (".local/bin", ".opencode/bin", ".bun/bin", ".cargo/bin"))
+    dirs.extend(home / p for p in (".local/bin", ".opencode/bin", ".bun/bin", ".cargo/bin", ".volta/bin"))
+    if sys.platform == "darwin":
+        dirs.append(home / "Library/pnpm")
     cwd = Path.cwd().resolve()
     return tuple(dict.fromkeys(folder for folder in dirs if folder.resolve() != cwd))
 
@@ -55,6 +57,13 @@ def locate(name, dirs=None):
         candidates = [value]
     elif value.name == name and name not in ("", ".", ".."):
         candidates = [folder / value for folder in (search_dirs() if dirs is None else dirs)]
+        if sys.platform == "darwin" and name == "codex":
+            # Finder 启动时缺少终端注入的路径。只找 codex，不把应用内部目录加入其他进程的 PATH。
+            for apps in (Path("/Applications"), Path.home() / "Applications"):
+                candidates.extend((
+                    apps / "Codex.app/Contents/Resources/codex",
+                    apps / "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+                ))
     else:
         return None
     for candidate in candidates:
@@ -123,6 +132,26 @@ def choose(config, spec, available):
     if choice != "custom" and choice not in HARNESS:
         raise ValueError("未知的本地助手，请在插件设置中重新选择")
     return choice
+
+
+def select_for_task(config, spec, available, task):
+    """仅新预设允许任务开头的显式助手名，不从历史、引用或正文猜测目的地。"""
+    if not spec.get("named_task") or spec.get("harness") or spec.get("legacy_codex"):
+        return choose(config, spec, available)
+    first = str(task or "").split(maxsplit=1)
+    if not first or not first[0].startswith("@"):
+        return choose(config, spec, available)
+    key = first[0][1:].lower()
+    if key not in HARNESS:
+        raise ValueError("没有这个本地助手。请使用设置中的助手名称，或直接交给本地助手自动选择。")
+    pinned = str(config.get("harness") or "auto").strip().lower()
+    if pinned != "auto" or config.get("command") or config.get("codex_path"):
+        selected = choose(config, spec, available)
+        if key != selected:
+            raise ValueError(f"已固定使用{title(selected)}。如要切换到 {title(key)}，请先修改默认助手。")
+    if key not in available and not (key == "codex" and config.get("codex_path")):
+        raise ValueError(f"未找到 {title(key)}。请先安装并登录该助手。")
+    return key
 
 
 def title(key):
