@@ -10698,7 +10698,14 @@
                 "session.manage",
                 "ui.card.hide"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sillytavern-v0.1.2/sillytavern-0.1.2-all.tar.gz",
+                    "sha256": "261c2fbff1eed4fbf2f048418f7354a594a5d49a31d6a7af7e69cbfbb53059fd",
+                    "size": 29297
+                }
+            }
         },
         {
             "name": "skill-creator",
