@@ -1,0 +1,34 @@
+{
+    "name": "gradio-spaces",
+    "display_name": {
+        "zh": "Gradio Spaces",
+        "en": "Gradio Spaces"
+    },
+    "description": "搜索与收藏 Hugging Face 上的 Gradio 应用，内嵌原版网页，按接口生成表单，上传文件、运行任务，将结果带回主窗。",
+    "icon": "icon.svg",
+    "version": "0.1.0",
+    "type": "user",
+    "api_version": 2,
+    "min_host_version": "0.8.0",
+    "author": {
+        "name": "DriFox Contributors"
+    },
+    "license": "GPL-3.0-or-later",
+    "keywords": [
+        "Gradio",
+        "Spaces",
+        "Hugging Face",
+        "AI 应用"
+    ],
+    "components": {
+        "ui": true,
+        "tools": true
+    },
+    "capabilities": [
+        "storage.data_dir",
+        "input.write",
+        "ui.card.show",
+        "ui.artifacts.show",
+        "input.read"
+    ]
+}

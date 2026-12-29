@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 283 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 285 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -38,11 +38,13 @@
 | [cron-tasks](cron-tasks/) | 定时任务中心 — 可视化配置 UI 定时任务（单次/间隔/Cron），到期自动驱动对话执行 prompt，带运行历史与可配置 hook 参与面（参考 openhanako desk cron 设计） | ui, tools, hook_policies |
 | [diagnostics-pack](diagnostics-pack/) | 一键打包 DriFox 诊断信息：最近日志、崩溃现场（dump/堆栈）、系统与插件清单、脱敏后的配置，输出 zip 便于排查与回传。含 /diag 命令、AI 工具与设置卡。 | commands, tools, ui |
 | [downloader](downloader/) | 任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。 | tools, ui |
+| [drawio](drawio/) | 整页编辑 draw.io 图表，打开本地文件或 AI 草图，保存可编辑源图，导出 PNG、SVG，把图表和修改摘要带回主窗。 | ui, tools |
 | [event-deck](event-deck/) | 会接词变色、放流星雨、开偏导护盾、叫飞碟、打星际舰队，还会自动巡航与记忆星图的驾驶舱视图 | ui |
 | [file-designer](file-designer/) | 多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。 | ui, tools |
 | [game2048](game2048/) | 经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [git-dashboard](git-dashboard/) | Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化 | ui |
 | [git-panel](git-panel/) | Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述 | ui |
+| [gradio-spaces](gradio-spaces/) | 搜索与收藏 Hugging Face 上的 Gradio 应用，内嵌原版网页，按接口生成表单，上传文件、运行任务，将结果带回主窗。 | ui, tools |
 | [group-channel](group-channel/) | 与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。 | ui |
 | [ip-switcher](ip-switcher/) | IP 切换监控 — 免费模型限流自动换 IP（429 检测 + 代理池轮换 + 仪表盘）。 | ui |
 | [live2d-mascot](live2d-mascot/) | 桌面看板：Qt 原生渲染 Live2D 模型（无边框透明悬浮窗），呼吸、眨眼、视线跟随、点击换表情全部实时。内置一个示例模型，放入任意 Cubism 3/4 模型目录即可替换。 | ui |

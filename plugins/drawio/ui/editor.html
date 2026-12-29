@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>draw.io</title>
+<style>html,body,iframe{margin:0;border:0;width:100%;height:100%;overflow:hidden}body{background:#fafafa}</style>
+</head><body><script>
+'use strict';
+const editorOrigin = 'https://embed.diagrams.net';
+const frame = document.createElement('iframe');
+frame.title = 'draw.io 图表编辑器';
+const queue = [];
+const send = msg => frame.contentWindow.postMessage(JSON.stringify(msg), editorOrigin);
+let ready = false;
+window.addEventListener('message', event => {
+    if (event.origin !== editorOrigin || event.source !== frame.contentWindow ||
+        typeof event.data !== 'string' || event.data.length > 50331648) return;
+    let m;
+    try { m = JSON.parse(event.data); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    if (m.event === 'init') ready = true;
+    if (!['init','load','autosave','save','export','exit','error'].includes(m.event)) return;
+    if (m.event === 'autosave' && queue.at(-1)?.event === 'autosave') queue.pop();
+    if (queue.length < 24) queue.push({event:m.event, xml:m.xml, format:m.format, data:m.data, id:m.message?.requestId});
+});
+window.draw = {
+    take: () => JSON.stringify(queue.splice(0, 3)),
+    post: msg => { if (!ready) return false; send(msg); return true; }
+};
+frame.src = editorOrigin + '/?embed=1&proto=json&spin=1&lang=zh&noExitBtn=1&saveAndExit=0&libraries=1&configure=0';
+document.body.appendChild(frame);
+</script></body></html>
