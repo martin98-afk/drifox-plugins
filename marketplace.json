@@ -47,7 +47,14 @@
                 "input.write",
                 "engine.session"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ai-town-v0.1.1/ai-town-0.1.1-all.tar.gz",
+                    "sha256": "7ab9a0e96f82b289c2e8f3785314e1509a2f7d04a6fd4835915497e7dfb4f9e2",
+                    "size": 14830
+                }
+            }
         },
         {
             "name": "algorithmic-art",
@@ -2103,7 +2110,14 @@
                 "ui.settings.open",
                 "input.write"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-comfyui-v0.1.0/comfyui-0.1.0-all.tar.gz",
+                    "sha256": "8ae064a479af918b7690ae40d11d7f808a3e6a50e84fa6c01235722f0d2142b7",
+                    "size": 8171
+                }
+            }
         },
         {
             "name": "command-code",
@@ -7631,7 +7645,14 @@
             "capabilities": [
                 "service.local-web-runtime:workspace"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-local-web-runtime-v0.1.1/local-web-runtime-0.1.1-all.tar.gz",
+                    "sha256": "8d63d9f8b8ffb6a9ecace236a7fe1204685bb9d527534f6d13872618a1640e3d",
+                    "size": 16535
+                }
+            }
         },
         {
             "name": "lucy-edgerunner",
@@ -9428,7 +9449,14 @@
                 "input.write",
                 "engine.session"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-open-llm-vtuber-v0.1.1/open-llm-vtuber-0.1.1-all.tar.gz",
+                    "sha256": "e2c2b19ae8e638f92ce61efc94e09f7b1703e86f0ff121a025968ac5de148f58",
+                    "size": 11771
+                }
+            }
         },
         {
             "name": "openai",
