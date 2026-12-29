@@ -25,7 +25,7 @@
             "display_name": {
                 "zh": "程序化艺术生成"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "art",
                 "generative",
@@ -68,7 +68,7 @@
             "display_name": {
                 "zh": "高德地图"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "mcp",
                 "connector",
@@ -114,7 +114,7 @@
             "display_name": {
                 "zh": "科普讲解视频"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "video",
                 "explainer",
@@ -415,7 +415,7 @@
             "display_name": {
                 "zh": "百度地图"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "mcp",
                 "connector",
@@ -640,7 +640,7 @@
             "display_name": {
                 "zh": "精美文章排版"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "html",
                 "writing",
@@ -748,7 +748,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 64,
+            "downloads": 65,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -942,7 +942,7 @@
             "display_name": {
                 "zh": "打砖块游戏"
             },
-            "downloads": 17,
+            "downloads": 18,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -978,7 +978,7 @@
             "display_name": {
                 "zh": "日历"
             },
-            "downloads": 44,
+            "downloads": 45,
             "keywords": [
                 "calendar",
                 "date",
@@ -1110,7 +1110,7 @@
             "display_name": {
                 "zh": "Catppuccin 主题"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "theme",
                 "catppuccin",
@@ -1200,7 +1200,7 @@
                 "zh": "智能伙伴",
                 "en": "Chat Companion"
             },
-            "downloads": 53,
+            "downloads": 54,
             "keywords": [
                 "companion",
                 "mascot",
@@ -1817,7 +1817,7 @@
             "display_name": {
                 "zh": "CodeBuddy 国际版服务商"
             },
-            "downloads": 30,
+            "downloads": 32,
             "keywords": [
                 "CodeBuddy",
                 "国际版",
@@ -2051,7 +2051,7 @@
             "display_name": {
                 "zh": "Command Code 服务商"
             },
-            "downloads": 19,
+            "downloads": 20,
             "keywords": [
                 "command-code",
                 "commandcode",
@@ -2095,7 +2095,7 @@
             "display_name": {
                 "zh": "电脑控制"
             },
-            "downloads": 9,
+            "downloads": 10,
             "keywords": [
                 "computer-use",
                 "desktop-automation",
@@ -2168,7 +2168,7 @@
             "display_name": {
                 "zh": "上下文洞察"
             },
-            "downloads": 16,
+            "downloads": 17,
             "keywords": [
                 "context",
                 "token",
@@ -2225,7 +2225,7 @@
             "display_name": {
                 "zh": "欢迎卡片会话统计"
             },
-            "downloads": 35,
+            "downloads": 36,
             "keywords": [
                 "welcome",
                 "stats",
@@ -2409,7 +2409,7 @@
             "display_name": {
                 "zh": "奶油树影主题"
             },
-            "downloads": 9,
+            "downloads": 10,
             "keywords": [
                 "theme",
                 "crema",
@@ -2459,7 +2459,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 80,
+            "downloads": 82,
             "keywords": [
                 "cron",
                 "schedule",
@@ -2521,7 +2521,7 @@
             "display_name": {
                 "zh": "赛博朋克 · Somi"
             },
-            "downloads": 26,
+            "downloads": 27,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -3393,7 +3393,7 @@
             "display_name": {
                 "zh": "ECC 工程工作流"
             },
-            "downloads": 9,
+            "downloads": 10,
             "keywords": [
                 "agents",
                 "skills",
@@ -3482,7 +3482,7 @@
             "display_name": {
                 "zh": "星际观测站"
             },
-            "downloads": 2,
+            "downloads": 4,
             "keywords": [
                 "cockpit",
                 "spaceship",
@@ -3694,7 +3694,7 @@
             "display_name": {
                 "zh": "专家团模板包"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "team",
                 "团队",
@@ -3825,7 +3825,7 @@
             "display_name": {
                 "zh": "数据智能专家包"
             },
-            "downloads": 9,
+            "downloads": 10,
             "keywords": [
                 "agents",
                 "experts",
@@ -3868,7 +3868,7 @@
             "display_name": {
                 "zh": "技术工程专家包"
             },
-            "downloads": 8,
+            "downloads": 10,
             "keywords": [
                 "agents",
                 "experts",
@@ -4122,7 +4122,7 @@
             "display_name": {
                 "zh": "产品设计专家包"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "agents",
                 "experts",
@@ -4165,7 +4165,7 @@
             "display_name": {
                 "zh": "项目质量专家包"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "agents",
                 "experts",
@@ -4382,7 +4382,7 @@
             "display_name": {
                 "zh": "功能开发工作流"
             },
-            "downloads": 6,
+            "downloads": 7,
             "keywords": [
                 "development",
                 "architecture",
@@ -4425,7 +4425,7 @@
             "display_name": {
                 "zh": "FFmpeg 音视频运行时"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "ffmpeg",
                 "ffprobe",
@@ -4529,7 +4529,7 @@
             "display_name": {
                 "zh": "多格式文件设计"
             },
-            "downloads": 48,
+            "downloads": 49,
             "keywords": [
                 "document",
                 "docx",
@@ -4695,7 +4695,7 @@
             "display_name": {
                 "zh": "前端设计"
             },
-            "downloads": 3,
+            "downloads": 4,
             "keywords": [
                 "design",
                 "ui",
@@ -4739,7 +4739,7 @@
             "display_name": {
                 "zh": "前端开发增强"
             },
-            "downloads": 9,
+            "downloads": 10,
             "keywords": [
                 "frontend",
                 "a11y",
@@ -4830,7 +4830,7 @@
             "display_name": {
                 "zh": "2048 游戏"
             },
-            "downloads": 21,
+            "downloads": 22,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -5012,7 +5012,7 @@
             "display_name": {
                 "zh": "飞书网关"
             },
-            "downloads": 84,
+            "downloads": 85,
             "platforms": [
                 "windows",
                 "linux",
@@ -5259,7 +5259,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 51,
+            "downloads": 52,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -5414,7 +5414,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 178,
+            "downloads": 179,
             "keywords": [
                 "git",
                 "source-control",
@@ -5741,7 +5741,7 @@
             "display_name": {
                 "zh": "目标模式"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "goal",
                 "目标",
@@ -7017,7 +7017,7 @@
             "display_name": {
                 "zh": "Kim Service 技能合集"
             },
-            "downloads": 17,
+            "downloads": 18,
             "keywords": [
                 "prompt",
                 "optimizer",
@@ -7150,7 +7150,7 @@
             "display_name": {
                 "zh": "浮岛·雾青主题"
             },
-            "downloads": 17,
+            "downloads": 18,
             "keywords": [
                 "theme",
                 "laputa",
@@ -7239,7 +7239,7 @@
             "display_name": {
                 "zh": "LinksAPI 中转"
             },
-            "downloads": 9,
+            "downloads": 10,
             "keywords": [
                 "linksapi",
                 "中转",
@@ -7335,7 +7335,7 @@
             "display_name": {
                 "zh": "实时数据查询"
             },
-            "downloads": 10,
+            "downloads": 11,
             "keywords": [
                 "live-data",
                 "finance",
@@ -7434,7 +7434,7 @@
             "display_name": {
                 "zh": "露西 · 夜之城"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -7524,7 +7524,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 36,
+            "downloads": 38,
             "keywords": [
                 "magpie",
                 "网关",
@@ -7728,7 +7728,7 @@
             "display_name": {
                 "zh": "会议纪要"
             },
-            "downloads": 50,
+            "downloads": 51,
             "keywords": [
                 "meeting",
                 "transcript",
@@ -7829,7 +7829,7 @@
             "display_name": {
                 "zh": "黎明流星"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -8439,7 +8439,7 @@
                 "zh": "音乐工作室",
                 "en": "Music Studio"
             },
-            "downloads": 40,
+            "downloads": 41,
             "keywords": [
                 "music",
                 "player",
@@ -8624,7 +8624,7 @@
             "display_name": {
                 "zh": "Node.js + npm 运行时"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "node",
                 "npm",
@@ -8727,7 +8727,7 @@
                 "zh": "笔记",
                 "en": "Notes"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "note",
                 "notes",
@@ -8867,7 +8867,7 @@
             "display_name": {
                 "zh": "女娲 Skill 造人术"
             },
-            "downloads": 20,
+            "downloads": 22,
             "keywords": [
                 "skill",
                 "agents",
@@ -9086,7 +9086,7 @@
             "display_name": {
                 "zh": "OMML 公式生成"
             },
-            "downloads": 18,
+            "downloads": 19,
             "keywords": [
                 "omml",
                 "docx",
@@ -9185,7 +9185,7 @@
             "display_name": {
                 "zh": "OpenAI 服务商"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "服务商"
             ],
@@ -9241,7 +9241,7 @@
             "display_name": {
                 "zh": "HanaAgent 能力适配"
             },
-            "downloads": 22,
+            "downloads": 23,
             "keywords": [
                 "openhanako",
                 "hana",
@@ -9459,7 +9459,7 @@
             "display_name": {
                 "zh": "Ponytail 最简开发"
             },
-            "downloads": 14,
+            "downloads": 16,
             "keywords": [
                 "yagni",
                 "refactor",
@@ -9681,7 +9681,7 @@
             "display_name": {
                 "zh": "项目信息看板"
             },
-            "downloads": 45,
+            "downloads": 46,
             "keywords": [
                 "dashboard",
                 "stats",
@@ -9730,7 +9730,7 @@
             "display_name": {
                 "zh": "提示词优化工坊"
             },
-            "downloads": 111,
+            "downloads": 112,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -9800,7 +9800,7 @@
             "display_name": {
                 "zh": "Python 开发增强"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "python",
                 "typing",
@@ -9842,7 +9842,7 @@
             "display_name": {
                 "zh": "uv + Python 3.14 运行时"
             },
-            "downloads": 11,
+            "downloads": 12,
             "keywords": [
                 "python",
                 "uv",
@@ -9912,7 +9912,7 @@
             "display_name": {
                 "zh": "快速截图"
             },
-            "downloads": 63,
+            "downloads": 64,
             "keywords": [
                 "screenshot",
                 "clipboard",
@@ -10090,7 +10090,7 @@
             "display_name": {
                 "zh": "软件服务AI 中转站"
             },
-            "downloads": 11,
+            "downloads": 12,
             "keywords": [
                 "rjfw",
                 "软件服务AI",
@@ -10243,7 +10243,7 @@
             "display_name": {
                 "zh": "看屏幕"
             },
-            "downloads": 9,
+            "downloads": 10,
             "keywords": [
                 "see-now",
                 "screen",
@@ -10304,7 +10304,7 @@
             "display_name": {
                 "zh": "自进化工具集"
             },
-            "downloads": 40,
+            "downloads": 41,
             "keywords": [
                 "self-evolve",
                 "plugin",
@@ -10485,7 +10485,7 @@
             "display_name": {
                 "zh": "影心"
             },
-            "downloads": 10,
+            "downloads": 11,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -10816,7 +10816,7 @@
                 "zh": "滑翔鸟",
                 "en": "Sky Glide"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "game",
                 "flappy",
@@ -11216,7 +11216,7 @@
             "display_name": {
                 "zh": "SSH 远程工具包"
             },
-            "downloads": 45,
+            "downloads": 46,
             "platforms": [
                 "windows",
                 "linux",
@@ -11458,7 +11458,7 @@
             "display_name": {
                 "zh": "SuperClaude 开发框架"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "development",
                 "code-quality",
@@ -11921,7 +11921,7 @@
             "display_name": {
                 "zh": "最后生还者主题"
             },
-            "downloads": 15,
+            "downloads": 16,
             "keywords": [
                 "theme",
                 "the-last-of-us",
@@ -12147,7 +12147,7 @@
             "display_name": {
                 "zh": "Token 用量统计"
             },
-            "downloads": 45,
+            "downloads": 46,
             "keywords": [
                 "welcome",
                 "token",
@@ -12517,7 +12517,7 @@
             "display_name": {
                 "zh": "视觉代理"
             },
-            "downloads": 10,
+            "downloads": 11,
             "keywords": [
                 "vision",
                 "multimodal",
@@ -12630,7 +12630,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 64,
+            "downloads": 65,
             "keywords": [
                 "voice",
                 "dictation",
@@ -12757,7 +12757,7 @@
             "display_name": {
                 "zh": "瀑布青蛙"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -12802,7 +12802,7 @@
             "display_name": {
                 "zh": "交互式 HTML 构建"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "react",
                 "tailwind",
@@ -12846,7 +12846,7 @@
             "display_name": {
                 "zh": "网页设计技能"
             },
-            "downloads": 6,
+            "downloads": 8,
             "keywords": [
                 "frontend",
                 "html",
@@ -13030,7 +13030,7 @@
             "display_name": {
                 "zh": "邪恶恩典"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -13074,7 +13074,7 @@
             "display_name": {
                 "zh": "PowerShell 工具"
             },
-            "downloads": 54,
+            "downloads": 55,
             "keywords": [
                 "powershell",
                 "windows",
@@ -13116,7 +13116,7 @@
             "display_name": {
                 "zh": "巫师3 主菜单"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -13294,7 +13294,7 @@
             "display_name": {
                 "zh": "战舰世界"
             },
-            "downloads": 7,
+            "downloads": 8,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -13339,7 +13339,7 @@
                 "zh": "亿模亿样",
                 "en": "Yimo Yiyang Gallery"
             },
-            "downloads": 14,
+            "downloads": 15,
             "keywords": [
                 "yimoyiyang",
                 "arena",
