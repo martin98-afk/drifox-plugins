@@ -1,0 +1,31 @@
+{
+    "icon": {
+        "light": "icons/icon_light.svg",
+        "dark": "icons/icon.svg"
+    },
+    "name": "agent-trace",
+    "display_name": {
+        "zh": "智能体轨迹",
+        "en": "Agent Trace"
+    },
+    "description": "查看会话中的系统提示、思考、工具调用和最近模型输入，按耗时或 Token 分析各步骤，在消息页脚显示平均吞吐量。",
+    "version": "0.1.1",
+    "author": {
+        "name": "DriFox Contributors"
+    },
+    "homepage": "https://github.com/martin98-afk/drifox-plugins/tree/main/plugins/agent-trace",
+    "license": "GPL-3.0-or-later",
+    "type": "user",
+    "api_version": 2,
+    "capabilities": [
+        "model.schema",
+        "session.read",
+        "service.fox-runtime:summary",
+        "stream.subscribe",
+        "ui.events",
+        "window.list"
+    ],
+    "components": {
+        "ui": true
+    }
+}
