@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 283 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 284 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -63,6 +63,7 @@
 | [solitaire](solitaire/) | 经典接龙纸牌游戏（Klondike）——拖拽移动、双击自动收牌，在 DriFox 中直接玩 | ui |
 | [speak-up](speak-up/) | 主动搭话 — 没人跟 AI 说话时，它自己按命中线掷骰决定要不要先开口。峰谷分时、安静时段、攒加成、冷却全套可调；默认演练模式只记账不真发。移植自 DSH dsh-speak-up | tools, hooks, ui |
 | [ssh-toolkit](ssh-toolkit/) | SSH 远程工具包：连接管理（AI 工具 + 系统设置页）、命令执行、文件传输(SFTP)、端口转发、目录浏览，基于 paramiko 实现，AI 自动调用。 | tools, ui |
+| [stellarium](stellarium/) | 在 DriFox 内直接操作原版 Stellarium Web。拖动星空、缩放选星，按地点和时间观测，AI 可导览同一片星空并读回选中天体。支持独立桌面版。 | ui, tools |
 | [taskboard](taskboard/) | 任务看板对话引擎 — todo/inprogress/review/done 四列流水线，每列绑定专属智能体并行处理任务，智能体自主决定任务去留 | ui, agents |
 | [tetris](tetris/) | 经典俄罗斯方块——在 DriFox 中直接玩的浮動卡片 | ui |
 | [token-usage](token-usage/) | 欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage | ui |

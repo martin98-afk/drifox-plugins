@@ -1,0 +1,23 @@
+{
+    "name": "stellarium",
+    "display_name": {"zh": "Stellarium · 星图", "en": "Stellarium"},
+    "description": "在 DriFox 内直接操作原版 Stellarium Web。拖动星空、缩放选星，按地点和时间观测，AI 可导览同一片星空并读回选中天体。支持独立桌面版。",
+    "icon": "icon.svg",
+    "version": "0.2.0",
+    "type": "user",
+    "license": "GPL-3.0-or-later",
+    "author": {"name": "DriFox Contributors"},
+    "keywords": ["星图", "天文", "星空", "星座", "星球", "Stellarium", "Stellarium Web", "天文馆"],
+    "components": {"ui": true, "tools": true},
+    "api_version": 2,
+    "min_host_version": "0.8.0",
+    "capabilities": ["plugin.config.read", "storage.data_dir", "process.start", "ui.settings.open", "input.write", "ui.card.show", "ui.card.hide"],
+    "config_schema": {
+        "title": "Stellarium · 可选桌面版连接",
+        "fields": [
+            {"key": "port", "type": "number", "label": "本机端口", "default": 8090, "min": 1, "max": 65535, "description": "仅用于独立桌面版的 Remote Control。Web 星图无需设置。"},
+            {"key": "password", "type": "password", "label": "已有服务密码", "default": "", "description": "只用于自己已启动的 Stellarium。插件独立启动会自动生成随机密码。"},
+            {"key": "executable", "type": "text", "label": "程序路径", "default": "", "description": "可选。选择 Stellarium 可执行文件或 macOS 的 Stellarium.app。留空时自动寻找。"}
+        ]
+    }
+}
