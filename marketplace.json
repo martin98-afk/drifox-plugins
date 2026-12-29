@@ -3515,6 +3515,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.4/event-deck-1.3.4-darwin.tar.gz",
+                    "sha256": "3a04240dc0ea78b2905b5465d06126ee1cef85adf66e7a84e62328042442d370",
+                    "size": 10679943
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.4/event-deck-1.3.4-linux.tar.gz",
+                    "sha256": "a3839e301f8f2a822e94a280fc34fbd16259c96841c292dd780935a26e8f9184",
+                    "size": 15873479
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.4/event-deck-1.3.4-win32.tar.gz",
+                    "sha256": "27fec7e01680766069f9aac82b6ce47afa36d95e84860e0c053147402ba595d6",
+                    "size": 12671328
+                }
             }
         },
         {
@@ -5427,6 +5444,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.10.8/git-panel-2.10.8-all.tar.gz",
+                    "sha256": "4cd20caf5d5004df86875ddeeb18413263c3336c0030d6807033790a5c0e1aad",
+                    "size": 149804
+                }
             }
         },
         {
