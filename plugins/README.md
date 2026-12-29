@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 286 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 290 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -25,6 +25,7 @@
 
 | 插件 | 用途 | 组件 |
 |---|---|---|
+| [ai-town](ai-town/) | 在原版 AI Town 观察居民、加入对话、暂停世界。可用 DriFox 当前模型驱动本机居民，查看小镇近况并带回主窗。 | ui |
 | [autoloop](autoloop/) | AutoLoop 自动循环模式 — 规划→执行→归档三阶段长任务自动执行（对话引擎插件化首例，经 UI 服务门面驱动自建 ConversationCore） | ui, agents |
 | [bili-scroll](bili-scroll/) | 每天替你刷一轮 B站：按关键词或推荐流搜视频、逐条读字幕判断、挑出值得的写成日报，特别值得的经你授权后自动评论 @你。扫码登录、峰谷时段自动跑、判重防打扰。 | tools, commands, skills, ui, mcp |
 | [breakout](breakout/) | 经典打砖块游戏——在 DriFox 中直接玩的浮动卡片 | ui |
@@ -32,6 +33,7 @@
 | [chat-companion](chat-companion/) | 桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。 | ui, skills |
 | [chinese-chess](chinese-chess/) | 中国象棋 — 与大模型对弈的浮动卡片游戏 | ui |
 | [codex-acp](codex-acp/) | 直接在对话中使用已登录的 Codex、Claude Code、Gemini 等本地助手，自动查找，支持指定助手。 | ui, agents |
+| [comfyui](comfyui/) | 在 DriFox 打开原版 ComfyUI 节点工作台，导入工作流，查看任务队列与多图结果，保存选图并将路径带回主窗。 | ui |
 | [computer-use](computer-use/) | 默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。 | tools, ui |
 | [context-insight](context-insight/) | 上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令 | ui, hooks |
 | [context-stats](context-stats/) | 欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，展示近 14 天的会话、项目、压缩比例及上下文 Token 和消息量趋势 | ui |
@@ -48,6 +50,7 @@
 | [group-channel](group-channel/) | 与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。 | ui |
 | [ip-switcher](ip-switcher/) | IP 切换监控 — 免费模型限流自动换 IP（429 检测 + 代理池轮换 + 仪表盘）。 | ui |
 | [live2d-mascot](live2d-mascot/) | 桌面看板：Qt 原生渲染 Live2D 模型（无边框透明悬浮窗），呼吸、眨眼、视线跟随、点击换表情全部实时。内置一个示例模型，放入任意 Cubism 3/4 模型目录即可替换。 | ui |
+| [local-web-runtime](local-web-runtime/) | 为 AI 小镇、ComfyUI 和虚拟伙伴提供本机服务探测、安装引导、原版网页容器及按需的模型转接。随依赖启用，不添加侧栏按钮。 | ui |
 | [meeting-notes](meeting-notes/) | 语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown | ui |
 | [memory-match](memory-match/) | 经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [minesweeper](minesweeper/) | 经典扫雷游戏——在 DriFox 中直接玩的浮動卡片 | ui |
@@ -55,6 +58,7 @@
 | [music-studio](music-studio/) | 工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听 | ui |
 | [notch-chat](notch-chat/) | macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。 | ui |
 | [notes](notes/) | 项目隔离的 Markdown 笔记面板：项目/收件箱/全部、搜索、置顶、预览、自动保存、快照与项目记忆。基于 CodeFox 原版 sidebar-note（MIT）适配，需系统 Node.js。 | ui |
+| [open-llm-vtuber](open-llm-vtuber/) | 打开 Open-LLM-VTuber 原版 Live2D 互动页。支持本机服务、DriFox 当前模型、角色设置和对话引用。 | ui |
 | [pixel-team-studio](pixel-team-studio/) | 像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切会话/右键直接给成员发消息 | ui |
 | [project-dashboard](project-dashboard/) | 项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示 | ui |
 | [prompt-enhancer](prompt-enhancer/) | 在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。 | ui |

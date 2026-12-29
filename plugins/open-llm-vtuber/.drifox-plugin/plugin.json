@@ -1,0 +1,84 @@
+{
+  "name": "open-llm-vtuber",
+  "display_name": {
+    "zh": "Open-LLM-VTuber · 虚拟伙伴"
+  },
+  "description": "打开 Open-LLM-VTuber 原版 Live2D 互动页。支持本机服务、DriFox 当前模型、角色设置和对话引用。",
+  "version": "0.1.1",
+  "icon": "icon.svg",
+  "type": "user",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "GPL-3.0-or-later",
+  "api_version": 2,
+  "min_host_version": "0.8.0",
+  "components": {
+    "ui": true
+  },
+  "capabilities": [
+    "service.local-web-runtime:workspace",
+    "plugin.config.read",
+    "plugin.config.write",
+    "storage.data_dir",
+    "process.start",
+    "ui.settings.open",
+    "input.write",
+    "engine.session"
+  ],
+  "keywords": [
+    "虚拟伙伴",
+    "Open-LLM-VTuber",
+    "open-llm-vtuber",
+    "本机应用"
+  ],
+  "dependencies": {
+    "plugins": {
+      "local-web-runtime": ">=0.1.1"
+    }
+  },
+  "config_schema": {
+    "title": "Open-LLM-VTuber · 虚拟伙伴",
+    "fields": [
+      {
+        "key": "web_port",
+        "label": "本机网页端口",
+        "type": "number",
+        "default": 12393,
+        "min": 1,
+        "max": 65535,
+        "description": "只连接本机 127.0.0.1。"
+      },
+      {
+        "key": "install_dir",
+        "label": "已有安装目录",
+        "type": "text",
+        "default": "",
+        "placeholder": "留空使用独立副本，或填写完整路径"
+      },
+      {
+        "key": "auto_start",
+        "label": "打开时启动",
+        "type": "bool",
+        "default": true,
+        "description": "仅在服务未运行且已经安装时启动。首次安装须主动点击。"
+      },
+      {
+        "key": "budget",
+        "label": "每次连接请求上限",
+        "type": "number",
+        "default": 30,
+        "min": 0,
+        "max": 1000,
+        "description": "达到上限后需再次连接。设为 0 表示授权期间不限次数，可能持续计费。"
+      },
+      {
+        "key": "local_speech",
+        "label": "macOS 本机朗读",
+        "type": "bool",
+        "default": true,
+        "description": "为独立副本的默认 Edge TTS 使用 macOS 系统语音，重启服务后生效。关闭后会把朗读文字发送到在线服务。"
+      }
+    ]
+  }
+}

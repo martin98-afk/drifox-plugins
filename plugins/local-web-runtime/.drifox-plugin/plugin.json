@@ -1,0 +1,22 @@
+{
+  "name": "local-web-runtime",
+  "display_name": {
+    "zh": "本机应用运行支持"
+  },
+  "description": "为 AI 小镇、ComfyUI 和虚拟伙伴提供本机服务探测、安装引导、原版网页容器及按需的模型转接。随依赖启用，不添加侧栏按钮。",
+  "version": "0.1.1",
+  "icon": "icon.svg",
+  "type": "user",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "GPL-3.0-or-later",
+  "api_version": 2,
+  "min_host_version": "0.8.0",
+  "components": {
+    "ui": true
+  },
+  "capabilities": [
+    "service.local-web-runtime:workspace"
+  ]
+}
