@@ -795,7 +795,7 @@
                 "zh": "表情包",
                 "en": "Biaoqingbao"
             },
-            "downloads": 10,
+            "downloads": 11,
             "keywords": [
                 "meme",
                 "sticker",
@@ -845,7 +845,7 @@
             "display_name": {
                 "zh": "B站日报"
             },
-            "downloads": 67,
+            "downloads": 68,
             "keywords": [
                 "bilibili",
                 "b站",
@@ -1039,7 +1039,7 @@
             "display_name": {
                 "zh": "打砖块游戏"
             },
-            "downloads": 18,
+            "downloads": 19,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -2013,7 +2013,7 @@
             "display_name": {
                 "zh": "本地 ACP 助手"
             },
-            "downloads": 2,
+            "downloads": 3,
             "keywords": [
                 "acp",
                 "codex",
@@ -5032,7 +5032,7 @@
             "display_name": {
                 "zh": "2048 游戏"
             },
-            "downloads": 22,
+            "downloads": 23,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -7809,7 +7809,7 @@
             "display_name": {
                 "zh": "magpie 网关"
             },
-            "downloads": 38,
+            "downloads": 39,
             "keywords": [
                 "magpie",
                 "网关",
@@ -8248,7 +8248,7 @@
             "display_name": {
                 "zh": "扫雷游戏"
             },
-            "downloads": 14,
+            "downloads": 15,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -10480,7 +10480,7 @@
                 "zh": "SAG 本地知识库",
                 "en": "SAG Wiki Knowledge"
             },
-            "downloads": 1,
+            "downloads": 2,
             "keywords": [
                 "sag",
                 "sag2",
@@ -10823,7 +10823,7 @@
             "display_name": {
                 "zh": "影心"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -11154,7 +11154,7 @@
                 "zh": "滑翔鸟",
                 "en": "Sky Glide"
             },
-            "downloads": 14,
+            "downloads": 15,
             "keywords": [
                 "game",
                 "flappy",
@@ -11333,7 +11333,7 @@
             "display_name": {
                 "zh": "贪吃蛇游戏"
             },
-            "downloads": 11,
+            "downloads": 12,
             "min_host_version": "0.8.0",
             "capabilities": [],
             "icon": {
@@ -11756,7 +11756,7 @@
             "display_name": {
                 "zh": "余霞成绮"
             },
-            "downloads": 8,
+            "downloads": 9,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -12313,7 +12313,7 @@
             "display_name": {
                 "zh": "最后生还者主题"
             },
-            "downloads": 17,
+            "downloads": 18,
             "keywords": [
                 "theme",
                 "the-last-of-us",
@@ -12817,7 +12817,7 @@
             "display_name": {
                 "zh": "视频制作流水线"
             },
-            "downloads": 4,
+            "downloads": 5,
             "keywords": [
                 "video",
                 "short-video",
@@ -13094,7 +13094,7 @@
             "display_name": {
                 "zh": "语音朗读"
             },
-            "downloads": 43,
+            "downloads": 44,
             "keywords": [
                 "voice",
                 "tts",
@@ -13422,7 +13422,7 @@
             "display_name": {
                 "zh": "邪恶恩典"
             },
-            "downloads": 10,
+            "downloads": 11,
             "keywords": [
                 "theme",
                 "wallpaper-engine",
@@ -13466,7 +13466,7 @@
             "display_name": {
                 "zh": "PowerShell 工具"
             },
-            "downloads": 56,
+            "downloads": 57,
             "keywords": [
                 "powershell",
                 "windows",
@@ -13731,7 +13731,7 @@
                 "zh": "亿模亿样",
                 "en": "Yimo Yiyang Gallery"
             },
-            "downloads": 16,
+            "downloads": 17,
             "keywords": [
                 "yimoyiyang",
                 "arena",
