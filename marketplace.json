@@ -8980,7 +8980,7 @@
         {
             "name": "sillytavern",
             "description": "在 DriFox 内打开 SillyTavern 原版酒馆，管理角色卡、世界书和聊天。使用 DriFox 模型流式对话，双向导入会话，选中文字带回主窗，按需同步模型。支持复用已有酒馆或独立安装。",
-            "version": "0.1.1",
+            "version": "0.1.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
