@@ -11342,6 +11342,60 @@
             }
         },
         {
+            "name": "stellarium",
+            "description": "在 DriFox 内直接操作原版 Stellarium Web。拖动星空、缩放选星，按地点和时间观测，AI 可导览同一片星空并读回选中天体。支持独立桌面版。",
+            "version": "0.2.0",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui",
+                "tool"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/stellarium",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true,
+                "tools": true
+            },
+            "display_name": {
+                "zh": "Stellarium · 星图",
+                "en": "Stellarium"
+            },
+            "keywords": [
+                "星图",
+                "天文",
+                "星空",
+                "星座",
+                "星球",
+                "Stellarium",
+                "Stellarium Web",
+                "天文馆"
+            ],
+            "min_host_version": "0.8.0",
+            "api_version": 2,
+            "capabilities": [
+                "plugin.config.read",
+                "storage.data_dir",
+                "process.start",
+                "ui.settings.open",
+                "input.write",
+                "ui.card.show",
+                "ui.card.hide"
+            ],
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-stellarium-v0.2.0/stellarium-0.2.0-all.tar.gz",
+                    "sha256": "2152059e4ec291b0d24afbf22f1251d17129c0961819777487c7835d51e3b440",
+                    "size": 37492
+                }
+            }
+        },
+        {
             "name": "stripe",
             "description": "Stripe — 查询和管理 Stripe 的客户、付款、订阅与发票。",
             "version": "1.0.3",
