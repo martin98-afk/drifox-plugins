@@ -38,6 +38,13 @@
             "icon": {
                 "light": "icons/icon_light.svg",
                 "dark": "icons/icon.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-agent-trace-v0.1.1/agent-trace-0.1.1-all.tar.gz",
+                    "sha256": "ecd84164c0992a7c6b162d44bf0def63a04f86e048e0da5193431914039c2794",
+                    "size": 116649
+                }
             }
         },
         {
