@@ -31,14 +31,14 @@
 | [calendar](calendar/) | 日历插件：在欢迎卡片注入日历 tab，支持上/下月切换、今天高亮与圆形时钟 | ui |
 | [chat-companion](chat-companion/) | 桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。 | ui, skills |
 | [chinese-chess](chinese-chess/) | 中国象棋 — 与大模型对弈的浮动卡片游戏 | ui |
-| [codex-acp](codex-acp/) | 通过 ACP v1 标准输入输出派发 Codex 文本任务，附离线自检预设 | ui, agents |
+| [codex-acp](codex-acp/) | 自动发现本机 Codex、Claude Code、Gemini、OpenCode 等助手，选择后通过 ACP 调用，支持连接检查、进度和取消。 | ui, agents |
 | [computer-use](computer-use/) | 默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。 | tools, ui |
 | [context-insight](context-insight/) | 上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令 | ui, hooks |
 | [context-stats](context-stats/) | 欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，展示近 14 天的会话、项目、压缩比例及上下文 Token 和消息量趋势 | ui |
 | [cron-tasks](cron-tasks/) | 定时任务中心 — 可视化配置 UI 定时任务（单次/间隔/Cron），到期自动驱动对话执行 prompt，带运行历史与可配置 hook 参与面（参考 openhanako desk cron 设计） | ui, tools, hook_policies |
 | [diagnostics-pack](diagnostics-pack/) | 一键打包 DriFox 诊断信息：最近日志、崩溃现场（dump/堆栈）、系统与插件清单、脱敏后的配置，输出 zip 便于排查与回传。含 /diag 命令、AI 工具与设置卡。 | commands, tools, ui |
 | [downloader](downloader/) | 任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。 | tools, ui |
-| [event-deck](event-deck/) | 在飞船驾驶台里向当前会话发送消息，随回复更新航行日志和星图。 | ui |
+| [event-deck](event-deck/) | 会接词变色、放流星雨、开偏导护盾、叫飞碟、打星际舰队，还会自动巡航与记忆星图的驾驶舱视图 | ui |
 | [file-designer](file-designer/) | 多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。 | ui, tools |
 | [game2048](game2048/) | 经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [git-dashboard](git-dashboard/) | Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化 | ui |

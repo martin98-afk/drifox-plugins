@@ -1601,8 +1601,8 @@
         },
         {
             "name": "codex-acp",
-            "description": "通过 ACP v1 标准输入输出派发 Codex 任务，支持工具进度跟踪、可配置空闲/总超时与权限策略，附离线自检预设",
-            "version": "0.2.3",
+            "description": "自动发现本机 Codex、Claude Code、Gemini、OpenCode 等助手，选择后通过 ACP 调用，支持连接检查、进度和取消。",
+            "version": "0.3.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1620,12 +1620,20 @@
                 "agents": true
             },
             "display_name": {
-                "zh": "Codex ACP 外部子代理"
+                "zh": "本地 ACP 助手"
             },
             "downloads": 2,
             "keywords": [
                 "acp",
                 "codex",
+                "claude",
+                "gemini",
+                "opencode",
+                "copilot",
+                "qwen",
+                "kimi",
+                "cursor",
+                "pi",
                 "subagent"
             ],
             "platforms": [
@@ -1647,18 +1655,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.3/codex-acp-0.2.3-linux.tar.gz",
-                    "sha256": "dac0c7b02f05345921c592432a53b37beac324cecc3287676d669fd78e9c30e4",
-                    "size": 2548647
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.2.3/codex-acp-0.2.3-win32.tar.gz",
-                    "sha256": "bb36e01ecb289298025e87b895afdccc5a9aec381ae1243f33e8486430cc0416",
-                    "size": 2565818
-                }
             }
         },
         {
@@ -2959,8 +2955,8 @@
         },
         {
             "name": "event-deck",
-            "description": "在飞船驾驶台里向当前会话发送消息，随回复更新航行日志和星图。",
-            "version": "1.2.0",
+            "description": "会接词变色、放流星雨、开偏导护盾、叫飞碟、打星际舰队，还会自动巡航与记忆星图的驾驶舱视图",
+            "version": "1.3.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3011,23 +3007,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.2.0/event-deck-1.2.0-darwin.tar.gz",
-                    "sha256": "d8d5980fc5bca6bc3fe08e31c2547439fab124e73f68b113bb9dc4471dc25005",
-                    "size": 10632060
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.2.0/event-deck-1.2.0-linux.tar.gz",
-                    "sha256": "b55eecaf9ebc512569ea56bd00da4712b6db7292d45b0d9a24befef43ec3902d",
-                    "size": 15828223
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.2.0/event-deck-1.2.0-win32.tar.gz",
-                    "sha256": "f05208efffa95fe9a3d66082a97219ab6136e2e4bb624fec7d6609cfdf128a55",
-                    "size": 12621728
-                }
             }
         },
         {

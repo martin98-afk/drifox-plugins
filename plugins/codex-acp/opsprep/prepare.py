@@ -1,4 +1,4 @@
-"""构建纯 JS 的 Codex ACP 适配器依赖到 deps/adapter（非平台目录，三平台共用 -all.tar.gz）。
+"""构建纯 JS 的 Codex 和 Claude ACP 适配器依赖到 deps/adapter（非平台目录，三平台共用 -all.tar.gz）。
 
 不随包下载 Node（改由 dependencies.plugins["node-runtime"] 提供），也不随包塞入 523MB 的
 @openai/codex 平台胖二进制（运行时优先复用用户机器已有的 codex，缺失时首次安装到插件持久缓存目录）。
@@ -37,6 +37,7 @@ def prepare(dest: Path):
             "ci",
             "--omit=dev",
             "--omit=optional",
+            "--omit=peer",
             "--ignore-scripts",
             "--no-bin-links",
             "--no-audit",
@@ -56,6 +57,9 @@ def check(dest: Path):
     entry = adapter_dir / "node_modules" / "@agentclientprotocol" / "codex-acp" / "dist" / "index.js"
     if not entry.is_file():
         raise FileNotFoundError(f"适配器入口不存在：{entry}")
+    claude = adapter_dir / "node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js"
+    if not claude.is_file():
+        raise FileNotFoundError(f"Claude 适配器入口不存在：{claude}")
     vendor_dir = adapter_dir / "node_modules" / "@openai"
     if vendor_dir.is_dir():
         for sub in vendor_dir.iterdir():

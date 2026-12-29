@@ -3,12 +3,12 @@
   "display_name": {
     "zh": "星际观测站"
   },
-  "description": "在飞船驾驶台里向当前会话发送消息，随回复更新航行日志和星图。",
+  "description": "会接词变色、放流星雨、开偏导护盾、叫飞碟、打星际舰队，还会自动巡航与记忆星图的驾驶舱视图",
   "icon": {
     "light": "icon.svg",
     "dark": "icon_dark.svg"
   },
-  "version": "1.2.0",
+  "version": "1.3.2",
   "author": {
     "name": "DriFox Contributors"
   },

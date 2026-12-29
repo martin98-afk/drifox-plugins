@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""codex-acp 0.2.3 回归测试：超时策略、进度透传与权限策略不回整轮取消。
+"""本地 ACP 助手回归测试：超时策略、进度透传与权限策略不回整轮取消。
 
-全部跑本地离线 demo.mjs 协议模拟进程（随包 node_intr 或系统 node），不调用任何真实模型。
+使用本地 demo.mjs 和模拟本机命令，不调用任何真实模型。
 """
 
 from __future__ import annotations
@@ -83,6 +83,7 @@ def mod(monkeypatch):
 
     spec = importlib.util.spec_from_file_location("codex_acp_ui_under_test", PLUGIN_DIR / "ui" / "__init__.py")
     m = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, m)
     spec.loader.exec_module(m)
 
     if not shutil.which("node"):
@@ -195,7 +196,7 @@ class TestPermissionProtocol:
 class TestLeanPackagingAndReuse:
     def test_manifest_depends_on_node_runtime(self):
         mf = json.loads((PLUGIN_DIR / ".drifox-plugin" / "plugin.json").read_text(encoding="utf-8"))
-        assert mf["version"] == "0.2.3"
+        assert mf["version"] == "0.3.0"
         deps_plugins = mf["dependencies"]["plugins"]
         assert "node-runtime" in deps_plugins
         assert "storage.data_dir" in mf["capabilities"]
@@ -208,14 +209,14 @@ class TestLeanPackagingAndReuse:
 
         # custody: 无自定义 codex_path 时，优先命中 PATH 里的 codex
         # 用 monkeypatch.setattr(shutil, "which", ...) 干净定制 PATH 查找行为，不写入磁盘假文件
-        real_which = shutil.which
+        real_which = mod.harness.locate
 
         def fake_which(cmd, *a, **kw):
             if cmd == "codex":
                 return str(__import__("sys").executable)
             return real_which(cmd, *a, **kw)
 
-        monkeypatch.setattr(mod.shutil, "which", fake_which)
+        monkeypatch.setattr(mod.harness, "locate", fake_which)
         hit_system = mod.resolve_codex_binary({}, node)
         assert Path(hit_system).resolve() == Path(sys.executable).resolve()
 
@@ -224,3 +225,156 @@ class TestLeanPackagingAndReuse:
         # 运行时 Node 入口必须是 PATH 上找到的那个 node 可执行文件
         node = mod.find_node_binary()
         assert node == shutil.which("node")
+
+
+class TestLocalHarnesses:
+    @pytest.mark.parametrize(
+        ("key", "binary", "flag"),
+        [
+            ("gemini", "gemini", "--acp"),
+            ("opencode", "opencode", "acp"),
+            ("copilot", "copilot", "--acp"),
+            ("qwen", "qwen", "--acp"),
+            ("kimi", "kimi", "acp"),
+            ("cursor", "cursor-agent", "acp"),
+            ("kiro", "kiro-cli", "acp"),
+            ("goose", "goose", "acp"),
+            ("pi", "pi-acp", ""),
+            ("cline", "cline", "--acp"),
+            ("kilo", "kilo", "acp"),
+            ("auggie", "auggie", "--acp"),
+            ("codebuddy", "codebuddy", "--acp"),
+        ],
+    )
+    def test_native_argv_does_not_need_node_or_npm(self, mod, monkeypatch, tmp_path, key, binary, flag):
+        path = str(tmp_path / "with spaces" / binary)
+        monkeypatch.setattr(mod.harness, "locate", lambda name, *a: path if name == binary else None)
+        monkeypatch.setattr(mod, "find_node_binary", lambda: pytest.fail("原生入口不应启动 Node"))
+        available = mod.harness.discover()
+        assert mod.harness.choose({}, {}, available) == key
+        argv, env = mod._launch(key, {"command": "ignored", "args": "[bad"}, available)
+        assert argv == ([path, flag] if flag else [path])
+        assert "CODEX_PATH" not in env and "CLAUDE_CODE_EXECUTABLE" not in env
+
+    def test_old_settings_and_explicit_choice(self, mod, tmp_path):
+        installed = {"gemini": "/bin/gemini", "opencode": "/bin/opencode"}
+        choose = mod.harness.choose
+        assert choose({}, {}, installed) == "gemini"
+        assert choose({"harness": "opencode"}, {}, installed) == "opencode"
+        assert choose({"harness": "opencode"}, {"legacy_codex": True}, installed) == "codex"
+        assert choose({"command": sys.executable}, {}, installed) == "custom"
+        assert choose({"harness": "gemini"}, {"harness": "kimi"}, installed) == "kimi"
+        with pytest.raises(ValueError, match="Kimi"):
+            mod._launch("kimi", {}, installed)
+        with pytest.raises(ValueError, match="未知"):
+            choose({}, {"harness": "shell --run"}, installed)
+        with pytest.raises(ValueError, match="还没找到"):
+            choose({}, {}, {})
+        path = str(tmp_path / "a b.js")
+        for args in [f"--file\n{path}", json.dumps(["--file", path]), ["--file", path]]:
+            argv, _ = mod._launch("custom", {"command": sys.executable, "args": args}, installed)
+            assert argv == [sys.executable, "--file", path]
+        with pytest.raises(ValueError, match="行第"):
+            mod._launch("custom", {"command": sys.executable, "args": "[bad"}, installed)
+
+    def test_no_project_path_or_placeholder(self, mod, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("PATH", "." + mod.os.pathsep + str(tmp_path))
+        assert tmp_path not in mod.harness.search_dirs()
+        assert all(p.is_absolute() for p in mod.harness.search_dirs())
+        stub = tmp_path / "claude"
+        stub.write_bytes(b'echo "Error: claude native binary not installed."')
+        stub.chmod(0o755)
+        monkeypatch.setattr(mod.shutil, "which", lambda _: str(stub))
+        assert mod.harness.locate("claude", [tmp_path]) is None
+
+    @pytest.mark.parametrize(("key", "adapter", "env"), [
+        ("codex", "codex-acp", "CODEX_PATH"),
+        ("claude", "claude-agent-acp", "CLAUDE_CODE_EXECUTABLE"),
+    ])
+    def test_adapter_reuses_local_cli(self, mod, monkeypatch, tmp_path, key, adapter, env):
+        entry = tmp_path / adapter / "dist/index.js"
+        monkeypatch.setattr(mod, "ensure_acp_entry", lambda node, relative: tmp_path / relative)
+        argv, extra = mod._launch(key, {}, {key: str(tmp_path / key)})
+        assert Path(argv[1]).parts[-3:] == entry.parts[-3:]
+        assert extra[env] == str(tmp_path / key)
+        argv, _ = mod._launch(key, {}, {key: str(tmp_path / adapter)})
+        assert argv == [str(tmp_path / adapter)]
+
+    def test_settings_and_presets_match_registry(self, mod):
+        manifest = json.loads((PLUGIN_DIR / ".drifox-plugin/plugin.json").read_bytes())
+        select, *advanced = manifest["config_schema"]["fields"]
+        assert select["default"] == "auto"
+        assert [opt["value"] for opt in select["options"]] == ["auto", *mod.harness.HARNESS, "custom"]
+        assert all(field["collapsed_group"] for field in advanced)
+
+    def test_check_does_not_send_prompt(self, mod, monkeypatch):
+        config = {"harness": "custom", "command": shutil.which("node"), "args": str(PLUGIN_DIR / "demo.mjs")}
+        monkeypatch.setattr(mod, "caps_for", lambda *a, **kw: lambda: config)
+        monkeypatch.setattr(mod, "_available", lambda: {})
+        seen = []
+        request = mod.Connection.request
+
+        async def record(self, method, **kwargs):
+            seen.append(method)
+            return await request(self, method, **kwargs)
+
+        monkeypatch.setattr(mod.Connection, "request", record)
+        ex = mod.StdioExecutor(executor_spec={"check_only": True})
+        assert "已通过" in ex.execute_turn([{"role": "user", "content": "private"}], "")
+        assert seen == ["initialize"]
+
+    def test_other_provider_does_not_inherit_codex_permissions(self, mod, monkeypatch):
+        config = {"harness": "custom", "command": shutil.which("node"), "args": str(PLUGIN_DIR / "demo.mjs"),
+                  "permission_mode": "agent-full-access", "permission_policy": "allow"}
+        monkeypatch.setattr(mod, "caps_for", lambda *a, **kw: lambda: config)
+        monkeypatch.setattr(mod, "_available", lambda: {})
+        ex = mod.StdioExecutor(executor_spec={})
+        reply = ex.execute_turn([{"role": "user", "content": "[demo-permission]"}], "")
+        assert "opt-reject-once" in reply and not ex.permission_mode
+
+    def test_reject_permission_from_other_session(self, mod):
+        from unittest.mock import AsyncMock, Mock
+
+        frames = [
+            {"jsonrpc":"2.0","id":3,"method":"session/request_permission","params":{
+                "sessionId":"other","options":[{"optionId":"yes","kind":"allow_once"}]}},
+            {"jsonrpc":"2.0","id":1,"result":{"stopReason":"end_turn"}},
+        ]
+        proc = types.SimpleNamespace(
+            stdin=types.SimpleNamespace(write=Mock(),drain=AsyncMock()),
+            stdout=types.SimpleNamespace(readline=AsyncMock(side_effect=[json.dumps(f).encode() for f in frames])),
+        )
+        conn=mod.Connection(proc,lambda:False,permission_policy="allow")
+        conn.session="current"
+        asyncio.run(conn.request("session/prompt"))
+        assert json.loads(proc.stdin.write.call_args.args[0])["result"]["outcome"]["outcome"]=="cancelled"
+
+    def test_adapter_install_is_atomic_and_shared(self, mod, monkeypatch, tmp_path):
+        from concurrent.futures import ThreadPoolExecutor
+
+        monkeypatch.setattr(mod, "ROOT", tmp_path / "source")
+        shutil.copytree(PLUGIN_DIR / "adapter", mod.ROOT / "adapter")
+        monkeypatch.setattr(mod, "plugin_data_dir", lambda: tmp_path / "data")
+        entries = [Path("@agentclientprotocol") / name / "dist/index.js" for name in ("codex-acp", "claude-agent-acp")]
+        installs = []
+
+        def install(node, args, cwd, timeout):
+            installs.append(cwd)
+            assert "--ignore-scripts" in args
+            for entry in entries[:len(installs)]:
+                file = cwd / "node_modules" / entry
+                file.parent.mkdir(parents=True)
+                file.touch()
+                assert mod._existing_acp_entry(entry) is None
+            return types.SimpleNamespace(returncode=0)
+
+        monkeypatch.setattr(mod, "_run_npm_sync", install)
+        with pytest.raises(FileNotFoundError, match="claude-agent-acp"):
+            mod.ensure_acp_entry("node", entries[0])
+        assert not mod._adapter_cache().exists()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            result = list(pool.map(lambda ent: mod.ensure_acp_entry("node", ent), entries))
+        assert all(path.is_file() for path in result)
+        assert len(installs) == 2
+        assert mod._existing_acp_entry(entries[0]) == result[0]

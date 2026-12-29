@@ -1,16 +1,20 @@
 """ACP v1 客户端。外部程序、协议协商、权限策略、超时预算与进度透传由插件管理。"""
 
 import asyncio
+import hashlib
 import json
 import math
 import os
 import shutil
 import subprocess
-import sys
+import tempfile
+import threading
 import time
 from pathlib import Path
 
 from drifox_zero.sdk import ExternalSubAgentExecutor, caps_for
+
+from . import harness
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,7 +53,9 @@ class Connection:
         permission_policy="reject",
         on_tool=None,
         on_activity=None,
+        provider="codex",
     ):
+        self.provider = provider
         self.process = process
         self.cancelled = cancelled
         self.permission_policy = _permission_policy(permission_policy)
@@ -141,19 +147,25 @@ class Connection:
                     raise RuntimeError("ACP 任务已取消")
                 raise RuntimeError(
                     f"ACP 进程在 {method} 期间关闭了标准输出（已运行 {int(total_secs)} 秒）。"
-                    f"请检查程序路径、版本、Codex 登录状态与网络。{self.abort_detail()}"
+                    f"请检查程序版本。{harness.login_tip(self.provider)}。{self.abort_detail()}"
                 )
 
+            if not line.strip():
+                continue
             try:
                 frame = json.loads(line.decode("utf-8"))
             except (UnicodeDecodeError, ValueError) as exc:
-                raise ValueError(f"外部程序输出非 JSON 帧：{line[:80]!r}") from exc
+                raise ValueError(f"ACP {method} 收到非 JSON 内容，请让程序把日志写到 stderr") from exc
             if not isinstance(frame, dict) or frame.get("jsonrpc") != "2.0":
                 raise ValueError("外部程序未输出有效的 JSON-RPC 2.0 帧")
 
             incoming = frame.get("method")
             if incoming == "session/request_permission" and "id" in frame:
-                await self._answer_permission(frame["id"], frame.get("params") or {})
+                request = frame.get("params")
+                if not self.session or not isinstance(request, dict) or request.get("sessionId") != self.session:
+                    await self.send(id=frame["id"], result={"outcome": {"outcome": "cancelled"}})
+                else:
+                    await self._answer_permission(frame["id"], request)
                 continue
             if incoming and "id" in frame:
                 await self.send(id=frame["id"], error={"code": -32601, "message": "Unsupported client method"})
@@ -162,27 +174,33 @@ class Connection:
                 self.handle_notification(incoming, frame.get("params") or {})
                 continue
 
-            if frame.get("id") == req_id:
+            if type(frame.get("id")) is int and frame["id"] == req_id:
                 if "error" in frame:
-                    error = frame.get("error") or {}
+                    error = frame["error"]
+                    if not isinstance(error, dict):
+                        raise ValueError(f"ACP {method} 错误响应格式无效")
                     if error.get("code") == -32000:
                         raise RuntimeError(
-                            "ACP 需要登录。请完成 Codex 认证（内置适配器可使用系统 codex login 复用 ChatGPT 登录状态）。"
+                            f"{harness.title(self.provider)} 需要登录。{harness.login_tip(self.provider)}。"
                         )
                     raise RuntimeError(f"ACP {method}: {error.get('message', '协议错误')}")
-                return frame.get("result") or {}
+                if not isinstance(frame.get("result"), dict):
+                    raise ValueError(f"ACP {method} 未返回结果对象")
+                return frame["result"]
 
     def _emit_activity(self, note):
         if self.on_activity:
             self.on_activity(note)
 
     def handle_notification(self, method, params):
-        if method != "session/update":
+        if method != "session/update" or not isinstance(params, dict):
             return
         session_id = params.get("sessionId")
-        if self.session and session_id and session_id != self.session:
+        if not self.session or session_id != self.session:
             return
-        update = params.get("update") or {}
+        update = params.get("update")
+        if not isinstance(update, dict):
+            return
         kind = str(update.get("sessionUpdate") or "")
 
         if kind == "agent_message_chunk":
@@ -386,14 +404,14 @@ def plugin_data_dir():
 
 def find_node_binary():
     """使用 node-runtime 注入 PATH（或系统已装）的 node；本插件不再随包重复带 node。"""
-    found = shutil.which("node")
+    found = harness.locate("node")
     if found and Path(found).is_file():
         return str(found)
     raise RuntimeError("未在 PATH 中找到 Node.js。请点击安装首个依赖插件「node-runtime」并确保它已启用。")
 
 
 def _npm_executable():
-    npm = shutil.which("npm")
+    npm = harness.locate("npm")
     if npm:
         return npm
     raise RuntimeError("未在 PATH 中找到 npm 可执行文件（请确认 node-runtime 已启用或系统已安装 Node.js）。")
@@ -402,7 +420,7 @@ def _npm_executable():
 def _npm_runner_argv(extra_args):
     """构建可直接 CreateProcess 运行 npm 的 argv（同时处理 Windows 的 npm.cmd shell 包装）。"""
     npm = _npm_executable()
-    node = shutil.which("node")
+    node = harness.locate("node")
     if os.name == "nt" and node and npm.lower().endswith(".cmd"):
         node_dir = Path(node).resolve().parent
         npm_cli = node_dir / "node_modules" / "npm" / "bin" / "npm-cli.js"
@@ -410,7 +428,7 @@ def _npm_runner_argv(extra_args):
         for cand in (npm_cli, root_cli):
             if cand.is_file():
                 return [node, str(cand), *extra_args]
-        return None  # 调用方使用 shell=True 执行 cmd 字符串
+        raise RuntimeError("未找到 npm-cli.js，请修复 Node.js 安装")
     return [npm, *extra_args]
 
 
@@ -418,65 +436,78 @@ def _run_npm_sync(node_bin, args, cwd, timeout=900):
     env = os.environ.copy()
     env["PATH"] = str(Path(node_bin).parent) + os.pathsep + env.get("PATH", "")
     argv = _npm_runner_argv([str(a) for a in args])
-    if argv is not None:
-        return subprocess.run(argv, cwd=str(cwd), env=env, capture_output=True, timeout=timeout)
-    cmd_str = subprocess.list2cmdline([_npm_executable(), *[str(a) for a in args]])
-    return subprocess.run(cmd_str, cwd=str(cwd), env=env, shell=True, capture_output=True, timeout=timeout)
+    return subprocess.run(argv, cwd=str(cwd), env=env, capture_output=True, timeout=timeout)
 
 
-def _existing_acp_entry():
-    """在打包自带 deps/adapter 或持久缓存目录中寻找已就绪的 ACP 适配器 JS 入口（非平台相关）。"""
-    for base in (ROOT / "deps" / "adapter", plugin_data_dir() / "adapter"):
-        entry = base / "node_modules" / ACP_ENTRY_REL
-        if entry.is_file():
-            return entry
-    # 兼容旧版本地开发残留 deps/<platform>/node_modules（仅供参考，不做任何 Node 复用）
-    for legacy_plat in ("win32", "linux", "darwin"):
-        legacy = ROOT / "deps" / legacy_plat / "node_modules" / ACP_ENTRY_REL
-        if legacy.is_file():
-            return legacy
-    return None
+_install_lock = threading.Lock()
 
 
-def ensure_acp_entry(node_bin):
-    """获取 ACP 适配器入口；壳目录未带 deps/adapter 时（如源码 git-subdir 安装）装到持久目录复用。"""
-    entry = _existing_acp_entry()
+def _adapter_cache():
+    # 依赖升级与正在执行的任务互不干扰。只在源码安装缺少打包适配器时使用。
+    digest = hashlib.sha256((ROOT / "adapter/package-lock.json").read_bytes()).hexdigest()[:16]
+    return plugin_data_dir() / "adapters" / digest
+
+
+def _existing_acp_entry(relative):
+    bundled = ROOT / "deps/adapter/node_modules" / relative
+    if bundled.is_file():
+        return bundled
+    cached = _adapter_cache() / "node_modules" / relative
+    return cached if cached.is_file() else None
+
+
+def ensure_acp_entry(node_bin, relative=ACP_ENTRY_REL):
+    """源码安装首次准备依赖，完整校验后原子发布，避免并发任务读到半成品。"""
+    entry = _existing_acp_entry(relative)
     if entry is not None:
         return entry
-    target_base = plugin_data_dir() / "adapter"
-    target_nm = target_base / "node_modules"
-    target_base.mkdir(parents=True, exist_ok=True)
-    for fname in ("package.json", "package-lock.json"):
-        src_file = ROOT / "adapter" / fname
-        if src_file.is_file():
-            shutil.copy2(src_file, target_base / fname)
-    result = _run_npm_sync(
-        node_bin,
-        ["ci", "--omit=dev", "--omit=optional", "--ignore-scripts", "--no-bin-links", "--no-audit", "--no-fund"],
-        cwd=target_base,
-        timeout=600,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            "自动安装 Codex ACP 适配器依赖失败：\n" + (result.stderr or b"").decode("utf-8", errors="replace")[-800:]
-        )
-    entry = target_nm / ACP_ENTRY_REL
-    if not entry.is_file():
-        raise FileNotFoundError(f"适配器安装完成后入口缺失：{entry}")
-    return entry
+    with _install_lock:
+        entry = _existing_acp_entry(relative)
+        if entry is not None:
+            return entry
+        target = _adapter_cache()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as temp:
+            staging = Path(temp)
+            for fname in ("package.json", "package-lock.json"):
+                shutil.copy2(ROOT / "adapter" / fname, staging / fname)
+            result = _run_npm_sync(
+                node_bin,
+                [
+                    "ci", "--omit=dev", "--omit=optional", "--omit=peer", "--ignore-scripts",
+                    "--no-bin-links", "--no-audit", "--no-fund",
+                ],
+                cwd=staging,
+                timeout=600,
+            )
+            if result.returncode != 0:
+                raise RuntimeError(
+                    "自动安装 ACP 适配器依赖失败：\n" + (result.stderr or b"").decode("utf-8", errors="replace")[-800:]
+                )
+            for spec in harness.HARNESS.values():
+                if spec.adapter and not (
+                    staging / "node_modules/@agentclientprotocol" / spec.adapter / "dist/index.js"
+                ).is_file():
+                    raise FileNotFoundError(f"适配器安装完成后入口缺失：{spec.adapter}")
+            try:
+                staging.rename(target)
+            except OSError:
+                # 另一个进程或刚热重载的插件可能已先完成安装。
+                if not (target / "node_modules" / relative).is_file():
+                    raise
+        return target / "node_modules" / relative
 
 
 def resolve_codex_binary(config, node_bin):
     """定位要交给 codex-acp 的 CODEX_PATH：显式配置 > 机器 PATH 中已有的 codex > 持久缓存 > 首次自动安装一次。"""
     custom = str(config.get("codex_path") or "").strip()
     if custom:
-        expanded = Path(os.path.expanduser(custom))
-        hit = shutil.which(str(expanded)) or (str(expanded) if expanded.is_file() else None)
+        hit = harness.locate(custom)
         if not hit:
             raise ValueError(f"配置的 Codex 路径不存在或不可执行：{custom}")
         return str(hit)
 
-    system_codex = shutil.which("codex")
+    system_codex = harness.locate("codex")
     if system_codex:
         return system_codex
 
@@ -490,7 +521,9 @@ def resolve_codex_binary(config, node_bin):
     # 首次自动拉取一次到插件持久缓存目录（升级插件包也不丢）
     cache_dir.mkdir(parents=True, exist_ok=True)
     version = str(config.get("codex_version") or "").strip()
-    pkg_spec = f"{CODEX_NPM_PKG.split('@')[0]}@{version}" if version else CODEX_NPM_PKG
+    if version and not all(piece.isascii() and piece.isdecimal() for piece in version.split(".")):
+        raise ValueError("Codex 版本需为数字版本号，例如 0.172.0")
+    pkg_spec = f"@openai/codex@{version}" if version else CODEX_NPM_PKG
     # 明确保存到缓存目录：生成最小 package.json
     pkg_json_path = cache_dir / "package.json"
     if not pkg_json_path.is_file():
@@ -500,7 +533,7 @@ def resolve_codex_binary(config, node_bin):
         )
     result = _run_npm_sync(
         node_bin,
-        ["install", "--prefix", str(cache_dir), "--include=optional", pkg_spec, "--no-audit", "--no-fund", "--loglevel=error"],
+        ["install", "--prefix", str(cache_dir), "--include=optional", "--ignore-scripts", pkg_spec, "--no-audit", "--no-fund", "--loglevel=error"],
         cwd=cache_dir,
         timeout=1200,
     )
@@ -512,35 +545,59 @@ def resolve_codex_binary(config, node_bin):
     return str(cached_bin)
 
 
-def build_launch(config):
-    """返回 (argv, extra_env)。Node 完全由 node-runtime / 系统提供；ACP 适配器 JS 轻量补齐；Codex 优先复用。"""
-    extra_args_raw = json.loads(config.get("args") or "[]")
-    if not isinstance(extra_args_raw, list) or not all(isinstance(value, str) for value in extra_args_raw):
-        raise ValueError("启动参数须为 JSON 字符串数组")
-    extra_args = list(extra_args_raw)
-    command = str(config.get("command") or "").strip()
-    if command:
-        executable = shutil.which(os.path.expanduser(command))
-        if not executable:
-            raise ValueError(f"找不到配置的 ACP 服务程序：{command}")
-        return [executable, *extra_args], {}
+def _available():
+    cache = plugin_data_dir() / "codex-cli/node_modules/.bin" / ("codex.cmd" if os.name == "nt" else "codex")
+    return harness.discover(cache)
 
-    node_bin = find_node_binary()
-    entry = ensure_acp_entry(node_bin)
-    env = {"PATH": str(Path(node_bin).parent) + os.pathsep + os.environ.get("PATH", "")}
-    codex_bin = resolve_codex_binary(config, node_bin)
-    if codex_bin:
-        env["CODEX_PATH"] = codex_bin
-    return [node_bin, str(entry), *extra_args], env
+
+def _launch(key, config, available, *, check=False):
+    """检查只使用已经安装的程序，配置错误时绝不向其他助手转发历史。"""
+    env = {"PATH": os.pathsep.join(map(str, harness.search_dirs()))}
+    if key == "custom":
+        command = str(config.get("command") or "").strip()
+        exe = harness.locate(command) if command else None
+        if not exe:
+            raise ValueError("请在高级设置中填写可执行的 ACP 程序路径，启动参数可留空")
+        return [exe, *harness.parse_args(config.get("args"))], env
+
+    spec = harness.HARNESS[key]
+    binary = available.get(key)
+    extra = harness.parse_args(config.get("args")) if key == "codex" and not config.get("command") else []
+    explicit = str(config.get("codex_path") or "").strip() if key == "codex" else ""
+    if explicit:
+        binary = harness.locate(explicit)
+        if not binary:
+            raise ValueError("配置的 Codex 路径无效，请更正或清空后使用自动发现")
+    if not binary and (key != "codex" or check):
+        hint = "。若已装过，请检查本机 claude --version 能否正常运行" if key == "claude" else ""
+        raise ValueError(f"未找到 {spec.title}，请先安装并登录 {spec.command}，或在设置中选择其他助手{hint}")
+    if not spec.adapter:
+        return [binary, *spec.args], env
+    if binary and not explicit and Path(binary).stem.lower() == spec.adapter:
+        return [binary, *extra], env
+
+    node = find_node_binary()
+    relative = Path("@agentclientprotocol") / spec.adapter / "dist/index.js"
+    entry = _existing_acp_entry(relative) if check else ensure_acp_entry(node, relative)
+    if entry is None:
+        raise ValueError(f"本机已发现 {spec.title}，请安装带适配器的完整市场包再自检")
+    if key == "codex":
+        env["CODEX_PATH"] = binary or resolve_codex_binary(config, node)
+    else:
+        env["CLAUDE_CODE_EXECUTABLE"] = binary
+    return [node, str(entry), *extra], env
+
+
+def build_launch(config):
+    available = _available()
+    key = harness.choose(config, {}, available)
+    return _launch(key, config, available)
 
 
 def launch_args(demo, config):
-    """兼容旧调用点：返回启动 argv；demo 模式用 node 执行本地离线回显。"""
-    node = find_node_binary()
     if demo:
-        return [node, str(ROOT / "demo.mjs")]
-    argv, _ = build_launch(config)
-    return argv
+        return [find_node_binary(), str(ROOT / "demo.mjs")]
+    return build_launch(config)[0]
 
 
 class StdioExecutor(ExternalSubAgentExecutor):
@@ -549,21 +606,14 @@ class StdioExecutor(ExternalSubAgentExecutor):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         spec = self.executor_spec or {}
-        demo = spec.get("demo") is True
-        read = (
-            None
-            if demo
-            else caps_for("plugin.config.read", plugin="codex-acp", surface="ui")
-        )
-        try:
-            config = (read() or {}) if read else {}
-        except Exception:
-            config = {}
-        if demo:
-            self.argv = [find_node_binary(), str(ROOT / "demo.mjs")]
-            self.extra_env = {}
-        else:
-            self.argv, self.extra_env = build_launch(config)
+        self.demo = spec.get("demo") is True
+        self.check_only = spec.get("check_only") is True
+        read = None if self.demo else caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
+        config = (read() or {}) if read else {}
+        self.config = config
+        self.provider = ""
+        self.argv = []
+        self.extra_env = {}
         self.timeout_max_secs = _minutes(
             spec.get("timeout_minutes", config.get("timeout_minutes")),
             DEFAULT_TIMEOUT_MINUTES,
@@ -581,6 +631,25 @@ class StdioExecutor(ExternalSubAgentExecutor):
         self._started_tool_keys = set()
 
     def execute_turn(self, messages, model):
+        # 文件探测和首次准备依赖只在工作线程内执行，构造执行器时不阻塞桌面。
+        if self.cancelled:
+            raise RuntimeError("ACP 任务已取消")
+        if not self.argv:
+            if self.demo:
+                self.provider = "demo"
+                self.argv = launch_args(True, {})
+            else:
+                available = _available()
+                self.provider = harness.choose(self.config, self.executor_spec, available)
+                self.detected = [harness.title(key) for key in available]
+                self.argv, self.extra_env = _launch(self.provider, self.config, available, check=self.check_only)
+                # 已保存的 Codex 沙箱模式与自动批准设置不自动继承给其他供应商。
+                if self.provider != "codex":
+                    self.permission_mode = ""
+                    self.permission_policy = "reject"
+                self._add_log("info", f"本地 ACP 助手 · {harness.title(self.provider)}")
+        if self.cancelled:
+            raise RuntimeError("ACP 任务已取消")
         return asyncio.run(self.exchange(messages, model))
 
     def _on_tool_callback(self, action, tool_id, title, args=None, result_text="", ok=True):
@@ -662,20 +731,28 @@ class StdioExecutor(ExternalSubAgentExecutor):
             permission_policy=self.permission_policy,
             on_tool=self._on_tool_callback,
             on_activity=self._on_activity_callback,
+            provider=self.provider,
         )
         start_time = time.monotonic()
-        handshake_idle = self.timeout_idle_secs if 0 < self.timeout_idle_secs < 120 else 120.0
+        handshake_idle = min(self.timeout_idle_secs or 120, 15 if self.check_only else 120)
         try:
             hello = await self._tracked_request(
                 connection,
                 "initialize",
                 protocolVersion=1,
                 clientCapabilities={},
-                clientInfo={"name": "drifox-codex-acp", "version": "0.2.3"},
+                clientInfo={"name": "drifox-local-acp", "version": "0.3.0"},
                 idle_timeout=handshake_idle,
+                max_timeout=handshake_idle,
             )
-            if hello.get("protocolVersion") != 1:
+            if type(hello.get("protocolVersion")) is not int or hello["protocolVersion"] != 1:
                 raise ValueError("外部程序不支持 ACP v1")
+            if self.check_only:
+                detected = "、".join(self.detected) or "无预设程序"
+                return (
+                    f"检测到 {detected}。{harness.title(self.provider)} 已通过 ACP v1 握手。"
+                    "本次未发送会话内容，未验证登录和模型额度。"
+                )
             session = await self._tracked_request(
                 connection,
                 "session/new",
@@ -684,7 +761,9 @@ class StdioExecutor(ExternalSubAgentExecutor):
                 idle_timeout=handshake_idle,
                 max_timeout=self.timeout_max_secs,
             )
-            connection.session = str(session["sessionId"])
+            if not isinstance(session.get("sessionId"), str) or not session["sessionId"].strip():
+                raise ValueError("ACP session/new 未返回有效会话编号")
+            connection.session = session["sessionId"]
 
             if self.permission_mode and self.permission_mode.lower() != "default":
                 try:
