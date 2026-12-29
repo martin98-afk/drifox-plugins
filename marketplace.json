@@ -3464,7 +3464,7 @@
         {
             "name": "event-deck",
             "description": "会接词变色、放流星雨、开偏导护盾、叫飞碟、打星际舰队，还会自动巡航与记忆星图的驾驶舱视图",
-            "version": "1.3.3",
+            "version": "1.3.4",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3515,18 +3515,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.3/event-deck-1.3.3-linux.tar.gz",
-                    "sha256": "96225f67053f863fc6da8789a55df058438f69ba50d20c04d69b5fa7160a1a8a",
-                    "size": 15873425
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.3/event-deck-1.3.3-win32.tar.gz",
-                    "sha256": "4d1b999ae44155272113e556df36c083b86ebc5f4fe6413d6d3b336cc3eeb874",
-                    "size": 12671055
-                }
             }
         },
         {
@@ -5395,7 +5383,7 @@
         {
             "name": "git-panel",
             "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
-            "version": "2.10.7",
+            "version": "2.10.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5439,13 +5427,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.10.7/git-panel-2.10.7-all.tar.gz",
-                    "sha256": "71ec5b38174d7d0ea07f65df812973af9994c9020af48f86421642b3cc081791",
-                    "size": 149590
-                }
             }
         },
         {
