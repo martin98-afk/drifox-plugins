@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1798480840.3700988,
+  "fetched_at": 1798508022.9495993,
   "downloads": {
     "algorithmic-art": 2,
     "amap": 2,
@@ -41,7 +41,7 @@
     "code-video-showcase": 0,
     "codebuddy-intl": 30,
     "codegraph-tools": 14,
-    "codex-acp": 0,
+    "codex-acp": 2,
     "codex-proxy-provider": 1,
     "command-code": 19,
     "computer-use": 9,
