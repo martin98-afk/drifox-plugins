@@ -56,6 +56,41 @@ class InstallationTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "校验失败"):
                 install._download(self.root / "release.zip", Mock(), self.cancel)
 
+    def test_source_host_paths_survive_child_working_directory(self):
+        # 源码版从 .drifox 发现插件，但启动 npm 和 server.js 时会另设 cwd。
+        data = self.root / ".drifox"
+        runtime = data / "plugins/node-runtime"
+        base = runtime / "deps" / sys.platform
+        node = base / ("node.exe" if os.name == "nt" else "bin/node")
+        cli = base / (
+            "node_modules/npm/bin/npm-cli.js" if os.name == "nt" else "lib/node_modules/npm/bin/npm-cli.js"
+        )
+        for file in (node, cli):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch(mode=0o755)
+        info = SimpleNamespace(path=Path(".drifox/plugins/node-runtime"))
+        plugins = {"get": lambda _: info, "is_enabled": lambda _: True}
+        with (
+            patch("os.getcwd", return_value=str(self.root)),
+            patch.object(install.shutil, "which", return_value=None),
+        ):
+            cfg = service.settings({}.get, ".drifox")
+            executable = install.node_path(plugins)
+            npm = install._npm_command(executable)
+        self.assertEqual(cfg.root, data / "plugin_data/sillytavern/server")
+        self.assertEqual(service.command(executable, cfg.port)[0], str(node))
+        self.assertEqual(npm, [str(node), str(cli)])
+
+    def test_relative_path_fallback(self):
+        info = SimpleNamespace(path=self.root / "no-bundle")
+        plugins = {"get": lambda _: info, "is_enabled": lambda _: True}
+        tools = "local tools"
+        with patch.object(install.shutil, "which", side_effect=lambda name, **_: os.path.join(tools, name)):
+            node = install.node_path(plugins)
+            self.assertEqual(node, str(Path.cwd() / tools / "node"))
+            if os.name != "nt":
+                self.assertEqual(install._npm_command(node), [str(Path.cwd() / tools / "npm")])
+
     def test_settings_and_launch(self):
         for value in (0, 65536, -1, "10.5", "8000; echo"):
             with self.assertRaises(ValueError):

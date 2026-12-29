@@ -52,7 +52,7 @@ def settings(read, data):
         raise ValueError("请将酒馆端口设为 1 到 65535 之间的整数。")
     auto = str(read("auto_start", True)).strip().lower() in {"true", "1"}
     directory = str(read("install_dir") or "").strip()
-    return Settings(Path(data) / "plugin_data/sillytavern", int(value), directory, auto)
+    return Settings(Path(data).absolute() / "plugin_data/sillytavern", int(value), directory, auto)
 
 
 def probe(port):

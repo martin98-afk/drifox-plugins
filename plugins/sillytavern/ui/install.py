@@ -41,7 +41,8 @@ def node_path(plugins=None) -> str:
     info = plugins["get"]("node-runtime")
     if not info or not plugins["is_enabled"]("node-runtime") or getattr(info, "load_blocked", False):
         raise RuntimeError("请安装并启用前置插件 node-runtime。")
-    root = Path(info.path) / "deps" / sys.platform
+    # 源码版宿主可返回 .drifox/plugins/...。子进程会先切换到酒馆或 npm 工作目录。
+    root = Path(info.path).absolute() / "deps" / sys.platform
     bundled = root / ("node.exe" if os.name == "nt" else "bin/node")
     if bundled.is_file() and os.access(bundled, os.X_OK):
         return str(bundled)
@@ -51,7 +52,7 @@ def node_path(plugins=None) -> str:
         node = shutil.which("node", path="/opt/homebrew/bin:/usr/local/bin")
     if not node:
         raise RuntimeError("需要 Node.js 20 或更高版本。可以先安装并启用 DriFox 的 node-runtime 插件。")
-    return node
+    return os.path.abspath(node)
 
 
 def _npm_command(node):
@@ -62,11 +63,11 @@ def _npm_command(node):
     if os.name == "nt":
         cli = directory / "node_modules/npm/bin/npm-cli.js"
         if not cli.is_file() and (npm := shutil.which("npm.cmd")):
-            cli = Path(npm).parent / "node_modules/npm/bin/npm-cli.js"
+            cli = Path(npm).absolute().parent / "node_modules/npm/bin/npm-cli.js"
         if cli.is_file():
             return [node, str(cli)]
     elif npm := shutil.which("npm", path=str(directory)) or shutil.which("npm"):
-        return [npm]
+        return [os.path.abspath(npm)]
     raise RuntimeError("没有找到 npm，请安装完整版 Node.js 或启用 node-runtime。")
 
 

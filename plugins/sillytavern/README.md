@@ -28,6 +28,7 @@
 ## 安装、数据与设置
 
 - 自动设置卡提供「本机端口」「已有酒馆目录」「打开时启动酒馆」。目录请填绝对路径，留空使用插件独立副本。关闭自动启动后仍会探测本机服务，也可手动启动。
+- 从源码启动 DriFox 时，插件会先将宿主提供的相对数据目录及 Node.js、npm 路径转成绝对路径。若启动时提示找不到文件，按提示核对具体路径。已装好依赖的酒馆可直接点「启动酒馆」重试，无需重新下载。
 - 新装时从 GitHub 下载 [SillyTavern 1.20.2](https://github.com/SillyTavern/SillyTavern/releases/tag/1.20.2) 源码包，校验大小和 SHA-256，用锁文件执行 `npm ci --omit=dev --ignore-scripts`。首次安装需要网络和足够磁盘空间。校验失败时不会运行下载的代码，也不会覆盖已存在的安装目录。
 - 独立副本位于 DriFox 数据目录的 `plugin_data/sillytavern/server/`。备份时请保留其中的 `data/` 和 `config.yaml`。内嵌网页按端口使用 `plugin_data/sillytavern/web/` 下的存储。已有安装仍从原根目录读取自身的配置与数据。
 - 插件启动的进程由宿主的 `process.start` 托管。启动参数限制本机 IPv4 监听并关闭自动打开浏览器。插件不停止外部启动的酒馆。端口被其他站点占用或要求额外身份验证时，先核对端口和 [酒馆配置](https://docs.sillytavern.app/administration/config-yaml/)。

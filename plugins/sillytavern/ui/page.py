@@ -8,6 +8,7 @@ import time
 import weakref
 from pathlib import Path
 
+from loguru import logger
 from PyQt5 import sip
 from PyQt5.QtCore import QTimer, Qt, QUrl, pyqtSignal
 from PyQt5.QtGui import QDesktopServices
@@ -227,18 +228,29 @@ class TavernPage(QWidget):
 
         def work():
             state, error = State.OFFLINE, ""
+            step = "检查本机酒馆"
+
+            def progress(text):
+                nonlocal step
+                step = text.rstrip("…")
+                self.progress.emit(job, text)
+
             try:
-                state = service.connect(
-                    cfg, action, start, lambda text: self.progress.emit(job, text), job, plugins
-                )
+                state = service.connect(cfg, action, start, progress, job, plugins)
             except InterruptedError:
                 return
             except PermissionError:
                 error = "未获进程启动或目录访问权限。可自行启动酒馆后重新加载。"
+            except FileNotFoundError as exc:
+                error = f"找不到文件或目录：{exc.filename or cfg.root}\n请检查 node-runtime 和酒馆目录。"
             except RuntimeError as exc:
                 error = str(exc)
-            except Exception:
-                error = "准备酒馆失败，请检查网络、磁盘空间和安装目录。"
+            except OSError as exc:
+                error = f"{step}\n{exc.strerror or type(exc).__name__}（{exc.errno}）"
+            except Exception as exc:
+                error = f"{step}\n操作失败（{type(exc).__name__}），请重新加载。"
+            if error:
+                logger.warning("[sillytavern] {}失败，{}", step, error)
             if not job.is_set():
                 try:
                     self.completed.emit(job, state, error)
