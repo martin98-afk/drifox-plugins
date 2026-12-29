@@ -1655,6 +1655,18 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.1/codex-acp-0.3.1-linux.tar.gz",
+                    "sha256": "9fb7dc09c88163f367196b5f63c23fb4ecf29c1e3e79083e9265919712650e01",
+                    "size": 6095824
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.1/codex-acp-0.3.1-win32.tar.gz",
+                    "sha256": "5d7c47519530e52c01e39afa0048aff18cf1d83cadfe679c781a2463680be2a6",
+                    "size": 6140911
+                }
             }
         },
         {
