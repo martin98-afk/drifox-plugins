@@ -6,7 +6,7 @@
         {
             "name": "agent-trace",
             "description": "查看会话中的系统提示、思考、工具调用和最近模型输入，按耗时或 Token 分析各步骤，在消息页脚显示平均吞吐量。",
-            "version": "0.1.1",
+            "version": "0.1.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -25,8 +25,10 @@
                 "zh": "智能体轨迹",
                 "en": "Agent Trace"
             },
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "model.schema",
                 "session.read",
                 "service.fox-runtime:summary",
@@ -38,19 +40,12 @@
             "icon": {
                 "light": "icons/icon_light.svg",
                 "dark": "icons/icon.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-agent-trace-v0.1.1/agent-trace-0.1.1-all.tar.gz",
-                    "sha256": "ecd84164c0992a7c6b162d44bf0def63a04f86e048e0da5193431914039c2794",
-                    "size": 116649
-                }
             }
         },
         {
             "name": "ai-town",
             "description": "在原版 AI Town 观察居民、加入对话、暂停世界。可用 DriFox 当前模型驱动本机居民，查看小镇近况并带回主窗。",
-            "version": "0.1.1",
+            "version": "0.1.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -79,9 +74,10 @@
                     "local-web-runtime": ">=0.1.0"
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.local-web-runtime:workspace",
                 "plugin.config.read",
                 "plugin.config.write",
@@ -91,14 +87,7 @@
                 "input.write",
                 "engine.session"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ai-town-v0.1.1/ai-town-0.1.1-all.tar.gz",
-                    "sha256": "7ab9a0e96f82b289c2e8f3785314e1509a2f7d04a6fd4835915497e7dfb4f9e2",
-                    "size": 14830
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "algorithmic-art",
@@ -338,7 +327,7 @@
         {
             "name": "autoloop",
             "description": "AutoLoop 自动循环模式 — 规划→执行→归档三阶段长任务自动执行（对话引擎插件化首例，经 UI 服务门面驱动自建 ConversationCore）",
-            "version": "1.2.3",
+            "version": "1.2.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -371,9 +360,10 @@
                 "自动循环",
                 "三阶段"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "engine.stack",
                 "ui.exclusive",
                 "agent.read",
@@ -391,13 +381,6 @@
             "icon": {
                 "light": "icons/无限.svg",
                 "dark": "icons/无限_light.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-autoloop-v1.2.3/autoloop-1.2.3-all.tar.gz",
-                    "sha256": "6bc99dc78d20699615c291194af585d08c474a3859095f413336241d00ce84ad",
-                    "size": 54483
-                }
             }
         },
         {
@@ -821,7 +804,7 @@
         {
             "name": "bili-scroll",
             "description": "每天替你刷一轮 B站：按关键词或推荐流搜视频、逐条读字幕判断、挑出值得的写成日报，特别值得的经你授权后自动评论 @你。扫码登录、峰谷时段自动跑、判重防打扰。",
-            "version": "0.5.16",
+            "version": "0.5.17",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -886,9 +869,10 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "engine.session",
                 "model.metadata",
                 "ui.card.show",
@@ -911,18 +895,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.16/bili-scroll-0.5.16-linux.tar.gz",
-                    "sha256": "d9d6f409799fdb00666a26d7346b26dca8462a94549e52d358e40c4d9ed14de9",
-                    "size": 18370038
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.16/bili-scroll-0.5.16-win32.tar.gz",
-                    "sha256": "a2fe8e15b782c87974cfa10913d6053e48d28c27d4a8984ac823ac7e342c3600",
-                    "size": 15585190
-                }
             }
         },
         {
@@ -1020,7 +992,7 @@
         {
             "name": "breakout",
             "description": "经典打砖块游戏——在 DriFox 中直接玩的浮动卡片",
-            "version": "0.3.6",
+            "version": "0.3.7",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1040,24 +1012,19 @@
                 "zh": "打砖块游戏"
             },
             "downloads": 19,
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-breakout-v0.3.6/breakout-0.3.6-all.tar.gz",
-                    "sha256": "bf164455aeb13cf2e70e87aae584016823bd2a21b54dcd06937b763173755798",
-                    "size": 94409
-                }
             }
         },
         {
             "name": "calendar",
             "description": "日历插件：在欢迎卡片注入日历 tab，支持上/下月切换、今天高亮与圆形时钟",
-            "version": "1.1.8",
+            "version": "1.1.9",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -1081,18 +1048,13 @@
                 "date",
                 "welcome"
             ],
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-calendar-v1.1.8/calendar-1.1.8-all.tar.gz",
-                    "sha256": "0dc99a84ff57c80dacf749063ec7df9911227589b325baacb27a7a5ec3ccc6b9",
-                    "size": 6722
-                }
             }
         },
         {
@@ -1277,7 +1239,7 @@
         {
             "name": "chat-companion",
             "description": "桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。",
-            "version": "0.6.2",
+            "version": "0.6.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later (code); pet artwork: see README.md",
             "categories": [
@@ -1305,9 +1267,10 @@
                 "pixel-art",
                 "智能伙伴"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.fox-runtime:summary",
                 "conversation.activity",
                 "session.list",
@@ -1328,19 +1291,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.6.2/chat-companion-0.6.2-all.tar.gz",
-                    "sha256": "9b0315a986336d8362c586f8db1f936d625b7309f2adaa79506b64fd8fc6ca80",
-                    "size": 14160238
-                }
             }
         },
         {
             "name": "chinese-chess",
             "description": "中国象棋 — 与大模型对弈的浮动卡片游戏",
-            "version": "0.4.10",
+            "version": "0.4.11",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -1381,9 +1337,10 @@
                 "xiangqi",
                 "象棋"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "ui.notify",
                 "model.config",
                 "model.config_for",
@@ -1392,14 +1349,7 @@
                 "model.enumerate",
                 "plugin.config.read",
                 "plugin.config.write"
-            ],
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chinese-chess-v0.4.10/chinese-chess-0.4.10-all.tar.gz",
-                    "sha256": "0fb3f0f07546600afe196fcdd828e8f0dd881f36296a35b3e875940fbceb8454",
-                    "size": 62926
-                }
-            }
+            ]
         },
         {
             "name": "chrome-classics",
@@ -2114,7 +2064,7 @@
         {
             "name": "comfyui",
             "description": "在 DriFox 打开原版 ComfyUI 节点工作台，导入工作流，查看任务队列与多图结果，保存选图并将路径带回主窗。",
-            "version": "0.1.0",
+            "version": "0.1.1",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2143,9 +2093,10 @@
                     "local-web-runtime": ">=0.1.0"
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.local-web-runtime:workspace",
                 "plugin.config.read",
                 "plugin.config.write",
@@ -2154,14 +2105,7 @@
                 "ui.settings.open",
                 "input.write"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-comfyui-v0.1.0/comfyui-0.1.0-all.tar.gz",
-                    "sha256": "8ae064a479af918b7690ae40d11d7f808a3e6a50e84fa6c01235722f0d2142b7",
-                    "size": 8171
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "command-code",
@@ -2224,7 +2168,7 @@
         {
             "name": "computer-use",
             "description": "默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。",
-            "version": "0.2.5",
+            "version": "0.2.6",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2267,9 +2211,10 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "plugin.config.read",
                 "session.read",
                 "service.computer-use:progress",
@@ -2280,24 +2225,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.5/computer-use-0.2.5-linux.tar.gz",
-                    "sha256": "657e62f96b1409b8043f21a12fcc301257bf3655e64fcc7eb6f12c8b69d64d15",
-                    "size": 29669091
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.5/computer-use-0.2.5-win32.tar.gz",
-                    "sha256": "9e1dd31643bbcfde8d1395973114f4e7e9982d22bf1d7c34a366ac7dcab33186",
-                    "size": 32211799
-                }
             }
         },
         {
             "name": "context-insight",
             "description": "上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令",
-            "version": "1.2.2",
+            "version": "1.2.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2326,9 +2259,10 @@
                 "compaction",
                 "agent"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.fox-runtime:context",
                 "model.schema",
                 "session.history",
@@ -2343,19 +2277,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-insight-v1.2.2/context-insight-1.2.2-all.tar.gz",
-                    "sha256": "26e560b1069a3868e612888abe7aed0e561784377a505ab9cc380587969c1c7f",
-                    "size": 74715
-                }
             }
         },
         {
             "name": "context-stats",
             "description": "欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，展示近 14 天的会话、项目、压缩比例及上下文 Token 和消息量趋势",
-            "version": "0.2.2",
+            "version": "0.2.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2387,19 +2314,14 @@
                 "上下文",
                 "趋势"
             ],
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.2.2/context-stats-0.2.2-all.tar.gz",
-                    "sha256": "61533e6ea100fdf7ca607fbb6a09cfe331fece664f66fc78be860df2fba97861",
-                    "size": 107365
-                }
             }
         },
         {
@@ -2587,7 +2509,7 @@
         {
             "name": "cron-tasks",
             "description": "定时任务中心 — 可视化配置 UI 定时任务（单次/间隔/Cron），到期自动驱动对话执行 prompt，带运行历史与可配置 hook 参与面（参考 openhanako desk cron 设计）",
-            "version": "0.5.16",
+            "version": "0.5.17",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2618,9 +2540,10 @@
                 "计划任务",
                 "自动化"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "engine.session",
                 "agent.read",
                 "model.schema",
@@ -2640,13 +2563,6 @@
             "icon": {
                 "light": "icons/clock.svg",
                 "dark": "icons/clock_light.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-cron-tasks-v0.5.16/cron-tasks-0.5.16-all.tar.gz",
-                    "sha256": "ab0119dfc882fb57f9836c04443d291f64b9e25f3621414e83c2bac330eec38d",
-                    "size": 57992
-                }
             }
         },
         {
@@ -2876,7 +2792,7 @@
         {
             "name": "diagnostics-pack",
             "description": "一键打包 DriFox 诊断信息：最近日志、崩溃现场（dump/堆栈）、系统与插件清单、脱敏后的配置，输出 zip 便于排查与回传。含 /diag 命令、AI 工具与设置卡。",
-            "version": "0.2.2",
+            "version": "0.2.3",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -2926,9 +2842,10 @@
                 "linux",
                 "darwin"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.fox-runtime:totals",
                 "storage.data_dir",
                 "ui.notify",
@@ -2938,13 +2855,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-diagnostics-pack-v0.2.2/diagnostics-pack-0.2.2-all.tar.gz",
-                    "sha256": "109bb125323bb28edbb0b354fd07e72e07a77abc770952571862eb2a5f596050",
-                    "size": 19473
-                }
             }
         },
         {
@@ -3223,7 +3133,7 @@
         {
             "name": "downloader",
             "description": "任意 URL 下载与命令型下载（git clone / winget / pip / npm）统一管理，带跨会话任务表与实时进度卡片。",
-            "version": "1.0.5",
+            "version": "1.0.6",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -3253,9 +3163,10 @@
                 "下载器",
                 "任务管理"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "storage.data_dir",
                 "plugin.config.read",
                 "plugin.config.write",
@@ -3264,19 +3175,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-downloader-v1.0.5/downloader-1.0.5-all.tar.gz",
-                    "sha256": "29e866c90395d8ce07ccdd407de0972d6e8ccd6a7e885256e6932f386649a2df",
-                    "size": 15104
-                }
             }
         },
         {
             "name": "drawio",
             "description": "整页编辑 draw.io 图表，打开本地文件或 AI 草图，保存可编辑源图，导出 PNG、SVG，把图表和修改摘要带回主窗。",
-            "version": "0.1.1",
+            "version": "0.1.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3304,22 +3208,16 @@
                 "架构图",
                 "图表"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "storage.data_dir",
                 "input.write",
                 "ui.card.show",
                 "ui.artifacts.show"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-drawio-v0.1.1/drawio-0.1.1-all.tar.gz",
-                    "sha256": "dfa389e2fed16c000e497648dffdce0aa6ed31edd2df49a54719c302fbad1703",
-                    "size": 20135
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "dream-view",
@@ -3413,7 +3311,7 @@
         {
             "name": "dsh-plugin-migrator",
             "description": "把 DeepSeek Harness（dsh）插件迁移成 DriFox 插件 — 解析 package.json 的 dsh 声明与 cordis patch，产出能力清单，按七条通道落盘（skills/agents/commands/tools/hooks/mcp/ui），不可映射的部分标 MIGRATION_TODO 并列入报告。",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -3446,13 +3344,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-dsh-plugin-migrator-v1.0.3/dsh-plugin-migrator-1.0.3-all.tar.gz",
-                    "sha256": "c9f1abaa6b96e94a61245dca59a24e5207f916569c96adac8f699966818ec06e",
-                    "size": 219598
-                }
             }
         },
         {
@@ -3661,7 +3552,7 @@
         {
             "name": "event-deck",
             "description": "会接词变色、放流星雨、开偏导护盾、叫飞碟、打星际舰队，还会自动巡航与记忆星图的驾驶舱视图",
-            "version": "1.3.4",
+            "version": "1.3.5",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3703,32 +3594,16 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.desktop-studio:layout",
                 "session.active"
             ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.4/event-deck-1.3.4-darwin.tar.gz",
-                    "sha256": "3a04240dc0ea78b2905b5465d06126ee1cef85adf66e7a84e62328042442d370",
-                    "size": 10679943
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.4/event-deck-1.3.4-linux.tar.gz",
-                    "sha256": "a3839e301f8f2a822e94a280fc34fbd16259c96841c292dd780935a26e8f9184",
-                    "size": 15873479
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.4/event-deck-1.3.4-win32.tar.gz",
-                    "sha256": "27fec7e01680766069f9aac82b6ce47afa36d95e84860e0c053147402ba595d6",
-                    "size": 12671328
-                }
             }
         },
         {
@@ -4710,7 +4585,7 @@
         {
             "name": "file-designer",
             "description": "多格式文件设计模式 — 独立窗口预览 Word/PPT/Excel/CSV/XMind/Mermaid 流程图，页内拾取元素并标注，锚点+文本+截图回填输入框，让模型精确修改。",
-            "version": "0.7.8",
+            "version": "0.7.9",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -4759,9 +4634,10 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "input.read",
                 "input.write",
                 "storage.data_dir",
@@ -4770,18 +4646,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.8/file-designer-0.7.8-linux.tar.gz",
-                    "sha256": "2c5a5c821eb7a6c62a34e90220cf31826ea3bb6b2b7a4f248e0b105357922bd2",
-                    "size": 14454078
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.8/file-designer-0.7.8-win32.tar.gz",
-                    "sha256": "5cc5009fee63a04354c803d95309bceb0eacfb487e6ce57750ed7c65d041714f",
-                    "size": 13484105
-                }
             }
         },
         {
@@ -5013,7 +4877,7 @@
         {
             "name": "game2048",
             "description": "经典 2048 益智游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.6",
+            "version": "0.3.7",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -5033,24 +4897,19 @@
                 "zh": "2048 游戏"
             },
             "downloads": 23,
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-game2048-v0.3.6/game2048-0.3.6-all.tar.gz",
-                    "sha256": "f47d2e6b703ec1bbf0f6faab8774a0a8d1a77c1b01e68ca61b84ed5aa41c807c",
-                    "size": 99045
-                }
             }
         },
         {
             "name": "gateway-dingtalk",
             "description": "钉钉 (DingTalk) Stream 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，支持群/单聊/媒体；基于 dingtalk-stream SDK。设置卡支持扫码登录（官方设备注册接口，免开放平台配置）。",
-            "version": "1.6.7",
+            "version": "1.6.8",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5097,9 +4956,10 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.system-im:register_platform",
                 "ui.notify",
                 "plugin.config.read",
@@ -5110,18 +4970,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.7/gateway-dingtalk-1.6.7-linux.tar.gz",
-                    "sha256": "24be8572cde64f476074781661b8bfa22756b67a9e1f5a2904ca2e661dc0ed9c",
-                    "size": 3342828
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.7/gateway-dingtalk-1.6.7-win32.tar.gz",
-                    "sha256": "80f273276d465656a8b4efb46279d4600da35fa38d85c3cd37775b5f488ade9a",
-                    "size": 1613163
-                }
             }
         },
         {
@@ -5195,7 +5043,7 @@
         {
             "name": "gateway-feishu",
             "description": "飞书 (Feishu/Lark) WebSocket 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，基于 lark-oapi SDK。设置卡支持扫码创建/更新应用并自动申请消息权限（官方设备授权端点）。",
-            "version": "1.10.8",
+            "version": "1.10.9",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5240,9 +5088,10 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.system-im:register_platform",
                 "service.system-im:capture_group",
                 "ui.notify",
@@ -5254,24 +5103,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.8/gateway-feishu-1.10.8-linux.tar.gz",
-                    "sha256": "89a7fb48abfbe2d4a3e24814a1c4cf9367fd027c912b36cd31ca3d08d532e1e0",
-                    "size": 5811092
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.8/gateway-feishu-1.10.8-win32.tar.gz",
-                    "sha256": "1202ac058266626bfcffddc5899503e45decdc9cc0ac42b23d2d12ef527e1c35",
-                    "size": 5207955
-                }
             }
         },
         {
             "name": "gateway-qq",
             "description": "QQ 机器人适配器（QQ 开放平台）：WebSocket 长连接收发群聊/单聊消息；不依赖第三方 SDK，复用宿主 aiohttp/httpx。设置卡支持扫码绑定机器人（官方绑定任务接口，凭据本地解密）。",
-            "version": "1.6.7",
+            "version": "1.6.8",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5301,9 +5138,10 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.system-im:register_platform",
                 "ui.notify",
                 "plugin.config.read",
@@ -5314,18 +5152,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.7/gateway-qq-1.6.7-linux.tar.gz",
-                    "sha256": "b732af0b77a768dc3127c78f403974946359ea27004b76e1a359b72633cc3d3a",
-                    "size": 7996091
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.7/gateway-qq-1.6.7-win32.tar.gz",
-                    "sha256": "f0bbade581246bf60b495b108f453f05f20e38a25b1d43ef4683f26a4c8e7b3e",
-                    "size": 5541377
-                }
             }
         },
         {
@@ -5442,7 +5268,7 @@
         {
             "name": "gateway-wechat",
             "description": "微信机器人适配器（iLink 官方接口）：设置卡扫码登录、长轮询收发单聊消息；无需公众号配置，复用宿主 httpx。",
-            "version": "0.9.8",
+            "version": "0.9.9",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5469,9 +5295,10 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.system-im:register_platform",
                 "ui.notify",
                 "plugin.config.read",
@@ -5482,18 +5309,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.8/gateway-wechat-0.9.8-linux.tar.gz",
-                    "sha256": "19e822a433b9bc80557428ed40f541a433306318a13fb532bab11e1ffcb17470",
-                    "size": 94539
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.8/gateway-wechat-0.9.8-win32.tar.gz",
-                    "sha256": "6918a338ef0da6abadbd130b1780a929e894f539dfcf3a1b87ba2dd3715bd391",
-                    "size": 95683
-                }
             }
         },
         {
@@ -5553,7 +5368,7 @@
         {
             "name": "git-dashboard",
             "description": "Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化",
-            "version": "0.1.8",
+            "version": "0.1.9",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5579,25 +5394,20 @@
                 "dashboard",
                 "visualization"
             ],
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "homepage": "https://github.com/martin98-afk/DriFox",
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-dashboard-v0.1.8/git-dashboard-0.1.8-all.tar.gz",
-                    "sha256": "508a765ec05013bda8b9039b0bf5ca916f4aa29c9e75c4db21a33e9a0013abf3",
-                    "size": 14890
-                }
             }
         },
         {
             "name": "git-panel",
             "description": "Git 控制面板 — 变更列表与文件树切换、暂存/提交、Stash、分支、提交历史、Diff 预览、AI 生成提交描述",
-            "version": "2.10.8",
+            "version": "2.10.9",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5624,9 +5434,10 @@
                 "branch",
                 "ai"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "file.open",
                 "ui.diff.review",
                 "plugin.config.read",
@@ -5641,13 +5452,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.10.8/git-panel-2.10.8-all.tar.gz",
-                    "sha256": "4cd20caf5d5004df86875ddeeb18413263c3336c0030d6807033790a5c0e1aad",
-                    "size": 149804
-                }
             }
         },
         {
@@ -6065,7 +5869,7 @@
         {
             "name": "gradio-spaces",
             "description": "搜索与收藏 Hugging Face 上的 Gradio 应用，内嵌原版网页，按接口生成表单，上传文件、运行任务，将结果带回主窗。",
-            "version": "0.1.0",
+            "version": "0.1.1",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6092,23 +5896,17 @@
                 "Hugging Face",
                 "AI 应用"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "storage.data_dir",
                 "input.write",
                 "ui.card.show",
                 "ui.artifacts.show",
                 "input.read"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gradio-spaces-v0.1.0/gradio-spaces-0.1.0-all.tar.gz",
-                    "sha256": "40156d0a2a60fb2c65574035cf039d14449bcbb3d7b3b02a70d40a5a9991f256",
-                    "size": 18345
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "graphflow",
@@ -6200,7 +5998,7 @@
         {
             "name": "group-channel",
             "description": "与多个助手在本地群聊。成员可主动发言、接话、互相 @、发送图片表情，并按频道权限调用项目工具。",
-            "version": "0.3.7",
+            "version": "0.3.8",
             "author": "black",
             "license": "MIT",
             "categories": [
@@ -6228,9 +6026,10 @@
                 "频道",
                 "群聊"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "agent.read",
                 "engine.session",
                 "model.config_for",
@@ -6244,13 +6043,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-group-channel-v0.3.7/group-channel-0.3.7-all.tar.gz",
-                    "sha256": "8c745e78592cdbe2f94394c38be038943faba1c6edb4a734ac1491e6f458a8d0",
-                    "size": 131196
-                }
             }
         },
         {
@@ -6917,7 +6709,7 @@
         {
             "name": "ip-switcher",
             "description": "IP 切换监控 — 免费模型限流自动换 IP（429 检测 + 代理池轮换 + 仪表盘）。",
-            "version": "0.1.8",
+            "version": "0.1.9",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -6941,18 +6733,13 @@
                 "network",
                 "tool"
             ],
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ip-switcher-v0.1.8/ip-switcher-0.1.8-all.tar.gz",
-                    "sha256": "2cbd2ec0a0e78f071def8d7529600675114f326ea46b4cc680749bc1076b6b8d",
-                    "size": 162031
-                }
             }
         },
         {
@@ -7613,7 +7400,7 @@
         {
             "name": "live2d-mascot",
             "description": "桌面看板：Qt 原生渲染 Live2D 模型（无边框透明悬浮窗），呼吸、眨眼、视线跟随、点击换表情全部实时。内置一个示例模型，放入任意 Cubism 3/4 模型目录即可替换。",
-            "version": "0.2.5",
+            "version": "0.2.6",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -7645,22 +7432,13 @@
                     ]
                 }
             },
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-live2d-mascot-v0.2.5/live2d-mascot-0.2.5-linux.tar.gz",
-                    "sha256": "ea87b0d079cf0c82063c0e070c08b69203b1a9f02fd92e0d321676c748a4c8de",
-                    "size": 26715420
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-live2d-mascot-v0.2.5/live2d-mascot-0.2.5-win32.tar.gz",
-                    "sha256": "c7fb3c48bee35e106456d7c74e562d9b358a400c898fc4d6df667d88b14b0344",
-                    "size": 24170323
-                }
             }
         },
         {
@@ -7789,7 +7567,7 @@
         {
             "name": "magpie",
             "description": "内嵌 Magpie 管理账号、路由和用量，自动准备本机网关并同步模型。按 DriFox 会话查看调用，搜索本机历史并继续对话。",
-            "version": "0.7.8",
+            "version": "0.7.9",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -7819,9 +7597,10 @@
                 "web",
                 "agent"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "input.write",
                 "ui.provider.connect_local",
                 "ui.settings.open",
@@ -7836,13 +7615,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-magpie-v0.7.8/magpie-0.7.8-all.tar.gz",
-                    "sha256": "0b8b822eddba83eca23199b08b1785a7d520054efdf8d722924dc06762d44bb0",
-                    "size": 50761
-                }
             }
         },
         {
@@ -7979,7 +7751,7 @@
         {
             "name": "meeting-notes",
             "description": "语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown",
-            "version": "0.4.10",
+            "version": "0.4.11",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8029,9 +7801,10 @@
                 "darwin",
                 "linux"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "ui.notify",
                 "ui.dialog",
                 "engine.session",
@@ -8047,19 +7820,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.4.10/meeting-notes-0.4.10-all.tar.gz",
-                    "sha256": "682ed3132d0a69ce0b2fbcd2311f5c050f6980be703f49f06c0d98b4cb5441cc",
-                    "size": 169485
-                }
             }
         },
         {
             "name": "memory-match",
             "description": "经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.6",
+            "version": "0.3.7",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8079,18 +7845,13 @@
                 "zh": "记忆翻牌游戏"
             },
             "downloads": 8,
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-memory-match-v0.3.6/memory-match-0.3.6-all.tar.gz",
-                    "sha256": "22ba19a55a105cf8f7b4741ad7c5c3aba544ebe033036351bb04a7435303885e",
-                    "size": 169643
-                }
             }
         },
         {
@@ -8229,7 +7990,7 @@
         {
             "name": "minesweeper",
             "description": "经典扫雷游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.1.6",
+            "version": "0.1.7",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8249,18 +8010,13 @@
                 "zh": "扫雷游戏"
             },
             "downloads": 17,
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-minesweeper-v0.1.6/minesweeper-0.1.6-all.tar.gz",
-                    "sha256": "3acd1a52a388048af6ca6135df031c72abaffc2629207143674aaf0f1c6536ee",
-                    "size": 77179
-                }
             }
         },
         {
@@ -8354,7 +8110,7 @@
         {
             "name": "mobile-remote",
             "description": "手机扫码或用固定安全码连接 DriFox，实时查看回复、补充任务、处理授权和提问、查阅工具输出与差异片段",
-            "version": "0.6.2",
+            "version": "0.6.3",
             "author": "dingma",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8388,9 +8144,10 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "session.list",
                 "session.read",
                 "session.send",
@@ -8419,23 +8176,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.2/mobile-remote-0.6.2-darwin.tar.gz",
-                    "sha256": "b2e9820095db6a68ae02f2febaa5e9a1161a28a8e2791489d7e135e2f4bd28c7",
-                    "size": 135978
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.2/mobile-remote-0.6.2-linux.tar.gz",
-                    "sha256": "b2e9820095db6a68ae02f2febaa5e9a1161a28a8e2791489d7e135e2f4bd28c7",
-                    "size": 135978
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.2/mobile-remote-0.6.2-win32.tar.gz",
-                    "sha256": "2d35bfc4bc0a3d00fe3445ca1ca51a0406f26cf8c1415a92abc711ec584c7691",
-                    "size": 137486
-                }
             }
         },
         {
@@ -8710,7 +8450,7 @@
         {
             "name": "music-studio",
             "description": "工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听",
-            "version": "1.4.8",
+            "version": "1.4.9",
             "author": "DriFox",
             "license": "MIT",
             "categories": [
@@ -8740,9 +8480,10 @@
                 "歌词",
                 "播客"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "plugin.config.read",
                 "storage.data_dir",
                 "window.workbench"
@@ -8750,13 +8491,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.8/music-studio-1.4.8-all.tar.gz",
-                    "sha256": "7e390f29ff18565b0c7ac57a92a7e6b89b7176a13d09df1e60b8774f4425cd4f",
-                    "size": 148643
-                }
             }
         },
         {
@@ -8951,7 +8685,7 @@
         {
             "name": "notch-chat",
             "description": "macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。",
-            "version": "0.1.7",
+            "version": "0.1.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -8973,9 +8707,10 @@
             "platforms": [
                 "macos"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "engine.session",
                 "model.schema",
                 "session.read",
@@ -8986,19 +8721,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notch-chat-v0.1.7/notch-chat-0.1.7-all.tar.gz",
-                    "sha256": "651726643ebc4cc42bfb380986b23b960c65022702b74cff7e42e60c4ee0851c",
-                    "size": 21389
-                }
             }
         },
         {
             "name": "notes",
             "description": "项目隔离的 Markdown 笔记面板：项目/收件箱/全部、搜索、置顶、预览、自动保存、快照与项目记忆。基于 CodeFox 原版 sidebar-note（MIT）适配，需系统 Node.js。",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "author": "G1oow",
             "license": "MIT",
             "categories": [
@@ -9025,22 +8753,16 @@
                 "sidebar",
                 "笔记"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "storage.data_dir",
                 "window.workbench"
             ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notes-v1.0.3/notes-1.0.3-all.tar.gz",
-                    "sha256": "d4ce9861242ec551b5783acdb527c842df9b4cbc5c612141e551cccc38607a83",
-                    "size": 57578
-                }
             }
         },
         {
@@ -9457,7 +9179,7 @@
         {
             "name": "open-llm-vtuber",
             "description": "打开 Open-LLM-VTuber 原版 Live2D 互动页。支持本机服务、DriFox 当前模型、角色设置和对话引用。",
-            "version": "0.1.1",
+            "version": "0.1.2",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -9486,9 +9208,10 @@
                     "local-web-runtime": ">=0.1.1"
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.local-web-runtime:workspace",
                 "plugin.config.read",
                 "plugin.config.write",
@@ -9498,14 +9221,7 @@
                 "input.write",
                 "engine.session"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-open-llm-vtuber-v0.1.1/open-llm-vtuber-0.1.1-all.tar.gz",
-                    "sha256": "e2c2b19ae8e638f92ce61efc94e09f7b1703e86f0ff121a025968ac5de148f58",
-                    "size": 11771
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "openai",
@@ -9697,7 +9413,7 @@
         {
             "name": "pixel-team-studio",
             "description": "像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切会话/右键直接给成员发消息",
-            "version": "0.5.2",
+            "version": "0.5.3",
             "author": "马丁",
             "license": "MIT",
             "categories": [
@@ -9716,9 +9432,10 @@
                 "zh": "像素团队工作室"
             },
             "downloads": 39,
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "service.fox-runtime:summary",
                 "agent.read",
                 "conversation.activity"
@@ -9727,13 +9444,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-pixel-team-studio-v0.5.2/pixel-team-studio-0.5.2-all.tar.gz",
-                    "sha256": "21b1993fa72e0433b8d3f710f24d11e4febc42ff26502f39fa26757dbe12da08",
-                    "size": 35077
-                }
             }
         },
         {
@@ -10004,7 +9714,7 @@
         {
             "name": "project-dashboard",
             "description": "项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示",
-            "version": "0.2.10",
+            "version": "0.2.11",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10033,9 +9743,10 @@
                 "welcome",
                 "trend"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "project.roots",
                 "ui.welcome.refresh"
             ],
@@ -10043,19 +9754,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-project-dashboard-v0.2.10/project-dashboard-0.2.10-all.tar.gz",
-                    "sha256": "d22371f1d8e53dd1ca7e1d01e38463e6e2bfe166315cea3f8a43003f156ff6da",
-                    "size": 102358
-                }
             }
         },
         {
             "name": "prompt-enhancer",
             "description": "在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。",
-            "version": "0.8.6",
+            "version": "0.8.7",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10085,9 +9789,10 @@
                 "工坊",
                 "亿模亿样"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "plugin.config.read",
                 "plugin.config.write",
                 "ui.settings.open",
@@ -10112,13 +9817,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.8.6/prompt-enhancer-0.8.6-all.tar.gz",
-                    "sha256": "1a518a881a7ed1e8be9eba568ca001d14f8898a3b8e1689d04b6d7acaeefc50d",
-                    "size": 101065
-                }
             }
         },
         {
@@ -10221,7 +9919,7 @@
         {
             "name": "quick-screenshot",
             "description": "输入框工具栏一键选区截图：左键点按钮拖框选取屏幕区域，松手自动复制到系统剪贴板，Ctrl+V 进输入框即可作为附件发送；右键按钮先隐藏 DriFox 主窗再截图，可截身后的画面",
-            "version": "0.2.11",
+            "version": "0.2.12",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10263,22 +9961,16 @@
                 "selection",
                 "选区截图"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "window.host",
                 "ui.notify"
             ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-quick-screenshot-v0.2.11/quick-screenshot-0.2.11-all.tar.gz",
-                    "sha256": "29b308dac6142223fe2351d0d62fc66a12465483cf19e3856512e966087de7eb",
-                    "size": 120729
-                }
             }
         },
         {
@@ -10628,7 +10320,7 @@
         {
             "name": "self-evolver",
             "description": "DriFox 自进化工具集 — AI 可调用的 7 个工具：生成插件骨架、校验插件结构、扫描分析插件、管理 MCP 服务器配置（含 credential 凭据声明）、记录进化审计日志、查询系统日志诊断、发布到市场，配合技能引导实现自我开发/优化/修复插件。",
-            "version": "0.10.5",
+            "version": "0.10.6",
             "author": "black",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -10664,13 +10356,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-self-evolver-v0.10.5/self-evolver-0.10.5-all.tar.gz",
-                    "sha256": "936c957e7a398b53b35de61fae52f473211c5b55e9ef2b5b6f0ad73ac00b3b03",
-                    "size": 177957
-                }
             }
         },
         {
@@ -10987,7 +10672,7 @@
         {
             "name": "sillytavern",
             "description": "在 DriFox 内打开 SillyTavern 原版酒馆，管理角色卡、世界书和聊天。使用 DriFox 模型流式对话，双向导入会话，选中文字带回主窗，按需同步模型。支持复用已有酒馆或独立安装。",
-            "version": "0.1.2",
+            "version": "0.1.3",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11019,9 +10704,10 @@
                     "node-runtime": ">=1.0.2"
                 }
             },
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "plugin.read",
                 "plugin.config.read",
                 "plugin.config.write",
@@ -11041,14 +10727,7 @@
                 "session.manage",
                 "ui.card.hide"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sillytavern-v0.1.2/sillytavern-0.1.2-all.tar.gz",
-                    "sha256": "261c2fbff1eed4fbf2f048418f7354a594a5d49a31d6a7af7e69cbfbb53059fd",
-                    "size": 29297
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "skill-creator",
@@ -11140,7 +10819,7 @@
         {
             "name": "sky-glide",
             "description": "欢迎卡片里的小游戏：按空格扇翅膀，从管道缝里挤过去，无限刷分。跟随深浅主题配色。",
-            "version": "0.1.8",
+            "version": "0.1.9",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11166,18 +10845,13 @@
                 "welcome",
                 "小游戏"
             ],
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sky-glide-v0.1.8/sky-glide-0.1.8-all.tar.gz",
-                    "sha256": "bbb29606b5db3e469b43b9ef934918b190c8a82b770507e60586c4aba5fa40ac",
-                    "size": 11933
-                }
             }
         },
         {
@@ -11319,7 +10993,7 @@
         {
             "name": "snake",
             "description": "经典贪吃蛇游戏——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.6",
+            "version": "0.3.7",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11339,24 +11013,19 @@
                 "zh": "贪吃蛇游戏"
             },
             "downloads": 14,
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-snake-v0.3.6/snake-0.3.6-all.tar.gz",
-                    "sha256": "1246d05cbc1261949340b400bd7695f21c8d417cb989ec2a245a47f326d85d50",
-                    "size": 112495
-                }
             }
         },
         {
             "name": "solitaire",
             "description": "经典接龙纸牌游戏（Klondike）——拖拽移动、双击自动收牌，在 DriFox 中直接玩",
-            "version": "0.1.7",
+            "version": "0.1.8",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11376,18 +11045,13 @@
                 "zh": "接龙纸牌游戏"
             },
             "downloads": 2,
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-solitaire-v0.1.7/solitaire-0.1.7-all.tar.gz",
-                    "sha256": "5d3480263c7055f2359afc46513dbb9bc5b6fae61ffeabc2589b1362fbb5b3fa",
-                    "size": 117763
-                }
             }
         },
         {
@@ -11437,7 +11101,7 @@
         {
             "name": "speak-up",
             "description": "主动搭话 — 没人跟 AI 说话时，它自己按命中线掷骰决定要不要先开口。峰谷分时、安静时段、攒加成、冷却全套可调；默认演练模式只记账不真发。移植自 DSH dsh-speak-up",
-            "version": "0.1.7",
+            "version": "0.1.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11467,9 +11131,10 @@
                 "主动搭话",
                 "自己开口"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "session.send",
                 "session.read",
                 "conversation.activity",
@@ -11482,13 +11147,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-speak-up-v0.1.7/speak-up-0.1.7-all.tar.gz",
-                    "sha256": "6de567f95a2dbd18c86db9019df42a93ebf7a3d951517fafc8dff029c16cbe21",
-                    "size": 20835
-                }
             }
         },
         {
@@ -11539,7 +11197,7 @@
         {
             "name": "ssh-toolkit",
             "description": "SSH 远程工具包：连接管理（AI 工具 + 系统设置页）、命令执行、文件传输(SFTP)、端口转发、目录浏览，基于 paramiko 实现，AI 自动调用。",
-            "version": "0.4.11",
+            "version": "0.4.12",
             "author": "马丁",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11578,29 +11236,19 @@
                     ]
                 }
             },
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ssh-toolkit-v0.4.11/ssh-toolkit-0.4.11-linux.tar.gz",
-                    "sha256": "218a2e0453e7b86cae6d3cc46c719c372b8344ba70e642e9205815d6724375ed",
-                    "size": 6932310
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ssh-toolkit-v0.4.11/ssh-toolkit-0.4.11-win32.tar.gz",
-                    "sha256": "906d65d86ccbce57cb76c4bfe47d30a4d2713e0c15828d8b7e181c137c301f5a",
-                    "size": 4767790
-                }
             }
         },
         {
             "name": "stellarium",
             "description": "在 DriFox 内直接操作原版 Stellarium Web。拖动星空、缩放选星，按地点和时间观测，AI 可导览同一片星空并读回选中天体。支持独立桌面版。",
-            "version": "0.2.0",
+            "version": "0.2.1",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11631,9 +11279,10 @@
                 "Stellarium Web",
                 "天文馆"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "plugin.config.read",
                 "storage.data_dir",
                 "process.start",
@@ -11642,14 +11291,7 @@
                 "ui.card.show",
                 "ui.card.hide"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-stellarium-v0.2.0/stellarium-0.2.0-all.tar.gz",
-                    "sha256": "2152059e4ec291b0d24afbf22f1251d17129c0961819777487c7835d51e3b440",
-                    "size": 37492
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "stripe",
@@ -11966,7 +11608,7 @@
         {
             "name": "taskboard",
             "description": "任务看板对话引擎 — todo/inprogress/review/done 四列流水线，每列绑定专属智能体并行处理任务，智能体自主决定任务去留",
-            "version": "0.4.3",
+            "version": "0.4.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -11996,9 +11638,10 @@
                 "并行任务",
                 "对话引擎"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "engine.stack",
                 "agent.read",
                 "model.config",
@@ -12011,13 +11654,6 @@
             "icon": {
                 "light": "icons/board.svg",
                 "dark": "icons/board_light.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-taskboard-v0.4.3/taskboard-0.4.3-all.tar.gz",
-                    "sha256": "e38231f67344c1fb7dbd1669bed1bb65b07be75f3f7378ae6918d470911799d7",
-                    "size": 32496
-                }
             }
         },
         {
@@ -12263,7 +11899,7 @@
         {
             "name": "tetris",
             "description": "经典俄罗斯方块——在 DriFox 中直接玩的浮動卡片",
-            "version": "0.3.6",
+            "version": "0.3.7",
             "author": "DriFox Contributor",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -12283,18 +11919,13 @@
                 "zh": "俄罗斯方块"
             },
             "downloads": 3,
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-tetris-v0.3.6/tetris-0.3.6-all.tar.gz",
-                    "sha256": "1e22f99cc0982ba7b3544ebb5026eb2d092cc4c1bcbf24438a82c97036594213",
-                    "size": 95839
-                }
             }
         },
         {
@@ -12525,7 +12156,7 @@
         {
             "name": "token-usage",
             "description": "欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage",
-            "version": "0.2.2",
+            "version": "0.2.3",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -12559,8 +12190,9 @@
                 "活动",
                 "统计"
             ],
-            "min_host_version": "0.7.9",
+            "min_host_version": "0.8.3",
             "capabilities": [
+                "ui.slots",
                 "service.fox-runtime:totals",
                 "storage.data_dir"
             ],
@@ -12568,13 +12200,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-token-usage-v0.2.2/token-usage-0.2.2-all.tar.gz",
-                    "sha256": "387973857e1260aed03f1d2c1aa10a1c5648c336b5dc9143dc6e7f9cd98c7577",
-                    "size": 106008
-                }
             }
         },
         {
@@ -12894,7 +12519,7 @@
         {
             "name": "vision-proxy",
             "description": "图片代理 — 当前模型不支持视觉时，把图片转发给配置的多模态模型，取回文字描述交给当前模型继续推理",
-            "version": "0.2.8",
+            "version": "0.2.9",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -12923,9 +12548,10 @@
                 "多模态",
                 "图片代理"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "plugin.config.read",
                 "plugin.config.write",
                 "engine.session",
@@ -12936,13 +12562,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-vision-proxy-v0.2.8/vision-proxy-0.2.8-all.tar.gz",
-                    "sha256": "a57dd7605d228cf37ff252d657b07ae6d964b16d24ffc15cfdd10b1a84108f7d",
-                    "size": 12808
-                }
             }
         },
         {
@@ -12993,7 +12612,7 @@
         {
             "name": "voice-input",
             "description": "输入框工具栏语音听写按钮：点击开始录音，再次点击结束并把识别文字插入输入框光标处。纯云端识别：硅基流动（免费模型，默认）与 MiniMax 双引擎可配，云端失败自动互为备用",
-            "version": "0.7.9",
+            "version": "0.7.10",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -13040,9 +12659,10 @@
                 "windows",
                 "darwin"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "provider.list",
                 "model.enumerate",
                 "model.config_for",
@@ -13053,19 +12673,12 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.7.9/voice-input-0.7.9-all.tar.gz",
-                    "sha256": "092f7c5ea275e26c1a37e0d7477dca6abb0905373d8e9e3cef6e9f0747852ee2",
-                    "size": 137762
-                }
             }
         },
         {
             "name": "voice-reply",
             "description": "消息卡片页脚「朗读」按钮：点击播报本条 AI 回复。双引擎：本地系统语音（Windows SAPI5 / macOS say，免费零配置，默认）+ OpenAI 兼容在线 TTS API（默认预填硅基流动 CosyVoice2，可指向任意兼容服务）",
-            "version": "1.8.9",
+            "version": "1.8.10",
             "author": "DriFox",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -13113,8 +12726,9 @@
                 "windows",
                 "darwin"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "capabilities": [
+                "ui.slots",
                 "provider.list",
                 "model.enumerate",
                 "model.config_for",
@@ -13124,13 +12738,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-reply-v1.8.9/voice-reply-1.8.9-all.tar.gz",
-                    "sha256": "fc2f6e8e27709ccd94628fa1448805777f868a6432b332c47f53539244fbf733",
-                    "size": 128247
-                }
             }
         },
         {
@@ -13312,7 +12919,7 @@
         {
             "name": "webdav-backup",
             "description": "WebDAV 备份 — 将 DriFox 数据（会话/配置/插件数据）全量备份到坚果云、Nextcloud 等 WebDAV 网盘，支持定时自动备份、可选 AES-256 加密、历史版本管理与一键恢复",
-            "version": "0.8.10",
+            "version": "0.8.11",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -13341,9 +12948,10 @@
                 "恢复",
                 "同步"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "ui.notify",
                 "plugin.config.read",
                 "plugin.config.write"
@@ -13352,13 +12960,6 @@
             "icon": {
                 "light": "icons/webdav.svg",
                 "dark": "icons/webdav_light.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-webdav-backup-v0.8.10/webdav-backup-0.8.10-all.tar.gz",
-                    "sha256": "0532917dc377c2311ca63c2df7f025cf991bc47bfb749fd87009018ff29d9ff3",
-                    "size": 39418
-                }
             }
         },
         {
@@ -13584,7 +13185,7 @@
         {
             "name": "workbuddy",
             "description": "把 WorkBuddy「专家全能模式」的问答体验完整搬进 DriFox：BuildSystemPrompt 钩子注入专家提示词；present_files 产物呈现 + Tab 式产物面板；Stop 钩子记忆更新提醒 + wb_memory 记忆读写工具，还原 WorkBuddy 的记忆与产物体验。",
-            "version": "1.4.9",
+            "version": "1.4.10",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -13616,18 +13217,13 @@
                 "记忆",
                 "产物面板"
             ],
-            "min_host_version": "0.8.0",
-            "capabilities": [],
+            "min_host_version": "0.8.3",
+            "capabilities": [
+                "ui.slots"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-workbuddy-v1.4.9/workbuddy-1.4.9-all.tar.gz",
-                    "sha256": "a1d5532e69467268568e8f1d9302eac2a38757a6a2ef5bb89b6cc54f2953aaf5",
-                    "size": 186489
-                }
             }
         },
         {
@@ -13717,7 +13313,7 @@
         {
             "name": "yimoyiyang",
             "description": "右侧工作台里的亿模亿样（ArenaGalleri）：浏览各题目的模型作品与截图，一键把提示词写入输入框或复制，支持榜单与在线预览",
-            "version": "1.2.3",
+            "version": "1.3.0",
             "author": "DriFox",
             "license": "MIT",
             "categories": [
@@ -13747,9 +13343,10 @@
                 "提示词",
                 "模型对比"
             ],
-            "min_host_version": "0.8.0",
+            "min_host_version": "0.8.3",
             "api_version": 2,
             "capabilities": [
+                "ui.slots",
                 "net.http",
                 "input.write",
                 "storage.data_dir"
@@ -13757,13 +13354,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-yimoyiyang-v1.2.3/yimoyiyang-1.2.3-all.tar.gz",
-                    "sha256": "a5909b86e58fdfb4a6ddf0dcb06aad7101521caf7657321db9ca3fa6cbab779d",
-                    "size": 57209
-                }
             }
         },
         {
