@@ -33,11 +33,12 @@ def _register_config_card(registry):
     try:
         from .config_card import _VisionConfigCard
 
-        registry.register_settings_card(
-            "vision-proxy",
-            "vision-proxy-config",
-            "图片代理（视觉模型）",
-            _VisionConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id="vision-proxy-config",
+            title="图片代理（视觉模型）",
+            widget_class=_VisionConfigCard,
             priority=1,
         )
     except Exception as e:  # noqa: BLE001

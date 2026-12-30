@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import inspect
 import sys
 from pathlib import Path
 from typing import Any, Dict
@@ -195,12 +194,11 @@ def register_ui(registry) -> None:
         del sys.modules[k]
 
     icons = _icons_dir()
-    # 旧主程序无 on_right_click 参数：signature 检测降级为纯左键模式
-    try:
-        params = inspect.signature(registry.register_input_button).parameters
-        supports_right = "on_right_click" in params
-    except (TypeError, ValueError):
-        supports_right = False
+    slots = registry["ui.slots"]
+    button = next((row for row in slots("list") if row["id"] == "toolbar:input"), None)
+    if button is None:
+        return
+    supports_right = "on_right_click" in button["optional"]
 
     kwargs: Dict[str, Any] = dict(
         icon_path=str(icons / "screenshot.svg"),
@@ -211,10 +209,10 @@ def register_ui(registry) -> None:
     )
     if supports_right:
         kwargs["on_right_click"] = _on_screenshot_hidden_clicked
-    registry.register_input_button(PLUGIN_NAME, _BUTTON_ID, **kwargs)
+    slots("register", slot="toolbar:input", entry_id=_BUTTON_ID, **kwargs)
     logger.info(
         "[quick-screenshot] 输入框按钮已注册（新建会话左侧）"
-        + ("，右键=隐藏窗口截图" if supports_right else "，旧主程序无右键能力")
+        + ("，右键=隐藏窗口截图" if supports_right else "，当前前端未提供右键操作")
     )
 
     # 命令 handler：commands/quick-screenshot.md 注册的 FUNCTION 命令（命令名 = 文件名）

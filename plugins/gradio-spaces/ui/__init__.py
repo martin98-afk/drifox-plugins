@@ -4,9 +4,10 @@
 def register_ui(registry):
     from .page import SpacesPage
 
-    registry.register_floating_card(
-        plugin_name="gradio-spaces",
-        card_id="gradio-spaces:web",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="gradio-spaces:web",
         widget_class=SpacesPage,
         container="full",
         title="Gradio Spaces",

@@ -104,12 +104,12 @@ def register_ui(registry) -> None:
     try:
         from .config_card import MobileRemoteConfigCard
 
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-config",
-            "手机远程对话",
-            MobileRemoteConfigCard,
-            section="plugins",
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-config",
+            title="手机远程对话",
+            widget_class=MobileRemoteConfigCard,
             priority=1,
         )
     except Exception as exc:  # noqa: BLE001

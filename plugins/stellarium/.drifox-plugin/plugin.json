@@ -3,15 +3,15 @@
     "display_name": {"zh": "Stellarium · 星图", "en": "Stellarium"},
     "description": "在 DriFox 内直接操作原版 Stellarium Web。拖动星空、缩放选星，按地点和时间观测，AI 可导览同一片星空并读回选中天体。支持独立桌面版。",
     "icon": "icon.svg",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "type": "user",
     "license": "GPL-3.0-or-later",
     "author": {"name": "DriFox Contributors"},
     "keywords": ["星图", "天文", "星空", "星座", "星球", "Stellarium", "Stellarium Web", "天文馆"],
     "components": {"ui": true, "tools": true},
     "api_version": 2,
-    "min_host_version": "0.8.0",
-    "capabilities": ["plugin.config.read", "storage.data_dir", "process.start", "ui.settings.open", "input.write", "ui.card.show", "ui.card.hide"],
+    "min_host_version": "0.8.3",
+    "capabilities": ["ui.slots", "plugin.config.read", "storage.data_dir", "process.start", "ui.settings.open", "input.write", "ui.card.show", "ui.card.hide"],
     "config_schema": {
         "title": "Stellarium · 可选桌面版连接",
         "fields": [

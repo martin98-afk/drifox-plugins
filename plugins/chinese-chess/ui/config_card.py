@@ -346,11 +346,12 @@ class _ChessConfigCard(_CardBase):
 def _register_chess_config_card(registry) -> None:
     """注册中国象棋设置卡。失败时优雅降级（警告日志）。"""
     try:
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-config",
-            "中国象棋",
-            _ChessConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-config",
+            title="中国象棋",
+            widget_class=_ChessConfigCard,
             priority=1,
         )
     except Exception as e:  # noqa: BLE001

@@ -3,7 +3,7 @@
     "display_name": {
         "zh": "提示词优化工坊"
     },
-    "version": "0.8.6",
+    "version": "0.8.7",
     "description": "在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。",
     "author": {
         "name": "DriFox Contributors"
@@ -11,9 +11,10 @@
     "license": "MIT",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.8.3",
     "config_keys": ["enhance_provider", "enhance_model", "workshop_state"],
     "capabilities": [
+        "ui.slots",
         "plugin.config.read",
         "plugin.config.write",
         "ui.settings.open",

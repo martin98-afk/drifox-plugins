@@ -28,9 +28,10 @@ def register_ui(registry):
     from .cards import WebDavBackupCard
 
     # 备份中心卡（full 覆盖对话区；经左侧边栏插件列表 / /webdav-backup:backup 命令弹出）
-    registry.register_floating_card(
-        plugin_name="webdav-backup",
-        card_id="backup",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="backup",
         widget_class=WebDavBackupCard,
         container="full",
         title="WebDAV 备份",

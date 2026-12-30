@@ -173,9 +173,10 @@ def register_ui(registry):
     for key in [k for k in sys.modules if k.startswith(prefix)]:
         del sys.modules[key]
 
-    registry.register_window(
-        plugin_name="live2d-mascot",
-        window_id="live2d-mascot:panel",
+    registry["ui.slots"](
+        "register",
+        slot="window",
+        entry_id="live2d-mascot:panel",
         widget_class=MascotPanel,
         title="看板",
         width=460,

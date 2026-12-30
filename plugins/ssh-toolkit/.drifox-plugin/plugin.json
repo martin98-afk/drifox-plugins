@@ -8,9 +8,9 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "capabilities": [],
-    "version": "0.4.11",
-    "min_host_version": "0.8.0",
+    "capabilities": ["ui.slots"],
+    "version": "0.4.12",
+    "min_host_version": "0.8.3",
     "author": "马丁",
     "platforms": [
         "windows",

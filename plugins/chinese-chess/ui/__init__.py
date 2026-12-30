@@ -21,9 +21,10 @@ def register_ui(registry):
     from .chess_board import ChessCard
     from . import config_card
 
-    registry.register_floating_card(
-        plugin_name="chinese-chess",
-        card_id="chinese-chess",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="chinese-chess",
         widget_class=ChessCard,
         container="full",
         title="中国象棋",

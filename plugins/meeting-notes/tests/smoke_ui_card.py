@@ -39,28 +39,32 @@ class FakeRegistry:
     def __init__(self):
         self.card = {}
 
-    def register_floating_card(self, **kw):
-        self.card.update(kw)
+    def __getitem__(self, key):
+        assert key == "ui.slots"
+        return self.register
+
+    def register(self, action, *, slot, **kw):
+        assert action == "register" and "plugin_name" not in kw
+        if slot == "card:floating":
+            self.card.update(kw)
+        elif slot == "titlebar:list":
+            self.titlebar_list = kw
+        else:
+            assert slot == "settings:plugins"
+            self.settings_card = kw
 
     def get_floating_card_widget(self, card_id, main_widget=None):
         return card
 
-    def register_titlebar_list(self, **kw):
-        self.titlebar_list = kw
-
-    def register_settings_card(self, *args, **kwargs):
-        self.settings_card = (args, kwargs)
-
 
 reg = FakeRegistry()
 ui.register_ui(reg)
-assert reg.card["plugin_name"] == "meeting-notes"
 assert reg.card["container"] == "full"
 assert reg.card["metadata"]["full_card"] is True
-assert reg.titlebar_list["card_id"] == reg.card["card_id"]
-assert reg.titlebar_list["tab_id"] == "meeting-notes"
+assert reg.titlebar_list["card_id"] == reg.card["entry_id"]
+assert reg.titlebar_list["entry_id"] == "meeting-notes"
 assert reg.titlebar_list["label"] == "会议"
-print("注册参数 OK:", reg.card["card_id"], reg.card["container"], reg.titlebar_list["tab_id"])
+print("注册参数 OK:", reg.card["entry_id"], reg.card["container"], reg.titlebar_list["entry_id"])
 
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 

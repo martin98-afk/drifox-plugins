@@ -440,14 +440,14 @@ def register_ui(registry) -> None:
         del sys.modules[k]
 
     icons = _icons_dir()
-    registry.register_input_button(
-        PLUGIN_NAME,
-        _BUTTON_ID,
+    registry["ui.slots"](
+        "register",
+        slot="toolbar:input",
+        entry_id=_BUTTON_ID,
         icon_path=str(icons / "mic.svg"),
         icon_light_path=str(icons / "mic_light.svg"),
         tooltip=_TOOLTIP,
         on_click=_on_button_clicked,
-        # 锚定截图按钮右侧；未装 quick-screenshot 时自动降级工具栏末尾
         position="after:quick-screenshot",
     )
     _register_config_card(registry)
@@ -473,11 +473,12 @@ def _register_config_card(registry) -> None:
     try:
         from .config_card import _VoiceInputConfigCard
 
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-config",
-            "语音听写配置",
-            _VoiceInputConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-config",
+            title="语音听写配置",
+            widget_class=_VoiceInputConfigCard,
             priority=1,
         )
     except Exception as e:  # noqa: BLE001 — 降级到 E1 自动卡，不阻断按钮注册

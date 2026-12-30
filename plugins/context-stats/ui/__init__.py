@@ -20,9 +20,10 @@ def register_ui(registry):
 
     from .render import render_welcome_tab
 
-    registry.register_welcome_tab(
-        plugin_name="context-stats",
-        mode_key="context-stats",
+    registry["ui.slots"](
+        "register",
+        slot="welcome:tab",
+        entry_id="context-stats",
         label="📊 会话统计",
         render_func=render_welcome_tab,
         priority=0,

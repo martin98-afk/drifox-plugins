@@ -10,9 +10,10 @@ def register_ui(registry) -> None:
     """
     from .cards import GitDashboardCard
 
-    registry.register_floating_card(
-        plugin_name="git-dashboard",
-        card_id="git-dashboard",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="git-dashboard",
         widget_class=GitDashboardCard,
         container="bottom",
         title="Git 仪表盘",

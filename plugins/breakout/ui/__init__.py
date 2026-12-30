@@ -8,9 +8,10 @@ def register_ui(registry):
     """
     from .breakout_card import BreakoutCard
 
-    registry.register_floating_card(
-        plugin_name="breakout",
-        card_id="breakout",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="breakout",
         widget_class=BreakoutCard,
         container="bottom",
         title="打砖块",

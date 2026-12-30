@@ -9,7 +9,8 @@
         "en": "Agent Trace"
     },
     "description": "查看会话中的系统提示、思考、工具调用和最近模型输入，按耗时或 Token 分析各步骤，在消息页脚显示平均吞吐量。",
-    "version": "0.1.1",
+    "version": "0.1.2",
+    "min_host_version": "0.8.3",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -18,6 +19,7 @@
     "type": "user",
     "api_version": 2,
     "capabilities": [
+        "ui.slots",
         "model.schema",
         "session.read",
         "service.fox-runtime:summary",

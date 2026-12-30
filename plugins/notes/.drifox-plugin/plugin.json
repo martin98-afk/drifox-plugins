@@ -9,7 +9,7 @@
     "light": "icon.png",
     "dark": "icon.png"
   },
-  "version": "1.0.3",
+  "version": "1.0.4",
   "type": "user",
   "license": "MIT",
   "author": {
@@ -26,9 +26,10 @@
     "ui": true
   },
   "capabilities": [
+    "ui.slots",
     "storage.data_dir",
     "window.workbench"
   ],
   "api_version": 2,
-  "min_host_version": "0.8.0"
+  "min_host_version": "0.8.3"
 }

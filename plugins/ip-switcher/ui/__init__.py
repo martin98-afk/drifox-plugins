@@ -92,9 +92,10 @@ def register_ui(registry):
     # 4) 注册浮动卡片（自动注册 /ip-switcher 命令）
     from .ip_switcher_card import IPSwitcherCard
 
-    registry.register_floating_card(
-        plugin_name="ip-switcher",
-        card_id="ip-switcher",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="ip-switcher",
         widget_class=IPSwitcherCard,
         container="right",
         title="IP自动换绑",

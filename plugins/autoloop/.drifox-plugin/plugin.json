@@ -8,7 +8,7 @@
         "zh": "AutoLoop 自动循环"
     },
     "description": "AutoLoop 自动循环模式 — 规划→执行→归档三阶段长任务自动执行（对话引擎插件化首例，经 UI 服务门面驱动自建 ConversationCore）",
-    "version": "1.2.3",
+    "version": "1.2.4",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -16,8 +16,9 @@
     "license": "MIT",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.8.3",
     "capabilities": [
+        "ui.slots",
         "engine.stack",
         "ui.exclusive",
         "agent.read",

@@ -8,9 +8,9 @@
         "zh": "俄罗斯方块"
     },
     "description": "经典俄罗斯方块——在 DriFox 中直接玩的浮動卡片",
-    "capabilities": [],
-    "version": "0.3.6",
-    "min_host_version": "0.8.0",
+    "capabilities": ["ui.slots"],
+    "version": "0.3.7",
+    "min_host_version": "0.8.3",
     "author": {
         "name": "DriFox Contributor"
     },

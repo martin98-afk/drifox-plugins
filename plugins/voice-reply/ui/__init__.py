@@ -474,9 +474,10 @@ def register_ui(registry) -> None:
         del sys.modules[k]
 
     icons = _icons_dir()
-    registry.register_footer_action(
-        plugin_name=PLUGIN_NAME,
-        action_id=_ACTION_ID,
+    registry["ui.slots"](
+        "register",
+        slot="footer:action",
+        entry_id=_ACTION_ID,
         icon_path=str(icons / "speaker.svg"),
         icon_light_path=str(icons / "speaker_light.svg"),
         tooltip=_TOOLTIP_IDLE,
@@ -498,11 +499,12 @@ def _register_config_card(registry) -> None:
     try:
         from .config_card import _VoiceConfigCard
 
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-config",
-            "语音播报配置",
-            _VoiceConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-config",
+            title="语音播报配置",
+            widget_class=_VoiceConfigCard,
             priority=1,
         )
     except Exception as e:  # noqa: BLE001 — 降级到 E1 自动卡，不阻断按钮注册

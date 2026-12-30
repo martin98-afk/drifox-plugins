@@ -28,9 +28,10 @@ def register_ui(registry):
     from .cards import CronTasksCard
 
     # 任务中心卡（full 覆盖对话区；经左侧边栏插件列表 / /cron-tasks:tasks 命令弹出）
-    registry.register_floating_card(
-        plugin_name="cron-tasks",
-        card_id="tasks",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="tasks",
         widget_class=CronTasksCard,
         container="full",
         title="定时任务",

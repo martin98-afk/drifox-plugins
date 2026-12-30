@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 290 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 291 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -25,6 +25,7 @@
 
 | 插件 | 用途 | 组件 |
 |---|---|---|
+| [agent-trace](agent-trace/) | 查看会话中的系统提示、思考、工具调用和最近模型输入，按耗时或 Token 分析各步骤，在消息页脚显示平均吞吐量。 | ui |
 | [ai-town](ai-town/) | 在原版 AI Town 观察居民、加入对话、暂停世界。可用 DriFox 当前模型驱动本机居民，查看小镇近况并带回主窗。 | ui |
 | [autoloop](autoloop/) | AutoLoop 自动循环模式 — 规划→执行→归档三阶段长任务自动执行（对话引擎插件化首例，经 UI 服务门面驱动自建 ConversationCore） | ui, agents |
 | [bili-scroll](bili-scroll/) | 每天替你刷一轮 B站：按关键词或推荐流搜视频、逐条读字幕判断、挑出值得的写成日报，特别值得的经你授权后自动评论 @你。扫码登录、峰谷时段自动跑、判重防打扰。 | tools, commands, skills, ui, mcp |

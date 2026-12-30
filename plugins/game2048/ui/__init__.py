@@ -8,9 +8,10 @@ def register_ui(registry):
     """
     from .game2048_card import Game2048Card
 
-    registry.register_floating_card(
-        plugin_name="game2048",
-        card_id="game2048",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="game2048",
         widget_class=Game2048Card,
         container="bottom",
         title="2048",

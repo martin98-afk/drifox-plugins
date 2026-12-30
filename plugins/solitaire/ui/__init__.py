@@ -8,9 +8,10 @@ def register_ui(registry):
     """
     from .solitaire_card import SolitaireCard
 
-    registry.register_floating_card(
-        plugin_name="solitaire",
-        card_id="solitaire",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="solitaire",
         widget_class=SolitaireCard,
         container="bottom",
         title="接龙 Solitaire",

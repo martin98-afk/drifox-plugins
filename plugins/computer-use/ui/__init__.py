@@ -349,11 +349,12 @@ def _save_position(position):
 
 def register_ui(registry):
     global _progress
-    registry.register_settings_tab(
-        _NAME,
-        "computer_use",
-        "电脑控制",
-        _SettingsPage,
+    registry["ui.slots"](
+        "register",
+        slot="settings-tab",
+        entry_id="computer_use",
+        title="电脑控制",
+        widget_class=_SettingsPage,
         priority=40,
         metadata={"description": "后台操作、访问范围、批量动作上限和驱动状态"},
     )

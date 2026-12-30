@@ -505,7 +505,7 @@ kit.list = function (host, opts) {
         const end = Math.min(items.length, Math.ceil((top + height) / rowHeight) + overscan);
         return [start, end];
     }
-    function render() {
+    function render(top) {
         scheduled = false;
         // 自愈：外部若清空过宿主（如空态用 textContent='' 抹掉内容），
         // spacer/viewport 会一起被删。此时 virtual 标志仍是 true，不重建
@@ -537,6 +537,11 @@ kit.list = function (host, opts) {
                 if (child === spacer || child === viewport || child === emptyNode) continue;
                 child.remove();
             }
+        }
+        // 恢复时先撑出完整高度，再按目标位置计算虚拟行，避免先画首屏再跳转。
+        if (virtual) {
+            spacer.style.height = (items.length * rowHeight) + 'px';
+            if (top != null) host.scrollTop = top;
         }
         const [start, end] = range();
         const wanted = new Map();
@@ -574,21 +579,22 @@ kit.list = function (host, opts) {
         for (let i = 0; i < ordered.length; i += 1) {
             if (parent.children[i] !== ordered[i]) parent.insertBefore(ordered[i], parent.children[i] || null);
         }
-        if (virtual) spacer.style.height = (items.length * rowHeight) + 'px';
         if (emptyNode) emptyNode.hidden = items.length > 0;
+        if (!virtual && top != null) host.scrollTop = top;
         scheduleFit(parent);
     }
     function schedule() {
         if (scheduled) return;
         scheduled = true;
-        requestAnimationFrame(render);
+        requestAnimationFrame(() => render());
     }
     host.addEventListener('scroll', schedule, { passive: true });
     if (window.ResizeObserver) new ResizeObserver(schedule).observe(host);
 
     return {
         node: host,
-        update(next) { items = next || []; render(); },
+        rowHeight, keyOf,
+        update(next, top) { items = next || []; render(top); },
         get items() { return items; },
         scrollToIndex(index) {
             if (!virtual) return;

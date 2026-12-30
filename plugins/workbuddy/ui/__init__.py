@@ -96,9 +96,10 @@ def register_ui(registry):
 
     # 3) 注册浮动卡片（自动注册 /artifacts 命令）
     try:
-        registry.register_floating_card(
-            plugin_name="workbuddy",
-            card_id="artifacts",
+        registry["ui.slots"](
+            "register",
+            slot="card:floating",
+            entry_id="artifacts",
             widget_class=ArtifactPanelCard,
             container="right",
             title="产物",

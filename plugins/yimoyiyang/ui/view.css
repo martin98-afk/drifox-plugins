@@ -26,6 +26,13 @@
 .ym-tabs-row .search .hint { left: 27px; font-size: .84em; color: var(--text-muted); }
 .ym-tabs-row .search .clear { right: 4px; }
 .ym-view.scroll { overflow: auto; overscroll-behavior: contain; }
+.ym-view.scroll > * { flex: none; }
+.ym-view .list-item:focus-visible { outline-offset: -2px; background: var(--hover); }
+@media (max-width: 430px) {
+    .ym-tabs-row .tab { padding: 7px; }
+    .ym-tabs-row .tab .count { display: none; }
+    .ym-tabs-row .search { min-width: 80px; }
+}
 .ym-view.ym-works { padding: 10px 0 2px 2px; }
 .ym-view.ym-works .pager { padding: 4px 0 0; }
 .ym-view.ym-works .q-head { margin-bottom: 6px; }
@@ -68,12 +75,15 @@
 .q-meta { font-size: .8em; color: var(--text-muted); white-space: nowrap; overflow: hidden; }
 
 /* ── 题面详情 ─────────────────────────────────────── */
-.back { align-self: flex-start; margin: -4px 0 2px -8px; }
+.detail-actions { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--divider); }
+.detail-actions .btn { padding: 0 6px; }
+.detail-actions .btn:first-child { margin-left: -4px; }
+.detail-actions .btn:last-child:not(:disabled) { color: var(--accent); background: var(--selected); border-color: transparent; }
+.detail-actions .btn:last-child:hover:not(:disabled) { border-color: var(--accent); }
 .d-title { margin: 0 0 6px; font-size: 1.3em; font-weight: var(--fw-bold); letter-spacing: .01em; line-height: 1.35; }
 .d-sum { margin: 0 0 8px; font-size: .93em; color: var(--text-secondary); line-height: 1.6; }
 .d-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; font-size: .82em; color: var(--text-muted); }
 .d-meta .dot { opacity: .55; }
-.d-link { margin-left: auto; color: var(--accent); cursor: pointer; white-space: nowrap; }
 
 .prompt-card { padding: 11px 12px 10px; margin-bottom: 14px; }
 .prompt-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -93,7 +103,7 @@
 .sec-head { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 4px; }
 .sec-title { font-size: .95em; font-weight: var(--fw-semibold); color: var(--text); }
 .sec-count { font-size: .82em; color: var(--text-muted); }
-.sec-link { margin-left: auto; font-size: .82em; color: var(--accent); cursor: pointer; }
+.sec-link { flex: none; border: 0; background: none; padding: 2px 0; margin-left: auto; font-size: .82em; color: var(--accent); }
 
 .ref-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
 .ref-item { flex: none; width: 120px; }

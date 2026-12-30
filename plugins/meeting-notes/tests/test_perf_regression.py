@@ -221,9 +221,18 @@ class RowReuseTests(unittest.TestCase):
 
         class R:
             def __init__(self): self.card = {}
-            def register_floating_card(self, **kw): self.card.update(kw)
-            def register_titlebar_list(self, **kw): self.titlebar = kw
-            def register_settings_card(self, *args, **kw): self.settings = args
+            def __getitem__(self, key):
+                assert key == "ui.slots"
+                return self.register
+
+            def register(self, action, *, slot, **options):
+                assert action == "register"
+                if slot == "card:floating":
+                    self.card.update(options)
+                elif slot == "titlebar:list":
+                    self.titlebar = options
+                else:
+                    self.settings = options
         reg = R()
         ui.register_ui(reg)
 

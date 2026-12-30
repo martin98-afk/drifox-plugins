@@ -24,23 +24,23 @@ sidebar_registered = {}
 
 
 class FakeRegistry:
-    def register_floating_card(self, **kw):
-        registered.update(kw)
+    def __getitem__(self, key):
+        assert key == "ui.slots"
+        return self.register
 
-    def register_sidebar_item(self, **kw):
-        sidebar_registered.update(kw)
+    def register(self, action, *, slot, **kw):
+        assert action == "register" and "plugin_name" not in kw
+        assert slot in ("card:floating", "sidebar")
+        (registered if slot == "card:floating" else sidebar_registered).update(kw)
 
-    def _resolve_global_host(self):
-        return None  # 假死探测路径：无 host → 跳过自愈分支
-
-    def toggle_floating_card(self, card_id):
+    def toggle_floating_card(self, card_id, *, repair_visibility):
+        assert repair_visibility
         sidebar_registered.setdefault("toggled", []).append(card_id)
 
 
 ui.register_ui(FakeRegistry())
 
-assert registered["plugin_name"] == "magpie"
-assert registered["card_id"] == "magpie:web"
+assert registered["entry_id"] == "magpie:web"
 assert registered["container"] == "full"
 assert registered["default_visible"] is False
 assert callable(registered["context_provider"])
@@ -51,12 +51,11 @@ assert "primary_entry" not in meta  # 入口侧栏项改手写注册（假死自
 assert registered["widget_class"].__name__ == "MagpieWebPage"
 
 # 侧栏项注册：card_id 带 ":" 保命令名；group=custom 进「自定义插件」折叠区
-assert sidebar_registered["plugin_name"] == "magpie"
-assert sidebar_registered["item_id"] == "magpie:web"
+assert sidebar_registered["entry_id"] == "magpie:web"
 assert sidebar_registered["label"] == "magpie"
 assert sidebar_registered["group"] == "custom"
 assert sidebar_registered["card_id"] == "magpie:web"
 assert callable(sidebar_registered["on_click"])
 sidebar_registered["on_click"]({})
 assert sidebar_registered["toggled"] == ["magpie:web"]
-print("UI full-card + self-heal sidebar item OK:", registered["card_id"], "/", registered["container"])
+print("UI full-card + self-heal sidebar item OK:", registered["entry_id"], "/", registered["container"])

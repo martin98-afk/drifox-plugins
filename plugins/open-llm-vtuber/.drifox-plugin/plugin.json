@@ -4,7 +4,7 @@
     "zh": "Open-LLM-VTuber · 虚拟伙伴"
   },
   "description": "打开 Open-LLM-VTuber 原版 Live2D 互动页。支持本机服务、DriFox 当前模型、角色设置和对话引用。",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "icon": "icon.svg",
   "type": "user",
   "author": {
@@ -12,11 +12,12 @@
   },
   "license": "GPL-3.0-or-later",
   "api_version": 2,
-  "min_host_version": "0.8.0",
+  "min_host_version": "0.8.3",
   "components": {
     "ui": true
   },
   "capabilities": [
+    "ui.slots",
     "service.local-web-runtime:workspace",
     "plugin.config.read",
     "plugin.config.write",

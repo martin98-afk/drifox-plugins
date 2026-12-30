@@ -6,10 +6,10 @@
     },
     "description": "整页编辑 draw.io 图表，打开本地文件或 AI 草图，保存可编辑源图，导出 PNG、SVG，把图表和修改摘要带回主窗。",
     "icon": "icon.svg",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.8.3",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -26,6 +26,7 @@
         "tools": true
     },
     "capabilities": [
+        "ui.slots",
         "storage.data_dir",
         "input.write",
         "ui.card.show",

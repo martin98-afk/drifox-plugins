@@ -30,9 +30,10 @@ def register_ui(registry):
     from .cards import AutoLoopConfigCard, AutoLoopRunningCard
 
     # 配置卡（full 覆盖对话区，hide_sidebar：不进侧边栏，仅经输入按钮/命令弹出）
-    registry.register_floating_card(
-        plugin_name="autoloop",
-        card_id="config",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="config",
         widget_class=AutoLoopConfigCard,
         container="full",
         title="AutoLoop 配置",
@@ -40,9 +41,10 @@ def register_ui(registry):
         metadata={"hide_sidebar": True},
     )
     # 运行卡（full 覆盖，hide_sidebar：仅由控制器在启动时弹出）
-    registry.register_floating_card(
-        plugin_name="autoloop",
-        card_id="running",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="running",
         widget_class=AutoLoopRunningCard,
         container="full",
         title="AutoLoop 运行",
@@ -51,9 +53,10 @@ def register_ui(registry):
     )
     # 输入区按钮（替代原工具栏 auto_loop_btn；图标复用插件 manifest 无限.svg）
     _icon = _PLUGIN_ROOT / "icons" / "无限.svg"
-    registry.register_input_button(
-        plugin_name="autoloop",
-        button_id="autoloop",
+    registry["ui.slots"](
+        "register",
+        slot="toolbar:input",
+        entry_id="autoloop",
         icon_path=str(_icon) if _icon.exists() else "",
         tooltip="AutoLoop 自动循环（规划→执行→归档）",
         on_click=_on_input_button_clicked,

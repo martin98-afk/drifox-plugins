@@ -601,9 +601,8 @@ def register_ui(registry):
     for c in cards:
         cls = "_" + "".join(p.title() for p in c["extension"].split("_")) + "Placeholder"
         if c["extension"] == "floating_card":
-            init_py += f'''    registry.register_floating_card(
-        plugin_name="{plugin_id}",
-        card_id="{c['card_id']}",
+            init_py += f'''    registry["ui.slots"](
+        "register", slot="card:floating", entry_id="{c['card_id']}",
         widget_class={cls},
         container="{c['container']}",
         title="{TODO_MARK}: 卡片标题",
@@ -611,11 +610,10 @@ def register_ui(registry):
     )
 '''
         elif c["extension"] == "settings_card":
-            init_py += f'''    registry.register_settings_card(
-        "{plugin_id}",
-        "{c['card_id']}",
-        "{TODO_MARK}: 设置卡标题",
-        {cls},
+            init_py += f'''    registry["ui.slots"](
+        "register", slot="settings:plugins", entry_id="{c['card_id']}",
+        title="{TODO_MARK}: 设置卡标题",
+        widget_class={cls},
         priority=1,
     )
 '''
@@ -624,9 +622,8 @@ def register_ui(registry):
         """{TODO_MARK}: 返回 HTML 字符串。"""
         return "<p>TODO: 渲染 HTML</p>"
 
-    registry.register_content_renderer(
-        plugin_name="{plugin_id}",
-        type_name="{c['card_id'].rsplit('-', 1)[-1]}",
+    registry["ui.slots"](
+        "register", slot="message:content", entry_id="{c['card_id'].rsplit('-', 1)[-1]}",
         render_func=_render_{re.sub(r"[^a-z0-9]", "_", c['card_id'])},
         priority=0,
     )
@@ -639,9 +636,8 @@ def register_ui(registry):
     def _factory_{re.sub(r"[^a-z0-9]", "_", c['card_id'])}(message, parent=None):
         return {cls}(parent)
 
-    registry.register_message_factory(
-        plugin_name="{plugin_id}",
-        name="{c['card_id']}",
+    registry["ui.slots"](
+        "register", slot="message:factory", entry_id="{c['card_id']}",
         condition_func=_cond_{re.sub(r"[^a-z0-9]", "_", c['card_id'])},
         factory_func=_factory_{re.sub(r"[^a-z0-9]", "_", c['card_id'])},
         priority=0,
@@ -681,6 +677,7 @@ def build_manifest(plugin_id: str, description: str, comps: dict) -> dict:
         "min_host_version": "0.5.0",
         "keywords": ["dsh", "deepseek-harness", "migrated"],
         "components": comps,
+        **({"capabilities": ["ui.slots"]} if comps.get("ui") else {}),
     }
 
 

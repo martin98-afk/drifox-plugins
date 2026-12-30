@@ -218,9 +218,10 @@ def register_ui(registry):
     for k in stale:
         del sys.modules[k]
 
-    registry.register_welcome_tab(
-        plugin_name="calendar",
-        mode_key="calendar",
+    registry["ui.slots"](
+        "register",
+        slot="welcome:tab",
+        entry_id="calendar",
         label="📅 日历",
         render_func=lambda ctx: _render_calendar_html(ctx),
     )

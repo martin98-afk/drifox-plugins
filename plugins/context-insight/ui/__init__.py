@@ -29,11 +29,7 @@ def _icons() -> tuple[str, str]:
 def _open_session_tab(registry) -> None:
     """打开洞察页并切到「会话上下文」tab。"""
     try:
-        show = getattr(registry, "_show_floating_card", None)
-        if callable(show):
-            show(CARD_INSIGHTS)
-        else:
-            registry.toggle_floating_card(CARD_INSIGHTS)
+        registry.reveal_floating_card(CARD_INSIGHTS)
         widget = registry.get_floating_card_widget(CARD_INSIGHTS)
         if widget is not None and hasattr(widget, "show_tab"):
             widget.show_tab("session")
@@ -58,9 +54,10 @@ def register_ui(registry) -> None:
 
     light, dark = _icons()
 
-    registry.register_floating_card(
-        plugin_name=PLUGIN_NAME,
-        card_id=CARD_INSIGHTS,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=CARD_INSIGHTS,
         widget_class=InsightsPage,
         container="full",
         title="上下文洞察",
@@ -80,11 +77,12 @@ def register_ui(registry) -> None:
 
     # dsh-context 的 /context 短命令：直达「会话上下文」tab
     try:
-        registry.register_ui_command(
-            "context",
-            "打开上下文洞察页（会话上下文）",
-            lambda _args="": _open_session_tab(registry),
-            owner=PLUGIN_NAME,
+        registry["ui.slots"](
+            "register",
+            slot="command",
+            entry_id="context",
+            description="打开上下文洞察页（会话上下文）",
+            handler=lambda _args="": _open_session_tab(registry),
             override_external=False,
         )
     except Exception as e:  # noqa: BLE001
@@ -96,9 +94,7 @@ def register_ui(registry) -> None:
 def unload_ui(registry) -> None:
     """卸载钩子：先停后台线程，再清模块缓存。"""
     try:
-        instances = getattr(registry, "_card_widget_instances", {}) or {}
-        for cards in list(instances.values()):
-            widget = cards.get(CARD_INSIGHTS) if hasattr(cards, "get") else None
+        for widget in registry.floating_card_instances(CARD_INSIGHTS):
             if widget is not None and hasattr(widget, "shutdown"):
                 try:
                     widget.shutdown()

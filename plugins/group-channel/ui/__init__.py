@@ -40,9 +40,10 @@ def register_ui(registry) -> None:
         "hide_sidebar": True,
         **_icons(),
     }
-    registry.register_floating_card(
-        plugin_name=PLUGIN_NAME,
-        card_id=CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=CARD_ID,
         widget_class=ChannelPage,
         container="full",
         title="群聊频道",
@@ -52,9 +53,10 @@ def register_ui(registry) -> None:
 
     from .channel_list import ChannelList
 
-    registry.register_titlebar_list(
-        plugin_name=PLUGIN_NAME,
-        tab_id=CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="titlebar:list",
+        entry_id=CARD_ID,
         label="频道",
         widget_factory=lambda parent, context: ChannelList(parent, context),
         card_id=CARD_ID,
@@ -64,9 +66,10 @@ def register_ui(registry) -> None:
     # right 容器卡 → 宿主工作台动态 tab：点「频道信息」才出现，关闭即摘 tab
     from .info_card import ChannelInfoCard
 
-    registry.register_floating_card(
-        plugin_name=PLUGIN_NAME,
-        card_id=INFO_CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=INFO_CARD_ID,
         widget_class=ChannelInfoCard,
         container="right",
         title="频道信息",

@@ -4,7 +4,7 @@
     "zh": "AI Town · 像素小镇"
   },
   "description": "在原版 AI Town 观察居民、加入对话、暂停世界。可用 DriFox 当前模型驱动本机居民，查看小镇近况并带回主窗。",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "icon": "icon.svg",
   "type": "user",
   "author": {
@@ -12,11 +12,12 @@
   },
   "license": "GPL-3.0-or-later",
   "api_version": 2,
-  "min_host_version": "0.8.0",
+  "min_host_version": "0.8.3",
   "components": {
     "ui": true
   },
   "capabilities": [
+    "ui.slots",
     "service.local-web-runtime:workspace",
     "plugin.config.read",
     "plugin.config.write",

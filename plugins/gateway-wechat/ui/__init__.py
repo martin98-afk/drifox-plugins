@@ -26,11 +26,12 @@ def register_ui(registry) -> None:
     try:
         from .config_card import WechatConfigCard
 
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-config",
-            "微信机器人配置",
-            WechatConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-config",
+            title="微信机器人配置",
+            widget_class=WechatConfigCard,
             priority=1,
         )
         logger.info("[gateway-wechat] 设置卡已注册")

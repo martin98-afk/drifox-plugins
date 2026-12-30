@@ -5,7 +5,7 @@
         "en": "Yimo Yiyang Gallery"
     },
     "description": "右侧工作台里的亿模亿样（ArenaGalleri）：浏览各题目的模型作品与截图，一键把提示词写入输入框或复制，支持榜单与在线预览",
-    "version": "1.2.3",
+    "version": "1.3.0",
     "type": "user",
     "author": {
         "name": "DriFox"
@@ -29,10 +29,11 @@
         "ui": true
     },
     "capabilities": [
+        "ui.slots",
         "net.http",
         "input.write",
         "storage.data_dir"
     ],
     "api_version": 2,
-    "min_host_version": "0.8.0"
+    "min_host_version": "0.8.3"
 }

@@ -3392,14 +3392,22 @@ def register_ui(registry):
             toggles[0](_arg)
 
     # 入口跟随宿主侧栏，避免聊天区收窄后浮层遮挡输入框和欢迎页签。
-    registry.register_sidebar_item(
-        plugin_name="event-deck",
-        item_id="event-deck:toggle",
+    registry["ui.slots"](
+        "register",
+        slot="sidebar",
+        entry_id="event-deck:toggle",
         label="星际观测站",
         icon_path=str(Path(__file__).resolve().parents[1] / "icon.svg"),
         on_click=lambda _context: toggle(),
     )
-    registry.register_ui_command("orion", "星际观测站 · 打开、关闭、巡航、下一星域、流星雨", toggle, owner="event-deck", override_external=False)
+    registry["ui.slots"](
+        "register",
+        slot="command",
+        entry_id="orion",
+        description="星际观测站 · 打开、关闭、巡航、下一星域、流星雨",
+        handler=toggle,
+        override_external=False,
+    )
     handle = pool_for(surface="ui").inject([SERVICE, "session.active"], lambda ready: mount(ready, toggles))
     if not isinstance(_ACTIVE_CLEARERS, list):
         _ACTIVE_CLEARERS.clear()

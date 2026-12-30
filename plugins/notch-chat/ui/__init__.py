@@ -80,8 +80,13 @@ def register_ui(registry):
 
     app._notch_chat_dispose = dispose
     app.aboutToQuit.connect(dispose)
-    registry.register_sidebar_item(
-        plugin_name=PLUGIN, item_id=ITEM, label="顶边快捷对话",
-        group="custom", default_visible=True, on_click=on_sidebar,
+    registry["ui.slots"](
+        "register",
+        slot="sidebar",
+        entry_id=ITEM,
+        label="顶边快捷对话",
+        group="custom",
+        default_visible=True,
+        on_click=on_sidebar,
     )
     QTimer.singleShot(0, open_panel)

@@ -265,6 +265,25 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(status, 503)
         self.assertNotIn("private", data)
 
+    def test_client_init_failure_ends_stream_without_exposing_diagnostics(self):
+        self.body["stream"] = True
+        self.session.turn.return_value = SimpleNamespace(
+            ok=False, timed_out=False, error="模型客户端初始化失败，private diagnostic"
+        )
+        status, data = self.post()
+        self.assertEqual(status, 200)
+        self.assertIn("模型客户端初始化失败", data)
+        self.assertIn("重启 DriFox", data)
+        self.assertNotIn("private", data)
+        self.assertTrue(data.endswith("data: [DONE]\n\n"))
+
+    def test_unknown_engine_error_does_not_blame_quota_or_expose_details(self):
+        self.session.turn.return_value = SimpleNamespace(ok=False, timed_out=False, error="private diagnostic")
+        status, data = self.post()
+        self.assertEqual(status, 502)
+        self.assertNotIn("配额", data)
+        self.assertNotIn("private", data)
+
     def test_non_stream(self):
         self.session.turn.return_value = SimpleNamespace(ok=True, text="回复")
         status, data = self.post()

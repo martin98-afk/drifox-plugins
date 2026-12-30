@@ -57,9 +57,14 @@ class Page(QWidget):
 
 
 def register_ui(registry):
-    registry.register_floating_card(
-        plugin_name=NAME, card_id=NAME + ":web", widget_class=Page,
-        container="full", title="ComfyUI · 图像工作台", default_visible=False,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=NAME + ":web",
+        widget_class=Page,
+        container="full",
+        title="ComfyUI · 图像工作台",
+        default_visible=False,
         metadata={"full_card": True, "primary_entry": {"kind": "sidebar", "label": "ComfyUI"}},
     )
 

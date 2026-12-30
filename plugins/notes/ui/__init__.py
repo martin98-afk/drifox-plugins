@@ -15,9 +15,10 @@ def register_ui(registry):
 
     from .card import OriginalNoteCard
 
-    registry.register_floating_card(
-        plugin_name=PLUGIN_NAME,
-        card_id=CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=CARD_ID,
         widget_class=OriginalNoteCard,
         container="right",
         title="笔记",

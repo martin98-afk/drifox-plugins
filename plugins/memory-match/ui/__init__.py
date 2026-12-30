@@ -8,9 +8,10 @@ def register_ui(registry):
     """
     from .memory_card import MemoryMatchCard
 
-    registry.register_floating_card(
-        plugin_name="memory-match",
-        card_id="memory-match",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="memory-match",
         widget_class=MemoryMatchCard,
         container="bottom",
         title="记忆翻牌",

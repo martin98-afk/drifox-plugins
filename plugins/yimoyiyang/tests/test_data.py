@@ -136,6 +136,19 @@ def test_question_detail():
     assert idx.question("missing") is None
 
 
+def test_submission_link_requires_explicit_permission():
+    catalog = _catalog()
+    idx = data.CatalogIndex(catalog)
+    assert idx.question("q-arch")["submitUrl"] == "https://gallery.arenaofbias.icu/#/submit/q-arch"
+    assert idx.question("q-story")["submitUrl"] == ""
+    raw = catalog["questions"][0]
+    for value in (False, "false", None):
+        raw["acceptsUploads"] = value
+        assert data.CatalogIndex(catalog).question("q-arch")["submitUrl"] == ""
+    raw.update(id="q/a#b", acceptsUploads=True)
+    assert data.CatalogIndex(catalog).question("q/a#b")["submitUrl"].endswith("#/submit/q%2Fa%23b")
+
+
 def test_works_for_task_and_rows():
     idx = data.CatalogIndex(_catalog())
     works = idx.works_for("q-arch")

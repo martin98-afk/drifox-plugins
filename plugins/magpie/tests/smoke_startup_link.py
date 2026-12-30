@@ -45,11 +45,13 @@ class _Reg:
     def __init__(self):
         self.calls = []
 
-    def register_floating_card(self, **kw):
-        self.calls.append(("card", kw))
+    def __getitem__(self, key):
+        assert key == "ui.slots"
+        return self.register
 
-    def register_sidebar_item(self, **kw):
-        self.calls.append(("sidebar", kw))
+    def register(self, action, *, slot, **kw):
+        assert action == "register" and "plugin_name" not in kw
+        self.calls.append((slot, kw))
 
     def _resolve_global_host(self):
         return None

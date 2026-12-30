@@ -107,6 +107,15 @@ class YimoyiyangPage(WebUIPage):
         if self._index is None and not self._fetching:
             self._start_catalog_fetch()
 
+    def hideEvent(self, event):  # noqa: N802 - Qt 回调
+        # WebView 的可见性不一定映射为 document.hidden，保留期内先落到页面实例。
+        self.emit("workbench", False)
+        super().hideEvent(event)
+
+    def showEvent(self, event):  # noqa: N802 - Qt 回调
+        super().showEvent(event)
+        self.emit("workbench", True)
+
     def refresh_data(self) -> None:
         """工作台切页回调：没数据时补拉。"""
         if self._index is None and not self._fetching:
@@ -293,7 +302,7 @@ class YimoyiyangPage(WebUIPage):
         return self._state_payload()
 
     def rpc_ui_state(self, state: dict | None = None) -> dict:
-        """读取/保存界面位置（页签、题面、搜索词、筛选、分页）。
+        """读取/保存界面位置（页签、题面、搜索词、筛选、分页、滚动锚点）。
 
         view 隐藏 8 秒后被销毁重建，boot 时靠这份存档回到离开前的界面。
         """

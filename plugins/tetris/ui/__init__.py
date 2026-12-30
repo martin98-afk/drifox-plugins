@@ -8,9 +8,10 @@ def register_ui(registry):
     """
     from .tetris_card import TetrisCard
 
-    registry.register_floating_card(
-        plugin_name="tetris",
-        card_id="tetris",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="tetris",
         widget_class=TetrisCard,
         container="bottom",
         title="俄罗斯方块",

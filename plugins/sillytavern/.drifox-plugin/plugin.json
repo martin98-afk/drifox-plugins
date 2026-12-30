@@ -6,20 +6,21 @@
     },
     "description": "在 DriFox 内打开 SillyTavern 原版酒馆，管理角色卡、世界书和聊天。使用 DriFox 模型流式对话，双向导入会话，选中文字带回主窗，按需同步模型。支持复用已有酒馆或独立安装。",
     "icon": "icon.svg",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "type": "user",
     "author": {"name": "DriFox Contributors"},
     "license": "GPL-3.0-or-later",
     "keywords": ["酒馆", "SillyTavern", "角色卡", "世界书", "角色扮演", "聊天"],
     "components": {"ui": true},
     "api_version": 2,
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.8.3",
     "dependencies": {
         "plugins": {
             "node-runtime": ">=1.0.2"
         }
     },
     "capabilities": [
+        "ui.slots",
         "plugin.read",
         "plugin.config.read",
         "plugin.config.write",

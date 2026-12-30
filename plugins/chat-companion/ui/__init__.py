@@ -95,19 +95,48 @@ def register_ui(registry):
     try:
         from .gallery import CompanionConfigForm
 
-        registry.register_settings_card(PLUGIN, f"{PLUGIN}-config", "智能伙伴", CompanionConfigForm,
-                                        section="plugins", priority=1)
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN}-config",
+            title="智能伙伴",
+            widget_class=CompanionConfigForm,
+            priority=1,
+        )
     except (ImportError, AttributeError, RuntimeError, ValueError) as exc:
         logger.warning(f"伙伴选择器加载失败，使用自动配置表单：{exc}")
-    registry.register_sidebar_item(
-        plugin_name=PLUGIN, item_id=f"{PLUGIN}:toggle", label="智能伙伴",
-        icon_path=str(ROOT / "icon.svg"), on_click=_toggle_companion,
+    registry["ui.slots"](
+        "register",
+        slot="sidebar",
+        entry_id=f"{PLUGIN}:toggle",
+        label="智能伙伴",
+        icon_path=str(ROOT / "icon.svg"),
+        on_click=_toggle_companion,
     )
-    registry.register_ui_command("pet", "唤醒或收起智能伙伴", _toggle_companion, owner=PLUGIN, override_external=False)
-    registry.register_ui_command("pet-presence", "伙伴：显示 / 鼠标穿透 / 消失 循环切换",
-                                 _cycle_presence, owner=PLUGIN, override_external=False)
-    registry.register_ui_command("pet-stack", "伙伴：通知栏 展开 / 折叠 / 数字圆球 循环切换",
-                                 _cycle_stack, owner=PLUGIN, override_external=False)
+    registry["ui.slots"](
+        "register",
+        slot="command",
+        entry_id="pet",
+        description="唤醒或收起智能伙伴",
+        handler=_toggle_companion,
+        override_external=False,
+    )
+    registry["ui.slots"](
+        "register",
+        slot="command",
+        entry_id="pet-presence",
+        description="伙伴：显示 / 鼠标穿透 / 消失 循环切换",
+        handler=_cycle_presence,
+        override_external=False,
+    )
+    registry["ui.slots"](
+        "register",
+        slot="command",
+        entry_id="pet-stack",
+        description="伙伴：通知栏 展开 / 折叠 / 数字圆球 循环切换",
+        handler=_cycle_stack,
+        override_external=False,
+    )
     _registered = True
     _on_gui_thread(_restore_visible)
 

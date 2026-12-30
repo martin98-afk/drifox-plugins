@@ -31,11 +31,12 @@ def _register_settings_card(registry) -> None:
     try:
         from .config_card import DiagnosticsCard
 
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-settings",
-            "诊断包",
-            DiagnosticsCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-settings",
+            title="诊断包",
+            widget_class=DiagnosticsCard,
             priority=1,
         )
     except Exception as exc:  # noqa: BLE001 — 旧宿主无该方法时不阻断命令入口

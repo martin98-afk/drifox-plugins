@@ -17,9 +17,10 @@ def register_ui(registry) -> None:
 
     from .page import YimoyiyangPage
 
-    registry.register_workbench_tab(
-        plugin_name=PLUGIN_NAME,
-        page_id=PAGE_ID,
+    registry["ui.slots"](
+        "register",
+        slot="workbench:page",
+        entry_id=PAGE_ID,
         label="亿模亿样",
         widget_class=YimoyiyangPage,
         priority=10,

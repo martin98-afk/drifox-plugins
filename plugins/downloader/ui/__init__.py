@@ -22,9 +22,10 @@ def register_ui(registry):
 
     from .card import DownloaderCard
 
-    registry.register_floating_card(
-        plugin_name=PLUGIN_NAME,
-        card_id="downloader",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="downloader",
         widget_class=DownloaderCard,
         container="right",
         title="下载器",

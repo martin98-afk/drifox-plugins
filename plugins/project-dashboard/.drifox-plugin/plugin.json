@@ -10,17 +10,18 @@
     "description": "项目信息看板 — 生成 commit 趋势/语言分布/贡献者/文件统计图表，欢迎卡片展示",
     "api_version": 2,
     "capabilities": [
+        "ui.slots",
         "project.roots",
         "ui.welcome.refresh"
     ],
-    "version": "0.2.10",
+    "version": "0.2.11",
     "author": {
         "name": "DriFox Contributors"
     },
     "homepage": "https://github.com/martin98-afk/DriFox",
     "license": "MIT",
     "type": "user",
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.8.3",
     "keywords": [
         "dashboard",
         "stats",

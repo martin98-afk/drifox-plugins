@@ -4,9 +4,10 @@
 def register_ui(registry):
     from .page import TavernPage
 
-    registry.register_floating_card(
-        plugin_name="sillytavern",
-        card_id="sillytavern:web",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="sillytavern:web",
         widget_class=TavernPage,
         container="full",
         title="酒馆 · SillyTavern",

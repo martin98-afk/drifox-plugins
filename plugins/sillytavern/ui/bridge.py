@@ -12,6 +12,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .models import InvalidRequest, create_turn
 
 
+def _failure_message(result):
+    # 宿主异常可能带服务商响应、请求地址和凭据，只将已识别的原因映射到固定提示。
+    if result.timed_out:
+        return "生成超时。"
+    error = getattr(result, "error", None)
+    if isinstance(error, str) and error.startswith("模型客户端初始化失败"):
+        return "模型客户端初始化失败，请重启 DriFox 后重新生成。"
+    return "DriFox 生成失败，请在主窗口确认当前模型可用后重试。"
+
+
 class Bridge(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
@@ -107,9 +117,7 @@ class _Handler(BaseHTTPRequestHandler):
                 if result.ok:
                     events.put(("done", result.text))
                 else:
-                    events.put(
-                        ("error", "生成超时。" if result.timed_out else "DriFox 生成失败，请检查模型和配额。")
-                    )
+                    events.put(("error", _failure_message(result)))
             except Exception:
                 events.put(("error", "DriFox 请求失败，请检查模型连接。"))
             finally:

@@ -31,9 +31,10 @@ def register_ui(registry):
     qrcode_popup.bind(caps_for("ui.post", plugin="bili-scroll", surface="ui"))
     register_mcp = caps_for("mcp.register", plugin="bili-scroll", surface="ui")
 
-    registry.register_floating_card(
-        plugin_name="bili-scroll",
-        card_id="bili-scroll",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="bili-scroll",
         widget_class=BiliScrollCard,
         container="full",
         title="B站值班",
@@ -44,9 +45,10 @@ def register_ui(registry):
     try:
         from .settings_card import BiliSettingsCard
 
-        registry.register_settings_card(
-            plugin_name="bili-scroll",
-            card_id="bili-scroll-config",
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id="bili-scroll-config",
             title="B站日报",
             widget_class=BiliSettingsCard,
             priority=10,

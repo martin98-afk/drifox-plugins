@@ -45,9 +45,10 @@ def register_ui(registry):
 
     from .magpie_page import MagpieWebPage
 
-    registry.register_floating_card(
-        plugin_name=_PLUGIN,
-        card_id=_CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=_CARD_ID,
         widget_class=MagpieWebPage,
         container="full",
         title="magpie",
@@ -56,31 +57,18 @@ def register_ui(registry):
         metadata={
             # 全窗口页（与设置卡同款：整页替换内容区，带 × 关闭钮）
             "full_card": True,
-            # 入口为侧栏项（下方 register_sidebar_item 手写假死自愈回调），
+            # 入口为侧栏项（下方 sidebar 回调自动修复可见状态），
             # 已注册独立 sidebar 项，宿主跳过该卡的侧栏兼容派生，不重复列条目
         },
     )
 
     def _on_sidebar_click(_context):
-        # 假死自愈：状态层可见但覆盖层容器不可见（webview 原生化副作用）
-        # → hide_card 清掉假状态，让下方 toggle 必走 show 分支
-        try:
-            host = registry._resolve_global_host()
-            if host is not None:
-                cm = getattr(host, "_card_manager", None)
-                wid = getattr(host, "_window_id", None)
-                cont = getattr(host, "_top_card_container", None)
-                if cm is not None and wid and cont is not None:
-                    if cm.is_card_visible(_CARD_ID, wid) and not cont.isVisible():
-                        logger.debug("[magpie] 检测到假可见态（容器不可见），先清状态")
-                        cm.hide_card(_CARD_ID, wid)
-        except Exception as e:  # noqa: BLE001 — 自愈探测失败不影响正常 toggle
-            logger.debug(f"[magpie] 假死探测跳过: {e}")
-        registry.toggle_floating_card(_CARD_ID)
+        registry.toggle_floating_card(_CARD_ID, repair_visibility=True)
 
-    registry.register_sidebar_item(
-        plugin_name=_PLUGIN,
-        item_id=_CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="sidebar",
+        entry_id=_CARD_ID,
         label="magpie",
         group="custom",
         default_visible=False,

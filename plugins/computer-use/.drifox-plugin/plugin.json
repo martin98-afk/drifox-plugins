@@ -4,7 +4,7 @@
     "zh": "电脑控制"
   },
   "description": "默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "author": {
     "name": "DriFox Contributors"
   },
@@ -12,7 +12,7 @@
   "license": "MIT",
   "type": "user",
   "api_version": 2,
-  "min_host_version": "0.8.0",
+  "min_host_version": "0.8.3",
   "platforms": [
     "windows",
     "linux",
@@ -29,6 +29,7 @@
     "桌面自动化"
   ],
   "capabilities": [
+    "ui.slots",
     "plugin.config.read",
     "session.read",
     "service.computer-use:progress",

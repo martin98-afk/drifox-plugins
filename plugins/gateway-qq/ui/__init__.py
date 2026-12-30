@@ -26,11 +26,12 @@ def register_ui(registry) -> None:
     try:
         from .config_card import QqConfigCard
 
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-config",
-            "QQ 机器人配置",
-            QqConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-config",
+            title="QQ 机器人配置",
+            widget_class=QqConfigCard,
             priority=1,
         )
         logger.info("[gateway-qq] 设置卡已注册")

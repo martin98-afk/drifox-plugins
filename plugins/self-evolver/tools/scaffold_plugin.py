@@ -248,19 +248,19 @@ colors:
 _UI_INIT = '''# -*- coding: utf-8 -*-
 """{plugin} UI 组件骨架 — DriFox 启动时 UIPluginRegistry.load_plugin 调用。
 
-主程序 UIPluginRegistry（app/plugins/registries/ui_plugin_registry.py）提供
-**8 类扩展点**（按需选用，可同时注册多个，不要全用）：
+清单需要 ui.slots。在入口中使用 registry["ui.slots"] 获取当前前端的插槽能力。
+下列是常用槽位，具体参数由 slots("list") 返回。
 
 | 扩展点 | 用途 | 典型场景 |
 |--------|------|----------|
-| register_content_renderer     | 自定义消息流内容块渲染（type_name → html） | 消息里出现特殊块时插入自定义 html |
-| register_welcome_tab          | 欢迎页加自定义 tab                          | 启动展示自定义页面 |
-| register_floating_card        | 浮动卡片（自动注册 /<card_id> 命令）        | 全屏/侧边/底部的卡片 UI |
-| register_sidebar_item         | 侧边栏插件项                                | 左/右侧导航新增图标入口 |
-| register_input_button         | 输入框插件按钮                              | 输入区旁的快捷按钮（图+提示） |
-| register_context_menu_action  | 右键菜单项（target ∈ message_card / tab）   | 消息卡片/标签右键加项 |
-| register_settings_card        | 设置面板卡片                                | 设置界面新增分类卡 |
-| register_message_factory      | 消息元素工厂（condition 命中 → 生成 widget）| 特定消息结构 → 自定义 QWidget |
+| message:content     | 自定义消息流内容块渲染（type_name → html） | 消息里出现特殊块时插入自定义 html |
+| welcome:tab          | 欢迎页加自定义 tab                          | 启动展示自定义页面 |
+| card:floating        | 浮动卡片（自动注册 /<card_id> 命令）        | 全屏/侧边/底部的卡片 UI |
+| sidebar         | 侧边栏插件项                                | 左/右侧导航新增图标入口 |
+| toolbar:input         | 输入框插件按钮                              | 输入区旁的快捷按钮（图+提示） |
+| menu:<target>  | 右键菜单项（target ∈ message_card / tab）   | 消息卡片/标签右键加项 |
+| settings:plugins        | 设置面板卡片                                | 设置界面新增分类卡 |
+| message:factory      | 消息元素工厂（condition 命中 → 生成 widget）| 特定消息结构 → 自定义 QWidget |
 
 container 取值（仅 floating_card）：top / bottom / left / right / full（full=完整覆盖对话区，与系统配置卡片一致）。
 
@@ -285,11 +285,11 @@ def register_ui(registry):
     for k in stale:
         del sys.modules[k]
 
-    # TODO: 按需选用下列扩展点之一/多个，调对应 register_* 方法。
+    slots = registry["ui.slots"]
+    # TODO: 按 slots("list") 返回的位置和参数选择挂载方式。
     # 真实案例（从 .cards 导入 QWidget 子类）：
     #     from .cards import MyCard
-    #     registry.register_floating_card(
-    #         plugin_name="{plugin}", card_id="my-card", widget_class=MyCard,
+    #     slots("register", slot="card:floating", entry_id="my-card", widget_class=MyCard,
     #         container="top", title="...", default_visible=False)
     pass
 '''
@@ -487,7 +487,7 @@ def _manifest(name: str, description: str, comps: list, author: str = "self-evol
         # 拿不到任何受保护能力（ui.notify / engine.session 等）。空清单对新插件是安全默认，
         # 需要宿主能力时按插件实例补：grep -h '"capabilities"' plugins/*/.drifox-plugin/plugin.json
         "api_version": 2,
-        "capabilities": ["plugin.config.read"] if "storages" in comps else [],
+        "capabilities": (["plugin.config.read"] if "storages" in comps else []) + (["ui.slots"] if "ui" in comps else []),
         "keywords": [name.split("-")[0], "evolved"],
         "components": components,
     }

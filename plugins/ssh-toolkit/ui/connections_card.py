@@ -667,10 +667,11 @@ class _ConnectionsCard(_CARD_BASE):
 
 def register_connections_card(registry):
     """注册「SSH 远程连接」设置卡到设置面板「插件」分区。"""
-    registry.register_settings_card(
-        PLUGIN_NAME,
-        f"{PLUGIN_NAME}-connections",
-        "SSH 远程连接",
-        _ConnectionsCard,
+    registry["ui.slots"](
+        "register",
+        slot="settings:plugins",
+        entry_id=f"{PLUGIN_NAME}-connections",
+        title="SSH 远程连接",
+        widget_class=_ConnectionsCard,
         priority=1,
     )

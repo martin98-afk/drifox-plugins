@@ -5,11 +5,11 @@
     "en": "Mobile Remote Chat"
   },
   "description": "手机扫码或用固定安全码连接 DriFox，实时查看回复、补充任务、处理授权和提问、查阅工具输出与差异片段",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "author": "dingma",
   "license": "GPL-3.0-or-later",
   "type": "user",
-  "min_host_version": "0.8.0",
+  "min_host_version": "0.8.3",
   "api_version": 2,
   "module_prefixes": [
     "mobile_remote_core"
@@ -20,6 +20,7 @@
     "dark": "icon_dark.svg"
   },
   "capabilities": [
+    "ui.slots",
     "session.list",
     "session.read",
     "session.send",

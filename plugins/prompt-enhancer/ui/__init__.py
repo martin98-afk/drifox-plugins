@@ -122,10 +122,11 @@ def register_ui(registry) -> None:
     try:
         from .workshop import WorkshopCard
 
-        registry.register_floating_card(
-            PLUGIN_NAME,
-            WORKSHOP_CARD_ID,
-            WorkshopCard,
+        registry["ui.slots"](
+            "register",
+            slot="card:floating",
+            entry_id=WORKSHOP_CARD_ID,
+            widget_class=WorkshopCard,
             container="completion",
             title="提示词优化工坊",
             default_visible=False,
@@ -134,9 +135,10 @@ def register_ui(registry) -> None:
         logger.error(f"[PromptEnhancer] 注册提示词优化工坊悬浮卡失败: {e}", exc_info=True)
 
     # 2) 输入区按钮：左键开关工坊（按钮状态完全不变），右键给极速与快捷菜单
-    registry.register_input_button(
-        PLUGIN_NAME,
-        BUTTON_ID,
+    registry["ui.slots"](
+        "register",
+        slot="toolbar:input",
+        entry_id=BUTTON_ID,
         icon_path=icon_path if os.path.exists(icon_path) else "",
         icon_light_path="",
         tooltip=BUTTON_TOOLTIP,
@@ -148,11 +150,12 @@ def register_ui(registry) -> None:
 
     # 3) 兼容一键直改命令：不弹选面板，直接按上次配方写回（防憋着想留单键快速优化的人）
     try:
-        registry.register_ui_command(
-            "prompt-enhance-now",
-            "提示词一键增强（不弹工坊直接按配方写回）",
-            _on_slash_enhance_now,
-            owner=PLUGIN_NAME,
+        registry["ui.slots"](
+            "register",
+            slot="command",
+            entry_id="prompt-enhance-now",
+            description="提示词一键增强（不弹工坊直接按配方写回）",
+            handler=_on_slash_enhance_now,
             override_external=False,
         )
     except Exception as e:  # noqa: BLE001
@@ -350,11 +353,12 @@ def _register_settings_ui(registry) -> None:
     try:
         from .settings_ui import WorkshopSettingsPage
 
-        registry.register_settings_tab(
-            PLUGIN_NAME,
-            "workshop",
-            "提示词工坊",
-            WorkshopSettingsPage,
+        registry["ui.slots"](
+            "register",
+            slot="settings-tab",
+            entry_id="workshop",
+            title="提示词工坊",
+            widget_class=WorkshopSettingsPage,
             icon=_app_icon_edit(),
             priority=10,
             metadata={"fill_height": True},

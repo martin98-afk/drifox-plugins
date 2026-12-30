@@ -156,8 +156,14 @@ def register_ui(registry):
         if page_class is None:
             logger.warning("[speak-up] 缺少宿主 UI SDK，跳过设置页注册")
         else:
-            registry.register_settings_tab(
-                PLUGIN_NAME, "config", "主动搭话", page_class, icon="说话", priority=0
+            registry["ui.slots"](
+                "register",
+                slot="settings-tab",
+                entry_id="config",
+                title="主动搭话",
+                widget_class=page_class,
+                icon="说话",
+                priority=0,
             )
             logger.info("[speak-up] 设置页已注册")
     except AttributeError:
@@ -174,9 +180,10 @@ def register_ui(registry):
             pass
         return
 
-    registry.register_floating_card(
-        plugin_name=PLUGIN_NAME,
-        card_id="speak-up",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="speak-up",
         widget_class=SpeakUpCard,
         container="right",
         title="主动搭话",

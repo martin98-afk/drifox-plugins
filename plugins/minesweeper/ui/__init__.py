@@ -8,9 +8,10 @@ def register_ui(registry):
     """
     from .minesweeper_card import MinesweeperCard
 
-    registry.register_floating_card(
-        plugin_name="minesweeper",
-        card_id="minesweeper",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="minesweeper",
         widget_class=MinesweeperCard,
         container="bottom",
         title="💣 扫雷",

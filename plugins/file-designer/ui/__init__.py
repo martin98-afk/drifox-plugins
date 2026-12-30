@@ -47,9 +47,10 @@ def register_ui(registry):
     # 4) 注册浮动卡片
     from .docx_window import DocxWindowCard
 
-    registry.register_floating_card(
-        plugin_name="file-designer",
-        card_id="file-designer",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="file-designer",
         widget_class=DocxWindowCard,
         container="right",
         title="文件设计",

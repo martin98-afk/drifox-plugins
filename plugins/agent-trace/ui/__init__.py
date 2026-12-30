@@ -307,9 +307,10 @@ def register_ui(registry) -> None:
     icon_light = str(Path(icons_dir) / "icon_light.svg")
 
     # ── full 容器浮动卡（入口在左侧栏「插件扩展」区）──
-    registry.register_floating_card(
-        plugin_name="agent-trace",
-        card_id=CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=CARD_ID,
         widget_class=TraceCardWidget,
         container="full",
         title="轨迹",
@@ -325,9 +326,10 @@ def register_ui(registry) -> None:
     )
 
     # ── 消息卡片页脚信息项：会话平均吞吐量（流式期间跟随刷新）──
-    registry.register_footer_stat(
-        plugin_name="agent-trace",
-        stat_id="agent_trace:avg_tps",
+    registry["ui.slots"](
+        "register",
+        slot="footer:stat",
+        entry_id="agent_trace:avg_tps",
         provider=_footer_avg_throughput,
         priority=0,
         metadata={"label": "会话平均吞吐量"},

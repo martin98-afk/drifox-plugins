@@ -25,11 +25,12 @@ def register_ui(registry) -> None:
     try:
         from .config_card import FeishuConfigCard
 
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-config",
-            "飞书机器人配置",
-            FeishuConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-config",
+            title="飞书机器人配置",
+            widget_class=FeishuConfigCard,
             priority=1,
         )
         logger.info("[gateway-feishu] 设置卡已注册")

@@ -8,9 +8,10 @@ def register_ui(registry):
     """
     from .snake_card import SnakeCard
 
-    registry.register_floating_card(
-        plugin_name="snake",
-        card_id="snake",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="snake",
         widget_class=SnakeCard,
         container="bottom",
         title="贪吃蛇",

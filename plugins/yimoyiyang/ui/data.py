@@ -15,6 +15,7 @@ import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 API_BASE = "https://api.arenaofbias.icu/api/"
 API_CATALOG_URL = API_BASE + "catalog"
@@ -196,7 +197,10 @@ class CatalogIndex:
             "references": _references(raw),
             "referenceCredit": _s(raw.get("referenceCredit")),
             "templates": list(raw.get("templates") or []),
-            "acceptsUploads": bool(raw.get("acceptsUploads")),
+            "acceptsUploads": raw.get("acceptsUploads") is True,
+            "submitUrl": (
+                f"{SITE_BASE}#/submit/{quote(qid, safe='')}" if raw.get("acceptsUploads") is True else ""
+            ),
             "siteUrl": f"{SITE_BASE}#/{qid}",
         }
 

@@ -42,9 +42,10 @@ def register_ui(registry) -> None:
     }
     metadata.update(_icons())
 
-    registry.register_floating_card(
-        plugin_name=PLUGIN_NAME,
-        card_id=CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=CARD_ID,
         widget_class=MeetingNotesCard,
         container="full",
         title="会议纪要",
@@ -53,9 +54,10 @@ def register_ui(registry) -> None:
     )
     from .sidebar_list import MeetingNotesSidebarList
 
-    registry.register_titlebar_list(
-        plugin_name=PLUGIN_NAME,
-        tab_id=CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="titlebar:list",
+        entry_id=CARD_ID,
         label="会议",
         widget_factory=lambda parent, context: MeetingNotesSidebarList(
             parent, lambda: registry.get_floating_card_widget(CARD_ID, main_widget=context.get("main_widget"))
@@ -78,11 +80,12 @@ def _register_config_card(registry) -> None:
     try:
         from .config_card import _MeetingNotesConfigCard
 
-        registry.register_settings_card(
-            PLUGIN_NAME,
-            f"{PLUGIN_NAME}-config",
-            "会议纪要配置",
-            _MeetingNotesConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id=f"{PLUGIN_NAME}-config",
+            title="会议纪要配置",
+            widget_class=_MeetingNotesConfigCard,
             priority=1,
         )
     except Exception as e:  # noqa: BLE001 — 降级到 E1 自动卡，不影响主功能

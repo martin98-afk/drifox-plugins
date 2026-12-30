@@ -8,7 +8,7 @@
         "zh": "magpie 网关"
     },
     "description": "内嵌 Magpie 管理账号、路由和用量，自动准备本机网关并同步模型。按 DriFox 会话查看调用，搜索本机历史并继续对话。",
-    "version": "0.7.8",
+    "version": "0.7.9",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -16,6 +16,7 @@
     "type": "user",
     "api_version": 2,
     "capabilities": [
+        "ui.slots",
         "input.write",
         "ui.provider.connect_local",
         "ui.settings.open",
@@ -27,7 +28,7 @@
         "plugin.config.read",
         "plugin.config.write"
     ],
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.8.3",
     "keywords": [
         "magpie",
         "网关",

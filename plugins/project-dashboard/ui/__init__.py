@@ -92,9 +92,10 @@ def register_ui(registry):
     # 全部子模块改用相对导入（宿主按文件路径 spec 加载 ui/__init__.py，
     # submodule_search_locations = ui 目录，相对导入可用）。
 
-    registry.register_welcome_tab(
-        plugin_name="project-dashboard",
-        mode_key="project-dashboard",
+    registry["ui.slots"](
+        "register",
+        slot="welcome:tab",
+        entry_id="project-dashboard",
         label="📊 项目看板",
         render_func=_render_welcome_tab,
         priority=0,

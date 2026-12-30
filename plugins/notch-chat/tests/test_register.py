@@ -8,7 +8,12 @@ class FakeRegistry:
     def __init__(self):
         self.item = None
 
-    def register_sidebar_item(self, **kwargs):
+    def __getitem__(self, key):
+        assert key == "ui.slots"
+        return self.register
+
+    def register(self, action, *, slot, **kwargs):
+        assert (action, slot) == ("register", "sidebar")
         self.item = kwargs
 
 
@@ -16,8 +21,8 @@ def test_register_sidebar_and_singleton(qapp, monkeypatch):
     monkeypatch.setattr(Hotkey, "register", lambda self: False)
     registry = FakeRegistry()
     ui.register_ui(registry)
-    assert registry.item["item_id"] == "notch-chat:toggle"
-    assert registry.item["plugin_name"] == "notch-chat"
+    assert registry.item["entry_id"] == "notch-chat:toggle"
+    assert "plugin_name" not in registry.item
     qapp.processEvents()
     assert callable(getattr(qapp, "_notch_chat_dispose", None))
 

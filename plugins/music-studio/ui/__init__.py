@@ -24,9 +24,10 @@ def register_ui(registry):
 
     from .card import MusicCard
 
-    registry.register_floating_card(
-        plugin_name=PLUGIN_NAME,
-        card_id=CARD_ID,
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id=CARD_ID,
         widget_class=MusicCard,
         container="right",
         title="音乐工作室",

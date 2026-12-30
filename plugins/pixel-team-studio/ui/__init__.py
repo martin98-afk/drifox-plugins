@@ -17,9 +17,10 @@ def register_ui(registry):
     from .cards import PixelTeamStudioCard
 
     # 注册浮动卡片（自动注册对应命令 /pixel-team-studio）
-    registry.register_floating_card(
-        plugin_name="pixel-team-studio",
-        card_id="pixel-team-studio",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="pixel-team-studio",
         widget_class=PixelTeamStudioCard,
         container="full",
         title="像素团队工作室",

@@ -9,7 +9,7 @@
         "light": "icon.svg",
         "dark": "icon_dark.svg"
     },
-    "version": "0.6.2",
+    "version": "0.6.3",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -24,6 +24,7 @@
     ],
     "api_version": 2,
     "capabilities": [
+        "ui.slots",
         "service.fox-runtime:summary",
         "conversation.activity",
         "session.list",
@@ -174,5 +175,5 @@
         "ui": true,
         "skills": true
     },
-    "min_host_version": "0.8.0"
+    "min_host_version": "0.8.3"
 }

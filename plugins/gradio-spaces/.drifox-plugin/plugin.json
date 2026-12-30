@@ -6,10 +6,10 @@
     },
     "description": "搜索与收藏 Hugging Face 上的 Gradio 应用，内嵌原版网页，按接口生成表单，上传文件、运行任务，将结果带回主窗。",
     "icon": "icon.svg",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "type": "user",
     "api_version": 2,
-    "min_host_version": "0.8.0",
+    "min_host_version": "0.8.3",
     "author": {
         "name": "DriFox Contributors"
     },
@@ -25,6 +25,7 @@
         "tools": true
     },
     "capabilities": [
+        "ui.slots",
         "storage.data_dir",
         "input.write",
         "ui.card.show",

@@ -33,9 +33,10 @@ def register_ui(registry):
     from .board_card import TaskBoardCard
 
     # 看板卡（right 停靠：替换插槽 — 同容器与 browser 卡互斥切换）
-    registry.register_floating_card(
-        plugin_name="taskboard",
-        card_id="taskboard",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="taskboard",
         widget_class=TaskBoardCard,
         container="right",
         title="任务看板",

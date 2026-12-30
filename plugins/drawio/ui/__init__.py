@@ -4,9 +4,10 @@
 def register_ui(registry):
     from .page import DrawPage
 
-    registry.register_floating_card(
-        plugin_name="drawio",
-        card_id="drawio:web",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="drawio:web",
         widget_class=DrawPage,
         container="full",
         title="draw.io",

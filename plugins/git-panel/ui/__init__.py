@@ -25,9 +25,10 @@ def register_ui(registry):
 
     from .cards import GitPanelCard
 
-    registry.register_floating_card(
-        plugin_name="git-panel",
-        card_id="git-panel",
+    registry["ui.slots"](
+        "register",
+        slot="card:floating",
+        entry_id="git-panel",
         widget_class=GitPanelCard,
         container="left",
         title="Git 面板",
@@ -44,11 +45,12 @@ def _register_config_card(registry):
     try:
         from .config_card import _CommitConfigCard
 
-        registry.register_settings_card(
-            "git-panel",
-            "git-panel-config",
-            "Git 提交描述生成",
-            _CommitConfigCard,
+        registry["ui.slots"](
+            "register",
+            slot="settings:plugins",
+            entry_id="git-panel-config",
+            title="Git 提交描述生成",
+            widget_class=_CommitConfigCard,
             priority=1,
         )
     except Exception as e:  # noqa: BLE001

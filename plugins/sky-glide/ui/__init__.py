@@ -50,9 +50,10 @@ def register_ui(registry):
     for k in stale:
         del sys.modules[k]
 
-    registry.register_welcome_tab(
-        plugin_name="sky-glide",
-        mode_key="sky-glide",
+    registry["ui.slots"](
+        "register",
+        slot="welcome:tab",
+        entry_id="sky-glide",
         label="🐦 滑翔",
         render_func=lambda ctx: _render_game(ctx),
     )

@@ -48,21 +48,18 @@ def register_ui(registry):
 
     from .render import render_tab
 
-    registry.register_welcome_tab(
-        plugin_name="token-usage",
-        mode_key="token-usage",
+    registry["ui.slots"](
+        "register",
+        slot="welcome:tab",
+        entry_id="token-usage",
         label="🔢 用量",
         render_func=render_tab,
         priority=0,
         metadata={"description": "30 天 Token 四指标 + 一年活动热力图（真实 API usage）"},
     )
 
-    if hasattr(registry, "register_welcome_action"):
-        registry.register_welcome_action(
-            plugin_name="token-usage",
-            action=_ACTION_REFRESH,
-            handler=_on_refresh,
-        )
+    if any(row["id"] == "welcome:action" for row in registry["ui.slots"]("list")):
+        registry["ui.slots"]("register", slot="welcome:action", entry_id=_ACTION_REFRESH, handler=_on_refresh)
     else:
         # 旧主程序无 welcome action 扩展点：页签照常显示，
         # 「刷新用量」按钮点击无响应（缓存 key 含 db mtime，切会话后自动更新）

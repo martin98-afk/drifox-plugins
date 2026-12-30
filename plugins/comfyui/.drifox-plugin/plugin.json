@@ -4,7 +4,7 @@
     "zh": "ComfyUI · 图像工作台"
   },
   "description": "在 DriFox 打开原版 ComfyUI 节点工作台，导入工作流，查看任务队列与多图结果，保存选图并将路径带回主窗。",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "icon": "icon.svg",
   "type": "user",
   "author": {
@@ -12,11 +12,12 @@
   },
   "license": "GPL-3.0-or-later",
   "api_version": 2,
-  "min_host_version": "0.8.0",
+  "min_host_version": "0.8.3",
   "components": {
     "ui": true
   },
   "capabilities": [
+    "ui.slots",
     "service.local-web-runtime:workspace",
     "plugin.config.read",
     "plugin.config.write",
