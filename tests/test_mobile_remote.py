@@ -579,3 +579,31 @@ def test_lifecycle_releases_activity_subscription_and_live_readers(monkeypatch, 
         svc.stop()
         assert not live.targets() and live.read("viewed", "", 0, lambda: True) is None
     assert closed == [svc._on_activity] * 2
+
+
+def test_restart_closes_old_proxy_keepalive_connection(tmp_path, monkeypatch):
+    """代理复用的旧连接不得继续访问卸载前的接口或设备表。"""
+    import http.client
+
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    monkeypatch.setattr(auth, "_cap", lambda cap: None)
+    monkeypatch.setattr(service, "subscribe_activity", lambda callback: False)
+    svc = service.RemoteService()
+    monkeypatch.setattr(svc.auth, "data_dir", lambda: tmp_path)
+    assert svc.start(port=0)[0]
+    port = svc.port
+    client = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+    try:
+        client.request("GET", "/api/pairing")
+        assert json.load(client.getresponse())["mode"] == "once"
+        old_socket = client.sock
+        assert old_socket is not None
+        svc.stop()
+        assert svc.start(port=port)[0]
+        old_socket.settimeout(.6)
+        assert old_socket.recv(1) == b""
+        with urlopen(f"http://127.0.0.1:{port}/api/pairing", timeout=2) as res:
+            assert json.load(res)["ok"]
+    finally:
+        client.close()
+        svc.stop()

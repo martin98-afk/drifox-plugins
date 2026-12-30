@@ -81,6 +81,8 @@ python3 -m pip install --target plugins/mobile-remote/deps segno==1.6.6
 
 ## 实现与验证
 
+0.6.1 起，停止或重启服务会主动断开旧 HTTP 连接，包括代理复用的连接。热更新完成后请刷新手机页加载新版资源。若从旧版本升级时公网地址偶尔返回 404，请等待旧连接退出后重试。
+
 - mobile_remote_core 负责 HTTP、配对凭证、事件和临时隧道。ui/dispatch.py 将会话与窗口操作投递到 Qt 主线程。设置卡用 segno 在本机生成二维码。
 - web/index.html、chat.css 和 chat.js 提供手机页。pair.js 负责配对，work.js 负责会话概览与工作记录，sw.js 仅缓存静态资源。
 - GET /api/pairing 返回验证模式及公开实例标识。POST /api/pair 使用 mode（once 或 fixed）和 code 配对。GET /api/live 使用 session_id、cursor 和 offset 获取增量，最长等待 12 秒，游标不匹配时返回当前完整正文。GET /api/state 支持 If-None-Match，鉴权后快照相同则返回 304。POST /api/steer 向指定运行中的会话补充文字。GET /api/state（支持 session_id 或 window_id 选会话）、/api/projects、/api/history、/api/events 读取快照、项目列表、历史、事件流。历史接口支持 project、q 和 offset 参数。GET /api/messages 接受 window_id、session_id 和 before，按消息位置向前分页。POST /api/send、/api/interrupt、/api/session/new、/api/session/select、/api/permission、/api/question 和 /api/unpair 执行对应动作。GET /api/models 按窗口和会话列出可选服务商与模型；POST /api/model 提交 window_id、session_id、provider 和 model 并应用到指定窗口。客户端通过 Authorization Bearer 请求头鉴权；旧客户端的 token 查询参数仅在事件流入口兼容。

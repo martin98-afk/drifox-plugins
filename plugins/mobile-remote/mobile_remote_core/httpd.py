@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import queue
+import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -433,9 +434,43 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.flush()
 
 
+class _RemoteServer(ThreadingHTTPServer):
+    """关闭监听端口的同时唤醒所有长连接，防止代理继续使用旧服务。"""
+
+    daemon_threads = True
+
+    def __init__(self, address, service):
+        self.service = service
+        self._clients = set()
+        self._clients_lock = threading.Lock()
+        super().__init__(address, _Handler)
+
+    def get_request(self):
+        client, address = super().get_request()
+        client.settimeout(45)
+        with self._clients_lock:
+            self._clients.add(client)
+        return client, address
+
+    def shutdown_request(self, request):
+        with self._clients_lock:
+            self._clients.discard(request)
+        super().shutdown_request(request)
+
+    def server_close(self):
+        # shutdown 已让 accept 循环退出。等待下一次请求的线程由套接字唤醒，
+        # 其余清理由各自处理线程完成，避免在 Qt 线程等待网络读写。
+        super().server_close()
+        with self._clients_lock:
+            clients = tuple(self._clients)
+            self._clients.clear()
+        for client in clients:
+            try:
+                client.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # 客户端可能已主动断开。
+
+
 def build_server(host: str, port: int, service: Any) -> ThreadingHTTPServer:
     """建服务实例（不启动）。端口被占用时抛 OSError。"""
-    httpd = ThreadingHTTPServer((host, port), _Handler)
-    httpd.daemon_threads = True
-    httpd.service = service  # type: ignore[attr-defined]
-    return httpd
+    return _RemoteServer((host, port), service)

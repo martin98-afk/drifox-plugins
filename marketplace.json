@@ -8354,7 +8354,7 @@
         {
             "name": "mobile-remote",
             "description": "手机扫码或用固定安全码连接 DriFox，实时查看回复、补充任务、处理授权和提问、查阅工具输出与差异片段",
-            "version": "0.6.0",
+            "version": "0.6.1",
             "author": "dingma",
             "license": "GPL-3.0-or-later",
             "categories": [
