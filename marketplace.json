@@ -8419,6 +8419,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.2/mobile-remote-0.6.2-darwin.tar.gz",
+                    "sha256": "b2e9820095db6a68ae02f2febaa5e9a1161a28a8e2791489d7e135e2f4bd28c7",
+                    "size": 135978
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.2/mobile-remote-0.6.2-linux.tar.gz",
+                    "sha256": "b2e9820095db6a68ae02f2febaa5e9a1161a28a8e2791489d7e135e2f4bd28c7",
+                    "size": 135978
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.2/mobile-remote-0.6.2-win32.tar.gz",
+                    "sha256": "2d35bfc4bc0a3d00fe3445ca1ca51a0406f26cf8c1415a92abc711ec584c7691",
+                    "size": 137486
+                }
             }
         },
         {
