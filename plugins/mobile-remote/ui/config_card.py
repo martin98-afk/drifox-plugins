@@ -107,11 +107,17 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._qr.setWordWrap(True)
         self._qr_key = None
         self._code = ""
+        self._mode = "once"
+        self._mode_label = CaptionLabel("", self.view)
+        self._security_btn = PushButton("设置固定码", self.view)
+        self._security_btn.setFixedWidth(140)
+        self._security_btn.clicked.connect(lambda: self._security())
+        self.viewLayout.addWidget(self._row("连接验证", self._mode_label, self._security_btn))
         self.viewLayout.addWidget(self._row("扫码连接", self._qr))
         self._code_label = BodyLabel("—", self.view)
         self._code_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self._new_code_btn = PushButton("重新生成", self.view)
-        self._new_code_btn.setFixedWidth(120)
+        self._new_code_btn.setFixedWidth(140)
         self._new_code_btn.clicked.connect(self._on_new_code)
         self.viewLayout.addWidget(self._row("配对码", self._code_label, self._new_code_btn))
 
@@ -123,7 +129,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._poll = _SpinBox(self.view)
         self._poll.setRange(100, 3000)
         self._poll.setSingleStep(50)
-        self._poll.setValue(400)
+        self._poll.setValue(200)
         self._poll.setSuffix(" ms")
         self.viewLayout.addWidget(self._row("流式刷新间隔", self._poll))
 
@@ -274,10 +280,18 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._tunnel_row.setEnabled(running and not self._applying)
         self._tunnel_status.setText(tunnel_status or "使用 Cloudflare 临时地址")
         self._tunnel_btn.setText("关闭临时公网" if opened else "开启临时公网")
-        self._new_code_btn.parentWidget().setEnabled(running)
+        self._mode = svc.auth.pairing_mode()
+        fixed = self._mode != "once"
+        self._mode_label.setText({"fixed": "固定安全码 · 仅限 HTTPS 隧道或本机", "once": "一次性配对码 · 5 分钟有效",
+                                  "locked": "验证记录异常，请重设安全码"}[self._mode])
+        self._security_btn.setText("重设安全码" if fixed else "设置固定安全码")
+        self._security_btn.setEnabled(not self._applying)
+        self._new_code_btn.setText("改用一次性码" if fixed else "重新生成")
+        self._new_code_btn.parentWidget().setEnabled((running or fixed) and not self._applying)
         urls = []
         if running:
-            urls = [u for u in (quick_url, self._fixed_url, *svc.urls()) if u]
+            local = [f"http://127.0.0.1:{svc.port}/"] if fixed else svc.urls()
+            urls = [u for u in (quick_url, self._fixed_url, *local) if u]
             self._status.setText(self._apply_error or f"运行中 · {svc.host}:{svc.port}")
             # 配对成功、过期或尝试次数耗尽后须手动生成下一张邀请。
             self._code, left = svc.auth.current_invite()
@@ -286,6 +300,8 @@ class MobileRemoteConfigCard(ExpandSettingCard):
             self._status.setText(self._apply_error or "未启用")
             self._code = ""
             self._code_label.setText("启用服务后生成")
+        if fixed:
+            self._code_label.setText("已停用随机码" if self._mode == "fixed" else "暂时无法配对")
         urls = list(dict.fromkeys(urls))
         old = [self._addresses.itemText(i) for i in range(self._addresses.count())]
         if urls != old:
@@ -322,16 +338,20 @@ class MobileRemoteConfigCard(ExpandSettingCard):
 
     def _show_qr(self):
         base = self._addresses.currentText()
-        key = (base, self._code)
+        key = (base, self._mode, self._code)
         if key == self._qr_key:
             return
         self._qr_key = key
         self._qr.clear()
         self._qr.setMinimumSize(0, 0)
         self._qr.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
-        if not base or base.startswith("http://127.") or not self._code:
+        if not base or base.startswith("http://127.") or (not self._code and self._mode != "fixed"):
             if not base:
                 hint = "启用服务后可配对手机。"
+            elif self._mode == "locked":
+                hint = "请先重设安全码。"
+            elif base.startswith("http://127.") and self._mode == "fixed":
+                hint = "开启临时公网，或填写已配置的 HTTPS 固定地址。"
             elif base.startswith("http://127."):
                 hint = "当前仅本机可访问。打开上方局域网开关，或连接公网隧道。"
             else:
@@ -341,7 +361,7 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         try:
             import segno
 
-            qr = segno.make_qr(base + "#pair=" + self._code, error="m")
+            qr = segno.make_qr(base if self._mode == "fixed" else base + "#pair=" + self._code, error="m")
             output = io.BytesIO()
             qr.save(output, kind="png", scale=max(2, 190 // qr.symbol_size()[0]), border=4)
             pix = QPixmap()
@@ -436,7 +456,18 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         self._set_applying(False)
         self._draft.setText("设置已应用" if ok else message or "应用失败，请重试")
 
+    def _security(self, reset=False):
+        from .security import SecurityDialog
+
+        dialog = SecurityDialog(self._get_service(), self, reset=reset)
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.accepted.connect(self._refresh)
+        dialog.open()
+
     def _on_new_code(self) -> None:
+        if self._mode != "once":
+            self._security(reset=True)
+            return
         svc = self._get_service()
         if not svc.running():
             self._status.setText("先启用服务再生成配对码")
@@ -465,7 +496,11 @@ class MobileRemoteConfigCard(ExpandSettingCard):
         expected, self._pending_revoke = self._pending_revoke, ()
         # 配对列表在确认期间可能变化，不能把新加入的设备一起吊销。
         if expected and self._confirm_revoke.isVisible() and expected == self._device_ids(svc.auth.devices()):
-            svc.auth.revoke_all()
+            try:
+                svc.auth.revoke_all()
+                self._apply_error = ""
+            except OSError:
+                self._apply_error = "吊销失败，请检查插件数据目录的写入权限"
         self._refresh()
 
     def setExpand(self, isExpand):

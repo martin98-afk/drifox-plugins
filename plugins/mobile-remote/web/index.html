@@ -9,6 +9,8 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/chat.css">
+  <script defer src="/pair.js"></script>
+  <script defer src="/work.js"></script>
   <script defer src="/chat.js"></script>
 </head>
 <body>
@@ -28,45 +30,64 @@
       </svg>
     </div>
     <form id="pairForm" novalidate>
-      <p>在电脑上打开「设置 → 插件 → 手机远程对话」，扫码或在这里输入配对码。</p>
-      <label for="pairCode">一次性配对码 <small id="pairCount">0 / 6</small></label>
-      <input id="pairCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="24" required placeholder="000000" autocomplete="one-time-code" aria-describedby="pairMsg">
-      <label for="pairName">设备名称 <small>可选</small></label>
-      <input id="pairName" maxlength="40" placeholder="我的手机">
+      <p id="pairHint" role="status">正在确认电脑的连接方式…</p>
+      <label for="pairCode"><span id="pairLabel">连接验证</span><small id="pairCount"></small></label>
+      <div class="code-field">
+        <input id="pairCode" type="password" disabled required autocapitalize="off" spellcheck="false" autocorrect="off" aria-describedby="pairMsg pairHint">
+        <button id="showCode" type="button" aria-pressed="false" hidden>显示</button>
+      </div>
+      <details class="device">
+        <summary>设备名称 <span id="deviceLabel">我的手机</span></summary>
+        <input id="pairName" aria-label="设备名称" maxlength="40" placeholder="我的手机" autocomplete="off">
+      </details>
       <div id="pairMsg" role="status"></div>
-      <button class="primary" id="pairBtn">连接 DriFox</button>
+      <button class="primary" id="pairBtn" disabled>连接 DriFox</button>
+      <button type="button" id="pairRetry" hidden>重新检查连接</button>
       <details>
-        <summary>找不到配对码？</summary>
-        <p>先在电脑上启用服务。配对码 5 分钟内只能使用一次，过期后请点电脑端的「重新生成」。</p>
+        <summary id="pairHelp">如何连接？</summary>
+        <p id="pairGuide">在电脑上打开「设置 → 插件 → 手机远程对话」。</p>
       </details>
     </form>
   </main>
   <main id="app" hidden>
     <header>
-      <div class="brand"><img src="/icon.svg" alt="DriFox"><div class="project-heading"><small>当前项目</small><strong id="currentProject">正在读取…</strong></div></div>
-      <button id="menuBtn" aria-haspopup="dialog">项目与会话</button>
+      <div class="brand"><img src="/icon.svg" alt="DriFox"><div class="project-heading"><strong id="currentProject">正在读取…</strong>
+        <div class="status"><i id="dot"></i><span id="activity" role="status">连接中…</span></div>
+      </div></div>
+      <button id="menuBtn" aria-haspopup="dialog" aria-label="项目与会话"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 5v14"/></svg>会话<span id="attention" hidden></span></button>
+      <button id="workBtn" aria-haspopup="dialog" aria-label="查看工作记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2-14-4 18"/></svg>工作</button>
       <label class="sr" for="winSel">对话窗口</label>
       <select id="winSel"></select>
-      <div class="status"><i id="dot"></i><span id="activity" role="status">连接中…</span></div>
     </header>
     <div id="toast" role="status" hidden></div>
-    <aside id="offline" hidden><span>正在重连，草稿会保留</span><button id="retryBtn">立即重试</button></aside>
+    <aside id="offline" hidden><span id="offlineText" role="status">正在重连，草稿会保留</span><button id="retryBtn">立即重试</button></aside>
+    <button id="attentionBtn" hidden></button>
     <div class="timeline">
-    <section id="messages" aria-label="对话内容"><button id="earlierBtn" hidden>查看更早消息</button><div id="messageRows"></div></section>
+    <section id="messages" aria-label="对话内容">
+      <button id="earlierBtn" hidden>查看更早消息</button>
+      <div id="messageRows"></div>
+      <article id="live" class="msg assistant" hidden><div class="role">DriFox</div><div id="liveText" class="message-body"></div></article>
+    </section>
     <button id="jumpBtn" hidden>↓ 回到最新</button>
     </div>
     <section id="pending" aria-label="待处理请求" hidden></section>
     <footer>
+      <div id="running" hidden><span id="runText">正在生成</span><button id="steerBtn">补充本轮</button><button id="stopBtn">停止</button></div>
       <ul id="fileList" aria-label="待发送附件" hidden></ul>
       <input id="files" type="file" multiple hidden>
-      <button id="attachBtn">附件</button>
+      <button id="attachBtn" aria-label="添加附件" title="添加附件"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11-8.6 8.6a5.6 5.6 0 0 1-8-8L13 2.4a3.8 3.8 0 0 1 5.4 5.4L9.2 17a2 2 0 0 1-2.8-2.8L15 5.7"/></svg></button>
       <button id="modelBtn" aria-haspopup="dialog">模型</button>
       <label class="sr" for="input">消息</label>
-      <textarea id="input" rows="1" placeholder="给当前会话发消息…"></textarea>
+      <textarea id="input" rows="1" placeholder="发消息…"></textarea>
       <button class="primary" id="sendBtn">发送</button>
-      <button id="stopBtn" hidden>停止</button>
     </footer>
   </main>
+  <dialog id="workSheet" aria-labelledby="workTitle">
+    <div class="sheet-head"><h2 id="workTitle">工作记录</h2><button id="workClose">关闭</button></div>
+    <div class="tabs"><button id="allWork" aria-pressed="true">工具输出</button><button id="diffWork" aria-pressed="false">差异片段</button></div>
+    <p id="workHint"></p>
+    <div id="workList"></div>
+  </dialog>
   <dialog id="modelSheet" aria-labelledby="modelTitle">
     <div class="sheet-head"><h2 id="modelTitle">切换模型</h2><button id="modelClose">关闭</button></div>
     <label for="providerSel">服务商</label><select id="providerSel"></select>
@@ -76,11 +97,13 @@
   </dialog>
   <dialog id="sheet" aria-labelledby="sheetTitle">
     <div class="sheet-head"><h2 id="sheetTitle">项目与会话</h2><button id="closeBtn" aria-label="关闭历史会话">关闭</button></div>
-    <label for="projectSel">项目</label>
+    <div class="tabs"><button id="openTab" aria-pressed="false">已打开</button><button id="historyTab" aria-pressed="true">历史会话</button></div>
+    <label for="projectSel" class="sr">项目</label>
     <select id="projectSel"><option value="">全部项目</option></select>
     <input type="search" id="historySearch" aria-label="搜索会话标题" placeholder="搜索会话标题" autocomplete="off">
     <div class="actions"><button class="primary" id="newSessionBtn">在当前窗口新建</button><button id="refreshBtn">刷新</button></div>
     <div id="sheetStatus" role="status" hidden></div>
+    <div id="openedList" hidden></div>
     <div id="historyList"></div>
     <button id="moreBtn" hidden>加载更多会话</button>
     <button id="logoutBtn">断开此设备</button>

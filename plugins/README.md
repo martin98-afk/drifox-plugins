@@ -54,7 +54,7 @@
 | [meeting-notes](meeting-notes/) | 语音会议纪要：连续分片录音转写，硅基流动 Diarize 模型区分说话人，会后整段复转提升准确度，再由系统大模型生成结构化纪要与待办；本地会议管理，支持重命名说话人与导出 Markdown | ui |
 | [memory-match](memory-match/) | 经典记忆翻牌游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [minesweeper](minesweeper/) | 经典扫雷游戏——在 DriFox 中直接玩的浮動卡片 | ui |
-| [mobile-remote](mobile-remote/) | 手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问 | ui |
+| [mobile-remote](mobile-remote/) | 手机扫码或用固定安全码连接 DriFox，实时查看回复、补充任务、处理授权和提问、查阅工具输出与差异片段 | ui |
 | [music-studio](music-studio/) | 工作台内的现代音乐播放器：在线搜索、歌词定位、歌单与喜欢、热门榜单与播客，编码时可听 | ui |
 | [notch-chat](notch-chat/) | macOS 顶边状态胶囊，一键展开独立多轮对话，支持流式回复和随时收起。 | ui |
 | [notes](notes/) | 项目隔离的 Markdown 笔记面板：项目/收件箱/全部、搜索、置顶、预览、自动保存、快照与项目记忆。基于 CodeFox 原版 sidebar-note（MIT）适配，需系统 Node.js。 | ui |

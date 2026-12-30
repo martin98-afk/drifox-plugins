@@ -15,16 +15,17 @@ import time
 from typing import Any, Dict, List, Tuple
 
 from .bridge import active_window_id, permission_snapshot, question_snapshot, subscribe_activity
-from .bridge import current_window, history_projects
+from .bridge import current_window, history_projects, live_text, runtime_states
 from .bridge import snapshot as read_snapshot
 from .bridge import windows as list_windows
 from .auth import AuthStore
 from .tunnel import QuickTunnel
 from .httpd import EventHub, build_server
+from .live import LiveOutput
 
 PLUGIN_NAME = "mobile-remote"
 DEFAULT_PORT = 8766
-DEFAULT_POLL_MS = 400
+DEFAULT_POLL_MS = 200
 WINDOW_REFRESH_S = 2.0
 STREAM_IDLE_S = 90.0
 SUMMARY_MAX = 2000
@@ -65,9 +66,10 @@ class RemoteService:
 
     def __init__(self, host_call=None) -> None:
         self.host_call = host_call or (lambda fn, *args: fn(*args))
-        self.tunnel = QuickTunnel()
         self.auth = AuthStore()
+        self.tunnel = QuickTunnel(self.auth.tunnel_ready)
         self.hub = EventHub()
+        self.live = LiveOutput()
         self._lock = threading.RLock()
         self._httpd: Any = None
         self._http_thread: Any = None
@@ -75,7 +77,7 @@ class RemoteService:
         self._stop = threading.Event()
         self._streaming: Dict[str, float] = {}
         self._dirty_final: set[str] = set()
-        self._last: Dict[str, Tuple[int, int, int, int]] = {}
+        self._last: Dict[str, Tuple[int, int]] = {}
         self._subscribed = False
         self._projects: Dict[str, str] = {}
         self._projects_until = 0.0
@@ -134,12 +136,13 @@ class RemoteService:
             self.port = httpd.server_port
             self.poll_ms = max(100, min(3000, int(poll_ms or DEFAULT_POLL_MS)))
             self._stop = threading.Event()
+            self.live = LiveOutput()
             self.auth.pair_code(renew=True)
             self._streaming.clear()
             self._dirty_final.clear()
             self._last.clear()
             self._http_thread = threading.Thread(
-                target=httpd.serve_forever, name="mobile-remote-http", daemon=True
+                target=httpd.serve_forever, args=(0.1,), name="mobile-remote-http", daemon=True
             )
             self._http_thread.start()
             self._watch_thread = threading.Thread(
@@ -157,6 +160,13 @@ class RemoteService:
             self._http_thread = None
             self._watch_thread = None
         self._stop.set()
+        self.live.close()
+        if callable(self._subscribed):
+            close, self._subscribed = self._subscribed, False
+            try:
+                self.host_call(close)
+            except Exception:
+                pass  # 宿主卸载时可能已统一退订。
         self.tunnel.stop()
         self.auth.invalidate_code()
         if httpd is not None:
@@ -206,6 +216,7 @@ class RemoteService:
             chosen = current["session_id"]
         elif rows:
             chosen = rows[0]["session_id"]
+        runtime_states(rows, chosen)
         row = next((r for r in rows if r["session_id"] == chosen), None)
         chosen_window = row["window_id"] if row else ""
         snap: Dict[str, Any] = {}
@@ -215,7 +226,14 @@ class RemoteService:
             except TypeError:
                 snap = read_snapshot(chosen_window)
         pending: Dict[str, Any] = {}
+        streaming = False
         if row:
+            if row.get("state") in ("thinking", "streaming", "tool_running"):
+                stream = live_text([chosen]).get(chosen)
+                if stream:
+                    self.live.track(chosen)
+                    self.live.update(chosen, *stream)
+                    streaming = True
             if not snap.get("session_id"):
                 snap.update(session_id=row["session_id"], name=row.get("title", ""))
             sid = snap["session_id"]
@@ -230,8 +248,16 @@ class RemoteService:
                 snap["project"] = self._projects[sid]
             if row["permission_id"]:
                 pending["permission"] = permission_snapshot(chosen_window, row["session_id"], row["permission_id"])
-            if row["question_id"]:
-                pending["question"] = question_snapshot(chosen_window, row["session_id"])
+            elif row["question_id"] or row.get("state") == "question":
+                question = question_snapshot(chosen_window, row["session_id"])
+                cid = str(question.get("tool_call_id") or question.get("call_id") or row["question_id"])
+                if cid and (not row["question_id"] or row["question_id"] == cid):
+                    row["question_id"] = cid
+                    pending["question"] = question
+            if (row["permission_id"] or row["question_id"] or row.get("state") == "question") and not any(pending.values()):
+                pending["unavailable"] = "focus" if current.get("session_id") != chosen else "waiting"
+            if row.get("state") in ("streaming", "thinking", "tool_running") and not streaming:
+                pending["background"] = current.get("session_id") != chosen
         return {
             "ok": True,
             "windows": rows,
@@ -239,6 +265,7 @@ class RemoteService:
             "window_id": chosen_window,
             "session_id": chosen,
             "snapshot": snap,
+            "live": streaming,
             "pending": pending,
         }
 
@@ -279,11 +306,22 @@ class RemoteService:
         except Exception:  # noqa: BLE001
             pass
 
+    @staticmethod
+    def _sample(live, targets):
+        # 与状态读取串行在 Qt 主线程执行，旧采样不会覆盖更新的基线。
+        streams = live_text(targets)
+        for sid in targets:
+            live.update(sid, *streams.get(sid, ("", "")))
+
     def _watch_loop(self, stop) -> None:
+        live = self.live
         last_windows_key = ""
         last_windows_at = 0.0
         while not stop.is_set():
             try:
+                targets = live.targets()
+                if targets:
+                    self.host_call(self._sample, live, targets)
                 if not self.hub.subscriber_count():
                     stop.wait(self.poll_ms / 1000.0)
                     continue
@@ -331,12 +369,8 @@ class RemoteService:
             return
         last = messages[-1]
         total = int(snap.get("total") or 0)
-        signature = (
-            total,
-            int(last.get("index") or -1),
-            len(str(last.get("content") or "")),
-            len(last.get("tool_calls") or []),
-        )
+        # 等长修订、工具参数变化也需要立即发给手机。
+        signature = (total, hash(json.dumps(last, ensure_ascii=False, default=str)))
         if not force and self._last.get(session_id) == signature:
             return
         self._last[session_id] = signature

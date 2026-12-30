@@ -101,6 +101,7 @@ def test_fixed_url_and_tunnel_lifecycle(monkeypatch):
 
     monkeypatch.setattr(tunnel, "_executable", lambda: "/bin/cloudflared")
     monkeypatch.setattr(tunnel.subprocess, "Popen", launch)
+    monkeypatch.setattr(tunnel, "_reachable", lambda url, instance: True)
     quick = tunnel.QuickTunnel()
     quick.start(8766)
     quick.start(8766)
@@ -319,3 +320,262 @@ def test_single_window_lists_background_and_idle_sessions(remote, monkeypatch):
     assert [w["session_id"] for w in data["windows"]] == ["cur", "bg", "idle"]
     assert data["windows"][1]["state"] == "streaming"
     assert data["snapshot"]["messages"][0]["content"] == "bg"
+
+
+def test_fixed_pairing_persists_rotates_and_never_uses_an_invite(remote, tmp_path, monkeypatch):
+    import secrets
+
+    svc, request = remote
+    store = svc.auth
+    invite = store.pair_code(renew=True)
+    with pytest.raises(ValueError):
+        store.set_fixed_code(invite)
+    assert store.pairing_mode() == "once"
+    secret = secrets.token_urlsafe(24)
+    store.set_fixed_code(secret)
+    assert not store.devices() and not store.pair_code(renew=True)
+    assert not request("/api/state")["ok"]
+    mode = request("/api/pairing")
+    assert set(mode) == {"ok", "mode", "instance"} and mode["mode"] == "fixed"
+    assert not request("/api/pair", {"code": invite})["ok"]
+    first = request("/api/pair", {"code": secret, "mode": "fixed"})
+    assert first["ok"] and store.verify(first["token"])
+    saved = (tmp_path / "devices.json").read_text()
+    assert secret not in saved and first["token"] not in saved
+    fresh = auth.AuthStore()
+    monkeypatch.setattr(fresh, "data_dir", lambda: tmp_path)
+    assert fresh.pairing_mode() == "fixed" and fresh.verify(first["token"])
+    assert fresh.pair(secret, mode="fixed")
+    fresh.set_fixed_code(secrets.token_urlsafe(24))
+    assert not fresh.verify(first["token"]) and not fresh.pair(secret, mode="fixed")
+    fresh.set_fixed_code(None)
+    assert fresh.pairing_mode() == "once" and fresh.pair_code()
+    assert "fixed_v1" not in json.loads((tmp_path / "devices.json").read_text())
+
+
+def test_fixed_corrupt_record_and_failed_save_do_not_weaken_pairing(remote, tmp_path, monkeypatch):
+    import secrets
+
+    store = remote[0].auth
+    original = store.devices()
+    with monkeypatch.context() as patch:
+        def fail(*args):
+            raise OSError("写入失败")
+
+        patch.setattr(store, "_persist", fail)
+        with pytest.raises(OSError):
+            store.set_fixed_code(secrets.token_urlsafe(24))
+    assert store.devices() == original and store.pairing_mode() == "once"
+    (tmp_path / "devices.json").write_text('{"fixed_v1":{}}')
+    fresh = auth.AuthStore()
+    monkeypatch.setattr(fresh, "data_dir", lambda: tmp_path)
+    assert fresh.pairing_mode() == "locked"
+    assert not fresh.pair_code(renew=True)
+    fresh.set_fixed_code(None)
+    assert fresh.pair_code()
+
+
+def test_fixed_rate_limit_and_rotation_during_check(remote, monkeypatch):
+    import secrets
+
+    svc, request = remote
+    secret = secrets.token_urlsafe(24)
+    svc.auth.set_fixed_code(secret)
+    payload = {"mode": "fixed", "code": ""}
+    for _ in range(auth.PAIR_MAX_FAILS):
+        result = request("/api/pair", payload)
+    assert 0 < result["retry_after"] <= auth.LOCK_SECONDS
+    assert not svc.auth.pair(secret, mode="fixed")
+    monkeypatch.setattr(svc.auth, "_blocked_until", 0)
+    original = auth._derive
+
+    def change_mode(code, salt):
+        svc.auth.set_fixed_code(None)
+        return original(code, salt)
+
+    monkeypatch.setattr(auth, "_derive", change_mode)
+    assert not svc.auth.pair(secret, mode="fixed")
+    assert not svc.auth.devices()
+
+
+def test_live_reconnect_rewrite_unicode_rotation_and_stop(remote):
+    svc, request = remote
+    sid = "a"
+    assert not request("/api/live?session_id=a")["ok"]
+    svc.live.track(sid)
+    svc.live.update(sid, "r1", "进度🎉")
+    first = request("/api/live?session_id=a")
+    assert first["text"] == "进度🎉" and first["offset"] == 3
+    path = f"/api/live?session_id=a&cursor={first['cursor']}&offset={first['offset']}"
+    svc.live.update(sid, "r1", "进度🎉完成")
+    part = request(path)
+    assert part["append"] and part["text"] == "完成"
+    assert request("/api/live?session_id=a")["text"] == "进度🎉完成"
+    svc.live.update(sid, "r1", "进度🎉改写")
+    edited = request(path)
+    assert not edited["append"] and edited["text"] == "进度🎉改写"
+    svc.live.update(sid, "r2", "进度🎉新一轮")
+    assert not request(path)["append"]
+    assert not request("/api/live?session_id=b")["ok"]
+    svc.live.update(sid, "", "")
+    assert not request(path)["running"] and not svc.live.targets()
+    svc.live.close()
+    assert not request(path)["ok"]
+
+
+def test_long_poll_exits_on_revocation(remote):
+    svc, request = remote
+    svc.live.track("a")
+    waiting = threading.Event()
+    result = []
+    check = svc.auth.is_valid
+
+    def verify(token):
+        waiting.set()
+        return check(token)
+
+    svc.auth.is_valid = verify
+    thread = threading.Thread(target=lambda: result.append(request("/api/live?session_id=a")))
+    thread.start()
+    assert waiting.wait(1)
+    svc.auth.revoke_all()
+    svc.live.update("a", "run", "不可送达")
+    thread.join(2)
+    assert result and not result[0]["ok"] and "text" not in result[0]
+
+
+def test_authorized_state_etag_checked_only_after_auth(remote, monkeypatch):
+    from urllib.request import build_opener, ProxyHandler
+
+    svc, _ = remote
+    monkeypatch.setattr(service, "list_windows", lambda: [])
+    monkeypatch.setattr(service, "current_window", lambda: {})
+    server = build_server("127.0.0.1", 0, svc)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        device = svc.auth.pair(svc.auth.pair_code(renew=True))
+        req = Request(f"http://127.0.0.1:{server.server_port}/api/state",
+                      headers={"Authorization": "Bearer " + device["token"]})
+        client = build_opener(ProxyHandler({}))
+        with client.open(req, timeout=2) as res:
+            req.add_header("If-None-Match", res.headers["ETag"])
+            assert res.headers["Cache-Control"] == "no-store"
+        with pytest.raises(HTTPError) as err:
+            client.open(req, timeout=2)
+        assert err.value.code == 304 and err.value.read() == b""
+        svc.auth.revoke(device["device_id"])
+        with pytest.raises(HTTPError) as err:
+            client.open(req, timeout=2)
+        assert err.value.code == 401
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+def test_session_client_stream_and_steering_are_targeted(remote, monkeypatch):
+    from types import SimpleNamespace
+
+    sent = []
+    view = dict(session_id="a", request_id="r", running=True, stream={"text": "生成中", "reasoning": "私有"})
+    backend = SimpleNamespace(active_view=lambda sid: view, session_snapshot=lambda sid: view)
+    caps = {
+        "conversation.activity": {"sessions": lambda: [dict(window_id="w", session_id="a", state="idle")],
+                                  "states": lambda: {"a": "streaming"}},
+        "window.active": lambda: SimpleNamespace(backend=backend),
+        "session.read": lambda w, s: dict(session_id=s, messages=[]),
+        "stream.subscribe": lambda *args: None,
+        "session.send": lambda text, **kw: sent.append((text, kw)) or True,
+    }
+    monkeypatch.setattr(bridge, "_cap", caps.get)
+    svc, request = remote
+    assert request("/api/state")["live"]
+    part = request("/api/live?session_id=a")
+    assert part["text"] == "生成中" and "私有" not in str(part)
+    assert not bridge.live_text(["b"])
+    assert not request("/api/steer", dict(window_id="w", session_id="b", text="不要串话"))["ok"]
+    args = dict(window_id="w", session_id="a", text="针对当前会话")
+    assert request("/api/steer", args)["ok"]
+    assert request("/api/send", args)["ok"]
+    assert sent[0][1]["mode"] == "hook" and sent[0][1]["event_id"]
+    assert sent[0][1]["expected_session_id"] == "a" and sent[1][1]["mode"] == "queue"
+    caps.pop("stream.subscribe")
+    assert not request("/api/state")["live"]
+
+
+@pytest.mark.parametrize("kind", ["permission", "question"])
+def test_background_request_requires_matching_session_run_and_call(kind, remote, monkeypatch):
+    from types import SimpleNamespace
+
+    seen = []
+    pending = {"type": kind + "_requested", "call_id": "call"}
+    backend = SimpleNamespace(session_snapshot=lambda sid: dict(session_id=sid, request_id="run", running=True,
+                                                                pending=pending if sid == "b" else None))
+    caps = {
+        "conversation.activity": {"sessions": lambda: [dict(window_id="w", session_id="a", state="idle")],
+                                  "states": lambda: {"b": "question"}},
+        "window.current": lambda: dict(window_id="w", session_id="a"),
+        "window.active": lambda: SimpleNamespace(backend=backend),
+        "session.read": lambda w, s: dict(session_id=s, messages=[]),
+        "permission.control": {"snapshot": lambda *args: {}, "answer": lambda *args: seen.append(args) or True},
+        "question.control": {"snapshot": lambda *args: dict(tool_call_id="call", questions=[{"question": "发布吗"}]),
+                             "answer": lambda text, **kw: seen.append((text, kw)) or True},
+    }
+    monkeypatch.setattr(bridge, "_cap", caps.get)
+    request = remote[1]
+    result = request("/api/state?session_id=b")
+    assert result["windows"][1][kind + "_id"] == "call"
+    if kind == "permission":
+        assert result["pending"]["unavailable"] == "focus"
+        caps["permission.control"]["snapshot"] = lambda *args: {"tool_name": "edit"}
+        assert request("/api/state?session_id=b")["pending"]["permission"]["tool_name"] == "edit"
+    else:
+        assert result["pending"]["question"]["questions"]
+    path = "/api/" + kind
+    target = dict(window_id="w", session_id="b", call_id="call", request_id="run", decision="deny", text="稍后")
+    for field in ("call_id", "request_id", "session_id"):
+        assert not request(path, dict(target, **{field: "expired"}))["ok"]
+    assert not seen
+    assert request(path, target)["ok"]
+    assert seen == ([("w", "b", "call", "deny")] if kind == "permission" else
+                    [("稍后", {"window_id": "w", "session_id": "b", "call_id": "call"})])
+
+
+def test_tunnel_stop_discards_late_probe(monkeypatch):
+    from mobile_remote_core import tunnel
+
+    entered = threading.Event()
+    release = threading.Event()
+    ready = threading.Event()
+
+    def delayed(url, instance):
+        entered.set()
+        release.wait(2)
+        return True
+
+    monkeypatch.setattr(tunnel, "_reachable", delayed)
+    quick = tunnel.QuickTunnel(ready.set)
+    quick._probe = threading.Event()
+    thread = threading.Thread(target=quick._verify, args=(quick._probe, "https://test.trycloudflare.com/"))
+    thread.start()
+    assert entered.wait(1)
+    quick.stop()
+    release.set()
+    thread.join(1)
+    assert not thread.is_alive() and not ready.is_set()
+    assert quick.snapshot() == (False, "", "")
+
+
+def test_lifecycle_releases_activity_subscription_and_live_readers(monkeypatch, tmp_path):
+    svc = service.RemoteService()
+    monkeypatch.setattr(svc.auth, "data_dir", lambda: tmp_path)
+    closed = []
+    monkeypatch.setattr(service, "subscribe_activity", lambda callback: lambda: closed.append(callback))
+    for _ in range(2):
+        assert svc.start(port=0)[0]
+        live = svc.live
+        live.track("viewed")
+        svc.stop()
+        assert not live.targets() and live.read("viewed", "", 0, lambda: True) is None
+    assert closed == [svc._on_activity] * 2

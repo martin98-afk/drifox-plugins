@@ -8,7 +8,15 @@
 
 「全部吊销」需在设备列表原位确认。确认期间设备清单变化时须重新核对。保存提示紧邻「保存并应用」。手机端在「项目与会话」面板中显示加载、切换或断开失败原因，关闭面板会清除提示。
 
-## 同一 Wi-Fi 扫码
+## 固定安全码
+
+在电脑「设置 → 插件 → 手机远程对话 → 连接验证」点「设置固定安全码」，输入两次并保存。可在未启用服务时设置。选择 15–128 个字符的独立长口令，避免重复同一个字符。固定模式只接受本机连接或由本机代理转发的连接，手机请打开可信的 HTTPS 地址，直接用局域网 HTTP 地址无法配对。公网隧道只需转发至 127.0.0.1，无需开放局域网。
+
+- 默认仍使用一次性码，升级不会改变已配对设备。设置固定码后随机码立即失效，二维码只含入口地址。手机首次输入后可在同一浏览器、同一网址继续使用设备凭证。临时公网地址变化、清理浏览器数据或使用隐私模式时可能要重新输入。
+- 电脑仅保存随机盐和 PBKDF2-HMAC-SHA256 校验值（600000 次），不在插件配置、二维码和链接中保存固定码。连续输错五次后，所有新配对需等待 60 秒，已配对设备不受影响。
+- 忘记时在电脑点「重设安全码」。切换验证方式或重设时会吊销所有旧设备。点「改用一次性码」可删除固定码。固定模式下，仅吊销设备无法阻止知道安全码的人再次连接，有泄露风险时请重设。
+
+## 同一 Wi-Fi 扫码（一次性码）
 
 1. 在电脑的「设置 → 插件 → 手机远程对话」启用服务。
 2. 打开「允许局域网访问」。开关会立即重启服务并显示地址，如需同时修改端口或刷新间隔，再点「保存并应用」。在「访问地址」中选手机能访问的网卡地址。
@@ -29,13 +37,18 @@
 
 在 macOS 上可运行 `brew install cloudflared`。其他系统按官方说明安装，把可执行文件加入 DriFox 进程可用的 PATH。默认代理目标是 `http://127.0.0.1:8766`。公网隧道可以保持局域网开关关闭。固定地址由用户在对应服务商配置和管理，设置卡只负责选址和配对。
 
-Cloudflare Quick Tunnel 用于临时访问，提供方不支持 SSE，手机会自动改用约 1.5 秒一次的状态请求。点「关闭临时公网」、关闭插件服务或退出 DriFox 会结束插件启动的临时隧道。需要长期固定入口时使用命名隧道。电脑上已有 cloudflared 配置时，Quick Tunnel 可能无法启动，请按官方说明处理或使用固定地址。
+Cloudflare Quick Tunnel 用于临时访问。插件通过 HTTP/2 连到 Cloudflare 节点，等待域名生效并通过 HTTPS 检查是否连回本机服务，再显示可用地址。验证期间可取消。临时隧道不支持 SSE，手机用普通 HTTPS 增量请求接收生成中的正文，同时约每 1.5 秒同步状态。点「关闭临时公网」、关闭插件服务或退出 DriFox 会结束插件启动的临时隧道。需要长期固定入口时使用命名隧道。电脑上已有 cloudflared 配置时，Quick Tunnel 可能无法启动，请按官方说明处理或使用固定地址。
 
-服务商文档：[Cloudflare Quick Tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) · [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) · [Tailscale Serve](https://tailscale.com/kb/1242/tailscale-serve) · [Tailscale Funnel](https://tailscale.com/kb/1311/tailscale-funnel) · [ngrok HTTP](https://ngrok.com/docs/universal-gateway/http)
+服务商文档：[Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) · [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) · [Tailscale Serve](https://tailscale.com/kb/1242/tailscale-serve) · [Tailscale Funnel](https://tailscale.com/kb/1311/tailscale-funnel) · [ngrok HTTP](https://ngrok.com/docs/universal-gateway/http)
 
 ## 手机操作
 
-- 顶部「当前项目」显示正在查看的窗口所属项目。点「项目与会话」里的「全部项目」可筛选历史；点具体会话后，首页项目名随会话更新。宿主尚未提供归属信息时显示「项目名暂不可用」。
+- 正文生成中按进度追加显示，结束后切换为会话正式消息。向上阅读时保留当前位置。支持前端快照的宿主可显示实时正文，部分宿主只为电脑前台会话提供实时正文。查看后台会话时可点「在电脑上切到此会话」，其余情况继续同步已保存的消息。模型或上游服务整段返回时不会模拟打字。
+- 生成中可「补充本轮」投递纯文字，模型下次读取上下文时才有机会处理。选「排队」会走宿主的正常发送队列，可带附件。生成结束、正在等待确认或目标已变化时，补充失败会保留草稿，避免误发到下一轮。
+- 「会话 → 已打开」优先显示待授权、待回答和进行中的会话。其他会话有请求时可从顶部提示进入。后台提问可直接回答，切换会话保留当前页面内未提交的选项和自填内容。需要恢复桌面卡的请求会提示切换电脑会话。只有桌面开放的人工审批才有「允许一次」「拒绝」按钮。请先核对命令、目录和完整参数。危险操作需等桌面的防误触倒计时结束。提交后请留意成功或失败提示。
+- 「工作」按时间倒序汇总已加载消息的工具调用和输出。「差异片段」提取编辑参数、补丁和回复中的差异，点一行即可引用到草稿，编辑后再手动发送。片段可能是尚未执行的编辑请求，长参数可能被截断，不能作为实际工作区变更清单。
+
+- 顶部「当前项目」显示正在查看的窗口所属项目。点「会话 → 历史会话」里的「全部项目」可筛选历史；点具体会话后，首页项目名随会话更新。宿主尚未提供归属信息时显示「项目名暂不可用」。
 - 点输入区的「附件」，从手机选择照片或文件。可继续添加，也可点文件名旁的 × 移除。可只发附件，或输入说明后一起发送。每条最多 8 个文件，合计不超过 16 MiB。待发附件按会话暂存在当前页面，发送失败时保留，刷新页面后需重选。
 
 - 点输入框左侧「模型」，选择服务商和聊天模型，再点「应用到当前窗口」。下一次回复使用新模型，正在生成的回复沿用原模型。可选模型来自电脑上已配置的聊天服务商。
@@ -44,7 +57,7 @@ Cloudflare Quick Tunnel 用于临时访问，提供方不支持 SSE，手机会�
 - 默认跟随电脑，可从顶部下拉框固定查看另一个会话（含切走后仍在后台输出的会话）。会话关闭后会回到存活会话。首次展示最近 60 条，上翻点「查看更早消息」可每次继续读取 60 条并保持阅读位置。
 - 网络中断时会显示重连栏，可点「立即重试」。恢复连接前可以继续编辑草稿。浏览器限制本地存储时，配对仅在当前页面生效，刷新后需重新配对。
 - 在底部发送消息。发送失败时保留草稿，生成中可点「停止」。工具授权与提问出现在输入框上方，多题卡可逐题选择或填写答案。
-- 「项目与会话」可选择电脑上的项目，包括空项目。选择后可按标题搜索、每次加载 30 条历史记录，或点「在此项目新建」。新建会调用电脑端切换项目的操作，桌面也会切到该项目。「全部项目」下的新建操作作用于当前窗口。
+- 「会话 → 历史会话」可选择电脑上的项目，包括空项目。选择后可按标题搜索、每次加载 30 条历史记录，或点「在此项目新建」。新建会调用电脑端切换项目的操作，桌面也会切到该项目。「全部项目」下的新建操作作用于当前窗口。
 - 手机按会话在当前浏览器标签页保留草稿，刷新或切换会话可继续输入；断开配对会清除草稿。回复支持标题、粗体、列表和代码块；工具输出可展开，上翻阅读后可点「回到最新」。
 - 点击历史记录即可恢复对应对话。支持 session.focus 的宿主优先复用已开窗口，已关闭的记录可恢复到新标签；旧版宿主仅支持在当前桌面窗口切历史。
 - 「断开此设备」吊销当前手机的凭证。「全部吊销」或关闭服务后需要重新配对。扫码邀请保存在 URL 片段中，页面打开时清除。设备凭证通过认证请求头使用。
@@ -64,14 +77,14 @@ python3 -m pip install --target plugins/mobile-remote/deps segno==1.6.6
 | port | 8766 | TCP 监听端口，可选 1024–65535 |
 | lan_access | false | 开启后监听 0.0.0.0 |
 | public_url | 空 | 外部已配置的 HTTPS 根地址 |
-| poll_ms | 400 | SSE 推送期间电脑端读取消息的间隔，可选 100–3000 毫秒 |
+| poll_ms | 200 | 电脑端采样流式正文的间隔，可选 100–3000 毫秒 |
 
 ## 实现与验证
 
 - mobile_remote_core 负责 HTTP、配对凭证、事件和临时隧道。ui/dispatch.py 将会话与窗口操作投递到 Qt 主线程。设置卡用 segno 在本机生成二维码。
-- web/index.html、chat.css 和 chat.js 提供手机页，sw.js 仅缓存静态资源。
-- POST /api/pair 凭一次性码配对。GET /api/state（支持 session_id 或 window_id 选会话）、/api/projects、/api/history、/api/events 读取快照、项目列表、历史、事件流。历史接口支持 project、q 和 offset 参数。GET /api/messages 接受 window_id、session_id 和 before，按消息位置向前分页。POST /api/send、/api/interrupt、/api/session/new、/api/session/select、/api/permission、/api/question 和 /api/unpair 执行对应动作。GET /api/models 按窗口和会话列出可选服务商与模型；POST /api/model 提交 window_id、session_id、provider 和 model 并应用到指定窗口。客户端通过 Authorization Bearer 请求头鉴权；旧客户端的 token 查询参数仅在事件流入口兼容。
-- 新建会话同时传当前 window_id 和 session_id。历史切换传目标 session_id。授权/提问额外携带当前请求的 call_id，过期操作返回具体错误。
+- web/index.html、chat.css 和 chat.js 提供手机页。pair.js 负责配对，work.js 负责会话概览与工作记录，sw.js 仅缓存静态资源。
+- GET /api/pairing 返回验证模式及公开实例标识。POST /api/pair 使用 mode（once 或 fixed）和 code 配对。GET /api/live 使用 session_id、cursor 和 offset 获取增量，最长等待 12 秒，游标不匹配时返回当前完整正文。GET /api/state 支持 If-None-Match，鉴权后快照相同则返回 304。POST /api/steer 向指定运行中的会话补充文字。GET /api/state（支持 session_id 或 window_id 选会话）、/api/projects、/api/history、/api/events 读取快照、项目列表、历史、事件流。历史接口支持 project、q 和 offset 参数。GET /api/messages 接受 window_id、session_id 和 before，按消息位置向前分页。POST /api/send、/api/interrupt、/api/session/new、/api/session/select、/api/permission、/api/question 和 /api/unpair 执行对应动作。GET /api/models 按窗口和会话列出可选服务商与模型；POST /api/model 提交 window_id、session_id、provider 和 model 并应用到指定窗口。客户端通过 Authorization Bearer 请求头鉴权；旧客户端的 token 查询参数仅在事件流入口兼容。
+- 新建会话同时传当前 window_id 和 session_id。历史切换传目标 session_id。授权和提问额外携带当前请求的 call_id 以及宿主提供的 request_id，提交时复核目标。过期操作返回错误。
 - 带附件的消息通过已鉴权的 POST /api/send-files 提交 window_id、session_id、text 和 files（每项为 name 与 Base64 编码的 data）。插件将文件保存到自身数据目录的 uploads 子目录，再通过能力池 session.send 交给指定会话。宿主拒收时清理该批文件；已接收的文件保留供会话再次读取，需要释放空间时可在电脑上删除已不用的附件。
 - 回归测试命令为 `python -m pytest -q tests/test_mobile_remote.py`。
 

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """HTTP + SSE 服务端（仅标准库）。
 
-- 静态：``/``、``/manifest.webmanifest``、``/sw.js``、``/icon.svg``（免鉴权，页面自带 token）
-- 配对：``POST /api/pair``（凭 6 位配对码换 token）
+- 静态：``/``、``/manifest.webmanifest``、``/sw.js``、``/icon.svg``（免鉴权，不含设备凭证）
+- 配对：``GET /api/pairing`` 查询方式，``POST /api/pair`` 校验后签发设备凭证
 - 状态：``GET /api/state``、``GET /api/history``、``GET /api/events``（SSE）
 - 动作：``POST /api/send``、``/api/interrupt``、``/api/session/new``、
   ``/api/session/select``、``/api/permission``、``/api/question``
@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import queue
 import threading
@@ -30,6 +31,7 @@ from .bridge import permission_answer as _permission_answer
 from .bridge import question_answer as _question_answer
 from .bridge import select_session as _select_session
 from .bridge import send as _send_message
+from .bridge import steer as _steer
 from .bridge import DEFAULT_TAIL, snapshot
 from .uploads import MAX_BYTES, UploadError, send_files
 
@@ -42,6 +44,8 @@ MAX_FILE_BODY = (MAX_BYTES + 2) // 3 * 4 + MAX_BODY
 _STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/chat.js": ("chat.js", "application/javascript; charset=utf-8"),
+    "/pair.js": ("pair.js", "application/javascript; charset=utf-8"),
+    "/work.js": ("work.js", "application/javascript; charset=utf-8"),
     "/chat.css": ("chat.css", "text/css; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -87,10 +91,17 @@ class EventHub:
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server_version = "DriFoxMobileRemote/0.5"
+    server_version = "DriFoxMobileRemote/0.6"
     protocol_version = "HTTP/1.1"
 
     # ── 基础工具 ──
+
+    def handle(self):
+        try:
+            super().handle()
+        except (ConnectionError, TimeoutError):
+            # 手机锁屏、换网、切换会话时可主动断开长请求。
+            self.close_connection = True
 
     def log_message(self, fmt: str, *args: Any) -> None:  # noqa: A003
         return  # 静默，避免刷宿主 stderr
@@ -99,14 +110,21 @@ class _Handler(BaseHTTPRequestHandler):
     def service(self) -> Any:
         return self.server.service  # type: ignore[attr-defined]
 
-    def _json(self, payload: Dict[str, Any], status: int = 200) -> None:
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    def _json(self, payload: Dict[str, Any], status: int = 200, *, conditional=False) -> None:
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        # 只对通过鉴权的状态响应比较版本，不在浏览器或代理缓存会话。
+        etag = 'W/"' + hashlib.sha256(body).hexdigest() + '"' if conditional else ""
+        if etag and self.headers.get("If-None-Match") == etag:
+            status = 304
         self.send_response(status)
+        if etag:
+            self.send_header("ETag", etag)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(body)
+        if status != 304:
+            self.wfile.write(body)
 
     def _static(self, name: str, ctype: str) -> None:
         path = WEB_DIR / name
@@ -119,6 +137,10 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; "
+                         "style-src 'self' 'unsafe-inline'; object-src 'none'; "
+                         "base-uri 'none'; form-action 'self'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -172,11 +194,37 @@ class _Handler(BaseHTTPRequestHandler):
             name, ctype = _STATIC[route]
             self._static(name, ctype)
             return
+        if route == "/api/pairing":
+            self._json({"ok": True, "mode": self.service.auth.pairing_mode(),
+                        "instance": self.service.tunnel.instance})
+            return
+        if route == "/api/live":
+            if not self._authed():
+                return
+            sid = self._query_one("session_id")
+            offset = self._query_one("offset") or "0"
+            cursor = self._query_one("cursor")
+            if not sid or not offset.isascii() or not offset.isdigit() or len(offset) > 9 or len(cursor) > 24:
+                self._json({"ok": False, "error": "流式位置无效"}, 400)
+                return
+            token = self._token()
+
+            def valid():
+                return self.service.auth.is_valid(token)
+
+            data = self.service.live.read(sid, cursor, int(offset), valid)
+            if not valid():
+                self._json({"ok": False, "error": "unauthorized"}, 401)
+            elif data is None:
+                self._json({"ok": False, "error": "请刷新会话"}, 409)
+            else:
+                self._json(data)
+            return
         if route == "/api/state":
             if not self._authed():
                 return
             self._json(self.service.host_call(self.service.state, self._query_one("window_id"),
-                                              self._query_one("session_id")))
+                                              self._query_one("session_id")), conditional=True)
             return
         if route == "/api/models":
             if not self._authed():
@@ -228,12 +276,32 @@ class _Handler(BaseHTTPRequestHandler):
     def _handle_post(self) -> None:
         route = urlparse(self.path).path
         if route == "/api/pair":
-            body = self._body()
+            body = self._body(4096)
             if body is None:
                 return
-            result = self.service.auth.pair(str(body.get("code") or ""), str(body.get("device_name") or ""))
+            auth = self.service.auth
+            mode = auth.pairing_mode()
+            if mode == "locked":
+                self._json({"ok": False, "error": "请在电脑上重新设置安全码"}, 403)
+                return
+            if body.get("mode", "once") != mode:
+                self._json({"ok": False, "error": "配对方式已更换，请刷新页面"}, 409)
+                return
+            if mode == "fixed" and (self.client_address[0] != "127.0.0.1" or
+                                    self.headers.get_content_type() != "application/json"):
+                self._json({"ok": False, "error": "固定安全码请通过电脑上的 HTTPS 隧道使用"}, 403)
+                return
+            code = body.get("code")
+            if not isinstance(code, str) or any(0xD800 <= ord(c) <= 0xDFFF for c in code):
+                self._json({"ok": False, "error": "请输入有效的配对凭据"}, 400)
+                return
+            result = auth.pair(code, str(body.get("device_name") or ""), mode=mode)
             if not result:
-                self._json({"ok": False, "error": "配对码无效或已过期"}, 403)
+                delay = auth.retry_after()
+                error = "安全码有误，请重新输入" if mode == "fixed" else "配对码无效或已过期"
+                if delay:
+                    error = f"尝试次数过多，请在 {delay} 秒后重试"
+                self._json({"ok": False, "error": error, "retry_after": delay}, 429 if delay else 403)
                 return
             self._json({"ok": True, **result})
             return
@@ -275,6 +343,10 @@ class _Handler(BaseHTTPRequestHandler):
         elif route == "/api/send":
             ok = call(_send_message, window_id, session_id, str(body.get("text") or ""))
             error = "发送失败，窗口或会话已变化"
+        elif route == "/api/steer":
+            ok = call(_steer, window_id, session_id, str(body.get("text") or ""),
+                      str(body.get("request_id") or ""))
+            error = "本轮已结束、等待确认或不支持即时补充，草稿已保留"
         elif route == "/api/interrupt":
             ok = call(_interrupt, window_id, session_id)
             error = "当前会话已停止生成，或窗口已经切换"
@@ -294,11 +366,13 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             error = "无法恢复该会话，请检查历史记录和桌面窗口"
         elif route == "/api/permission":
-            ok = call(_permission_answer, window_id, session_id, str(body.get("call_id") or ""), str(body.get("decision") or ""))
-            error = "授权未提交，请确认桌面请求仍在等待"
+            ok = call(_permission_answer, window_id, session_id, str(body.get("call_id") or ""), str(body.get("decision") or ""),
+                      str(body.get("request_id") or ""))
+            error = "授权未提交，请核对请求是否仍在等待。危险操作需等桌面防误触倒计时结束。"
         elif route == "/api/question":
             answer = str(body.get("text") or "").strip()
-            ok = bool(answer) and call(_question_answer, window_id, session_id, str(body.get("call_id") or ""), answer)
+            ok = bool(answer) and call(_question_answer, window_id, session_id, str(body.get("call_id") or ""), answer,
+                                       str(body.get("request_id") or ""))
             error = "请填写答案，并确认提问仍在等待"
         else:
             self._json({"ok": False, "error": "not found"}, 404)
@@ -312,9 +386,9 @@ class _Handler(BaseHTTPRequestHandler):
         """路由异常兜底：不能让 handler 抛出去把连接直接掐掉。"""
         try:
             handler()
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             try:
-                self._json({"ok": False, "error": f"服务端异常：{exc}"}, 500)
+                self._json({"ok": False, "error": "电脑未能处理请求，请刷新后重试"}, 500)
             except Exception:  # noqa: BLE001
                 pass
 

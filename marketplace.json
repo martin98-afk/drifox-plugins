@@ -8353,8 +8353,8 @@
         },
         {
             "name": "mobile-remote",
-            "description": "手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问",
-            "version": "0.5.8",
+            "description": "手机扫码或用固定安全码连接 DriFox，实时查看回复、补充任务、处理授权和提问、查阅工具输出与差异片段",
+            "version": "0.6.0",
             "author": "dingma",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8419,18 +8419,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.8/mobile-remote-0.5.8-linux.tar.gz",
-                    "sha256": "a43a9417702bcd3092ec819f89432414ce1eace68fe28e74fb0d337d31e5f6df",
-                    "size": 117068
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.5.8/mobile-remote-0.5.8-win32.tar.gz",
-                    "sha256": "01d7b73f9a6f40fbe48344e3297870940a1c1b2bd64efae1d5b1af63e9982be6",
-                    "size": 118321
-                }
             }
         },
         {

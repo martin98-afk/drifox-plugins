@@ -5,8 +5,10 @@ let token = '';
 try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch { /* 隐私模式下仅保留在内存。 */ }
 let chosen = '', windowId = '', sessionId = '', windows = [], messages = [];
 let leftEdge = null;
-let pendingKey = '', busy = false, sending = false, generation = 0, revision = 0;
+let pendingKey = '', runId = '', busy = false, sending = false, generation = 0, revision = 0;
 let timer, stream, connected = false, switching = false, online = false;
+let stateTag = '', statePath = '', reading = null, queued = false, failures = 0;
+const actionsPending = new Set();
 const DRAFTS_KEY = 'mobile_remote_drafts';
 let drafts = new Map();
 const fileDrafts = new Map();
@@ -39,25 +41,40 @@ function status(text, kind) {
   $('activity').textContent = text;
   $('activity').title = text;
 }
-async function api(path, body) {
+async function api(path, body, version = '', controller = new AbortController()) {
   const issuedTo = token;
   const headers = { Authorization: 'Bearer ' + token };
+  if (version) headers['If-None-Match'] = version;
   const opts = { headers, cache: 'no-store' };
   if (body !== undefined) {
     opts.method = 'POST';
     opts.body = JSON.stringify(body);
     headers['Content-Type'] = 'application/json';
   }
-  let response;
-  try { response = await fetch(path, opts); }
-  catch { throw new Error('无法连接电脑，请检查网络和远程服务'); }
-  if (response.status === 401 && issuedTo === token) {
-    logout('设备凭证已失效，请重新扫码或配对。');
-    throw new Error('设备需要重新配对');
-  }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.ok) throw new Error(data.error || '请求失败（HTTP ' + response.status + '）');
-  return data;
+  opts.signal = controller.signal;
+  const timeout = setTimeout(() => controller.abort(), path === '/api/send-files' ? 120000 :
+    path.startsWith('/api/live?') ? 20000 : body ? 30000 : 12000);
+  try {
+    const response = await fetch(path, opts);
+    if (response.status === 304 && version) return null;
+    if (response.status === 401 && issuedTo && issuedTo === token) {
+      logout('设备凭证已失效，请重新扫码或配对。');
+      throw new Error('设备需要重新配对');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) {
+      const error = new Error(data.error || '请求失败（HTTP ' + response.status + '）');
+      error.status = response.status;
+      error.delay = data.retry_after;
+      throw error;
+    }
+    if (path.startsWith('/api/state')) data.etag = response.headers.get('ETag') || '';
+    return data;
+  } catch (err) {
+    if (err.name !== 'AbortError' && !(err instanceof TypeError)) throw err;
+    if (path.startsWith('/api/send') || path === '/api/steer') throw new Error('未收到发送确认，请先核对会话再重发，草稿已保留。');
+    throw new Error(controller.signal.aborted ? '连接超时，请检查电脑和隧道状态' : '无法连接电脑，请检查网络和远程服务');
+  } finally { clearTimeout(timeout); }
 }
 
 function appendReply(container, text) {
@@ -97,7 +114,17 @@ function messageRow(m) {
     detail.append(node('summary', m.name || role + '记录'), node('pre', m.content));
     row.append(detail);
   } else {
-    row.append(node('div', role, 'role'));
+    const label = node('div', role, 'role');
+    if (m.role === 'assistant' && m.content && navigator.clipboard) {
+      const copy = node('button', '复制', 'copy');
+      copy.setAttribute('aria-label', '复制回复');
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(m.content); notify('已复制回复'); }
+        catch { notify('浏览器未允许复制，请长按文字选择'); }
+      };
+      label.append(copy);
+    }
+    row.append(label);
     const body = node('div', null, 'message-body');
     if (m.role === 'assistant') appendReply(body, m.content);
     else body.textContent = m.content || '';
@@ -144,9 +171,62 @@ function renderMessages(next, reset) {
     list.append(empty);
   }
   messages = next;
+  if (output) paintOutput();
   $('earlierBtn').hidden = !(next[0]?.index > 0);
   if (stick) box.scrollTop = box.scrollHeight;
   syncJump();
+}
+// 临时隧道与普通 HTTPS 共用增量通道，断线按会话重新取基线。
+let output = null;
+function clearOutput() {
+  output?.controller.abort();
+  output = null;
+  $('live').hidden = true;
+  $('liveText').replaceChildren();
+}
+function paintOutput() {
+  const box = $('messages');
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+  let text = output.text;
+  // 工具执行前的文字可能已经写入消息列表，按本轮已显示的正文去掉重叠部分。
+  const user = messages.findLastIndex(m => m.role === 'user');
+  for (const m of messages.slice(user + 1)) {
+    if (m.role === 'assistant' && m.content && text.startsWith(m.content)) text = text.slice(m.content.length);
+  }
+  $('live').hidden = !text;
+  if (output.painted !== text) {
+    output.painted = text;
+    $('liveText').replaceChildren();
+    appendReply($('liveText'), text);
+  }
+  if (stick) box.scrollTop = box.scrollHeight;
+  syncJump();
+}
+async function followOutput() {
+  if (output || document.hidden || !token || !sessionId) return;
+  const current = output = {sid:sessionId, text:'', controller:new AbortController()};
+  let cursor = '', offset = 0;
+  try {
+    while (current === output && !document.hidden) {
+      const params = new URLSearchParams({session_id:current.sid, cursor, offset});
+      const part = await api('/api/live?' + params, undefined, '', current.controller);
+      if (current !== output || current.sid !== sessionId) return;
+      if (!part.running) {
+        stateTag = '';
+        await refresh();
+        break;
+      }
+      if (part.append && cursor === part.cursor) current.text += part.text;
+      else current.text = part.text;
+      cursor = part.cursor;
+      offset = part.offset;
+      paintOutput();
+    }
+  } catch {
+    if (current === output) stateTag = '';
+  } finally {
+    if (current === output) { clearOutput(); stateTag = ''; }
+  }
 }
 function syncJump() {
   const box = $('messages');
@@ -165,21 +245,28 @@ function saveDraft(id, text) {
 }
 
 function controls() {
-  $('sendBtn').hidden = busy;
-  $('stopBtn').hidden = !busy;
+  $('running').hidden = !busy;
+  $('steerBtn').disabled = !busy || sending || switching || !online || !$('input').value.trim() || Boolean(fileDrafts.get(sessionId)?.length);
+  $('workBtn').disabled = switching || !sessionId;
+  const waiting = !$('pending').hidden && Boolean($('pending').querySelector('form,.actions'));
+  $('input').placeholder = waiting ? '请先处理上方请求' : busy ? '补充或排队…' : '发消息…';
   $('input').disabled = switching || !sessionId;
   $('modelBtn').disabled = switching || !online || !windowId || !sessionId;
   $('attachBtn').disabled = switching || sending || !sessionId;
-  $('sendBtn').textContent = sending ? '发送中…' : '发送';
-  $('sendBtn').disabled = !online || switching || sending || !sessionId || !($('input').value.trim() || fileDrafts.get(sessionId)?.length);
-  $('stopBtn').disabled = switching || !online;
-  $('newSessionBtn').disabled = switching || !online || !windowId || !sessionId;
+  $('sendBtn').textContent = sending ? '发送中' : busy ? '排队' : '发送';
+  $('sendBtn').disabled = waiting || !online || switching || sending || !sessionId || !($('input').value.trim() || fileDrafts.get(sessionId)?.length);
+  $('stopBtn').disabled = switching || !online || actionsPending.has('/api/interrupt');
+  $('newSessionBtn').disabled = switching || !online || !windowId || !sessionId || actionsPending.has('session');
+  for (const button of $('pending').querySelectorAll('button')) button.disabled = !online || switching || actionsPending.has('pending');
+  $('offline').hidden = online || !failures;
 }
+const answerDrafts = new Map();
 function renderPending(pending, win) {
-  const key = JSON.stringify([windowId, sessionId, win?.permission_id, win?.question_id, pending]);
+  const key = JSON.stringify([windowId, sessionId, win?.request_id, win?.permission_id, win?.question_id,
+    pending.permission, pending.question?.questions, pending.question?.question, pending.unavailable, pending.background]);
   if (key === pendingKey) return;
   pendingKey = key;
-  const target = {window_id:windowId, session_id:sessionId};
+  const target = {window_id:windowId, session_id:sessionId, request_id:win?.request_id || ''};
   const box = $('pending');
   box.replaceChildren();
   const perm = pending.permission;
@@ -188,7 +275,13 @@ function renderPending(pending, win) {
     const toolName = perm.name || perm.tool_name || perm.function?.name || '工具';
     const details = node('details');
     details.append(node('summary', '查看调用详情'), node('pre', JSON.stringify(perm, null, 2)));
-    box.append(node('h3', '允许调用「' + toolName + '」？'), details, actions);
+    const args = perm.arguments || perm.function?.arguments || {};
+    const command = args.command || args.cmd || args.file_path || args.filePath || args.path;
+    box.append(node('h3', '允许调用「' + toolName + '」？'));
+    if (perm.workdir) box.append(node('small', '工作目录 · ' + perm.workdir));
+    if (command) box.append(node('pre', String(command), 'preview'));
+    else details.open = true;
+    box.append(details, actions);
     for (const decision of ['allow','deny']) {
       const btn = node('button', decision === 'allow' ? '允许一次' : '拒绝');
       btn.onclick = () => submitAction(btn, '/api/permission', {...target, call_id:win.permission_id, decision});
@@ -198,30 +291,42 @@ function renderPending(pending, win) {
   const question = pending.question;
   if (win?.question_id && question && Object.keys(question).length) {
     const form = node('form');
+    const draftId = JSON.stringify([sessionId,target.request_id,win.question_id]);
+    const answers = answerDrafts.get(draftId) || [];
     form.append(node('h3', '回答提问'));
-    const questions = question.questions?.length ? question.questions : [{question:question.question || question.text || '你的回答'}];
+    const questions = Array.isArray(question.questions) && question.questions.length ? question.questions :
+      [{question:question.question || question.text || '你的回答', options:question.options, multiple:question.multiple}];
     const fields = questions.map((q, i) => {
       const group = node('fieldset');
-      const title = q.question || '问题 ' + (i + 1);
+      q = typeof q === 'string' ? {question:q} : q || {};
+      const title = q.question || q.text || q.title || '问题 ' + (i + 1);
       group.append(node('legend', title));
-      for (const opt of q.options || []) {
+      for (const opt of Array.isArray(q.options) ? q.options.filter(Boolean) : []) {
         const label = node('label');
         const choice = node('input');
         choice.type = q.multiple ? 'checkbox' : 'radio';
         choice.name = 'q' + i;
         choice.value = typeof opt === 'string' ? opt : opt.label || opt.text || '';
+        choice.checked = Boolean(answers[i]?.selected.includes(choice.value));
         label.append(choice, ' ' + choice.value);
+        if (opt.description) label.append(node('small', opt.description));
         group.append(label);
       }
       const input = node('input');
       input.type = 'text';
       input.placeholder = '输入自己的回答';
       input.setAttribute('aria-label', title);
-      input.value = question.answers?.[i] || '';
+      input.value = answers[i]?.text ?? question.answers?.[i] ?? '';
       group.append(input);
       form.append(group);
       return {group, input, title};
     });
+    form.oninput = () => {
+      if (answerDrafts.size >= 24 && !answerDrafts.has(draftId)) answerDrafts.delete(answerDrafts.keys().next().value);
+      answerDrafts.set(draftId, fields.map(({group,input}) => ({
+        selected:[...group.querySelectorAll('input:checked')].map(c => c.value), text:input.value
+      })));
+    };
     const btn = node('button', '提交回答', 'primary');
     form.append(btn);
     form.onsubmit = e => {
@@ -233,15 +338,45 @@ function renderPending(pending, win) {
     };
     box.append(form);
   }
+  if (pending.unavailable === 'focus' || pending.background) {
+    const focus = node('button','在电脑上切到此会话');
+    focus.onclick = () => submitAction(focus, '/api/session/select', target);
+    box.append(node('p',pending.background ? '当前同步已保存的消息。切到电脑前台可查看实时输出。' :
+      '此会话有待处理的请求。切换后可查看桌面请求卡。'), focus);
+  } else if (pending.unavailable) {
+    box.append(node('p','电脑正在处理请求，人工确认卡就绪后会自动显示。'));
+    const retry = node('button','重新检查');
+    retry.onclick = () => refresh();
+    box.append(retry);
+  }
   box.hidden = !box.childElementCount;
 }
 
-async function refresh() {
+function refresh() {
+  if (!token) return;
+  if (reading && reading.target === chosen) { queued = true; return reading.promise; }
+  const job = reading = {target:chosen};
+  queued = false;
+  job.promise = readState().finally(() => {
+    if (reading !== job) return;
+    reading = null;
+    if (queued) { queued = false; refresh(); }
+  });
+  return job.promise;
+}
+
+async function readState() {
   if (!token) return;
   const request = ++revision;
   try {
-    const data = await api('/api/state' + (chosen ? '?session_id=' + encodeURIComponent(chosen) : ''));
+    const path = '/api/state' + (chosen ? '?session_id=' + encodeURIComponent(chosen) : '');
+    const data = await api(path, undefined, online && !switching && path === statePath ? stateTag : '');
     if (request !== revision || !token) return;
+    failures = 0;
+    pairing.forgetInvitation();
+    if (!data) { if (busy && !output) stateTag = ''; return; }
+    stateTag = data.etag;
+    statePath = path;
     const snap = data.snapshot || {};
     const changed = windowId !== data.window_id || sessionId !== (snap.session_id || data.session_id || '');
     const nextWindows = data.windows || [];
@@ -253,6 +388,8 @@ async function refresh() {
     $('offline').hidden = true;
     switching = false;
     if (changed && $('modelSheet').open) $('modelSheet').close();
+    if (changed && $('workSheet').open) $('workSheet').close();
+    if (changed || !data.live) clearOutput();
     $('currentProject').textContent = snap.project || (windowId ? '项目名暂不可用' : '等待电脑窗口');
     if (changed) { $('input').value = drafts.get(sessionId) || ''; fitInput(); renderFiles(); }
     if (chosen && chosen !== sessionId) chosen = '';
@@ -271,7 +408,11 @@ async function refresh() {
     sel.value = chosen;
     sel.disabled = !windows.length;
     const win = windows.find(w => w.session_id === sessionId);
-    busy = ['thinking','streaming','tool_running'].includes(win?.state);
+    runId = win?.request_id || '';
+    busy = ['thinking','streaming','tool_running'].includes(win?.state) && !win?.permission_id && !win?.question_id;
+    $('runText').textContent = win?.state === 'tool_running' ? '执行工具中' : win?.state === 'thinking' ? '思考中' : '生成中';
+    if (win?.queued) $('runText').textContent += ' · 排队 ' + win.queued;
+    renderOpened();
     if (changed) leftEdge = null;
     const older = leftEdge === null ? [] : messages.filter(m => m.index >= leftEdge && m.index < snap.offset);
     const tail = snap.messages || [];
@@ -279,12 +420,22 @@ async function refresh() {
       leftEdge = null;
       renderMessages(tail, true);
     } else renderMessages([...older,...tail], changed);
+    const empty = $('messageRows').querySelector('.empty');
+    if (empty && win && !tail.length) {
+      empty.textContent = win.permission_id || win.question_id || win.state === 'question' ?
+        '请处理下方请求，对话将继续。' : busy ? '' : '发一条消息，开始这段对话。';
+    }
     renderPending(data.pending || {}, win);
+    if (data.live) followOutput();
     controls();
-    status(!win ? '等待电脑窗口' : win.permission_id ? '等待授权' : win.question_id ? '等待回答' : busy ? '正在生成' : connected ? '实时连接' : '已连接', busy ? 'busy' : 'on');
+    status(!win ? '等待电脑窗口' : win.permission_id ? '等待授权' : win.question_id ? '等待回答' :
+      win.state === 'question' ? '等待处理' : win.state === 'error' ? '出错' : busy ? '正在生成' : '已连接', busy ? 'busy' : 'on');
   } catch (err) {
     if (request === revision && token) {
       online = false;
+      clearOutput();
+      failures++;
+      $('offlineText').textContent = err.message + '。自动重连中，草稿已保留。';
       $('offline').hidden = false;
       status('离线', '');
       $('activity').title = err.message;
@@ -295,15 +446,28 @@ async function refresh() {
 
 async function submitAction(button, path, body) {
   const fromSheet = $('sheet').contains(button);
+  const action = fromSheet ? 'session' : $('pending').contains(button) ? 'pending' : path;
+  if (!online || switching || actionsPending.has(action)) return;
+  actionsPending.add(action);
+  controls();
   const revision = sheetRevision;
+  const oldLabel = button.textContent;
+  if (action === 'pending') button.textContent = '正在提交…';
   button.disabled = true;
   try {
     const data = await api(path, body);
     if (path === '/api/session/select') chosen = data.session_id || '';
     if (path.startsWith('/api/session/')) {
-      if (path === '/api/session/new' && body.project) chosen = '';
+      if (path === '/api/session/new') chosen = '';
       if (revision === sheetRevision && $('sheet').open) $('sheet').close();
     }
+    if (path === '/api/question') {
+      answerDrafts.delete(JSON.stringify([body.session_id,body.request_id,body.call_id]));
+      notify('回答已提交到电脑');
+    }
+    if (path === '/api/permission') notify(body.decision === 'allow' ? '已允许本次调用' : '已拒绝本次调用');
+    if (path === '/api/interrupt') notify('已提交停止请求');
+    stateTag = '';
     await refresh();
     return true;
   } catch (err) {
@@ -312,7 +476,12 @@ async function submitAction(button, path, body) {
     } else notify(err.message);
     await refresh();
     return false;
-  } finally { button.disabled = false; controls(); }
+  } finally {
+    if (action === 'pending') button.textContent = oldLabel;
+    actionsPending.delete(action);
+    button.disabled = false;
+    controls();
+  }
 }
 
 function handleEvent(event) {
@@ -324,7 +493,8 @@ function handleEvent(event) {
     if (m.index > last + 1) { refresh(); return; }
     const next = [...messages.filter(old => old.index !== m.index), m].sort((a,b) => a.index-b.index);
     renderMessages(leftEdge === null ? next.slice(-60) : next, false);
-  } else if (event.type === 'windows' || event.type === 'activity' && event.event?.session_id === sessionId) {
+  } else if (event.type === 'windows' || (event.type === 'activity' &&
+             (event.event?.session_id === sessionId || ['permission','question','question_closed','permission_closed'].includes(event.event?.event_type)))) {
     refresh();
   }
 }
@@ -341,6 +511,7 @@ async function listen(epoch) {
     const decoder = new TextDecoder();
     let chunk = '';
     connected = true;
+    stateTag = '';
     await refresh();
     while (epoch === generation) {
       const {done, value} = await reader.read();
@@ -355,22 +526,29 @@ async function listen(epoch) {
     }
   } catch { /* 窗口重连期间由状态轮询接管。 */ }
   finally {
-    if (epoch === generation) { connected = false; stream = null; }
+    if (epoch === generation && stream === controller) { connected = false; stream = null; stateTag = ''; }
   }
 }
 
 function logout(message = '') {
+  clearOutput();
+  document.onvisibilitychange = null;
   generation++;
   revision++;
   clearTimeout(timer);
   stream?.abort();
   stream = null;
+  reading = null;
+  stateTag = statePath = '';
+  failures = 0;
+  busy = switching = queued = false;
   connected = false;
   try { localStorage.removeItem(TOKEN_KEY); } catch { /* 存储受限，仍清理内存。 */ }
   online = false;
   $('offline').hidden = true;
   token = chosen = windowId = sessionId = pendingKey = '';
   drafts.clear();
+  answerDrafts.clear();
   fileDrafts.clear();
   pickerSession = '';
   $('files').value = '';
@@ -379,6 +557,14 @@ function logout(message = '') {
   $('input').value = '';
   $('sheet').close();
   $('modelSheet').close();
+  $('workSheet').close();
+  $('openedList').replaceChildren();
+  $('openedList').signature = '';
+  windows = [];
+  messages = [];
+  $('winSel').replaceChildren();
+  $('attentionBtn').hidden = true;
+  document.title = 'DriFox · 手机对话';
   $('historyList').replaceChildren();
   $('historySearch').value = '';
   $('projectSel').replaceChildren(new Option('全部项目', ''));
@@ -387,69 +573,37 @@ function logout(message = '') {
   leftEdge = null;
   $('app').hidden = true;
   $('pair').hidden = false;
-  $('pairMsg').textContent = message;
+  pairing.show(message);
 }
 function enter() {
   $('pair').hidden = true;
   $('app').hidden = false;
   const epoch = ++generation;
-  let retryAt = 0;
+  let retryAt = 0, cycle = 0;
   async function tick() {
     if (epoch !== generation) return;
+    if (document.hidden) return;
+    const turn = ++cycle;
     if (!stream && Date.now() >= retryAt) {
       retryAt = Date.now() + 15000;
       listen(epoch);
     }
     await refresh();
-    if (epoch === generation) timer = setTimeout(tick, connected ? 6000 : 1500);
+    const delay = failures ? Math.min(1500 * 2 ** (failures - 1), 15000) : connected && !busy ? 6000 : 1500;
+    if (turn === cycle && epoch === generation && !document.hidden) timer = setTimeout(tick, delay);
   }
+  document.onvisibilitychange = () => {
+    clearTimeout(timer);
+    if (document.hidden) {
+      clearOutput();
+      stream?.abort();
+      stream = null;
+      connected = false;
+      stateTag = '';
+    } else { retryAt = 0; tick(); }
+  };
   tick();
 }
-function updateCode() {
-  const field = $('pairCode');
-  const code = field.value.replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10)).replace(/[\s-]/g, '');
-  if (code !== field.value) field.value = code;
-  $('pairCount').textContent = /^\d{0,6}$/.test(code) ? code.length + ' / 6' : '需要 6 位数字';
-  field.removeAttribute('aria-invalid');
-  $('pairMsg').textContent = '';
-  return code;
-}
-$('pairCode').oninput = event => { if (!event.isComposing) updateCode(); };
-$('pairCode').oncompositionend = updateCode;
-
-async function pair() {
-  const field = $('pairCode');
-  if ($('pairBtn').disabled) return;
-  const code = updateCode();
-  if (!/^\d{6}$/.test(code)) {
-    $('pairMsg').textContent = '请输入完整的 6 位数字配对码。';
-    field.setAttribute('aria-invalid', 'true');
-    field.focus();
-    return;
-  }
-  $('pairBtn').disabled = field.readOnly = $('pairName').readOnly = true;
-  $('pairBtn').textContent = '正在连接电脑…';
-  try {
-    const data = await api('/api/pair', {code, device_name:$('pairName').value.trim() || (/iPhone/i.test(navigator.userAgent) ? 'iPhone' : '手机浏览器')});
-    token = data.token;
-    try { localStorage.setItem(TOKEN_KEY, token); }
-    catch { notify('浏览器限制了存储，刷新后需重新配对'); }
-    field.value = '';
-    updateCode();
-    enter();
-  } catch (err) {
-    const expired = err.message.includes('配对码');
-    $('pairMsg').textContent = expired ? err.message + '。请在电脑上点「重新生成」后再输入。' : err.message;
-    if (expired) {
-      field.setAttribute('aria-invalid', 'true');
-      field.select();
-    }
-  } finally {
-    $('pairBtn').disabled = field.readOnly = $('pairName').readOnly = false;
-    $('pairBtn').textContent = '连接 DriFox';
-  }
-}
-
 let libraryRequest = 0, projectRequest = 0, historyCount = 0, searchTimer;
 async function loadProjects() {
   const request = ++projectRequest;
@@ -548,11 +702,32 @@ $('modelApply').onclick = async () => {
   }
 };
 
-$('pairForm').onsubmit = e => { e.preventDefault(); pair(); };
-$('winSel').onchange = e => { chosen = e.target.value; switching = true; controls(); refresh(); };
-$('menuBtn').onclick = () => { sheetRevision++; $('sheet').showModal(); loadProjects(); historyList(); };
+$('winSel').onchange = e => { clearOutput(); chosen = e.target.value; switching = true; controls(); refresh(); };
+function showTab(opened) {
+  $('openTab').setAttribute('aria-pressed',String(opened));
+  $('historyTab').setAttribute('aria-pressed',String(!opened));
+  $('openedList').hidden = !opened;
+  for (const name of ['projectSel','historySearch','historyList']) $(name).hidden = opened;
+  sheetStatus();
+  if (opened) {
+    clearTimeout(searchTimer);
+    libraryRequest++;
+    projectRequest++;
+    $('moreBtn').hidden = true;
+    $('newSessionBtn').textContent = '在当前窗口新建';
+    renderOpened();
+  } else { updateNewLabel(); loadProjects(); historyList(); }
+}
+$('menuBtn').onclick = () => { sheetRevision++; $('sheet').showModal(); showTab(true); };
+$('openTab').onclick = () => showTab(true);
+$('historyTab').onclick = () => showTab(false);
+$('workBtn').onclick = () => { $('workSheet').showModal(); showWork(false); };
+$('allWork').onclick = () => showWork(false);
+$('diffWork').onclick = () => showWork(true);
+$('workClose').onclick = () => $('workSheet').close();
+$('workSheet').onclose = () => $('workList').replaceChildren();
 $('closeBtn').onclick = () => $('sheet').close();
-$('refreshBtn').onclick = () => { refresh(); loadProjects(); historyList(); };
+$('refreshBtn').onclick = () => { refresh(); if ($('openedList').hidden) { loadProjects(); historyList(); } };
 $('projectSel').onchange = () => { projectRequest++; updateNewLabel(); historyList(); };
 $('historySearch').oninput = () => {
   libraryRequest++;
@@ -587,9 +762,9 @@ $('retryBtn').onclick = async () => {
   try { await refresh(); } finally { $('retryBtn').disabled = false; }
 };
 window.addEventListener('online', refresh);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-$('newSessionBtn').onclick = () => submitAction($('newSessionBtn'), '/api/session/new', {window_id:windowId, session_id:sessionId, project:$('projectSel').value});
+$('newSessionBtn').onclick = () => submitAction($('newSessionBtn'), '/api/session/new', {window_id:windowId, session_id:sessionId, project:$('projectSel').hidden ? '' : $('projectSel').value});
 $('logoutBtn').onclick = async () => {
+  if (!confirm('断开此设备并清空本页草稿？下次需要重新配对。')) return;
   const btn = $('logoutBtn');
   const revision = sheetRevision;
   btn.disabled = true;
@@ -640,30 +815,36 @@ function encodeFile(file) {
     reader.readAsDataURL(file);
   });
 }
-$('sendBtn').onclick = async () => {
+async function sendMessage(steer) {
   const input = $('input');
   const draft = input.value;
   const target = sessionId;
   const body = {window_id:windowId, session_id:target, text:draft.trim()};
+  if (steer) body.request_id = runId;
   const files = fileDrafts.get(target);
   const epoch = generation;
-  if (sending || !sessionId || !(draft.trim() || files?.length)) return;
+  if ($('sendBtn').disabled || !online || switching || sending || !sessionId || !(draft.trim() || files?.length) || (steer && (!busy || files?.length))) return;
+  const wasBusy = busy;
   sending = true;
   renderFiles();
   controls();
   try {
     if (files?.length) body.files = await Promise.all(files.map(encodeFile));
     if (epoch !== generation) return;
-    await api(body.files ? '/api/send-files' : '/api/send', body);
+    await api(steer ? '/api/steer' : body.files ? '/api/send-files' : '/api/send', body);
     if (epoch !== generation) return;
     fileDrafts.delete(target);
     $('toast').hidden = true;
+    if (steer) notify('补充已送达，模型将在下一次读取上下文时看到。');
+    else if (wasBusy) notify('已提交到该会话的发送队列');
     if (drafts.get(target) === draft) saveDraft(target, '');
     if (target === sessionId && input.value === draft) { input.value = ''; fitInput(); }
     await refresh();
   } catch (err) { notify(err.message); await refresh(); }
   finally { sending = false; renderFiles(); controls(); }
-};
+}
+$('sendBtn').onclick = () => sendMessage(false);
+$('steerBtn').onclick = () => sendMessage(true);
 $('input').oninput = e => {
   saveDraft(sessionId, e.target.value);
   fitInput();
@@ -673,19 +854,25 @@ $('input').onkeydown = e => {
   if (!e.isComposing && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('sendBtn').click(); }
 };
 
-const invitation = new URLSearchParams(location.hash.slice(1)).get('pair');
-if (invitation) history.replaceState(null, '', location.pathname + location.search);
-async function openInvitation() {
-  $('pairCode').value = invitation;
-  if (token) {
-    // 已配对设备再次扫描时复用凭证，过期的设备才交换新邀请。
-    try { await api('/api/state'); enter(); return; }
-    catch (err) {
-      if (token) { $('pairMsg').textContent = err.message; return; }
-    }
-  }
-  pair();
+// 手机软键盘升起时，将输入区留在可见视口内。
+function fitScreen() {
+  const view = window.visualViewport;
+  if (!view || view.scale !== 1) return;
+  const box = $('messages');
+  const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+  $('app').style.height = view.height + 'px';
+  if (stick) box.scrollTop = box.scrollHeight;
+  syncJump();
 }
-if (invitation && /^\d{6}$/.test(invitation)) openInvitation();
-else if (token) enter();
+window.visualViewport?.addEventListener('resize', fitScreen);
+window.addEventListener('pageshow', fitScreen);
+
+const pairing = setupPairing(api, value => {
+  token = value;
+  try { localStorage.setItem(TOKEN_KEY, token); }
+  catch { notify('浏览器限制了存储，刷新后需重新配对'); }
+  enter();
+});
+if (token) enter();
+else pairing.show();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """配对与设备凭证。
 
-- 配对码：6 位数字，5 分钟有效，一次性，连续 5 次错误作废。
+- 互斥的配对方式：一次性数字码，或用户在电脑上设置的固定安全码。
 - 设备 token：优先存系统密钥库（``secret.write``），密钥库不可用时只存 sha256 摘要，
   明文永不落盘。
 - 设备元数据：``<app_data>/plugin_data/mobile-remote/devices.json``。
@@ -11,16 +11,26 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import os
 import secrets
+import tempfile
 import threading
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 PLUGIN_NAME = "mobile-remote"
 PAIR_CODE_TTL = 300
 PAIR_MAX_FAILS = 5
+LOCK_SECONDS = 60
 _DEVICES_FILE = "devices.json"
+
+
+def _derive(code: str, salt: bytes) -> bytes:
+    value = unicodedata.normalize("NFC", code).encode("utf-8")
+    return hashlib.pbkdf2_hmac("sha256", value, salt, 600_000)
 
 
 def _cap(cap_id: str) -> Any:
@@ -44,6 +54,9 @@ class AuthStore:
         self._code = ""
         self._code_at = 0.0
         self._fails = 0
+        self._blocked_until = 0.0
+        self._checking = threading.Lock()
+        self._fixed = None
         self._devices: List[Dict[str, Any]] = []
         self._loaded = False
 
@@ -66,30 +79,96 @@ class AuthStore:
     def _load(self) -> None:
         if self._loaded:
             return
-        self._loaded = True
         try:
             raw = (self.data_dir() / _DEVICES_FILE).read_text(encoding="utf-8")
             data = json.loads(raw)
-        except Exception:  # noqa: BLE001
+            if not isinstance(data, dict):
+                raise ValueError("设备记录格式错误")
+            if not isinstance(data.get("devices", []), list):
+                raise ValueError("设备清单格式错误")
+            if "fixed_v1" in data:
+                record = data["fixed_v1"]
+                salt, digest = bytes.fromhex(record["salt"]), bytes.fromhex(record["digest"])
+                if len(salt) != 16 or len(digest) != 32:
+                    raise ValueError("安全码记录格式错误")
+                self._fixed = (salt, digest)
+        except FileNotFoundError:
             data = {}
-        rows = data.get("devices") if isinstance(data, dict) else None
+        except (OSError, KeyError, TypeError, ValueError):
+            # 损坏的记录不能静默退回随机码模式。只允许在电脑上重设。
+            self._fixed = ()
+            data = {}
+        rows = data.get("devices")
         self._devices = [r for r in (rows or []) if isinstance(r, dict) and r.get("device_id")]
+        self._loaded = True
+
+    def _persist(self, devices, fixed) -> None:
+        path = self.data_dir() / _DEVICES_FILE
+        data = {"devices": devices}
+        if fixed is not None:
+            salt, digest = fixed
+            data["fixed_v1"] = {"salt": salt.hex(), "digest": digest.hex()}
+        out = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+        tmp = Path(out.name)
+        try:
+            with out:
+                out.write(json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def _save(self) -> None:
+        if self._fixed == ():
+            return
         try:
-            path = self.data_dir() / _DEVICES_FILE
-            path.write_text(
-                json.dumps({"devices": self._devices}, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-        except Exception:  # noqa: BLE001
+            self._persist(self._devices, self._fixed)
+        except (OSError, ValueError):
             pass
 
     # ── 配对码 ──
 
+    def pairing_mode(self) -> str:
+        with self._lock:
+            self._load()
+            if self._fixed == ():
+                return "locked"
+            return "fixed" if self._fixed else "once"
+
+    def set_fixed_code(self, code: Optional[str]) -> None:
+        """仅由电脑设置页调用。先原子写入新规则和空设备表，再撤销旧凭证。"""
+        fixed = None
+        if code is not None:
+            code = unicodedata.normalize("NFC", code)
+            if not 15 <= len(code) <= 128 or not code.strip() or len(set(code)) == 1:
+                raise ValueError("请使用 15–128 个字符，避免重复同一字符")
+            salt = secrets.token_bytes(16)
+            fixed = (salt, _derive(code, salt))
+        with self._lock:
+            self._load()
+            self._persist([], fixed)
+            self._fixed = fixed
+            self._code = ""
+            self._fails = 0
+            self._blocked_until = 0.0
+            self._clear_devices()
+
+    def retry_after(self) -> int:
+        with self._lock:
+            return max(0, math.ceil(self._blocked_until - time.monotonic()))
+
+    def tunnel_ready(self) -> None:
+        """等公网地址时可换新未使用的邀请，不恢复已配对或已作废的码。"""
+        with self._lock:
+            if self._code and not self._fails and self.pair_code_left() < 240:
+                self.pair_code(renew=True)
+
     def pair_code(self, renew: bool = False) -> str:
         """当前有效配对码；过期、已用或 renew=True 时重新生成。"""
         with self._lock:
+            if self.pairing_mode() != "once":
+                return ""
             expired = not self._code or (time.time() - self._code_at) > PAIR_CODE_TTL
             if renew or expired:
                 self._code = f"{secrets.randbelow(1000000):06d}"
@@ -111,19 +190,43 @@ class AuthStore:
 
     # ── 配对 ──
 
-    def pair(self, code: str, device_name: str = "") -> Optional[Dict[str, Any]]:
-        """校验配对码并签发 token。成功返回 {token, device_id, name}。"""
-        with self._lock:
-            self._load()
-            if not self._code or (time.time() - self._code_at) > PAIR_CODE_TTL:
-                self._code = ""
-                return None
-            if str(code or "").strip() != self._code:
-                self._fails += 1
-                if self._fails >= PAIR_MAX_FAILS:
-                    self._code = ""
-                return None
+    def pair(self, code: str, device_name: str = "", *, mode: str = "once") -> Optional[Dict[str, Any]]:
+        """慢校验不持有设备锁，限制并行验证，换码期间作废旧请求。"""
+        if not self._checking.acquire(blocking=False):
+            return None
+        try:
+            with self._lock:
+                if mode != self.pairing_mode() or mode == "locked" or self.retry_after():
+                    return None
+                fixed = self._fixed
+                if fixed is None:
+                    if not self._code or (time.time() - self._code_at) > PAIR_CODE_TTL:
+                        self._code = ""
+                        return None
+                    if not secrets.compare_digest(str(code or "").strip().encode(), self._code.encode()):
+                        self._fails += 1
+                        if self._fails >= PAIR_MAX_FAILS:
+                            self._code = ""
+                        return None
+                    return self._issue(device_name)
+            valid = 1 <= len(code) <= 256 and secrets.compare_digest(_derive(code, fixed[0]), fixed[1])
+            with self._lock:
+                if fixed is not self._fixed:
+                    return None
+                if not valid:
+                    self._fails += 1
+                    if self._fails >= PAIR_MAX_FAILS:
+                        self._blocked_until = time.monotonic() + LOCK_SECONDS
+                        self._fails = 0
+                    return None
+                self._fails = 0
+                return self._issue(device_name)
+        finally:
+            self._checking.release()
 
+    def _issue(self, device_name: str) -> Dict[str, Any]:
+        """持有设备锁时签发。"""
+        with self._lock:
             token = secrets.token_urlsafe(32)
             device_id = secrets.token_hex(8)
             name = str(device_name or "").strip()[:40] or "手机设备"
@@ -142,8 +245,8 @@ class AuthStore:
                 except Exception:  # noqa: BLE001
                     stored = False
             record["in_keychain"] = stored
+            self._persist([*self._devices, record], self._fixed)
             self._devices.append(record)
-            self._save()
             self._code = ""  # 一次性
             return {"token": token, "device_id": device_id, "name": name}
 
@@ -212,22 +315,28 @@ class AuthStore:
     def revoke(self, device_id: str) -> bool:
         with self._lock:
             self._load()
-            before = len(self._devices)
-            self._devices = [r for r in self._devices if str(r.get("device_id") or "") != device_id]
-            if len(self._devices) == before:
+            kept = [r for r in self._devices if str(r.get("device_id") or "") != device_id]
+            if len(kept) == len(self._devices):
                 return False
+            self._persist(kept, self._fixed)
+            self._devices = kept
             writer = _cap("secret.write")
             if writer:
                 try:
                     writer(f"device:{device_id}", "")
                 except Exception:  # noqa: BLE001
                     pass
-            self._save()
             return True
 
     def revoke_all(self) -> int:
         with self._lock:
             self._load()
+            if self._devices:
+                self._persist([], self._fixed)
+            return self._clear_devices()
+
+    def _clear_devices(self) -> int:
+        with self._lock:
             ids = [str(r.get("device_id") or "") for r in self._devices]
             self._devices = []
             writer = _cap("secret.write")
@@ -237,5 +346,4 @@ class AuthStore:
                         writer(f"device:{device_id}", "")
                     except Exception:  # noqa: BLE001
                         pass
-            self._save()
             return len(ids)

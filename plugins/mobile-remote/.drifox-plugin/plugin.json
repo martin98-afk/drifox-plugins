@@ -4,8 +4,8 @@
     "zh": "手机远程对话",
     "en": "Mobile Remote Chat"
   },
-  "description": "手机扫码连接 DriFox，通过局域网或 HTTPS 公网隧道继续对话、管理会话、处理授权与提问",
-  "version": "0.5.8",
+  "description": "手机扫码或用固定安全码连接 DriFox，实时查看回复、补充任务、处理授权和提问、查阅工具输出与差异片段",
+  "version": "0.6.0",
   "author": "dingma",
   "license": "GPL-3.0-or-later",
   "type": "user",
@@ -86,7 +86,7 @@
         "key": "poll_ms",
         "label": "流式刷新间隔（毫秒）",
         "type": "number",
-        "default": 400,
+        "default": 200,
         "min": 100,
         "max": 3000,
         "description": "对话输出期间拉取增量的间隔，越小越跟手、越费 CPU"

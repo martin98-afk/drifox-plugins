@@ -1,5 +1,5 @@
-const CACHE = 'mobile-remote-v6';
-const STATIC = ['/', '/chat.js', '/chat.css', '/manifest.webmanifest', '/icon.svg'];
+const CACHE = 'mobile-remote-v7';
+const STATIC = ['/', '/pair.js', '/work.js', '/chat.js', '/chat.css', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(STATIC)).then(() => self.skipWaiting()));

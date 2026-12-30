@@ -12,7 +12,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+import uuid
 from typing import Any, Dict, List
 
 PLUGIN_NAME = "mobile-remote"
@@ -85,6 +87,9 @@ def windows() -> List[Dict[str, Any]]:
         except Exception:  # noqa: BLE001
             active = {}
         titles = _session_titles()
+        for item in out:
+            if active.get(item["session_id"]) in ("streaming", "question", "error"):
+                item["state"] = active[item["session_id"]]
         window_id = out[0]["window_id"] if out else current_window().get("window_id", "")
         for sid, state in active.items():
             sid = str(sid or "")
@@ -131,6 +136,73 @@ def active_window_id() -> str:
     return current_window().get("window_id", "")
 
 
+def _reader():
+    """只借用已连接的窗口，不创建运行时、不切换电脑上的会话。"""
+    active = _cap("window.active")
+    if not callable(active) or not _cap("session.read"):
+        return None
+    try:
+        return getattr(active(), "backend", None)
+    except (AttributeError, RuntimeError):
+        return None
+
+
+def runtime_states(rows, chosen):
+    """活动表不区分提问与授权。按会话核对真实挂起类型，不对外返回原始事件。"""
+    backend = _reader()
+    read = getattr(backend, "session_snapshot", None)
+    if not callable(read):
+        return
+    for row in rows:
+        sid = row["session_id"]
+        if sid != chosen and row.get("state") in ("", "idle") and not (row["permission_id"] or row["question_id"]):
+            continue
+        try:
+            snap = read(sid) or {}
+        except Exception:
+            continue
+        if snap.get("session_id") != sid:
+            continue
+        pending = snap.get("pending") or {}
+        kind = pending.get("type")
+        cid = str(pending.get("call_id") or "")
+        if snap.get("queued"):
+            row["queued"] = snap["queued"]
+        if snap.get("running"):
+            row["request_id"] = str(snap.get("request_id") or "")
+            if row.get("state") not in ("thinking", "tool_running", "question"):
+                row["state"] = "streaming"
+        if cid and kind in ("permission_requested", "question_requested"):
+            row["state"] = "question"
+            row["permission_id"] = cid if kind == "permission_requested" else ""
+            row["question_id"] = cid if kind == "question_requested" else ""
+
+
+def live_text(session_ids):
+    """新版窗口通过 active_view 投影在途正文，旧版后端可读各会话前端快照。"""
+    backend = _reader()
+    if not backend or not _cap("stream.subscribe"):
+        return {}
+    read = getattr(backend, "active_view", None)
+    if not callable(read):
+        try:
+            read = backend.bind_service().frontend_snapshot
+        except (AttributeError, RuntimeError):
+            return {}
+    output = {}
+    for sid in session_ids:
+        try:
+            snap = read(sid) or {}
+        except Exception:
+            # 未聚焦的会话可能无权借阅，仍然可以同步持久化消息。
+            continue
+        if snap.get("session_id") != sid or not snap.get("running"):
+            continue
+        text = str((snap.get("stream") or {}).get("text") or "")
+        output[sid] = (str(snap.get("request_id") or sid), text)
+    return output
+
+
 def history_projects(session_ids: set[str]) -> Dict[str, str]:
     """为未聚焦的窗口查已保存会话的项目，只读取历史索引。"""
     hist = _cap("session.history")
@@ -152,6 +224,8 @@ def _visible_message(message: Any) -> bool:
     if message.get("role") == "user" and isinstance(message.get("_turn_id"), str) and message["_turn_id"]:
         return True
     event = message.get("_hook_event")
+    if event == "MobileSteer" and message.get("role") == "user":
+        return True
     if event and event != "TeamMail":
         return False
     content = message.get("content")
@@ -187,6 +261,8 @@ def snapshot(window_id: str = "", tail: int = DEFAULT_TAIL, before: int | None =
                 snap = read(window_id) if window_id else read()
         except Exception:  # noqa: BLE001
             snap = None
+    if session_id and isinstance(snap, dict) and snap.get("session_id") != session_id:
+        snap = None
     if not isinstance(snap, dict) or not str(snap.get("session_id") or ""):
         fallback = _snapshot_from_history(session_id or _window_session_id(window_id))
         if fallback:
@@ -324,6 +400,28 @@ def send(window_id: str, session_id: str, text: str, attachments: List[str] | No
         return False
 
 
+def steer(window_id: str, session_id: str, text: str, request_id: str = "") -> bool:
+    """只投递给仍在处理的指定会话，不降级到当前窗口或自动开启下一轮。"""
+    send_fn = _cap("session.send")
+    if not send_fn or not text.strip():
+        return False
+    row = next((r for r in windows() if r["window_id"] == window_id and r["session_id"] == session_id), None)
+    if not row:
+        return False
+    runtime_states([row], session_id)
+    if request_id and row.get("request_id") != request_id:
+        return False
+    if row["state"] not in ("streaming", "thinking", "tool_running"):
+        return False
+    if row["permission_id"] or row["question_id"]:
+        return False
+    try:
+        return bool(send_fn(text, mode="hook", hook_event="MobileSteer", event_id="mobile-" + uuid.uuid4().hex,
+                            window_id=window_id, expected_session_id=session_id))
+    except Exception:
+        return False
+
+
 def interrupt(window_id: str, session_id: str) -> bool:
     """停止当前流式输出。"""
     fn = _cap("session.interrupt")
@@ -391,12 +489,31 @@ def permission_snapshot(window_id: str, session_id: str, call_id: str) -> Dict[s
         return {}
 
 
-def permission_answer(window_id: str, session_id: str, call_id: str, decision: str) -> bool:
+def _pending_matches(window_id, session_id, call_id, field, request_id):
+    """在 Qt 线程提交前再次核对目标，过期按钮不操作后续请求。"""
+    if not call_id:
+        return False
+    row = next((r for r in windows() if r["window_id"] == window_id and r["session_id"] == session_id), None)
+    if not row:
+        return False
+    runtime_states([row], session_id)
+    if request_id and request_id != row.get("request_id"):
+        return False
+    if field == "question_id" and not row[field]:
+        row[field] = question_snapshot(window_id, session_id).get("tool_call_id")
+    return row[field] == call_id
+
+
+def permission_answer(window_id: str, session_id: str, call_id: str, decision: str, request_id: str = "") -> bool:
     """代用户提交工具授权决定（allow / deny）。"""
     ctrl = _cap("permission.control")
     if not ctrl or decision not in ("allow", "deny"):
         return False
     try:
+        if not _pending_matches(window_id, session_id, call_id, "permission_id", request_id):
+            return False
+        if not ctrl["snapshot"](window_id, session_id, call_id):
+            return False
         return bool(ctrl["answer"](window_id, session_id, call_id, decision))
     except Exception:  # noqa: BLE001
         return False
@@ -412,12 +529,17 @@ def question_snapshot(window_id: str = "", session_id: str = "") -> Dict[str, An
         return {}
 
 
-def question_answer(window_id: str, session_id: str, call_id: str, text: str) -> bool:
+def question_answer(window_id: str, session_id: str, call_id: str, text: str, request_id: str = "") -> bool:
     """代用户回答提问卡。"""
     ctrl = _cap("question.control")
     if not ctrl:
         return False
     try:
+        if not _pending_matches(window_id, session_id, call_id, "question_id", request_id):
+            return False
+        snapshot = ctrl["snapshot"](window_id, session_id) or {}
+        if not snapshot or str(snapshot.get("tool_call_id") or snapshot.get("call_id") or call_id) != call_id:
+            return False
         return bool(
             ctrl["answer"](str(text or ""), window_id=window_id, session_id=session_id, call_id=call_id)
         )
@@ -428,13 +550,13 @@ def question_answer(window_id: str, session_id: str, call_id: str, text: str) ->
 # ──────────────────── 事件订阅 ────────────────────
 
 
-def subscribe_activity(callback) -> bool:
+def subscribe_activity(callback):
     """订阅跨窗口对话活动。回调在 MainThread，禁止阻塞。"""
     act = _cap("conversation.activity")
     if not act:
         return False
     try:
-        return bool(act["subscribe"](callback))
+        return act["subscribe"](callback)
     except Exception:  # noqa: BLE001
         return False
 
@@ -484,11 +606,15 @@ def _tool_calls(message: Dict[str, Any]) -> List[Dict[str, Any]]:
         if not isinstance(call, dict):
             continue
         fn = call.get("function") if isinstance(call.get("function"), dict) else {}
+        args = fn.get("arguments") or call.get("arguments") or ""
+        if not isinstance(args, str):
+            args = json.dumps(args, ensure_ascii=False, default=str)
         out.append(
             {
                 "id": str(call.get("id") or ""),
                 "name": str(fn.get("name") or call.get("name") or ""),
-                "arguments": str(fn.get("arguments") or call.get("arguments") or "")[:2000],
+                "arguments": args[:2000],
+                "truncated": len(args) > 2000,
             }
         )
     return out
