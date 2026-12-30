@@ -40,6 +40,13 @@
             "icon": {
                 "light": "icons/icon_light.svg",
                 "dark": "icons/icon.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-agent-trace-v0.1.2/agent-trace-0.1.2-all.tar.gz",
+                    "sha256": "c8adaa51e04cf862c18e0887fd6b948f76b046ffdfe770dc5359a6570bc1c035",
+                    "size": 116676
+                }
             }
         },
         {
@@ -87,7 +94,14 @@
                 "input.write",
                 "engine.session"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ai-town-v0.1.2/ai-town-0.1.2-all.tar.gz",
+                    "sha256": "6578a11b21b3490ce385462ede03522abf236e35e077a5d8e15e9f881a1c28ee",
+                    "size": 14844
+                }
+            }
         },
         {
             "name": "algorithmic-art",
@@ -381,6 +395,13 @@
             "icon": {
                 "light": "icons/无限.svg",
                 "dark": "icons/无限_light.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-autoloop-v1.2.4/autoloop-1.2.4-all.tar.gz",
+                    "sha256": "4737705941ad3d8be74c43416d805d88515588707fe6347f62eafbae57361773",
+                    "size": 54507
+                }
             }
         },
         {
@@ -895,6 +916,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.17/bili-scroll-0.5.17-darwin.tar.gz",
+                    "sha256": "fdfb74e6b99197c894404b2b284b8d896a851e691c36e1d3ccfb759cf0eb7b6e",
+                    "size": 19592020
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.17/bili-scroll-0.5.17-linux.tar.gz",
+                    "sha256": "60e99fbe946f59c373e1138e44c2aa8d4ea6efe9b87db1c1e23007f5d3d49d36",
+                    "size": 18370046
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.17/bili-scroll-0.5.17-win32.tar.gz",
+                    "sha256": "3181dde27c2ed28794274995ffce70f7ca6f9a0b955c433f948e9dcf15ad4209",
+                    "size": 15585197
+                }
             }
         },
         {
@@ -1019,6 +1057,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-breakout-v0.3.7/breakout-0.3.7-all.tar.gz",
+                    "sha256": "d5802fb982094908bde79110ae4d5fb0336711453751615b7de435ca93e26fa8",
+                    "size": 94428
+                }
             }
         },
         {
@@ -1055,6 +1100,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-calendar-v1.1.9/calendar-1.1.9-all.tar.gz",
+                    "sha256": "7a2b6b41108226f457deb5a7f2cce8b3a17317096ead9d89f45c62d2bbfc6fb5",
+                    "size": 6762
+                }
             }
         },
         {
@@ -1291,6 +1343,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chat-companion-v0.6.3/chat-companion-0.6.3-all.tar.gz",
+                    "sha256": "316dc47f2a2e7e08fa96fb9f787fb5f72e15ff7b04d3f5699ecd2029e7a0849b",
+                    "size": 14160286
+                }
             }
         },
         {
@@ -1349,7 +1408,14 @@
                 "model.enumerate",
                 "plugin.config.read",
                 "plugin.config.write"
-            ]
+            ],
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-chinese-chess-v0.4.11/chinese-chess-0.4.11-all.tar.gz",
+                    "sha256": "b9aa4f5d31f25135dd6da129b33dfe87afd57f20b2a66fd2ee90727f3341dc30",
+                    "size": 62981
+                }
+            }
         },
         {
             "name": "chrome-classics",
@@ -2105,7 +2171,14 @@
                 "ui.settings.open",
                 "input.write"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-comfyui-v0.1.1/comfyui-0.1.1-all.tar.gz",
+                    "sha256": "a58850abaa6b1c9928b7fff90766e96081a5504e5f5552e938371e81c0ef40f6",
+                    "size": 8184
+                }
+            }
         },
         {
             "name": "command-code",
@@ -2225,6 +2298,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.6/computer-use-0.2.6-darwin.tar.gz",
+                    "sha256": "d673ccd2c60218b1f3fbcebfbefb146fa8c031b0dc678407ad1faf48e4f427b4",
+                    "size": 42865459
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.6/computer-use-0.2.6-linux.tar.gz",
+                    "sha256": "07f51700cd0c0834ed12f1d3b7f204e4709a20f50d6330ec29024aaed7ef442e",
+                    "size": 29669150
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-computer-use-v0.2.6/computer-use-0.2.6-win32.tar.gz",
+                    "sha256": "280c987b332651a2f761488dfc7f9ac7fa14bef3e92d39db8dcfad8a18250919",
+                    "size": 32211663
+                }
             }
         },
         {
@@ -2277,6 +2367,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-insight-v1.2.3/context-insight-1.2.3-all.tar.gz",
+                    "sha256": "1fc6b9985ac002d46b1ea9c0989a35b672cd0d44c8d598ae7162b2d41cea24e4",
+                    "size": 74651
+                }
             }
         },
         {
@@ -2322,6 +2419,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.2.3/context-stats-0.2.3-all.tar.gz",
+                    "sha256": "040c55b7206d5b1bc4e1f5b841483df28faa52a6ea5b0e6eb7521f91e694f4fa",
+                    "size": 107399
+                }
             }
         },
         {
@@ -2563,6 +2667,13 @@
             "icon": {
                 "light": "icons/clock.svg",
                 "dark": "icons/clock_light.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-cron-tasks-v0.5.17/cron-tasks-0.5.17-all.tar.gz",
+                    "sha256": "5d6c30b5e993527da05063500f40a662e425c3c51a6a0dc22b492f11f077b6c2",
+                    "size": 58018
+                }
             }
         },
         {
@@ -2855,6 +2966,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-diagnostics-pack-v0.2.3/diagnostics-pack-0.2.3-all.tar.gz",
+                    "sha256": "cf8d05e7cc40515c469cf5bb68a900266fb67486f80756e2ca0c2191eb879f9c",
+                    "size": 19509
+                }
             }
         },
         {
@@ -3175,6 +3293,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-downloader-v1.0.6/downloader-1.0.6-all.tar.gz",
+                    "sha256": "8a11ce9d8e00b9b00021573194091a3530a94e79694d05237c1a26d063073bdf",
+                    "size": 15124
+                }
             }
         },
         {
@@ -3217,7 +3342,14 @@
                 "ui.card.show",
                 "ui.artifacts.show"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-drawio-v0.1.2/drawio-0.1.2-all.tar.gz",
+                    "sha256": "06766cc13c369a684f8d236f0868222d852c4a83673872d224a2509532c62d00",
+                    "size": 20154
+                }
+            }
         },
         {
             "name": "dream-view",
@@ -3344,6 +3476,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-dsh-plugin-migrator-v1.0.4/dsh-plugin-migrator-1.0.4-all.tar.gz",
+                    "sha256": "0957b9895a6ba603582b262f55c690fd350ff99e632cd996567c9d7fa47c7d0d",
+                    "size": 219613
+                }
             }
         },
         {
@@ -3604,6 +3743,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.5/event-deck-1.3.5-darwin.tar.gz",
+                    "sha256": "374599575fc1643da2b0ca4bb88fa028cebbec01760087c33cc301d16f0ad0cf",
+                    "size": 10679918
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.5/event-deck-1.3.5-linux.tar.gz",
+                    "sha256": "70237be6122c3fe1428e024a98db6df7f4aac9a115adf2c91a2659ea9f07b03c",
+                    "size": 15873467
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.5/event-deck-1.3.5-win32.tar.gz",
+                    "sha256": "8330b9e494424864ca4095cd00c8d411eafb7fb7d3b5cfb4842282f3d689c37d",
+                    "size": 12671345
+                }
             }
         },
         {
@@ -4646,6 +4802,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.9/file-designer-0.7.9-darwin.tar.gz",
+                    "sha256": "82ff9090bb17c62f87f1073a85503c6aada3910fe5469b56254638eebe1a2be4",
+                    "size": 15729433
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.9/file-designer-0.7.9-linux.tar.gz",
+                    "sha256": "e222143170e86b39e33f6370a21fc0eb77ebdb231b9d81dbe66c91c322178075",
+                    "size": 14454104
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-file-designer-v0.7.9/file-designer-0.7.9-win32.tar.gz",
+                    "sha256": "d12c7ce1d00589bf53e885e48e797e2f8a8a3914d25694733aabc1a01a2b8173",
+                    "size": 13484122
+                }
             }
         },
         {
@@ -4904,6 +5077,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-game2048-v0.3.7/game2048-0.3.7-all.tar.gz",
+                    "sha256": "efe9007e3c7ffc1efc2499262325359fea6dc3369d52de23c7a47606a5b864d9",
+                    "size": 99070
+                }
             }
         },
         {
@@ -4970,6 +5150,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.8/gateway-dingtalk-1.6.8-darwin.tar.gz",
+                    "sha256": "6de31b986b21a204c36b5138ae51c7df383b845a9d4e5f438950da85f5b02987",
+                    "size": 2169222
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.8/gateway-dingtalk-1.6.8-linux.tar.gz",
+                    "sha256": "1eb4a8d788aece36f423ee595c935053e62b1ec3f23a2d9cc082ce6d71a4e2fb",
+                    "size": 3342856
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.8/gateway-dingtalk-1.6.8-win32.tar.gz",
+                    "sha256": "7a6568a8247fcfef1886e6a287e07b7ee88722ddb82c4065c07e342e58b9385d",
+                    "size": 1613167
+                }
             }
         },
         {
@@ -5103,6 +5300,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.9/gateway-feishu-1.10.9-darwin.tar.gz",
+                    "sha256": "846f245a5d8d6e2bcff22b20898519fa6b99135a47001e26d1c3c0d3e5abce72",
+                    "size": 6154705
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.9/gateway-feishu-1.10.9-linux.tar.gz",
+                    "sha256": "aeed39ff41876eee2150d219d5a94fe682c9bdc77e47d352625e73824ea45c23",
+                    "size": 5811129
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.9/gateway-feishu-1.10.9-win32.tar.gz",
+                    "sha256": "57a20290290a87df387dea18b0bbe9430cdc8fc65ca745ce5b80e8fdfcbcdf86",
+                    "size": 5208040
+                }
             }
         },
         {
@@ -5152,6 +5366,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.8/gateway-qq-1.6.8-darwin.tar.gz",
+                    "sha256": "c9233208ea7ab4029bc1b5821cb217ef2dba7b75d90ad45dbfcd7607cbe71df8",
+                    "size": 5506493
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.8/gateway-qq-1.6.8-linux.tar.gz",
+                    "sha256": "fedc1e31511a11d2f43a221839702b28d3317b7c95b3583246986091dd2f179f",
+                    "size": 7996652
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.8/gateway-qq-1.6.8-win32.tar.gz",
+                    "sha256": "913ce7e9773e244d442698b55f9d45f9dc9e4ecd51e9686d69144da7284876f4",
+                    "size": 5542013
+                }
             }
         },
         {
@@ -5309,6 +5540,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.9/gateway-wechat-0.9.9-darwin.tar.gz",
+                    "sha256": "d92fb1683472e23d5a8b96f951f41ab3896d2c496c988b708e37246fb7958edb",
+                    "size": 94570
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.9/gateway-wechat-0.9.9-linux.tar.gz",
+                    "sha256": "d92fb1683472e23d5a8b96f951f41ab3896d2c496c988b708e37246fb7958edb",
+                    "size": 94570
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.9/gateway-wechat-0.9.9-win32.tar.gz",
+                    "sha256": "062994bf2098c114234fb700afd4026a75e48b345c837f233376c7ff293a736b",
+                    "size": 95711
+                }
             }
         },
         {
@@ -5402,6 +5650,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-dashboard-v0.1.9/git-dashboard-0.1.9-all.tar.gz",
+                    "sha256": "88329070c73b7b6aa71d05f924763d2955fd077a12ec6c8445c826f389d4107b",
+                    "size": 14930
+                }
             }
         },
         {
@@ -5452,6 +5707,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-panel-v2.10.9/git-panel-2.10.9-all.tar.gz",
+                    "sha256": "1ab9edaf612ea071142fef405fe64aaca53bbafedf1b456fb1b4d2d97fc4ba49",
+                    "size": 149854
+                }
             }
         },
         {
@@ -5906,7 +6168,14 @@
                 "ui.artifacts.show",
                 "input.read"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gradio-spaces-v0.1.1/gradio-spaces-0.1.1-all.tar.gz",
+                    "sha256": "158736afafa25591ffef541e9af2d721fdd05fe17da04a89933014e0d28138d0",
+                    "size": 18359
+                }
+            }
         },
         {
             "name": "graphflow",
@@ -6043,6 +6312,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-group-channel-v0.3.8/group-channel-0.3.8-all.tar.gz",
+                    "sha256": "1c979eecfe283a6f440063a2580a220c4b7d3cc9cd8b723850ce6027ba428532",
+                    "size": 131241
+                }
             }
         },
         {
@@ -6740,6 +7016,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ip-switcher-v0.1.9/ip-switcher-0.1.9-all.tar.gz",
+                    "sha256": "7b99cf86e6258e142f50388e8b71510bfa84e6b8c941ca4f658dc6c8322da229",
+                    "size": 162054
+                }
             }
         },
         {
@@ -7439,6 +7722,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-live2d-mascot-v0.2.6/live2d-mascot-0.2.6-darwin.tar.gz",
+                    "sha256": "d0f7a88d288ed023656c44b5fda7d18e65340d604d2e9ada1b9b078176a0ec12",
+                    "size": 1277161
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-live2d-mascot-v0.2.6/live2d-mascot-0.2.6-linux.tar.gz",
+                    "sha256": "cc7285fae4b417a3c96c620fda7fa5b93c9630e912b71c7a7c6674017e3bbd5b",
+                    "size": 26715423
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-live2d-mascot-v0.2.6/live2d-mascot-0.2.6-win32.tar.gz",
+                    "sha256": "69a73636feceae3270700fd5afaeedb80bf37502124d3375ba21b226d49994ef",
+                    "size": 24170300
+                }
             }
         },
         {
@@ -7615,6 +7915,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-magpie-v0.7.9/magpie-0.7.9-all.tar.gz",
+                    "sha256": "372a74608d1e9f09efb90c8df5f4805544db15fff837902fe5d43deac045e21a",
+                    "size": 50558
+                }
             }
         },
         {
@@ -7820,6 +8127,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-meeting-notes-v0.4.11/meeting-notes-0.4.11-all.tar.gz",
+                    "sha256": "81e34cca5f2b867819b22a3353f4e117bd9ca56c4440b338760bc2e7b6233e1f",
+                    "size": 169621
+                }
             }
         },
         {
@@ -7852,6 +8166,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-memory-match-v0.3.7/memory-match-0.3.7-all.tar.gz",
+                    "sha256": "4c79ea3919fbc75b3232948dac3fad282261da38b448677df5236bdcd978bd07",
+                    "size": 169669
+                }
             }
         },
         {
@@ -8017,6 +8338,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-minesweeper-v0.1.7/minesweeper-0.1.7-all.tar.gz",
+                    "sha256": "62f6f8c31c96817857f55d0b89fcf8c7b723d080b932f8c220584cf647a39dcd",
+                    "size": 77205
+                }
             }
         },
         {
@@ -8176,6 +8504,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.3/mobile-remote-0.6.3-darwin.tar.gz",
+                    "sha256": "238a0d0d073f0791ed4d08269a99b1f1ad503d1325a3478512c81e1191965777",
+                    "size": 136010
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.3/mobile-remote-0.6.3-linux.tar.gz",
+                    "sha256": "238a0d0d073f0791ed4d08269a99b1f1ad503d1325a3478512c81e1191965777",
+                    "size": 136010
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.3/mobile-remote-0.6.3-win32.tar.gz",
+                    "sha256": "53af1d373965c6470b23f50c6898d09027d371006d14375075a618dce1d811ab",
+                    "size": 137508
+                }
             }
         },
         {
@@ -8491,6 +8836,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-music-studio-v1.4.9/music-studio-1.4.9-all.tar.gz",
+                    "sha256": "2ff8f3a692377e13060bc2d27786c6628ce1c5cfe0b904863e409b8fc3aea314",
+                    "size": 148666
+                }
             }
         },
         {
@@ -8721,6 +9073,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notch-chat-v0.1.8/notch-chat-0.1.8-all.tar.gz",
+                    "sha256": "84de5a172a43bf95a1606d0a7ec4828918b95b79db7563ccc8c1fd0aaebde2c3",
+                    "size": 21450
+                }
             }
         },
         {
@@ -8763,6 +9122,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-notes-v1.0.4/notes-1.0.4-all.tar.gz",
+                    "sha256": "ea18eab4bb4e0d129a1db2a4c81ca2d61815193bf8cf8b0d8f87f310eefe5082",
+                    "size": 57585
+                }
             }
         },
         {
@@ -9221,7 +9587,14 @@
                 "input.write",
                 "engine.session"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-open-llm-vtuber-v0.1.2/open-llm-vtuber-0.1.2-all.tar.gz",
+                    "sha256": "f3b7c2685604573d2b742ed64707b7509de421ab747542a9b9279cf4ffda94bb",
+                    "size": 11784
+                }
+            }
         },
         {
             "name": "openai",
@@ -9444,6 +9817,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-pixel-team-studio-v0.5.3/pixel-team-studio-0.5.3-all.tar.gz",
+                    "sha256": "09cf2ad6ffb5e09c6069e0f45b8cd22998023d7ecae667cac30a2516fb394e55",
+                    "size": 35097
+                }
             }
         },
         {
@@ -9754,6 +10134,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-project-dashboard-v0.2.11/project-dashboard-0.2.11-all.tar.gz",
+                    "sha256": "8c10b6ac3a77093c0669fe0d85707b116dcd927cff07473097318c22888d5311",
+                    "size": 102406
+                }
             }
         },
         {
@@ -9817,6 +10204,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.8.7/prompt-enhancer-0.8.7-all.tar.gz",
+                    "sha256": "60cf156f747404a2ab75963c92cb4035cb5e4bd3a55aecdf1108b5cb8e0ebd62",
+                    "size": 101153
+                }
             }
         },
         {
@@ -9971,6 +10365,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-quick-screenshot-v0.2.12/quick-screenshot-0.2.12-all.tar.gz",
+                    "sha256": "ddbed9643cc395092e213dc216f13e83241d3a3dda001585d1ed79df4ba77b0f",
+                    "size": 120767
+                }
             }
         },
         {
@@ -10356,6 +10757,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-self-evolver-v0.10.6/self-evolver-0.10.6-all.tar.gz",
+                    "sha256": "961e56f8a6edc317e23ce7ae3877f34fee33c65fe6ca71e4bf5bdeb4cd83a485",
+                    "size": 177994
+                }
             }
         },
         {
@@ -10727,7 +11135,14 @@
                 "session.manage",
                 "ui.card.hide"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sillytavern-v0.1.3/sillytavern-0.1.3-all.tar.gz",
+                    "sha256": "24198694e3b4f7a40dc5234329290914e60471476cbbc8c0baf504e090c5e2db",
+                    "size": 29792
+                }
+            }
         },
         {
             "name": "skill-creator",
@@ -10852,6 +11267,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-sky-glide-v0.1.9/sky-glide-0.1.9-all.tar.gz",
+                    "sha256": "7574dbbe3dfbe790aaaed48ff204a0b2d8d5c5569f19917ce3ce24957440da04",
+                    "size": 11958
+                }
             }
         },
         {
@@ -11020,6 +11442,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-snake-v0.3.7/snake-0.3.7-all.tar.gz",
+                    "sha256": "ca30a260c0ab35717acb7045a5e6fc416dc2ead25716cdec13347c8a4b77305e",
+                    "size": 112513
+                }
             }
         },
         {
@@ -11052,6 +11481,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-solitaire-v0.1.8/solitaire-0.1.8-all.tar.gz",
+                    "sha256": "7da1af875577f582063e292e9d75ca1389c413683f5db88febc9eff137671926",
+                    "size": 117788
+                }
             }
         },
         {
@@ -11147,6 +11583,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-speak-up-v0.1.8/speak-up-0.1.8-all.tar.gz",
+                    "sha256": "a7f6bd87f6490edc32091a7076698bd8e879106601ecaf88f0f5fee25b0f2242",
+                    "size": 20863
+                }
             }
         },
         {
@@ -11243,6 +11686,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ssh-toolkit-v0.4.12/ssh-toolkit-0.4.12-darwin.tar.gz",
+                    "sha256": "e1c88640ec75e920d9ddb26a94a08d39f6bdeb9f8a7ab3a04f9f17fd9f9abb19",
+                    "size": 5306077
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ssh-toolkit-v0.4.12/ssh-toolkit-0.4.12-linux.tar.gz",
+                    "sha256": "950da344a65d9b12d3a898da67045fa38ee0a8d5ea765b6b76740f7891d6f412",
+                    "size": 6932337
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-ssh-toolkit-v0.4.12/ssh-toolkit-0.4.12-win32.tar.gz",
+                    "sha256": "7e313ed3404f3f3dad51165e70fdb4290e641ccc113ab79fceca56ef576a4e13",
+                    "size": 4767823
+                }
             }
         },
         {
@@ -11291,7 +11751,14 @@
                 "ui.card.show",
                 "ui.card.hide"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-stellarium-v0.2.1/stellarium-0.2.1-all.tar.gz",
+                    "sha256": "ec0d087392a541a7ccfc0460b852238c335a3bf2c2b038e9ed73f512c522eb1e",
+                    "size": 38207
+                }
+            }
         },
         {
             "name": "stripe",
@@ -11654,6 +12121,13 @@
             "icon": {
                 "light": "icons/board.svg",
                 "dark": "icons/board_light.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-taskboard-v0.4.4/taskboard-0.4.4-all.tar.gz",
+                    "sha256": "b7974e150a0bd5d767a769f5684362300780c41602f1d557587e96e0f1b75db5",
+                    "size": 32534
+                }
             }
         },
         {
@@ -11926,6 +12400,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-tetris-v0.3.7/tetris-0.3.7-all.tar.gz",
+                    "sha256": "2fcec1fb3546fcd62f6ad78f53df23e6f3e45a23c9979071dc6aa2355c73c6f6",
+                    "size": 95858
+                }
             }
         },
         {
@@ -12200,6 +12681,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-token-usage-v0.2.3/token-usage-0.2.3-all.tar.gz",
+                    "sha256": "cd03a9fa9a18c280304510f29d70537ded8531b56c6fd8d22c75331c8f3e3c1d",
+                    "size": 106069
+                }
             }
         },
         {
@@ -12562,6 +13050,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-vision-proxy-v0.2.9/vision-proxy-0.2.9-all.tar.gz",
+                    "sha256": "631a813756c3951803148261a0760361562ab1918e7181e20522b86a568860b7",
+                    "size": 12846
+                }
             }
         },
         {
@@ -12673,6 +13168,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.7.10/voice-input-0.7.10-all.tar.gz",
+                    "sha256": "7e4dc2b9a761068047d8f38705e406804f5dfa79f49e33b7afbb2f059319a827",
+                    "size": 137777
+                }
             }
         },
         {
@@ -12738,6 +13240,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-reply-v1.8.10/voice-reply-1.8.10-all.tar.gz",
+                    "sha256": "dbc761607e28c799002edc952199254560e97f8f996073978c59c8c48355fc8c",
+                    "size": 128329
+                }
             }
         },
         {
@@ -12960,6 +13469,13 @@
             "icon": {
                 "light": "icons/webdav.svg",
                 "dark": "icons/webdav_light.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-webdav-backup-v0.8.11/webdav-backup-0.8.11-all.tar.gz",
+                    "sha256": "97d386497033ff7faecee76dc43c7fb3b3137fc1d92f1d2df5af0d768cdcc92d",
+                    "size": 39453
+                }
             }
         },
         {
@@ -13224,6 +13740,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-workbuddy-v1.4.10/workbuddy-1.4.10-all.tar.gz",
+                    "sha256": "ae544905dc881babba55b7ac06e61087ae2bdc146e1cc70c93e6b0859bea233f",
+                    "size": 186511
+                }
             }
         },
         {
@@ -13354,6 +13877,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-yimoyiyang-v1.3.0/yimoyiyang-1.3.0-all.tar.gz",
+                    "sha256": "54f02e48570d4cf86341faac82ac254d09293a11be971626165213d0457bf214",
+                    "size": 63221
+                }
             }
         },
         {
