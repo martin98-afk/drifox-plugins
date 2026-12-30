@@ -8354,7 +8354,7 @@
         {
             "name": "mobile-remote",
             "description": "手机扫码或用固定安全码连接 DriFox，实时查看回复、补充任务、处理授权和提问、查阅工具输出与差异片段",
-            "version": "0.6.1",
+            "version": "0.6.2",
             "author": "dingma",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -8419,13 +8419,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-mobile-remote-v0.6.1/mobile-remote-0.6.1-default.tar.gz",
-                    "sha256": "871e38e89f610d672faff49a8be576327054770db3fe3b11899ecc92afbf9384",
-                    "size": 182293
-                }
             }
         },
         {

@@ -464,6 +464,25 @@ def test_authorized_state_etag_checked_only_after_auth(remote, monkeypatch):
         with pytest.raises(HTTPError) as err:
             client.open(req, timeout=2)
         assert err.value.code == 304 and err.value.read() == b""
+        # 旧页面仍用条件请求。隧道转发时须给它完整状态，避免空 304 被转为 520。
+        req.add_header("CF-Ray", "test")
+        with client.open(req, timeout=2) as res:
+            assert res.status == 200 and "snapshot" in json.load(res)
+        assert err.value.headers.get("Content-Length") is None
+        req.remove_header("If-none-match")
+        req.add_header("X-DriFox-State", "initial")
+        with client.open(req, timeout=2) as res:
+            stamp = res.headers["X-DriFox-State"]
+            assert stamp and json.load(res)["ok"]
+        req.add_header("X-DriFox-State", stamp)
+        for _ in range(3):
+            with client.open(req, timeout=2) as res:
+                assert res.status == 200 and res.headers["Cache-Control"] == "no-store"
+                assert json.load(res) == {"ok": True, "unchanged": True}
+        monkeypatch.setattr(service, "current_window", lambda: {"window_id": "changed"})
+        with client.open(req, timeout=2) as res:
+            assert res.headers["X-DriFox-State"] != stamp
+            assert json.load(res)["active_window_id"] == "changed"
         svc.auth.revoke(device["device_id"])
         with pytest.raises(HTTPError) as err:
             client.open(req, timeout=2)

@@ -113,16 +113,27 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _json(self, payload: Dict[str, Any], status: int = 200, *, conditional=False) -> None:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        # 只对通过鉴权的状态响应比较版本，不在浏览器或代理缓存会话。
-        etag = 'W/"' + hashlib.sha256(body).hexdigest() + '"' if conditional else ""
-        if etag and self.headers.get("If-None-Match") == etag:
-            status = 304
+        # 配对后的状态同步走应用层版本号，避免代理把无正文的 304 变成 520。
+        stamp = hashlib.sha256(body).hexdigest() if conditional else ""
+        known = self.headers.get("X-DriFox-State")
+        etag = ""
+        if stamp and known:
+            if known == stamp:
+                body = b'{"ok":true,"unchanged":true}'
+        elif stamp and not (self.headers.get("CF-Ray") or self.headers.get("X-Forwarded-Proto")):
+            # 兼容直接访问的旧客户端。代理后的旧页面只理解整份快照。
+            etag = f'W/"{stamp}"'
+            if self.headers.get("If-None-Match") == etag:
+                status = 304
         self.send_response(status)
-        if etag:
+        if stamp and known:
+            self.send_header("X-DriFox-State", stamp)
+        elif etag:
             self.send_header("ETag", etag)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if status != 304:
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if status != 304:
             self.wfile.write(body)

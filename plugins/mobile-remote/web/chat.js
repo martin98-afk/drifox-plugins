@@ -8,6 +8,7 @@ let leftEdge = null;
 let pendingKey = '', runId = '', busy = false, sending = false, generation = 0, revision = 0;
 let timer, stream, connected = false, switching = false, online = false;
 let stateTag = '', statePath = '', reading = null, queued = false, failures = 0;
+let displayFailed = false;
 const actionsPending = new Set();
 const DRAFTS_KEY = 'mobile_remote_drafts';
 let drafts = new Map();
@@ -44,7 +45,8 @@ function status(text, kind) {
 async function api(path, body, version = '', controller = new AbortController()) {
   const issuedTo = token;
   const headers = { Authorization: 'Bearer ' + token };
-  if (version) headers['If-None-Match'] = version;
+  const isState = path.startsWith('/api/state');
+  if (isState) headers['X-DriFox-State'] = version || 'initial';
   const opts = { headers, cache: 'no-store' };
   if (body !== undefined) {
     opts.method = 'POST';
@@ -53,10 +55,9 @@ async function api(path, body, version = '', controller = new AbortController())
   }
   opts.signal = controller.signal;
   const timeout = setTimeout(() => controller.abort(), path === '/api/send-files' ? 120000 :
-    path.startsWith('/api/live?') ? 20000 : body ? 30000 : 12000);
+    path.startsWith('/api/live?') ? 20000 : body ? 30000 : isState ? 18000 : 12000);
   try {
     const response = await fetch(path, opts);
-    if (response.status === 304 && version) return null;
     if (response.status === 401 && issuedTo && issuedTo === token) {
       logout('设备凭证已失效，请重新扫码或配对。');
       throw new Error('设备需要重新配对');
@@ -68,7 +69,12 @@ async function api(path, body, version = '', controller = new AbortController())
       error.delay = data.retry_after;
       throw error;
     }
-    if (path.startsWith('/api/state')) data.etag = response.headers.get('ETag') || '';
+    if (isState) {
+      const stamp = response.headers.get('X-DriFox-State') || '';
+      if (data.unchanged && version && version === stamp) return null;
+      if (!data.snapshot || !Array.isArray(data.windows)) throw new Error('状态信息不完整，请重试');
+      data.stamp = stamp;
+    }
     return data;
   } catch (err) {
     if (err.name !== 'AbortError' && !(err instanceof TypeError)) throw err;
@@ -189,7 +195,8 @@ function paintOutput() {
   const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
   let text = output.text;
   // 工具执行前的文字可能已经写入消息列表，按本轮已显示的正文去掉重叠部分。
-  const user = messages.findLastIndex(m => m.role === 'user');
+  let user = messages.length - 1;
+  while (user >= 0 && messages[user].role !== 'user') user--;
   for (const m of messages.slice(user + 1)) {
     if (m.role === 'assistant' && m.content && text.startsWith(m.content)) text = text.slice(m.content.length);
   }
@@ -258,7 +265,7 @@ function controls() {
   $('stopBtn').disabled = switching || !online || actionsPending.has('/api/interrupt');
   $('newSessionBtn').disabled = switching || !online || !windowId || !sessionId || actionsPending.has('session');
   for (const button of $('pending').querySelectorAll('button')) button.disabled = !online || switching || actionsPending.has('pending');
-  $('offline').hidden = online || !failures;
+  $('offline').hidden = !displayFailed && (online || !failures);
 }
 const answerDrafts = new Map();
 function renderPending(pending, win) {
@@ -353,11 +360,12 @@ function renderPending(pending, win) {
 }
 
 function refresh() {
-  if (!token) return;
+  if (!token || document.hidden) return;
   if (reading && reading.target === chosen) { queued = true; return reading.promise; }
-  const job = reading = {target:chosen};
+  reading?.controller.abort();
+  const job = reading = {target:chosen, controller:new AbortController()};
   queued = false;
-  job.promise = readState().finally(() => {
+  job.promise = readState(job.controller).finally(() => {
     if (reading !== job) return;
     reading = null;
     if (queued) { queued = false; refresh(); }
@@ -365,17 +373,19 @@ function refresh() {
   return job.promise;
 }
 
-async function readState() {
+async function readState(controller) {
   if (!token) return;
   const request = ++revision;
+  let received = false;
   try {
     const path = '/api/state' + (chosen ? '?session_id=' + encodeURIComponent(chosen) : '');
-    const data = await api(path, undefined, online && !switching && path === statePath ? stateTag : '');
+    const data = await api(path, undefined, online && !switching && path === statePath ? stateTag : '', controller);
     if (request !== revision || !token) return;
     failures = 0;
     pairing.forgetInvitation();
     if (!data) { if (busy && !output) stateTag = ''; return; }
-    stateTag = data.etag;
+    received = true;
+    stateTag = data.stamp;
     statePath = path;
     const snap = data.snapshot || {};
     const changed = windowId !== data.window_id || sessionId !== (snap.session_id || data.session_id || '');
@@ -386,6 +396,8 @@ async function readState() {
     sessionId = snap.session_id || data.session_id || '';
     online = true;
     $('offline').hidden = true;
+    displayFailed = false;
+    $('retryBtn').textContent = '立即重试';
     switching = false;
     if (changed && $('modelSheet').open) $('modelSheet').close();
     if (changed && $('workSheet').open) $('workSheet').close();
@@ -431,10 +443,24 @@ async function readState() {
     status(!win ? '等待电脑窗口' : win.permission_id ? '等待授权' : win.question_id ? '等待回答' :
       win.state === 'question' ? '等待处理' : win.state === 'error' ? '出错' : busy ? '正在生成' : '已连接', busy ? 'busy' : 'on');
   } catch (err) {
-    if (request === revision && token) {
+    if (request === revision && token && !document.hidden) {
+      stateTag = '';
+      displayFailed = received;
+      if (displayFailed) {
+        // 渲染失败不会靠断开并重连修复。允许手动刷新页面，保留会话草稿。
+        $('offlineText').textContent = '已连接电脑，页面显示异常。请刷新页面。';
+        $('retryBtn').textContent = '刷新页面';
+        online = false;
+        controls();
+        status('显示异常', '');
+        return;
+      }
+      failures++;
+      // 已连接时给一次短暂抖动留出恢复机会。真实断网和首次加载失败即时提示。
+      if (online && !switching && navigator.onLine !== false && failures === 1) return;
       online = false;
       clearOutput();
-      failures++;
+      $('retryBtn').textContent = '立即重试';
       $('offlineText').textContent = err.message + '。自动重连中，草稿已保留。';
       $('offline').hidden = false;
       status('离线', '');
@@ -538,9 +564,11 @@ function logout(message = '') {
   clearTimeout(timer);
   stream?.abort();
   stream = null;
+  reading?.controller.abort();
   reading = null;
   stateTag = statePath = '';
   failures = 0;
+  displayFailed = false;
   busy = switching = queued = false;
   connected = false;
   try { localStorage.removeItem(TOKEN_KEY); } catch { /* 存储受限，仍清理内存。 */ }
@@ -589,12 +617,17 @@ function enter() {
       listen(epoch);
     }
     await refresh();
-    const delay = failures ? Math.min(1500 * 2 ** (failures - 1), 15000) : connected && !busy ? 6000 : 1500;
+    const retry = failures === 1 && online ? 600 : Math.min(1500 * 2 ** (failures - 1), 15000);
+    const delay = failures ? retry : connected && !busy ? 6000 : 1500;
     if (turn === cycle && epoch === generation && !document.hidden) timer = setTimeout(tick, delay);
   }
   document.onvisibilitychange = () => {
     clearTimeout(timer);
     if (document.hidden) {
+      revision++;
+      reading?.controller.abort();
+      reading = null;
+      queued = false;
       clearOutput();
       stream?.abort();
       stream = null;
@@ -703,6 +736,55 @@ $('modelApply').onclick = async () => {
 };
 
 $('winSel').onchange = e => { clearOutput(); chosen = e.target.value; switching = true; controls(); refresh(); };
+function windowLabel(row) {
+  if (row.permission_id) return '待授权';
+  if (row.question_id) return '待回答';
+  if (row.state === 'question') return '待处理';
+  if (row.state === 'error') return '出错';
+  if (['streaming','thinking','tool_running'].includes(row.state)) return '进行中';
+  return '空闲';
+}
+
+function renderOpened() {
+  const rows = windows.map(w => ({...w, label:windowLabel(w)}));
+  const order = ['待授权','待回答','待处理','进行中','出错','空闲'];
+  const count = rows.filter(w => order.indexOf(w.label) < 3).length;
+  const others = rows.filter(w => w.session_id !== sessionId && order.indexOf(w.label) < 3);
+  const reminder = $('attentionBtn');
+  reminder.hidden = !others.length;
+  reminder.textContent = others.length > 1 ? others.length + ' 个其他会话待处理，点此查看 ›' :
+    others.length ? others[0].label + ' · ' + (others[0].title || '其他会话') + '  ›' : '';
+  reminder.onclick = () => {
+    if (others.length !== 1) { $('menuBtn').click(); return; }
+    $('winSel').value = others[0].session_id;
+    $('winSel').dispatchEvent(new Event('change'));
+  };
+  document.title = (count ? '(' + count + ' 个待处理) ' : '') + 'DriFox · 手机对话';
+  $('attention').hidden = !count;
+  $('attention').textContent = count || '';
+  $('openTab').textContent = count ? '待处理 ' + count + ' · 已打开 ' + rows.length : '已打开 · ' + rows.length;
+  if (!$('sheet').open || $('openedList').hidden) return;
+  const list = $('openedList');
+  const signature = JSON.stringify([rows,chosen,sessionId]);
+  if (signature === list.signature) return;
+  list.signature = signature;
+  list.replaceChildren();
+  for (const w of rows.sort((a,b) => order.indexOf(a.label) - order.indexOf(b.label))) {
+    const item = node('button',null,'item');
+    const badge = node('small',w.label);
+    if (order.indexOf(w.label) < 3) badge.className = 'attention';
+    item.append(node('span', w.title || '未命名会话'), badge);
+    if (w.session_id === sessionId) item.setAttribute('aria-current','page');
+    item.onclick = () => {
+      $('sheet').close();
+      $('winSel').value = w.session_id;
+      $('winSel').dispatchEvent(new Event('change'));
+    };
+    list.append(item);
+  }
+  if (!rows.length) list.append(node('p','请先在电脑打开一个会话。','empty'));
+}
+
 function showTab(opened) {
   $('openTab').setAttribute('aria-pressed',String(opened));
   $('historyTab').setAttribute('aria-pressed',String(!opened));
@@ -721,7 +803,11 @@ function showTab(opened) {
 $('menuBtn').onclick = () => { sheetRevision++; $('sheet').showModal(); showTab(true); };
 $('openTab').onclick = () => showTab(true);
 $('historyTab').onclick = () => showTab(false);
-$('workBtn').onclick = () => { $('workSheet').showModal(); showWork(false); };
+$('workBtn').onclick = () => {
+  if (typeof showWork !== 'function') { notify('工作记录未能加载，请刷新页面后重试'); return; }
+  $('workSheet').showModal();
+  showWork(false);
+};
 $('allWork').onclick = () => showWork(false);
 $('diffWork').onclick = () => showWork(true);
 $('workClose').onclick = () => $('workSheet').close();
@@ -758,6 +844,7 @@ $('messages').onscroll = syncJump;
 $('jumpBtn').onclick = () => { $('messages').scrollTop = $('messages').scrollHeight; };
 $('sheet').addEventListener('close', () => { sheetRevision++; sheetStatus(); libraryRequest++; projectRequest++; clearTimeout(searchTimer); });
 $('retryBtn').onclick = async () => {
+  if (displayFailed) { location.reload(); return; }
   $('retryBtn').disabled = true;
   try { await refresh(); } finally { $('retryBtn').disabled = false; }
 };

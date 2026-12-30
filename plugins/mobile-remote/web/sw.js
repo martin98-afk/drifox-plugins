@@ -1,4 +1,4 @@
-const CACHE = 'mobile-remote-v7';
+const CACHE = 'mobile-remote-v8';
 const STATIC = ['/', '/pair.js', '/work.js', '/chat.js', '/chat.css', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', event => {
