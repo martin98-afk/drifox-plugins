@@ -1,15 +1,15 @@
 {
   "name": "spaces",
   "display_name": { "zh": "资料空间", "en": "Spaces" },
-  "description": "用资料空间整理页面、子页面、文件和会议记录，编辑幻灯片、表格和画布。支持模板、评论、历史版本、离线分享和 DriFox 对话读写。",
+  "description": "在 DriFox 内打开官方 ChatGPT Space，登录原账号访问云端资料、模板和协作页面。另有独立本机资料库，可由 DriFox 对话读写。",
   "icon": "icon.svg",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "user",
   "api_version": 2,
   "min_host_version": "0.8.3",
   "author": { "name": "DriFox Contributors" },
   "license": "GPL-3.0-or-later",
-  "keywords": ["资料空间", "资料库", "页面", "Space", "Pages", "Codex", "文档", "知识库"],
+  "keywords": ["资料空间", "ChatGPT Space", "资料库", "页面", "Space", "Pages", "Codex", "文档", "知识库"],
   "components": { "ui": true, "tools": true },
   "capabilities": [
     "ui.slots",

@@ -514,3 +514,21 @@ class Library:
             raw=raw,
             source="created" if p.get("generated") else "uploaded",
         )
+
+
+HOME = "https://chatgpt.com/space"
+
+
+def space_url(value):
+    """外部传入的链接只能定位到官方资料空间。"""
+    from urllib.parse import unquote, urlsplit
+
+    if not isinstance(value, str) or not value.startswith(HOME):
+        return ""
+    if any(ord(c) < 33 or c == "\\" for c in value):
+        return ""
+    parts = urlsplit(value)
+    path = unquote(parts.path)
+    if any(segment in (".", "..") for segment in path.split("/")) or chr(92) in path:
+        return ""
+    return value if parts.path == "/space" or parts.path.startswith("/space/") else ""

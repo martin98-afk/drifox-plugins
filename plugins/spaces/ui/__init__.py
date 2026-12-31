@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def register_ui(registry):
-    from .page import SpacePage
+    from .cloud import SpacePanel
 
     icon = (Path(__file__).resolve().parents[1] / "icon.svg").read_text(
         encoding="utf-8"
@@ -13,7 +13,7 @@ def register_ui(registry):
         "register",
         slot="card:floating",
         entry_id="spaces:home",
-        widget_class=SpacePage,
+        widget_class=SpacePanel,
         container="full",
         title="资料空间",
         default_visible=False,
@@ -27,8 +27,8 @@ def register_ui(registry):
 
 def unload_ui(registry):
     from PyQt5 import sip
-    from .page import PAGES
+    from .cloud import PANELS
 
-    for page in list(PAGES):
+    for page in list(PANELS):
         if not sip.isdeleted(page):
             page.shutdown()

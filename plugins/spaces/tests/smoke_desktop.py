@@ -31,7 +31,25 @@ def test_desktop(ui_app, qtbot):
     assert registry.load_plugin(name, path)
     try:
         registry.toggle_floating_card(key)
-        card = registry.get_floating_card_widget(key)
+        panel = registry.get_floating_card_widget(key)
+        qtbot.waitUntil(
+            lambda: panel.isVisible() and panel.cloud is not None, timeout=10000
+        )
+        assert not panel.local
+        folder = os.environ.get("DRIFOX_SELFTEST_OUTPUT")
+        if os.environ.get("DRIFOX_TEST_SPACE_ONLINE"):
+            qtbot.waitUntil(
+                lambda: (
+                    panel.location.path() == "/auth/login"
+                    and panel.location.host() == "chatgpt.com"
+                ),
+                timeout=45000,
+            )
+            qtbot.wait(2700)
+            if folder:
+                tm.grab().save(str(Path(folder) / "desktop-official.png"))
+        panel.offline()
+        card = panel.local
         db = base / "plugin_data/spaces/library.sqlite3"
         qtbot.waitUntil(
             lambda: card.isVisible() and card.ready and db.is_file(), timeout=10000

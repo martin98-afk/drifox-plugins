@@ -36,9 +36,11 @@ def run(work, shots):
         "session.history": history,
         "input.write": lambda *a, **kw: calls.append(kw),
     }
-    page = slots[0]["widget_class"](context={"capabilities": cap})
-    page.resize(795, 872)
-    page.show()
+    panel = slots[0]["widget_class"](context={"capabilities": cap})
+    panel.offline()
+    page = panel.local
+    panel.resize(795, 909)
+    panel.show()
     view = page.view
     assert view, page.message.text()
 
@@ -189,11 +191,11 @@ def run(work, shots):
         assert js("document.querySelector('#state').textContent") == "已保存"
         action("back")
         page.send("theme", dark=True)
-        page.resize(400, 645)
+        panel.resize(400, 682)
         QTest.qWait(400)
         snap("narrow")
         assert js("document.querySelector('#scroll').scrollWidth<=innerWidth+1")
-        page.resize(795, 872)
+        panel.resize(795, 909)
         QTest.qWait(450)
         snap("dark")
         spec = importlib.util.spec_from_file_location(
@@ -208,7 +210,18 @@ def run(work, shots):
                 reg[name] = kw["impl"]
 
         module.register(Registry())
+        opened = []
+        cap["ui.card.show"] = lambda name, **kwargs: (
+            opened.append((name, kwargs)) or {"submitted": True}
+        )
         ctx = {"capabilities": cap}
+        link = "https://chatgpt.com/space/example"
+        assert reg["spaces_read"](ctx, action="open", url=link).success
+        assert opened[0][0] == "spaces:home" and opened[0][1]["payload"]["url"] == link
+        assert not reg["spaces_read"](
+            ctx, action="open", url="https://example.org"
+        ).success
+        assert len(opened) == 1
         result = reg["spaces_read"](ctx, action="read", id=key)
         assert result.success, result
         edit = reg["spaces_write"](
@@ -235,7 +248,7 @@ def run(work, shots):
     finally:
         unload_ui({})
         assert page._stopped and page.view is None
-        page.close()
+        panel.close()
         QTest.qWait(200)
 
 

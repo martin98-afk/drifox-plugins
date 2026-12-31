@@ -24,12 +24,22 @@ def handler(writable):
             if action not in (WRITE if writable else READ):
                 raise ValueError("未知操作。")
             if action == "open":
+                url = params.get("url")
+                if url and (
+                    not library.space_url(url)
+                    or params.get("query")
+                    or params.get("id")
+                ):
+                    raise ValueError(
+                        "请单独提供 https://chatgpt.com/space 下的官方链接。"
+                    )
                 show = capability(tool_ctx, "ui.card.show")
                 sent = show and show(
                     "spaces:home",
                     reveal=True,
                     payload={
                         "id": params.get("id", ""),
+                        "url": url or "",
                         "query": params.get("query", ""),
                     },
                 )
@@ -88,7 +98,14 @@ WRITE = [
     "revert",
 ]
 FIELDS = {
-    "id": {"type": "string", "description": "项目 ID，来自搜索结果或本机链接。"},
+    "id": {
+        "type": "string",
+        "description": "本机项目 ID，来自本机搜索结果或本机链接。",
+    },
+    "url": {
+        "type": "string",
+        "description": "仅供 open 使用的官方 ChatGPT Space 分享链接。与本机 id 和 query 互斥。",
+    },
     "query": {
         "type": "string",
         "description": "搜索标题或正文，多个关键词以空格分隔。",
@@ -127,13 +144,13 @@ def register(registry):
         (
             False,
             READ,
-            "查找资料空间",
-            "搜索、读取本机资料空间、文件夹、页面和评论，查看历史版本，或按用户要求打开界面。二进制附件只返回元数据。",
+            "打开官方空间或查找本机资料",
+            "open 无参数打开官方 ChatGPT Space，url 可指定官方分享链接。其余读取、搜索、历史和 id、query 只针对本机资料，无法读取官方账户。二进制附件只返回元数据。",
         ),
         (
             True,
             WRITE,
-            "编辑资料空间",
+            "编辑本机资料",
             "在本机资料空间创建、编辑、移动页面和子页面，评论、置顶、恢复版本或移入回收站。仅按用户要求修改。新建空间 kind=space，附件由用户在界面上传。",
         ),
     ]:
@@ -143,10 +160,11 @@ def register(registry):
             if write
             else {
                 k: FIELDS[k]
-                for k in ("id", "query", "kind", "parent", "version", "offset")
+                for k in ("id", "query", "kind", "parent", "version", "offset", "url")
             }
         )
         if write:
+            fields.pop("url")
             fields["kind"] = {
                 "type": "string",
                 "enum": sorted(library.EDITABLE | {"folder"}),

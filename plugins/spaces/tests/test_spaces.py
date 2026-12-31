@@ -228,3 +228,25 @@ def test_import_makes_generated_image_filterable(store):
     key = store.request("import", title="成果.png", data=b"abc", generated=True)
     data = store.request("read", id=key)
     assert data["kind"] == "image" and data["source"] == "created"
+
+
+def test_official_link_scope():
+    for url in (
+        lib.HOME,
+        lib.HOME + "/",
+        lib.HOME + "/example#part",
+        lib.HOME + "?template=example",
+    ):
+        assert lib.space_url(url) == url
+    for value in (
+        None,
+        "",
+        "http://chatgpt.com/space",
+        "https://example.org/space",
+        "https://chatgpt.com/auth/login",
+        "https://chatgpt.com/space-other",
+        lib.HOME + "/%2e%2e/auth/login",
+        lib.HOME + "/../chat",
+        "file:///tmp/page",
+    ):
+        assert not lib.space_url(value)
