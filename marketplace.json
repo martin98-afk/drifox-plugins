@@ -11628,6 +11628,53 @@
             }
         },
         {
+            "name": "spaces",
+            "description": "用资料空间整理页面、子页面、文件和会议记录，编辑幻灯片、表格和画布。支持模板、评论、历史版本、离线分享和 DriFox 对话读写。",
+            "version": "1.0.0",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui",
+                "tool"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/spaces",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true,
+                "tools": true
+            },
+            "display_name": {
+                "zh": "资料空间",
+                "en": "Spaces"
+            },
+            "keywords": [
+                "资料空间",
+                "资料库",
+                "页面",
+                "Space",
+                "Pages",
+                "Codex",
+                "文档",
+                "知识库"
+            ],
+            "min_host_version": "0.8.3",
+            "api_version": 2,
+            "capabilities": [
+                "ui.slots",
+                "storage.data_dir",
+                "session.history",
+                "input.write",
+                "input.attach",
+                "file.open",
+                "ui.card.show"
+            ],
+            "icon": "icon.svg"
+        },
+        {
             "name": "speak-up",
             "description": "主动搭话 — 没人跟 AI 说话时，它自己按命中线掷骰决定要不要先开口。峰谷分时、安静时段、攒加成、冷却全套可调；默认演练模式只记账不真发。移植自 DSH dsh-speak-up",
             "version": "0.1.8",
