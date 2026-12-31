@@ -279,6 +279,14 @@ class FeishuAdapter(BasePlatformAdapter):
     platform_id = "feishu"
     MAX_MESSAGE_LENGTH = 6000
 
+    @property
+    def account_key(self) -> str:
+        """供宿主隔离机器人路由，不传递原始凭据。"""
+        import hashlib
+
+        value = str(self._app_id or "")
+        return hashlib.sha256(value.encode()).hexdigest() if value else ""
+
     def __init__(self, config=None, capture=None) -> None:
         super().__init__()
         self._capture = capture
@@ -711,8 +719,10 @@ class FeishuAdapter(BasePlatformAdapter):
             if self._capture is None:
                 return
 
+            scoped = getattr(self._capture, "supports_account_key", False) is True
             self._capture(
-                "feishu", fields.pop("chat_id"), chat_type="group", **fields
+                "feishu", fields.pop("chat_id"), chat_type="group", **fields,
+                **({"account_key": self.account_key} if scoped else {}),
             )
         except Exception as e:
             logger.debug("[Feishu] 群消息留档失败: {}", e)

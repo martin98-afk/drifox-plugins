@@ -198,3 +198,28 @@ async def test_slack_socket_inbound_thread_incremental_and_disconnect(monkeypatc
     await adapter.disconnect()
     socket.close.assert_called_once()
     assert not adapter._incoming and not adapter._client
+
+
+@pytest.mark.parametrize(
+    "platform,cls,field",
+    [
+        ("wechat", "WechatAdapter", "_bot_token"),
+        ("slack", "SlackAdapter", "_bot_token"),
+        ("feishu", "FeishuAdapter", "_app_id"),
+        ("qq", "QqAdapter", "_appid"),
+        ("dingtalk", "DingTalkAdapter", "_client_id"),
+        ("wecom", "WeComAdapter", "_bot_id"),
+        ("discord", "DiscordAdapter", "_token"),
+        ("telegram", "TelegramAdapter", "_token"),
+    ],
+)
+def test_account_scope(platform, cls, field):
+    mod = _load("gateway-" + platform, "scope_" + platform)
+    adapter = getattr(mod, cls).__new__(getattr(mod, cls))
+    setattr(adapter, field, "")
+    assert not adapter.account_key
+    setattr(adapter, field, "first-credential")
+    first = adapter.account_key
+    assert len(first) == 64 and first == adapter.account_key and "credential" not in first
+    setattr(adapter, field, "other-credential")
+    assert adapter.account_key != first

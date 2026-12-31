@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### IM 账号隔离（2026-12-31）
+
+- gateway-wechat 0.10.1、gateway-slack 1.4.1、gateway-feishu 1.11.1、gateway-qq 1.6.10、gateway-dingtalk 1.6.10、gateway-wecom 1.4.7、gateway-discord 1.6.7、gateway-telegram 1.6.8。
+- 新宿主可按机器人分开路由与回执。未标记账号的历史保留在桌面端，不自动归给新账号。微信更换登录凭据可能新建会话。
+
 ### IM 网关可靠性更新（2026-12-31）
 
 - gateway-wechat 0.10.0 · 微信优先使用客户端消息 ID，缺失时使用平台消息 ID。轮询游标按登录凭据隔离，连续批次交给宿主后才原子保存。旧宿主等待处理完成后确认。升级首次使用会沿用原有游标。

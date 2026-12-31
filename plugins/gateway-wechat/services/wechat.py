@@ -215,6 +215,12 @@ class WechatAdapter(BasePlatformAdapter):
     name = "微信"
     MAX_MESSAGE_LENGTH = MSG_CHUNK_LIMIT
 
+    @property
+    def account_key(self) -> str:
+        """供宿主隔离机器人路由，不传递原始凭据。"""
+        value = str(self._bot_token or "")
+        return hashlib.sha256(value.encode()).hexdigest() if value else ""
+
     def __init__(self, config=None) -> None:
         super().__init__()
         self._read_config = config or _config
