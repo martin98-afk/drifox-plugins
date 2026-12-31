@@ -199,6 +199,7 @@ def test_disconnect_stops_ws_thread_and_loops():
     assert adapter._ws_loop is None
     # handler loop 停止 + 线程退出 + 引用清空
     assert not handler_loop.is_running(), "handler loop 必须停止"
+    assert handler_loop.is_closed()
     assert not handler_thread.is_alive(), "handler 线程必须退出"
     assert adapter._handler_loop is None
     assert adapter._handler_loop_thread is None
@@ -311,3 +312,73 @@ def test_connection_urls_redacted_before_any_handler(caplog):
     assert "example.test/ws/v2" in caplog.text
     assert "[conn_id=123]" in caplog.text and "[conn_id=456]" in caplog.text
     assert "connect failed, err: timeout" in caplog.text
+
+
+def test_disconnect_retires_only_its_own_sdk_cache():
+    async def run():
+        adapter = feishu_gw.FeishuAdapter()
+        own = asyncio.create_task(asyncio.sleep(600))
+        other = asyncio.create_task(asyncio.sleep(600))
+        await asyncio.sleep(0)
+        adapter._ws_client = types.SimpleNamespace(_cache=types.SimpleNamespace(_cron=own))
+        await adapter.disconnect()
+        assert own.cancelled()
+        assert not other.done()
+
+    asyncio.run(run())
+
+
+def test_reenable_resets_passive_reconnect(monkeypatch):
+    adapter = feishu_gw.FeishuAdapter()
+    asyncio.run(adapter.disconnect())
+    assert adapter._stop_event.is_set()
+    monkeypatch.setattr(feishu_gw, "check_feishu_requirements", lambda: True)
+    monkeypatch.setattr(adapter, "_read_config", lambda: dict(app_id="app", app_secret="test", encrypt_key="", verification_token=""))
+    monkeypatch.setattr(feishu_gw, "_patch_lark_ws_connect", lambda: None)
+    monkeypatch.setattr(adapter, "_spawn_ws_thread", lambda: None)
+    monkeypatch.setattr(adapter, "_start_handler_loop", lambda: None)
+    builder = types.SimpleNamespace()
+    builder.register_p2_im_message_receive_v1 = lambda cb: builder
+    builder.register_p2_card_action_trigger = lambda cb: builder
+    builder.build = lambda: None
+    monkeypatch.setitem(sys.modules, "lark_oapi.core.const", types.SimpleNamespace(FEISHU_DOMAIN="test"))
+    monkeypatch.setitem(sys.modules, "lark_oapi.event.dispatcher_handler", types.SimpleNamespace(
+        EventDispatcherHandler=types.SimpleNamespace(builder=lambda *args: builder)
+    ))
+    monkeypatch.setattr(sys.modules["lark_oapi.ws"], "Client", lambda **kwargs: FakeWSClient(), raising=False)
+    monkeypatch.setattr(sys.modules["lark_oapi"], "LogLevel", types.SimpleNamespace(DEBUG=0), raising=False)
+    assert asyncio.run(adapter.connect())
+    assert not adapter._stop_event.is_set()
+    asyncio.run(adapter.disconnect())
+
+
+def test_disconnect_before_ws_loop_starts():
+    entered = threading.Event()
+    release = threading.Event()
+
+    class Client(FakeWSClient):
+        def start(self):
+            entered.set()
+            release.wait(2)
+            super().start()
+
+    adapter = feishu_gw.FeishuAdapter()
+    adapter._ws_client = Client()
+    adapter._running = True
+    adapter._spawn_ws_thread()
+    assert entered.wait(3)
+    thread = adapter._feishu_thread
+    loop = adapter._ws_loop
+
+    async def stop():
+        asyncio.get_running_loop().call_later(0.05, release.set)
+        try:
+            await asyncio.wait_for(adapter.disconnect(), timeout=1.5)
+            assert not thread.is_alive()
+        finally:
+            release.set()
+            if loop.is_running():
+                loop.call_soon_threadsafe(loop.stop)
+            await asyncio.to_thread(thread.join, timeout=2)
+
+    asyncio.run(stop())

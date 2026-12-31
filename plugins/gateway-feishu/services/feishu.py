@@ -325,8 +325,8 @@ class FeishuAdapter(BasePlatformAdapter):
         """连接到飞书 WebSocket"""
         # 重入防御：上一轮 ws 线程仍存活（stop 未完成/异常路径残留）时先彻底断开，
         # 否则会叠出第二个 ws 线程 + 第二条长连接（历史 bug：连接泄漏越启越多）
-        if self._feishu_thread is not None and self._feishu_thread.is_alive():
-            logger.warning("[Feishu] Previous WS thread still alive, disconnecting before reconnect")
+        if self._ws_client is not None or (self._feishu_thread is not None and self._feishu_thread.is_alive()):
+            logger.warning("[Feishu] Retiring previous WS client before reconnect")
             await self.disconnect()
 
         if not check_feishu_requirements():
@@ -385,15 +385,16 @@ class FeishuAdapter(BasePlatformAdapter):
             # 重置重连计数：connect() 是全新一次连接（用户开关 / 启动期补启），
             # 不是被动断线后的续接，不应继承上一轮的 attempts
             self._reconnect_attempts = 0
-            self._spawn_ws_thread()
-
+            self._stop_event.clear()
             self._running = True
             self._connected = True
+            self._spawn_ws_thread()
 
             logger.info("[Feishu] Connected successfully (WebSocket)")
             return True
 
         except Exception as e:
+            await self.disconnect()
             logger.error("[Feishu] Failed to connect: {}", e)
             self._last_error = f"连接失败: {e}"
             import traceback
@@ -415,8 +416,24 @@ class FeishuAdapter(BasePlatformAdapter):
 
     def _run_handler_loop(self) -> None:
         """运行消息处理事件循环"""
-        asyncio.set_event_loop(self._handler_loop)
-        self._handler_loop.run_forever()
+        loop = self._handler_loop
+        asyncio.set_event_loop(loop)
+        try:
+            loop.run_forever()
+        finally:
+            self._close_private_loop(loop)
+
+    @staticmethod
+    def _close_private_loop(loop: asyncio.AbstractEventLoop) -> None:
+        """只在专用线程退出时收尾。共享网关循环上的任务由各自的客户端管理。"""
+        try:
+            pending = asyncio.all_tasks(loop)
+            for task in pending:
+                task.cancel()
+            if pending:
+                loop.run_until_complete(asyncio.wait(pending, timeout=1))
+        finally:
+            loop.close()
 
     def _spawn_ws_thread(self) -> None:
         """拉起 ws 客户端线程（首次 connect 与被动断线重连共用）。
@@ -454,7 +471,10 @@ class FeishuAdapter(BasePlatformAdapter):
 
             # 运行客户端
             try:
-                self._ws_client.start()
+                client = self._ws_client
+                if client is None or self._stop_event.is_set():
+                    return
+                client.start()
             except asyncio.CancelledError:
                 # disconnect() 停止 loop 时会 cancel 所有任务，属正常退出路径
                 logger.debug("[Feishu] WS client cancelled (expected on stop)")
@@ -466,7 +486,7 @@ class FeishuAdapter(BasePlatformAdapter):
                     logger.debug("[Feishu] Client stopped (expected): {}", e)
             finally:
                 self._ws_loop = None
-                loop.close()
+                self._close_private_loop(loop)
 
             # 被动断线自愈：非主动停止 + 仍标记运行中 → 退避重连
             if not self._stop_event.is_set() and self._running:
@@ -992,13 +1012,28 @@ class FeishuAdapter(BasePlatformAdapter):
         self._ws_loop = None
         self._feishu_thread = None
 
+        # SDK 构造时在网关循环创建分片缓存定时器。关闭 WS 线程不会清掉它，
+        # 也不能在共享循环按协程名批量取消其他连接的任务。
+        cron = getattr(getattr(client, "_cache", None), "_cron", None)
+        if isinstance(cron, asyncio.Task) and not cron.done():
+            owner = cron.get_loop()
+            if owner is asyncio.get_running_loop():
+                cron.cancel()
+                await asyncio.gather(cron, return_exceptions=True)
+            elif owner.is_running():
+                try:
+                    owner.call_soon_threadsafe(cron.cancel)
+                except RuntimeError:
+                    pass  # 所属循环已退出
+
         # 1+2. 禁自动重连 + 在 ws loop 上真正关闭连接
-        if client is not None and ws_loop is not None and ws_loop.is_running():
+        if client is not None:
             try:
                 client._auto_reconnect = False
             except Exception:
                 pass
 
+        if client is not None and ws_loop is not None and ws_loop.is_running():
             async def close_connection():
                 # 每个适配器使用独立 WS 循环。先退出阻塞中的 recv，避免 SDK 将
                 # 我方正常关闭 (1000) 当作网络异常再次断开并抛出未接收的异常。
@@ -1034,7 +1069,9 @@ class FeishuAdapter(BasePlatformAdapter):
         # ②再 cancel 驱动任务 → run_until_complete 以 CancelledError 返回 →
         # _run_feishu_client except CancelledError 静默退出 → finally close，
         # 此时无 pending 任务，零警告。
-        if ws_loop is not None and ws_loop.is_running():
+        # 用户可能在 start() 刚进入、首次 run_until_complete 之前停用。
+        # 此时仍要预排停止回调，否则线程随后会永久进入 _select。
+        if ws_loop is not None and not ws_loop.is_closed():
 
             def _cancel_and_stop(loop: asyncio.AbstractEventLoop) -> None:
                 # run_until_complete 正在驱动的协程名（lark ws client.py）
@@ -1068,7 +1105,7 @@ class FeishuAdapter(BasePlatformAdapter):
         # 5. 停止 handler loop（join 后再清引用，消除"Handler loop not running"竞态窗口）
         handler_loop = self._handler_loop
         handler_thread = self._handler_loop_thread
-        if handler_loop is not None and handler_loop.is_running():
+        if handler_loop is not None and not handler_loop.is_closed():
             try:
                 handler_loop.call_soon_threadsafe(handler_loop.stop)
             except Exception:
