@@ -2135,7 +2135,7 @@
         {
             "name": "codex-review",
             "description": "在侧栏浏览 GitHub Pull Request 与 GitLab 合并请求，查看动态和逐行差异，撰写评论、提交审查或请 Codex 私下复核。",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
