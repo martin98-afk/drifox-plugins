@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 293 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 294 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -68,6 +68,7 @@
 | [sky-glide](sky-glide/) | 欢迎卡片里的小游戏：按空格扇翅膀，从管道缝里挤过去，无限刷分。跟随深浅主题配色。 | ui |
 | [snake](snake/) | 经典贪吃蛇游戏——在 DriFox 中直接玩的浮動卡片 | ui |
 | [solitaire](solitaire/) | 经典接龙纸牌游戏（Klondike）——拖拽移动、双击自动收牌，在 DriFox 中直接玩 | ui |
+| [spaces](spaces/) | 用资料空间整理页面、子页面、文件和会议记录，编辑幻灯片、表格和画布。支持模板、评论、历史版本、离线分享和 DriFox 对话读写。 | ui, tools |
 | [speak-up](speak-up/) | 主动搭话 — 没人跟 AI 说话时，它自己按命中线掷骰决定要不要先开口。峰谷分时、安静时段、攒加成、冷却全套可调；默认演练模式只记账不真发。移植自 DSH dsh-speak-up | tools, hooks, ui |
 | [ssh-toolkit](ssh-toolkit/) | SSH 远程工具包：连接管理（AI 工具 + 系统设置页）、命令执行、文件传输(SFTP)、端口转发、目录浏览，基于 paramiko 实现，AI 自动调用。 | tools, ui |
 | [stellarium](stellarium/) | 在 DriFox 内直接操作原版 Stellarium Web。拖动星空、缩放选星，按地点和时间观测，AI 可导览同一片星空并读回选中天体。支持独立桌面版。 | ui, tools |
