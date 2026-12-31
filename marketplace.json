@@ -13475,6 +13475,46 @@
             }
         },
         {
+            "name": "web-preview",
+            "description": "为项目中的静态 HTML 网页生成截图与约 6 秒的动效录屏，直接登记到成果栏。只录页面，不录桌面。使用本机 Python Playwright 和 Chrome 或 Chromium。",
+            "version": "1.0.0",
+            "author": "DriFox Team",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "tool"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/web-preview",
+                "ref": "main"
+            },
+            "components": {
+                "tools": true,
+                "hooks": true
+            },
+            "display_name": {
+                "zh": "预览网页",
+                "en": "Web Preview"
+            },
+            "keywords": [
+                "预览网页",
+                "网页截图",
+                "动画录屏",
+                "HTML",
+                "Playwright",
+                "capture_preview"
+            ],
+            "min_host_version": "0.8.4",
+            "api_version": 2,
+            "capabilities": [
+                "tool.provider.register",
+                "tool.read",
+                "config.read"
+            ],
+            "icon": "icon.svg"
+        },
+        {
             "name": "webapp-testing",
             "description": "Web 应用 E2E 测试 — 浏览器自动化 + Playwright/Chrome DevTools MCP + 测试策略 + 截图验证 + 调试技巧。",
             "version": "1.0.3",
