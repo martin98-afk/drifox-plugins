@@ -2182,6 +2182,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-review-v1.0.1/codex-review-1.0.1-all.tar.gz",
+                    "sha256": "8f041f524a6df138add34ef9cb2aae24bfe8ab557e0cbe9dcf14ff188cd95050",
+                    "size": 62676
+                }
             }
         },
         {
