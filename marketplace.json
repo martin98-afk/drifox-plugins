@@ -5602,7 +5602,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 59,
+            "downloads": 60,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -9090,7 +9090,7 @@
             "display_name": {
                 "zh": "Node.js + npm 运行时"
             },
-            "downloads": 3,
+            "downloads": 5,
             "keywords": [
                 "node",
                 "npm",
@@ -9899,6 +9899,7 @@
                 "zh": "Pi 智能体运行时",
                 "en": "Pi Coding Agent"
             },
+            "downloads": 3,
             "keywords": [
                 "pi",
                 "agent",
@@ -13615,6 +13616,7 @@
                 "zh": "预览网页",
                 "en": "Web Preview"
             },
+            "downloads": 2,
             "keywords": [
                 "预览网页",
                 "网页截图",
