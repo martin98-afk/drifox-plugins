@@ -353,6 +353,11 @@
         },
         {
           "required": [
+            "agent_runtimes"
+          ]
+        },
+        {
+          "required": [
             "subagent_executors"
           ]
         },
@@ -437,6 +442,10 @@
         "gateways": {
           "type": "boolean",
           "description": "启用 gateways/*.py 消息网关适配器"
+        },
+        "agent_runtimes": {
+          "type": "boolean",
+          "description": "启用 agent_runtimes/*.py 主智能体运行时"
         },
         "subagent_executors": {
           "type": "boolean",

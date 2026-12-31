@@ -9058,6 +9058,11 @@
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-node-runtime-v1.0.4/node-runtime-1.0.4-win32.tar.gz",
                     "sha256": "393fdb3d72f530a80f7de6f38576389a8e7b959680960112af23d23ede4c4ccc",
                     "size": 43310197
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-node-runtime-v1.0.4/node-runtime-1.0.4-darwin.tar.gz",
+                    "sha256": "a378f0c9e98bf726aee3cb93689e859fd6077aa513a4eb6394cc4db37c27cd15",
+                    "size": 41829665
                 }
             }
         },
@@ -9810,6 +9815,48 @@
                     "size": 16096
                 }
             }
+        },
+        {
+            "name": "pi-agent-runtime",
+            "description": "Pi Coding Agent 驱动会话，复用 DriFox 模型服务、审批和外部工具。",
+            "version": "0.4.2",
+            "author": "DriFox Contributors",
+            "license": "MIT",
+            "categories": [],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/pi-agent-runtime",
+                "ref": "main"
+            },
+            "components": {
+                "agent_runtimes": true
+            },
+            "display_name": {
+                "zh": "Pi 智能体运行时",
+                "en": "Pi Coding Agent"
+            },
+            "keywords": [
+                "pi",
+                "agent",
+                "runtime",
+                "coding"
+            ],
+            "platforms": [
+                "windows",
+                "linux",
+                "darwin"
+            ],
+            "dependencies": {
+                "plugins": {
+                    "node-runtime": ">=1.0.4"
+                }
+            },
+            "min_host_version": "0.8.3",
+            "api_version": 2,
+            "capabilities": [
+                "runtime.register"
+            ]
         },
         {
             "name": "pixel-team-studio",
