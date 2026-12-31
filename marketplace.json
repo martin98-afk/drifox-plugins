@@ -9058,6 +9058,11 @@
                     "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-node-runtime-v1.0.4/node-runtime-1.0.4-win32.tar.gz",
                     "sha256": "393fdb3d72f530a80f7de6f38576389a8e7b959680960112af23d23ede4c4ccc",
                     "size": 43310197
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-node-runtime-v1.0.4/node-runtime-1.0.4-darwin.tar.gz",
+                    "sha256": "a378f0c9e98bf726aee3cb93689e859fd6077aa513a4eb6394cc4db37c27cd15",
+                    "size": 41829665
                 }
             }
         },
