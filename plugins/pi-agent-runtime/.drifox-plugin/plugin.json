@@ -1,0 +1,30 @@
+{
+  "name": "pi-agent-runtime",
+  "display_name": {
+    "zh": "Pi 智能体运行时",
+    "en": "Pi Coding Agent"
+  },
+  "description": "Pi Coding Agent 驱动会话，复用 DriFox 模型服务、审批和外部工具。",
+  "version": "0.4.2",
+  "author": {"name": "DriFox Contributors"},
+  "license": "MIT",
+  "min_host_version": "0.8.3",
+  "platforms": ["windows", "linux", "darwin"],
+  "keywords": ["pi", "agent", "runtime", "coding"],
+  "dependencies": {
+    "plugins": {"node-runtime": ">=1.0.4"}
+  },
+  "deps": {
+    "prepare": {
+      "win32": {"script": "opsprep/prepare_sdk.py"},
+      "linux": {"script": "opsprep/prepare_sdk.py"},
+      "darwin": {"script": "opsprep/prepare_sdk.py"}
+    }
+  },
+  "type": "user",
+  "api_version": 2,
+  "capabilities": ["runtime.register"],
+  "components": {
+    "agent_runtimes": true
+  }
+}

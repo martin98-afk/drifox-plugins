@@ -149,7 +149,7 @@ def basic_manifest_check(manifest: dict) -> list[str]:
             "ui", "tools", "providers", "storages", "serializers", "engines",
             "services", "gateways", "loop_policies", "subagent_executors", "hook_policies", "model_adapters",
             "team_templates", "transports", "stream_sinks", "context_tiers",
-            "budget_resolvers",
+            "budget_resolvers", "agent_runtimes",
         }
         extra = set(comps) - valid_comps
         if extra:
