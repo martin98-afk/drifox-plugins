@@ -11725,7 +11725,14 @@
                 "file.open",
                 "ui.card.show"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-spaces-v1.1.0/spaces-1.1.0-all.tar.gz",
+                    "sha256": "1cbe67677663b15d79fb6a831460a9e5f9de5cd215104e6f443980465e849803",
+                    "size": 380151
+                }
+            }
         },
         {
             "name": "speak-up",
