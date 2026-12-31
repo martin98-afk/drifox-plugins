@@ -310,6 +310,7 @@ class CatalogIndex:
                 "title": question.get("title") or base.get("taskTitle") or "",
                 "prompt": question.get("prompt") or "",
                 "variants": question.get("variants") or [],
+                "references": question.get("references") or [],
             },
         }
 

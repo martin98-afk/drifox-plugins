@@ -21,6 +21,7 @@ from PyQt5.QtCore import pyqtSignal
 from PyQt5.QtWidgets import QApplication
 
 from . import data
+from .references import download_references
 from .webui import WebUIPage
 
 PLUGIN_NAME = "yimoyiyang"
@@ -50,16 +51,23 @@ class YimoyiyangPage(WebUIPage):
         self._ui_state: dict = {}
         self._activity: dict | None = None
         self._activity_loading = False
+        self._reference_pending: tuple[str, str, dict] | None = None
         super().__init__(parent)
         self._fetched.connect(self._on_fetched)
 
     # ── 能力 / 网络 ───────────────────────────────────────
 
-    def _cap(self, name: str):
-        caps = self.context.get("capabilities") if isinstance(self.context, dict) else None
-        fn = caps.get(name) if isinstance(caps, dict) else None
-        if fn is not None:
-            return fn
+    def _ui_context(self) -> dict:
+        provider = self.context.get("context_provider")
+        return provider() if callable(provider) else self.context
+
+    def _cap(self, name: str, context: dict | None = None):
+        context = self.context if context is None else context
+        caps = context.get("capabilities")
+        if caps is not None:
+            return caps.get(name)
+        if callable(self.context.get("context_provider")):
+            return None  # 工作台没有当前宿主时，不回退到其他聊天窗口
         try:
             from drifox_zero.sdk import caps_for
 
@@ -228,6 +236,9 @@ class YimoyiyangPage(WebUIPage):
 
     def _on_fetched(self, kind: str, payload: dict) -> None:
         """工作线程完成信号（队列到主线程执行）。"""
+        if kind == "references":
+            self._finish_reference_write(payload)
+            return
         if kind == "catalog":
             if payload.get("index") is not None:
                 self._index = payload["index"]
@@ -403,7 +414,7 @@ class YimoyiyangPage(WebUIPage):
         prompt = self._prompt_text(task, variant)
         if not prompt.strip():
             raise RuntimeError("这道题没有提示词")
-        writer = self._cap("input.write")
+        writer = self._cap("input.write", self._ui_context())
         if writer is None:
             raise RuntimeError("无法写入输入框（input.write 能力不可用）")
         try:
@@ -411,6 +422,78 @@ class YimoyiyangPage(WebUIPage):
         except Exception as e:  # noqa: BLE001
             raise RuntimeError(f"写入输入框失败: {e}") from e
         return {"ok": True, "chars": len(prompt)}
+
+    def _draft_snapshot(self, context: dict) -> dict:
+        read = self._cap("input.read", context)
+        scope = read(with_scope=True) if callable(read) else None
+        if not scope or not scope.get("available") or not scope.get("window_id"):
+            raise RuntimeError("当前会话草稿不可用")
+        return scope
+
+    def rpc_use_prompt_with_references(self, task: str = "", variant: str = "", request: str = "") -> dict:
+        if self._reference_pending is not None:
+            raise RuntimeError("正在准备另一组参考图，请稍候")
+        prompt = self._prompt_text(task, variant)
+        if not prompt.strip():
+            raise RuntimeError("这道题没有提示词")
+        question = self._need_index().question(task)
+        urls = [ref["src"] for ref in question["references"]]
+        if not urls:
+            return self.rpc_use_prompt(task, variant)
+        context = self._ui_context()
+        if not callable(self._cap("input.attach", context)):
+            raise RuntimeError("当前宿主不支持草稿附件，请更新 DriFox 或仅写入提示词")
+        scope = self._draft_snapshot(context)
+        http = self._cap("net.http", context)
+        cache_dir = self._cache_dir()
+        if not callable(http) or cache_dir is None:
+            raise RuntimeError("参考图下载或缓存能力不可用")
+
+        def worker():
+            try:
+                paths = download_references(http, urls, cache_dir / "references")
+                result = {"paths": paths}
+            except Exception as exc:  # noqa: BLE001 - 回传 UI，不写入不完整的题面
+                result = {"error": str(exc) or "参考图准备失败"}
+            try:
+                self._fetched.emit("references", result)
+            except RuntimeError:
+                pass  # 页面已被宿主卸载
+
+        self._reference_pending = (request, prompt, scope)
+        try:
+            threading.Thread(target=worker, daemon=True, name="ymyy-references").start()
+        except Exception:
+            self._reference_pending = None
+            raise
+        return {"pending": True}
+
+    def _finish_reference_write(self, payload: dict) -> None:
+        pending, self._reference_pending = self._reference_pending, None
+        if pending is None:
+            return
+        request, prompt, original = pending
+        result = {"request": request}
+        try:
+            if payload.get("error"):
+                raise RuntimeError(payload["error"])
+            context = self._ui_context()
+            if self._draft_snapshot(context) != original:
+                raise RuntimeError("会话或草稿已变化，未写入提示词和参考图")
+            attach = self._cap("input.attach", context)
+            write = self._cap("input.write", context)
+            if not callable(attach) or not callable(write):
+                raise RuntimeError("草稿写入能力不可用")
+            paths = payload["paths"]
+            added = attach(paths, expected_session_id=original["session_id"] or "")
+            try:
+                write(prompt, preserve_mentions=True)
+            except Exception as exc:  # noqa: BLE001 - 附件与文本是两个宿主操作
+                raise RuntimeError(f"参考图已在草稿中，但提示词写入失败: {exc}") from exc
+            result.update(ok=True, chars=len(prompt), references=len(paths), added=len(added))
+        except Exception as exc:  # noqa: BLE001 - 结果只在发起页提示
+            result["error"] = str(exc) or "写入失败"
+        self.emit("reference-write", result)
 
     def rpc_copy_prompt(self, task: str = "", variant: str = "") -> dict:
         prompt = self._prompt_text(task, variant)
@@ -429,8 +512,17 @@ class YimoyiyangPage(WebUIPage):
         parsed = urlparse(target)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise RuntimeError("只支持打开 http/https 链接")
+        opener = self._cap("browser.open", self._ui_context())
+        if callable(opener):
+            try:
+                if opener(target):
+                    return {"ok": True}
+            except Exception as e:  # noqa: BLE001 - 能力不可用时保留系统回退
+                logger.warning(f"[{PLUGIN_NAME}] 网页打开能力调用失败: {e}")
         try:
-            webbrowser.open(target)
+            opened = webbrowser.open(target)
         except Exception as e:  # noqa: BLE001
             raise RuntimeError(f"打开浏览器失败: {e}") from e
+        if not opened:
+            raise RuntimeError("系统浏览器未能打开链接")
         return {"ok": True}

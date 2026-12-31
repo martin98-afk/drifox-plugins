@@ -196,6 +196,7 @@ function boot() {
   drifox.on('catalog', applyCatalogState);
   drifox.on('board', onBoardEvent);
   drifox.on('activity', applyActivity);
+  drifox.on('reference-write', finishReferenceWrite);
 
   renderBootState('正在读取亿模亿样题库…');
   drifox.rpc('state').then(applyCatalogState).catch((e) => {
@@ -941,10 +942,7 @@ function renderDetail() {
     saveUiState();
   });
   phead.appendChild(el('span', 'spacer'));
-  phead.appendChild(kit.button('写入输入框', {
-    variant: 'primary', size: 'sm',
-    onClick: () => usePrompt(q.id, state.variant),
-  }));
+  addPromptWriteButtons(phead, q, () => state.variant);
   phead.appendChild(kit.button('复制', {
     size: 'sm',
     onClick: () => copyPrompt(q.id, state.variant),
@@ -1284,10 +1282,7 @@ function showWorkDrawer(w) {
         size: 'sm',
         onClick: () => copyPrompt(q.id, w.variant || ''),
       }));
-      phead.appendChild(kit.button('写入输入框', {
-        variant: 'primary', size: 'sm',
-        onClick: () => usePrompt(q.id, w.variant || ''),
-      }));
+      addPromptWriteButtons(phead, q, () => w.variant);
       wrap.appendChild(phead);
       const version = (q.variants || []).find(v => v.id === w.variant);
       const prompt = (version && version.prompt) || q.prompt || '';
@@ -1562,6 +1557,46 @@ function syncFavUI() {
 }
 
 /* ── 提示词动作 / 外链 ──────────────────────────────── */
+
+let referenceWrite = null;
+let referenceWriteSequence = 0;
+
+function addPromptWriteButtons(head, question, variant) {
+  const withReferences = !!(question.references || []).length;
+  head.appendChild(kit.button(withReferences ? '写入提示词和参考图' : '写入输入框', {
+    variant: 'primary', size: 'sm',
+    onClick: () => withReferences ? usePromptWithReferences(question.id, variant()) : usePrompt(question.id, variant()),
+  }));
+  if (withReferences) head.appendChild(kit.button('仅写提示词', {
+    size: 'sm', onClick: () => usePrompt(question.id, variant()),
+  }));
+}
+
+function finishReferenceWrite(result) {
+  if (!referenceWrite || result.request !== referenceWrite.request) return;
+  const { feedback } = referenceWrite;
+  referenceWrite = null;
+  if (result.ok) {
+    const images = result.references ? '，草稿中有 ' + result.references + ' 张本题参考图' : '';
+    feedback('已写入提示词' + images, { tone: 'ok' });
+  } else {
+    feedback(result.error || '写入失败', { tone: 'danger' });
+  }
+}
+
+function usePromptWithReferences(task, variant) {
+  const feedback = actionFeedback();
+  if (referenceWrite) {
+    feedback('正在准备参考图，请稍候');
+    return;
+  }
+  const request = String(++referenceWriteSequence);
+  referenceWrite = { request, feedback };
+  feedback('正在准备参考图…');
+  return drifox.rpc('use_prompt_with_references', { task, variant: variant || '', request }).then((res) => {
+    if (!res.pending) finishReferenceWrite({ ...res, request });
+  }).catch((e) => finishReferenceWrite({ request, error: e && e.message }));
+}
 
 function usePrompt(task, variant) {
   const feedback = actionFeedback();

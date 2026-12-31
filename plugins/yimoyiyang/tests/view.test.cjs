@@ -20,7 +20,9 @@ function fixture() {
     drifox: {
       rpc(name, args) {
         if (name === 'ui_state') { dom.saves++; dom.saved = structuredClone(args.state); }
-        if (['question', 'work', 'copy_prompt'].includes(name)) return new Promise((resolve, reject) => requests.push({ resolve, reject }));
+        if (['question', 'work', 'copy_prompt', 'use_prompt_with_references'].includes(name)) {
+          return new Promise((resolve, reject) => requests.push({ name, args: structuredClone(args), resolve, reject }));
+        }
         return Promise.resolve({});
       },
     },
@@ -32,7 +34,8 @@ function fixture() {
     loadTaskBoard = () => {};
     state.ready = state.uiRestored = true;
     ({state, onSearchInput, openQuestion, openWork, copyPrompt, switchTab, backToQuestions,
-      clearQuestionFilters, fillList, restoreUiState, jumpToWorks, onNavigateKey, setPanelVisible})
+      clearQuestionFilters, fillList, restoreUiState, jumpToWorks, onNavigateKey, setPanelVisible,
+      usePromptWithReferences, finishReferenceWrite})
   `, ctx);
   return { ...panel, dom, errors, requests };
 }
@@ -84,6 +87,20 @@ test('切页后不弹旧作品抽屉或复制成功消息', async () => {
   panel.requests[1].resolve({ title: '旧作品' });
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(panel.errors, []);
+});
+
+test('参考图带上当前版本，重复点击不会发起第二个下载', async () => {
+  const panel = fixture();
+  const pending = panel.usePromptWithReferences('task', 'long');
+  panel.usePromptWithReferences('task', 'short');
+  assert.equal(panel.requests.length, 1);
+  const { args, resolve } = panel.requests[0];
+  assert.deepEqual(args, { task: 'task', variant: 'long', request: '1' });
+  resolve({ pending: true });
+  await pending;
+  panel.finishReferenceWrite({ request: 'other', ok: true, references: 99 });
+  panel.finishReferenceWrite({ request: args.request, ok: true, references: 2 });
+  assert.equal(panel.errors.at(-1), '已写入提示词，草稿中有 2 张本题参考图');
 });
 
 // 与 kit.list 相同的固定行高契约；外层题面比作品列表多一个可变高度的头部。
