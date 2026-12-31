@@ -383,7 +383,6 @@
                 "ui.exclusive",
                 "agent.read",
                 "model.config",
-                "tool.execute",
                 "model.schema",
                 "workdir.read",
                 "workdir.write",
@@ -12119,7 +12118,6 @@
                 "agent.read",
                 "model.config",
                 "model.schema",
-                "tool.execute",
                 "workdir.read",
                 "ui.notify"
             ],
@@ -13886,6 +13884,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-yimoyiyang-v1.4.0/yimoyiyang-1.4.0-all.tar.gz",
+                    "sha256": "16eeaf97749914d7e4c2886f24857a430f5a3cdb93cfc3b348ec0284d63fcaaa",
+                    "size": 67918
+                }
             }
         },
         {
