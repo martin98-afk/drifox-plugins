@@ -13512,7 +13512,14 @@
                 "tool.read",
                 "config.read"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-web-preview-v1.0.0/web-preview-1.0.0-all.tar.gz",
+                    "sha256": "79a534dc40a2ddf30b8da9ed98c3faa068d8432367e4fb6bfbcf779d63951ee4",
+                    "size": 12378
+                }
+            }
         },
         {
             "name": "webapp-testing",
