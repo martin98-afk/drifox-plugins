@@ -11629,8 +11629,8 @@
         },
         {
             "name": "spaces",
-            "description": "用资料空间整理页面、子页面、文件和会议记录，编辑幻灯片、表格和画布。支持模板、评论、历史版本、离线分享和 DriFox 对话读写。",
-            "version": "1.0.0",
+            "description": "在 DriFox 内打开官方 ChatGPT Space，登录原账号访问云端资料、模板和协作页面。另有独立本机资料库，可由 DriFox 对话读写。",
+            "version": "1.1.0",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11653,6 +11653,7 @@
             },
             "keywords": [
                 "资料空间",
+                "ChatGPT Space",
                 "资料库",
                 "页面",
                 "Space",
