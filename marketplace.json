@@ -11681,8 +11681,8 @@
         },
         {
             "name": "spaces",
-            "description": "在 DriFox 内打开官方 ChatGPT Space，登录原账号访问云端资料、模板和协作页面。另有独立本机资料库，可由 DriFox 对话读写。",
-            "version": "1.1.0",
+            "description": "在 DriFox 本机整理资料、页面和聊天附件。支持模板、页面对话、自动更新、评论、版本恢复、表格、幻灯片和画布，无需登录。",
+            "version": "1.2.0",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -11705,7 +11705,6 @@
             },
             "keywords": [
                 "资料空间",
-                "ChatGPT Space",
                 "资料库",
                 "页面",
                 "Space",
@@ -11723,16 +11722,10 @@
                 "input.write",
                 "input.attach",
                 "file.open",
+                "engine.session",
                 "ui.card.show"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-spaces-v1.1.0/spaces-1.1.0-all.tar.gz",
-                    "sha256": "1cbe67677663b15d79fb6a831460a9e5f9de5cd215104e6f443980465e849803",
-                    "size": 380151
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "speak-up",
