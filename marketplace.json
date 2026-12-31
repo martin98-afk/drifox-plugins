@@ -2134,8 +2134,8 @@
         },
         {
             "name": "codex-review",
-            "description": "在侧栏浏览 GitHub Pull Request 与 GitLab 合并请求，查看动态和逐行差异，撰写评论、提交审查或请 Codex 私下复核。",
-            "version": "1.0.1",
+            "description": "在侧栏浏览 GitHub PR 和 GitLab MR，查看差异、逐行评论、提交审查，用 DriFox 当前会话模型私下复核。",
+            "version": "1.1.0",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2152,11 +2152,10 @@
                 "ui": true
             },
             "display_name": {
-                "zh": "Codex 代码审查",
-                "en": "Codex Code Review"
+                "zh": "DriFox 代码审查",
+                "en": "DriFox Code Review"
             },
             "keywords": [
-                "codex",
                 "review",
                 "git",
                 "diff",
@@ -2164,7 +2163,8 @@
                 "github",
                 "gitlab",
                 "pr",
-                "mr"
+                "mr",
+                "drifox"
             ],
             "min_host_version": "0.8.4",
             "api_version": 2,
@@ -2177,18 +2177,15 @@
                 "secret.write",
                 "net.http",
                 "service.voice-input:transcribe",
-                "storage.data_dir"
+                "storage.data_dir",
+                "model.complete",
+                "model.metadata",
+                "provider.list",
+                "model.enumerate"
             ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-review-v1.0.1/codex-review-1.0.1-all.tar.gz",
-                    "sha256": "8f041f524a6df138add34ef9cb2aae24bfe8ab557e0cbe9dcf14ff188cd95050",
-                    "size": 62676
-                }
             }
         },
         {
