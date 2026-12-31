@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from test_review import GH, GL, PATCH, api, native
+from test_review import GH, GL, PATCH, api
 
 
 class Platform:
@@ -88,14 +88,33 @@ def run(folder, host):
     app = QApplication([])
     platform = Platform()
     api.cli = lambda _: None
+    calls = []
+    config = {"review_model": ""}
+
+    def complete(prompt, **options):
+        calls.append((prompt, options))
+        if "等候停止" in prompt:
+            import time
+
+            for _ in range(500):
+                if options["cancelled"]():
+                    return ""
+                time.sleep(0.01)
+            raise TimeoutError
+        return "审查完成 src/a.py:9"
+
     page = ReviewPage()
     page.set_context_provider(
         lambda: {
+            "session_id": "fixture-session",
             "capabilities": {
+                "model.complete": complete,
+                "model.metadata": lambda: {"model": "会话模型"},
+                "plugin.config.read": config.get,
                 "net.http": platform,
                 "storage.data_dir": folder,
                 "secret.read": lambda _: "fixture",
-            }
+            },
         }
     )
     page.resize(849, 872)
@@ -172,23 +191,55 @@ def run(folder, host):
         assert gl[0].endswith("/discussions") and gl[2]["position"]["new_line"] == 9
         assert note[2] == {"body": "意见"} and approve[2] == {"sha": "b" * 40}
 
-        def wait_for_stop(root, target, stop, update, **kwargs):
-            if stop.wait(10):
-                raise native.Cancelled
-            raise TimeoutError
-
-        native.review = wait_for_stop
+        click("privateSettings")
+        wait('document.getElementById("modal").textContent.includes("会话模型")')
+        click("dismiss")
+        fill("private", "第一次审查")
+        click("private")
+        wait('!working&&current.chat[1].text.includes("审查完成")')
+        assert calls[0][1]["model_query"] == ""
+        assert calls[0][1]["session_id"] == "fixture-session"
+        assert "from new" in calls[0][0]
+        config["review_model"] = "自选:模型"
+        fill("private", "举例说明")
+        click("private")
+        wait("!working&&current.chat.length===4")
+        assert calls[1][1]["model_query"] == "自选:模型"
+        assert calls[1][1]["history"] == [
+            {"role": "user", "content": "第一次审查"},
+            {"role": "assistant", "content": "审查完成 src/a.py:9"},
+        ]
+        click("closeDrawer")
         page.resize(850, 640)
-        click("options")
-        click("startPrivate")
+        fill("private", "等候停止")
         click("private")
         wait("working")
         wait(
             'document.getElementById("drawer").getBoundingClientRect().bottom<=document.getElementById("composer").getBoundingClientRect().top'
         )
         click("stop")
-        wait('!working&&current.chat[1].text==="已取消"')
-        print("通过左右栏、文件树、行评论、刷新恢复、GitHub 和 GitLab 提交审查、矮窗口聊天和停止。")
+        wait('!working&&current.chat[5].text==="已取消"')
+        assert len(calls) == 3
+        click("closeDrawer")
+        fill("private", "检查全部")
+        js("current.files[0].patch+='x'.repeat(50000)")
+        key = next(k for k in page.service.cache if k[0] == GL)
+        page.service.cache[key][1]["src/a.py"]["patch"] += "x" * 50000
+        click("private")
+        wait('document.getElementById("confirmBatches")')
+        assert len(calls) == 3
+        click("dismiss")
+        wait('!working&&current.chat[7].text==="已取消"')
+        assert len(calls) == 3
+        fill("private", "检查全部")
+        click("private")
+        wait('document.getElementById("confirmBatches")&&!document.getElementById("layer").hidden')
+        click("approveBatches")
+        wait('!working&&current.chat[9].text.includes("审查完成")')
+        assert len(calls) == 5
+        print(
+            "通过会话模型、自选模型、追问、分批确认与取消、左右栏、文件树、行评论、刷新恢复、GitHub 和 GitLab 提交审查、矮窗口聊天和停止。"
+        )
     finally:
         page.shutdown()
         page.close()

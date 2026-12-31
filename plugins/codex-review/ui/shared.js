@@ -82,7 +82,10 @@ function modal(title,html){
     $("modal").querySelector("input,textarea")?.focus();
 }
 const footer=(cmd,label)=>`<div class="row">${gap}${btn("dismiss","取消")}${btn(cmd,label,"primary")}</div>`;
-function dismiss(){$("layer").hidden=true;$("menu").hidden=true}
+function dismiss(){
+    if(!$("layer").hidden&&$("confirmBatches"))rpc("stop").catch(e=>toast(e.message));
+    $("layer").hidden=true;$("menu").hidden=true;
+}
 function settings(b){
     popup(b,["","github","gitlab"].map((item,i)=>btn("scope:"+item,(scope===item?icon("check"):"")+["全部平台","GitHub","GitLab"][i])).join("")+
         "<hr>"+["github","gitlab"].map(key=>btn("credentials:"+key,icon(key)+esc(account[key]?.name||("连接 "+(key==="github"?"GitHub":"GitLab"))))).join("")+

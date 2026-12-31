@@ -1,4 +1,4 @@
-"""审查窗口与本地桥。网络和 Codex 请求在后台运行，不向网页开放通用请求或令牌。"""
+"""审查窗口与本地桥。网络和 DriFox 模型请求在后台运行，不向网页开放通用请求或令牌。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from PyQt5.QtCore import QObject, QTimer, pyqtSignal, pyqtSlot
 from PyQt5.QtWebChannel import QWebChannel
 from PyQt5.QtWidgets import QInputDialog, QLineEdit, QVBoxLayout, QWidget
 
-from . import api, native
+from . import api, model_review
 from .service import Service
 from .storage import Store
 
@@ -46,7 +46,7 @@ def run(signal, key, task):
 
     try:
         send("done", task(lambda text: send("progress", text)))
-    except native.Cancelled:
+    except model_review.Cancelled:
         send("error", "已取消")
     except Exception as exc:
         send("error", str(exc) or type(exc).__name__)
@@ -125,12 +125,9 @@ class ReviewPage(QWidget):
             self.service.close()
         read = pool.get("secret.read")
         keys = {k: read(k) for k in api.SERVICES} if read else {}
-        config = pool.get("plugin.config.read")
         self.folder = ctx.get("project_root", "")
         self.store = Store(pool["storage.data_dir"])
-        self.service = Service(
-            pool["net.http"], self.folder, keys, config("codex_path", "") if config else ""
-        )
+        self.service = Service(pool["net.http"], self.folder, keys)
         self.destroyed.connect(self.service.close)
         self.ready = True
         self.refresh_style()
@@ -165,8 +162,15 @@ class ReviewPage(QWidget):
             if not pool["ui.url.open"](target):
                 raise ValueError("打开浏览器失败。")
             return self.reply(key, "done", True)
-        if method == "stop":
-            self.service.stop.set()
+        if method == "reviewModel":
+            return self.reply(key, "done", model_review.model_info(pool)[1])
+        if method in ("stop", "approveBatches"):
+            review = self.service.review
+            if review:
+                if method == "stop":
+                    review.stop.set()
+                else:
+                    review.approved.set()
             return self.reply(key, "done", True)
         if method == "mic":
             from .voice import Microphone
@@ -187,7 +191,7 @@ class ReviewPage(QWidget):
         else:
             service = self.service
             if method == "private":
-                service.stop = threading.Event()
+                service.review = model_review.Review(pool, ctx.get("session_id"))
 
             def task(update):
                 value = service.perform(method, data, update)

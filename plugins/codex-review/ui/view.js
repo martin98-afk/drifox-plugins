@@ -115,18 +115,30 @@ async function privateReview(){
     const all=!!prefs.allFiles&&!c.attachment?.path;
     if(!all&&!paths.length)return toast("所选范围尚未加载可用补丁，请先在差异页加载。");
     const prompt=$("private").value.trim();
-    const previous=c.chat.slice(-4).map(x=>x.title+"\n"+x.text).join("\n");
+    const history=c.chat.filter(x=>x.turn).slice(-2).map(x=>x.turn);
     c.chat.push({title:"你",text:prompt});
-    const note={title:all?"Codex · 全部可用补丁":`Codex · ${paths.length} / ${c.filesTotal} 个文件`,text:"正在私下审查…"};
+    const scopeText=all?"全部可用补丁":`${paths.length} / ${c.filesTotal} 个文件`;
+    const note={title:"DriFox · "+scopeText,text:"正在准备私下审查…"};
     c.chat.push(note);
-    const context=[prefs.instructions,previous,c.attachment?.text,prompt].filter(Boolean).join("\n\n");
+    const input={paths,all,prompt,history,instructions:prefs.instructions||"",attachment:c.attachment?.text||""};
     working=true;c.attachment=null;c.privateText="";$("private").value="";$("private").style.height="42px";composer();showChat();
     try{
-        note.text=await api("private",{paths,all,prompt:context},s=>{
-            if(s.startsWith("正在")){note.text=s;if(!$("drawer").hidden&&$("drawer").dataset.view==="chat")showChat()}
+        const result=await api("private",input,progress=>{
+            if(typeof progress==="string")note.text=progress;
+            else{
+                note.title="DriFox · "+progress.model+" · "+scopeText;
+                if(progress.count>1){
+                    note.text="正在等待分批审查确认…";
+                    modal("分批审查",`<p>本次差异预计调用 ${esc(progress.model)} 共 ${progress.count} 次，每批分别生成报告。确认后开始消耗模型用量。</p><div id="confirmBatches">${footer("approveBatches","开始审查")}</div>`);
+                }
+            }
+            if(!$("drawer").hidden&&$("drawer").dataset.view==="chat")showChat();
         });
+        note.text=result.text;
+        if(!result.partial)note.turn={question:prompt,answer:result.text};
     }catch(e){note.text=e.message}
     finally{
+        if($("confirmBatches"))$("layer").hidden=true;
         working=false;composer();
         if($("drawer").dataset.view==="chat"&&!$("drawer").hidden)showChat();
         else toast("私下审查已结束，请在关联的聊天中查看。");
@@ -145,6 +157,7 @@ async function act(button,extend=false){
     $("menu").hidden=true;
     if(cmd==="dismiss"){dismiss();return}
     if(cmd==="stop"){await rpc("stop");return}
+    if(cmd==="approveBatches"){$("layer").hidden=true;await rpc("approveBatches");return}
     if(cmd==="mobile"){document.body.classList.remove("open");return}
     if(cmd==="display"){displayDialog();return}
     if(["compact","visibility","up","down"].includes(cmd)){displayOption(cmd,arg);return}
@@ -284,7 +297,14 @@ async function act(button,extend=false){
     case "attachLine":attach(c.editing.path+":"+c.editing.line,c.editing.value,c.editing.path);break;
     case "attachPR":attach(c.title,c.description);break;
     case "detach":c.attachment=null;composer();break;
-    case "privateSettings":modal("私下审查",`<p>将选中范围的文本补丁和附加内容交给本机 Codex，不发布到代码仓库。指定单个文件时优先使用该文件。</p><label><input id="allFiles" type="checkbox" ${prefs.allFiles?"checked":""}>加载全部可用补丁（大请求会增加调用时间和用量）</label><textarea id="instructions" placeholder="我的自定义审查说明" rows="4">${esc(prefs.instructions)}</textarea>`+footer("instructions","保存"));break;
+    case "privateSettings":{
+        const model=await rpc("reviewModel");
+        if(c!==current)return;
+        modal("私下审查",`<p>审查模型　<b>${esc(model)}</b></p>
+            <p>默认跟随当前 DriFox 会话，可在插件设置中单独选择模型。所选补丁、引用和最近两轮审查对话会发给该模型，不会自动发布到仓库。</p>
+            <label><input id="allFiles" type="checkbox" ${prefs.allFiles?"checked":""}>加载全部可用补丁（指定单个文件时优先使用该文件）</label>
+            <textarea id="instructions" placeholder="我的自定义审查说明" rows="4">${esc(prefs.instructions)}</textarea>`+footer("instructions","保存"));break;
+    }
     case "instructions":prefs.allFiles=$("allFiles").checked;prefs.instructions=$("instructions").value;remember();dismiss();break;
     case "chat":showChat();break;
     case "private":await privateReview();break;

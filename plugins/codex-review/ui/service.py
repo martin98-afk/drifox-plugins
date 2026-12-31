@@ -5,25 +5,25 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 
-from . import pending, actions, api, pulls, snapshot, suggestions, native
+from . import actions, api, pending, pulls, snapshot, suggestions
 
 
 class Service:
-    def __init__(self, http, folder, keys, binary=""):
+    def __init__(self, http, folder, keys):
         self.folder = folder
-        self.binary = binary
+        self.review = None
         self.clients = {k: api.Client(http, k, keys.get(k), api.cli(k)) for k in api.SERVICES}
         self.accounts = {}
         self.cache = OrderedDict()
         self.pending = set()
         self.lock = threading.Lock()
         self.closed = threading.Event()
-        self.stop = threading.Event()
         self.own = None
 
     def close(self):
         self.closed.set()
-        self.stop.set()
+        if self.review:
+            self.review.stop.set()
 
     def connect(self):
         self.own = api.origin(self.folder)
@@ -154,32 +154,29 @@ class Service:
                 with self.lock:
                     self.pending.discard(ref.url)
         if method == "private":
-            if data.get("all"):
-                if local:
+            review = self.review
+            if not review:
+                raise ValueError("DriFox 模型服务尚未就绪。")
+            try:
+                if data.get("all") and local:
                     update("正在读取本地差异…")
-                    patch = snapshot.git(local[0], *local[1], "--").decode("utf-8", "replace")
-                    return snapshot.private_review(
-                        item,
-                        [{"name": "完整 Git 差异", "patch": patch}],
-                        data["prompt"],
-                        self.stop,
-                        update,
-                        self.binary,
-                        full=True,
-                    )
-                selected = []
-                while True:
-                    if self.stop.is_set():
-                        raise native.Cancelled
-                    update(f"正在加载第 {page} 页差异…")
-                    chunk = pulls.files(client, ref, item, page)
-                    selected.extend(file for file in chunk["files"] if file["patch"])
-                    if not chunk["more"]:
-                        break
-                    page += 1
-                return snapshot.private_review(item, selected, data["prompt"], self.stop, update, self.binary)
-            selected = [files[name] for name in data["paths"] if name in files]
-            if len(selected) != len(data["paths"]):
-                raise ValueError("部分补丁已过期，请重新加载差异。")
-            return snapshot.private_review(item, selected, data["prompt"], self.stop, update, self.binary)
+                    selected = snapshot.all_files(local)
+                elif data.get("all"):
+                    selected = []
+                    while True:
+                        review.check()
+                        update(f"正在加载第 {page} 页差异…")
+                        chunk = pulls.files(client, ref, item, page)
+                        selected.extend(file for file in chunk["files"] if file["patch"])
+                        if not chunk["more"]:
+                            break
+                        page += 1
+                else:
+                    selected = [files[name] for name in data["paths"] if name in files]
+                    if len(selected) != len(data["paths"]):
+                        raise ValueError("部分补丁已过期，请重新加载差异。")
+                return review.run(selected, data, update)
+            finally:
+                if self.review is review:
+                    self.review = None
         raise ValueError("不支持此操作。")

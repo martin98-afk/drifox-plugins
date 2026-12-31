@@ -1,11 +1,11 @@
 {
   "name": "codex-review",
   "display_name": {
-    "zh": "Codex 代码审查",
-    "en": "Codex Code Review"
+    "zh": "DriFox 代码审查",
+    "en": "DriFox Code Review"
   },
-  "description": "在侧栏浏览 GitHub Pull Request 与 GitLab 合并请求，查看动态和逐行差异，撰写评论、提交审查或请 Codex 私下复核。",
-  "version": "1.0.1",
+  "description": "在侧栏浏览 GitHub PR 和 GitLab MR，查看差异、逐行评论、提交审查，用 DriFox 当前会话模型私下复核。",
+  "version": "1.1.0",
   "author": {
     "name": "DriFox Contributors"
   },
@@ -18,7 +18,6 @@
     "dark": "icon_dark.svg"
   },
   "keywords": [
-    "codex",
     "review",
     "git",
     "diff",
@@ -26,7 +25,8 @@
     "github",
     "gitlab",
     "pr",
-    "mr"
+    "mr",
+    "drifox"
   ],
   "components": {
     "ui": true
@@ -40,18 +40,21 @@
     "secret.write",
     "net.http",
     "service.voice-input:transcribe",
-    "storage.data_dir"
+    "storage.data_dir",
+    "model.complete",
+    "model.metadata",
+    "provider.list",
+    "model.enumerate"
   ],
   "config_schema": {
-    "title": "Codex 代码审查",
+    "title": "代码审查",
     "fields": [
       {
-        "key": "codex_path",
-        "type": "text",
-        "label": "Codex 路径",
+        "key": "review_model",
+        "type": "model",
+        "label": "私下审查模型",
         "default": "",
-        "placeholder": "自动查找本机 Codex",
-        "description": "仅在自动查找失败或需要指定版本时填写可执行文件的绝对路径。"
+        "description": "留空跟随当前 DriFox 会话模型。只在发起私下审查或追问时发送选中的差异、引用和最近的审查对话。"
       }
     ]
   }

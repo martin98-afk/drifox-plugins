@@ -5,7 +5,6 @@ import importlib.util
 import json
 import sys
 import tempfile
-import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -20,7 +19,7 @@ spec.loader.exec_module(ui)
 from review_test_ui import (  # noqa: E402
     actions,
     api,
-    native,
+    model_review,
     pulls,
     service,
     snapshot,
@@ -239,24 +238,118 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(store.read(accounts, current), {})
 
     def test_private_context_lifecycle(self):
-        dirs = []
+        calls = []
 
-        def fake(root, target, *args, **kwargs):
-            dirs.append(root)
-            self.assertIn("from new", (root / "changes.patch").read_text())
-            self.assertEqual(target["type"], "custom")
-            return str(root / "new.py") + ":9"
+        def complete(prompt, **kwargs):
+            calls.append((prompt, kwargs))
+            return "new.py:9"
 
-        with patch.object(native, "review", fake):
-            result = snapshot.private_review({"files": 2}, [FILE], "核对", threading.Event(), None, "")
-        self.assertFalse(dirs[0].exists())
-        self.assertEqual(result, "new.py:9")
+        data = {
+            "url": GH,
+            **ITEM,
+            "prompt": "核对",
+            "paths": ["new.py"],
+            "attachment": "用户选中的一条评论",
+            "history": [{"question": "之前的问题", "answer": "之前的报告"}],
+        }
+        with (
+            patch.object(api, "cli", return_value=None),
+            patch.object(pulls, "detail", return_value=dict(ITEM, files=1)),
+        ):
+            app = service.Service(None, "", {})
+            app.detail(None, self.github)
+            app.cache[(GH, ITEM["head"], ITEM["base"])][1].update(FILES)
+            app.review = model_review.Review({"model.complete": complete}, "current-session")
+            with patch("subprocess.Popen", side_effect=AssertionError("私下审查不应启动进程")):
+                result = app.perform("private", data, lambda _: None)
+            self.assertIsNone(app.review)
+        self.assertEqual(result["text"], "new.py:9")
+        prompt, options = calls[0]
+        self.assertIn("from new", prompt)
+        self.assertIn("用户选中的一条评论", prompt)
+        self.assertNotIn("之前的报告", prompt)
+        self.assertEqual(options["model_query"], "")
+        self.assertEqual(options["session_id"], "current-session")
+        self.assertEqual(
+            options["history"],
+            [{"role": "user", "content": "之前的问题"}, {"role": "assistant", "content": "之前的报告"}],
+        )
+        self.assertFalse(options["cancelled"]())
 
     def test_cancellation(self):
-        token = threading.Event()
-        token.set()
-        with self.assertRaises(native.Cancelled):
-            native.review(".", {}, token, None)
+        review = model_review.Review({"model.complete": self.fail}, "s")
+        review.stop.set()
+        with self.assertRaises(model_review.Cancelled):
+            review.run([FILE], {"prompt": "review"}, self.fail)
+
+    def test_model_selection(self):
+        from unittest.mock import Mock
+
+        complete = Mock(return_value="OK")
+        pool = {
+            "model.complete": complete,
+            "plugin.config.read": lambda key, _: "服务商:模型" if key == "review_model" else "",
+            "model.enumerate": lambda name: (
+                [{"name": "模型", "context_limit": 8192}] if name == "服务商" else []
+            ),
+        }
+        review = model_review.Review(pool, "abc")
+        self.assertEqual(review.limit, 8192)
+        review.run([FILE], {"prompt": "核对"}, lambda v: None)
+        self.assertEqual(complete.call_args.kwargs["model_query"], "服务商:模型")
+
+    def test_no_model_fallback(self):
+        with self.assertRaisesRegex(ValueError, "DriFox"):
+            model_review.Review({}, "s")
+        for model in (lambda *a, **kw: "", lambda *a, **kw: 1 / 0):
+            review = model_review.Review({"model.complete": model}, "s")
+            with self.assertRaisesRegex(ValueError, "未返回结果"):
+                review.run([FILE], {"prompt": "核对"}, lambda v: None)
+
+    def test_full_local_diff_has_paths(self):
+        raw = b"diff --git a/foo.txt b/foo.txt\n+++ b/foo.txt\n@@ -1 +1 @@\n-1\n+2\ndiff --git a/b b/b\nBinary files differ\n"
+        with patch.object(snapshot, "git", return_value=raw):
+            files = snapshot.all_files((".", [], [{"name": "foo.txt"}, {"name": "b"}]))
+        self.assertEqual(files, [{"name": "foo.txt", "patch": "@@ -1 +1 @@\n-1\n+2\n"}])
+
+    def test_batches_keep_unicode(self):
+        data = "旧内容\n" + "改" * 6000 + "end"
+        parts = list(model_review.batches([dict(FILE, patch=data)], 2048))
+        self.assertTrue(all(len(p.encode()) <= 2048 for p in parts))
+        self.assertEqual("".join(p.split("\n", 2)[2] for p in parts), data)
+
+    def test_approval_before_large_model_bill(self):
+        files = [dict(FILE, patch="长" * 15000)]
+        review = model_review.Review({"model.complete": self.fail}, "session")
+        with self.assertRaises(model_review.Cancelled):
+            review.run(files, {"prompt": "核对"}, lambda v: review.stop.set())
+        calls = []
+
+        def complete(*a, **kwargs):
+            calls.append(a)
+            return "首批完成" if len(calls) == 1 else ""
+
+        review = model_review.Review({"model.complete": complete}, "s")
+
+        def update(info):
+            if isinstance(info, dict):
+                self.assertGreater(info["count"], 1)
+                self.assertEqual(len(calls), 0)
+                review.approved.set()
+
+        result = review.run(files, {"prompt": "核对"}, update)
+        self.assertTrue(result["partial"])
+        self.assertIn("首批完成", result["text"])
+        self.assertEqual(len(calls), 2)
+
+    def test_late_result_dropped(self):
+        def complete(*a, **kw):
+            review.stop.set()
+            return "迟到的结果"
+
+        review = model_review.Review({"model.complete": complete}, "s")
+        with self.assertRaises(model_review.Cancelled):
+            review.run([FILE], {"prompt": "核对"}, lambda v: None)
 
     def test_route_and_cache(self):
         def http(url, **kwargs):
