@@ -9817,6 +9817,48 @@
             }
         },
         {
+            "name": "pi-agent-runtime",
+            "description": "Pi Coding Agent 驱动会话，复用 DriFox 模型服务、审批和外部工具。",
+            "version": "0.4.2",
+            "author": "DriFox Contributors",
+            "license": "MIT",
+            "categories": [],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/pi-agent-runtime",
+                "ref": "main"
+            },
+            "components": {
+                "agent_runtimes": true
+            },
+            "display_name": {
+                "zh": "Pi 智能体运行时",
+                "en": "Pi Coding Agent"
+            },
+            "keywords": [
+                "pi",
+                "agent",
+                "runtime",
+                "coding"
+            ],
+            "platforms": [
+                "windows",
+                "linux",
+                "darwin"
+            ],
+            "dependencies": {
+                "plugins": {
+                    "node-runtime": ">=1.0.4"
+                }
+            },
+            "min_host_version": "0.8.3",
+            "api_version": 2,
+            "capabilities": [
+                "runtime.register"
+            ]
+        },
+        {
             "name": "pixel-team-studio",
             "description": "像素智能体团队工作室 — 实时可视化智能体团队与成员状态，拖拽像素小人组建团队，双击切会话/右键直接给成员发消息",
             "version": "0.5.3",
