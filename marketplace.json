@@ -5156,6 +5156,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.10/gateway-dingtalk-1.6.10-darwin.tar.gz",
+                    "sha256": "1e246ae476cb82c7b56d40f2693d46b9e871d61b55e3a34ba097302e581e658f",
+                    "size": 2169247
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.10/gateway-dingtalk-1.6.10-linux.tar.gz",
+                    "sha256": "256ee62abb44eed6e0f5ddaf69d003b1b0d12d673bb0d7b5a75df9a8e36e9389",
+                    "size": 3342809
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.10/gateway-dingtalk-1.6.10-win32.tar.gz",
+                    "sha256": "17594f6ac88dc2accafb622f6277980f58aa78847eda5b30736ee105dbbb9358",
+                    "size": 1613205
+                }
             }
         },
         {
@@ -5212,6 +5229,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-discord-v1.6.7/gateway-discord-1.6.7-darwin.tar.gz",
+                    "sha256": "929bca2207e84793e0e29d3e91268cca509b34f2ab3caa8b545e66526354bbd6",
+                    "size": 2398135
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-discord-v1.6.7/gateway-discord-1.6.7-linux.tar.gz",
+                    "sha256": "e19bb66dcfd18a896ae7c54381e2130bd86098d985b8de2e782115d0c1b1ef8c",
+                    "size": 3702046
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-discord-v1.6.7/gateway-discord-1.6.7-win32.tar.gz",
+                    "sha256": "b454485e1c434fc7c8a57e054404a97ff7c0fdef3e23a4e937386b3b74521018",
+                    "size": 1975280
+                }
             }
         },
         {
@@ -5277,6 +5311,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.11.1/gateway-feishu-1.11.1-darwin.tar.gz",
+                    "sha256": "7bbff7c96628b51a040101f9184c0eb978d332ff0340ab40fd14887bbc31a56b",
+                    "size": 6157422
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.11.1/gateway-feishu-1.11.1-linux.tar.gz",
+                    "sha256": "8e3938b927d285951b2e4881f62cdd3c0c46ef8207c7af3c6e170a806eaf2031",
+                    "size": 5814398
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.11.1/gateway-feishu-1.11.1-win32.tar.gz",
+                    "sha256": "a771930918b8c1344c9190f81f9288ac08afb86167994f1950f4f336110810a4",
+                    "size": 5211320
+                }
             }
         },
         {
@@ -5326,6 +5377,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.10/gateway-qq-1.6.10-darwin.tar.gz",
+                    "sha256": "cd2e75c4f7c2a5d821c4fcaaded9eae8b2238bcca6e7b5d06385516ca9b20f96",
+                    "size": 5506383
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.10/gateway-qq-1.6.10-linux.tar.gz",
+                    "sha256": "b5261ca8c3b66e912b89b2e837c917635809e2bf478c0080fc5024faa51dfb3c",
+                    "size": 7996957
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.10/gateway-qq-1.6.10-win32.tar.gz",
+                    "sha256": "6b852a4658953d4d5fd2ba39201c490ff7f9731dcb19502e3158ceb6dc0a9e7f",
+                    "size": 5542124
+                }
             }
         },
         {
@@ -5366,6 +5434,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-slack-v1.4.1/gateway-slack-1.4.1-darwin.tar.gz",
+                    "sha256": "c8d4f1ce31313824eb71c1d196fcc067d28e53866c97602c1042156e8bcc276e",
+                    "size": 255110
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-slack-v1.4.1/gateway-slack-1.4.1-linux.tar.gz",
+                    "sha256": "c8d4f1ce31313824eb71c1d196fcc067d28e53866c97602c1042156e8bcc276e",
+                    "size": 255110
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-slack-v1.4.1/gateway-slack-1.4.1-win32.tar.gz",
+                    "sha256": "69fabf0a74c9ca1ed7361ec353cb31370598573be66edc0e26a67b69ffd3c6e7",
+                    "size": 255154
+                }
             }
         },
         {
@@ -5413,6 +5498,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-telegram-v1.6.8/gateway-telegram-1.6.8-darwin.tar.gz",
+                    "sha256": "7b0481616a176c5d0697f8e3a63c059affddef1e6034bfe62d61ac583c0539d6",
+                    "size": 999190
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-telegram-v1.6.8/gateway-telegram-1.6.8-linux.tar.gz",
+                    "sha256": "7b0481616a176c5d0697f8e3a63c059affddef1e6034bfe62d61ac583c0539d6",
+                    "size": 999190
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-telegram-v1.6.8/gateway-telegram-1.6.8-win32.tar.gz",
+                    "sha256": "8ec5452dc4019f502211583f60065262fec37809c0df753db545f3e45b05bf16",
+                    "size": 1007424
+                }
             }
         },
         {
@@ -5459,6 +5561,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.10.1/gateway-wechat-0.10.1-darwin.tar.gz",
+                    "sha256": "9ece320dbde70d637412d0f8809d8a08e56f4c1fb71f7c643fb2d6ceb622e328",
+                    "size": 95672
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.10.1/gateway-wechat-0.10.1-linux.tar.gz",
+                    "sha256": "9ece320dbde70d637412d0f8809d8a08e56f4c1fb71f7c643fb2d6ceb622e328",
+                    "size": 95672
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.10.1/gateway-wechat-0.10.1-win32.tar.gz",
+                    "sha256": "13eca2bd254eb444996d847bcf87b8447aa7c1749b1a34c1c44a802e89914c7b",
+                    "size": 96765
+                }
             }
         },
         {
@@ -5501,6 +5620,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wecom-v1.4.7/gateway-wecom-1.4.7-darwin.tar.gz",
+                    "sha256": "14b4745dce48a7f3b200ce1bf70f1c1a4470e847687edafca27c8f67c03695ec",
+                    "size": 1798112
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wecom-v1.4.7/gateway-wecom-1.4.7-linux.tar.gz",
+                    "sha256": "29082734fd962884d82d1a5a8b84c684f4cb712bc0c8a6033ce5825799dccf7d",
+                    "size": 3304091
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wecom-v1.4.7/gateway-wecom-1.4.7-win32.tar.gz",
+                    "sha256": "9b94f4526d4593d9ea833b13e0a43aa15a1513f3f85d10f033beeabaef131f7d",
+                    "size": 1376546
+                }
             }
         },
         {
