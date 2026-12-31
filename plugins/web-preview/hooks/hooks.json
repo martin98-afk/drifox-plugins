@@ -1,0 +1,45 @@
+{
+  "hooks": {
+    "BuildSystemPrompt": [
+      {
+        "matcher": "primary",
+        "hooks": [
+          {
+            "type": "python",
+            "function": ".preview:hook",
+            "add_output_to_context": true,
+            "statusMessage": "网页预览",
+            "id": "web_preview_buildsystemprompt"
+          }
+        ]
+      }
+    ],
+    "PreUserMessage": [
+      {
+        "hooks": [
+          {
+            "type": "python",
+            "function": ".preview:hook",
+            "add_output_to_context": false,
+            "statusMessage": "网页预览",
+            "id": "web_preview_preusermessage"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Write|Capture_?Preview|Show_?Artifacts|present_files|show_files)$",
+        "hooks": [
+          {
+            "type": "python",
+            "function": ".preview:hook",
+            "add_output_to_context": true,
+            "statusMessage": "网页预览",
+            "id": "web_preview_posttooluse"
+          }
+        ]
+      }
+    ]
+  }
+}
