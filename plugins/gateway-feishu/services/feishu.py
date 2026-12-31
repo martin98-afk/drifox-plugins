@@ -957,7 +957,7 @@ class FeishuAdapter(BasePlatformAdapter):
 
         正确关闭序列：
         1. 禁用 SDK 自动重连（否则断连后 SDK 会无限重连回来）
-        2. 经 ws 线程自己的 loop 调度 client._disconnect() 真正关闭连接
+        2. 在 ws 线程停止接收任务，再经 client._disconnect() 关闭连接
         3. cancel loop 上全部任务并停 loop（run_until_complete 返回，线程退出）
         4. join ws 线程（带超时，防卡死）
         5. 停 handler loop 并 join 线程
@@ -980,11 +980,31 @@ class FeishuAdapter(BasePlatformAdapter):
                 client._auto_reconnect = False
             except Exception:
                 pass
+
+            async def close_connection():
+                # 每个适配器使用独立 WS 循环。先退出阻塞中的 recv，避免 SDK 将
+                # 我方正常关闭 (1000) 当作网络异常再次断开并抛出未接收的异常。
+                readers = [
+                    task for task in asyncio.all_tasks()
+                    if getattr(task.get_coro(), "__name__", "") == "_receive_message_loop"
+                ]
+                for task in readers:
+                    task.cancel()
+                if readers:
+                    await asyncio.gather(*readers, return_exceptions=True)
+                await client._disconnect()
+
+            closing = close_connection()
             try:
-                fut = asyncio.run_coroutine_threadsafe(client._disconnect(), ws_loop)
-                fut.result(timeout=3)
-            except Exception as e:
-                logger.debug("[Feishu] Disconnect note: {}", e)
+                fut = asyncio.run_coroutine_threadsafe(closing, ws_loop)
+            except RuntimeError as exc:
+                closing.close()
+                logger.debug("[Feishu] WS loop already closed: {}", exc)
+            else:
+                try:
+                    await asyncio.wait_for(asyncio.wrap_future(fut), timeout=3)
+                except Exception as exc:
+                    logger.debug("[Feishu] Disconnect note: {}", exc)
 
         # 3+4. 两阶段优雅关闭 ws loop，等待 ws 线程退出。
         # lark SDK 的 ws 线程阻塞在 run_until_complete(<驱动协程>)（常驻为
@@ -1023,7 +1043,7 @@ class FeishuAdapter(BasePlatformAdapter):
                 logger.debug("[Feishu] Stop ws loop note: {}", e)
 
         if ws_thread is not None and ws_thread.is_alive():
-            ws_thread.join(timeout=3)
+            await asyncio.to_thread(ws_thread.join, timeout=3)
             if ws_thread.is_alive():
                 logger.warning("[Feishu] WS client thread did not exit in 3s (may leak)")
 
@@ -1036,7 +1056,7 @@ class FeishuAdapter(BasePlatformAdapter):
             except Exception:
                 pass
         if handler_thread is not None and handler_thread.is_alive():
-            handler_thread.join(timeout=2)
+            await asyncio.to_thread(handler_thread.join, timeout=2)
         self._handler_loop = None
         self._handler_loop_thread = None
 

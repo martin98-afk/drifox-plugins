@@ -353,6 +353,11 @@
         },
         {
           "required": [
+            "subagent_executors"
+          ]
+        },
+        {
+          "required": [
             "loop_policies"
           ]
         },
@@ -432,6 +437,10 @@
         "gateways": {
           "type": "boolean",
           "description": "启用 gateways/*.py 消息网关适配器"
+        },
+        "subagent_executors": {
+          "type": "boolean",
+          "description": "启用 subagent_executors/*.py 后端子代理执行器"
         },
         "loop_policies": {
           "type": "boolean",

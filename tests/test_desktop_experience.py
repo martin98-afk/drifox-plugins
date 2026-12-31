@@ -39,7 +39,8 @@ def load(monkeypatch, app):
         monkeypatch.syspath_prepend(str(base))
         prefix = "_desktop_" + plugin.replace("-", "_")
         pkg = ModuleType(prefix)
-        pkg.__path__ = [str(base if filename == "runtime" else base / "ui")]
+        component = "subagent_executors" if plugin == "codex-acp" else "ui"
+        pkg.__path__ = [str(base if filename == "runtime" else base / component)]
         monkeypatch.setitem(sys.modules, prefix, pkg)
         loaded.append(prefix)
         return importlib.import_module(f"{prefix}.{filename}")
@@ -186,7 +187,7 @@ def test_notice_outcomes(load, monkeypatch):
 
 
 def test_acp_local_demo(load, tmp_path):
-    mod = load("codex-acp", "__init__")
+    mod = load("codex-acp", "stdio")
     with pytest.raises(ValueError, match="行第"):
         mod.launch_args(False, {"command": sys.executable, "args": "[wrong]"})
     assert mod.launch_args(False, {"command": sys.executable, "args": ["-V"]})[-1] == "-V"
@@ -206,7 +207,7 @@ def test_acp_local_demo(load, tmp_path):
 
 
 def test_acp_invalid_frame_and_denied_permission(load):
-    mod = load("codex-acp", "__init__")
+    mod = load("codex-acp", "stdio")
     frames = [
         b"\n",
         b'{"jsonrpc":"2.0","id":9,"method":"session/request_permission"}\n',

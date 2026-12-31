@@ -81,7 +81,7 @@ def mod(monkeypatch):
     monkeypatch.setitem(sys.modules, "drifox_zero", zero_pkg)
     monkeypatch.setitem(sys.modules, "drifox_zero.sdk", zero_sdk)
 
-    spec = importlib.util.spec_from_file_location("codex_acp_ui_under_test", PLUGIN_DIR / "ui" / "__init__.py")
+    spec = importlib.util.spec_from_file_location("codex_acp_under_test", PLUGIN_DIR / "subagent_executors" / "stdio.py")
     m = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, spec.name, m)
     spec.loader.exec_module(m)
@@ -412,3 +412,10 @@ class TestLocalHarnesses:
         assert all(path.is_file() for path in result)
         assert len(installs) == 2
         assert mod._existing_acp_entry(entries[0]) == result[0]
+
+
+def test_backend_executor_entry(mod):
+    registered = []
+    mod.register({"runtime.executor.register": registered.append})
+    assert registered == [mod.StdioExecutor]
+    assert registered[0].id == "codex-acp"

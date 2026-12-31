@@ -3,11 +3,11 @@
   "display_name": {
     "zh": "本地 ACP 助手"
   },
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "直接在对话中使用已登录的 Codex、Claude Code、Gemini 等本地助手，自动查找，支持指定助手。",
   "api_version": 2,
   "components": {
-    "ui": true,
+    "subagent_executors": true,
     "agents": true
   },
   "dependencies": {
@@ -16,6 +16,7 @@
     }
   },
   "capabilities": [
+    "runtime.executor.register",
     "plugin.config.read",
     "storage.data_dir"
   ],
@@ -216,7 +217,7 @@
   },
   "license": "MIT",
   "type": "user",
-  "min_host_version": "0.8.0",
+  "min_host_version": "0.8.3",
   "platforms": [
     "windows",
     "linux",

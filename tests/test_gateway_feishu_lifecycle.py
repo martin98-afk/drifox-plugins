@@ -251,3 +251,48 @@ def test_connect_defensive_cleanup_when_thread_alive(monkeypatch):
     # 关键断言：活线程已被 connect 开头的防御性 disconnect 清理
     assert not stale_thread.is_alive(), "connect 防御清理未生效（旧线程泄漏）"
     assert adapter._feishu_thread is None
+
+
+def test_disconnect_retires_reader_before_closing_and_yields_gateway_loop():
+    events = []
+    ready = threading.Event()
+
+    class Client(FakeWSClient):
+        def start(self):
+            loop = asyncio.get_event_loop()
+            self.closed = asyncio.Event()
+
+            async def _receive_message_loop():
+                ready.set()
+                try:
+                    await self.closed.wait()
+                    events.append("closed while receiving")
+                finally:
+                    events.append("reader stopped")
+
+            loop.create_task(_receive_message_loop())
+            super().start()
+
+        async def _disconnect(self):
+            events.append("close")
+            self.closed.set()
+            await asyncio.sleep(0.08)
+            events.append("closed")
+
+    adapter = feishu_gw.FeishuAdapter()
+    adapter._ws_client = Client()
+    adapter._running = True
+    adapter._spawn_ws_thread()
+    assert ready.wait(3)
+    thread = adapter._feishu_thread
+
+    async def stop():
+        asyncio.get_running_loop().call_later(0.01, events.append, "gateway tick")
+        await adapter.disconnect()
+        await asyncio.sleep(0.02)
+
+    asyncio.run(stop())
+    assert not thread.is_alive()
+    assert events.index("reader stopped") < events.index("close")
+    assert events.index("gateway tick") < events.index("closed")
+    assert "closed while receiving" not in events

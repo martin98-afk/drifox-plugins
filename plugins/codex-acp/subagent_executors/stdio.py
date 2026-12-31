@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -14,10 +15,19 @@ from pathlib import Path
 
 from drifox_zero.sdk import ExternalSubAgentExecutor, caps_for
 
-from . import harness
-
-
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load_harness():
+    # 运行时入口是独立模块。每次重载绑定本插件目录的助手发现逻辑，不污染全局导入路径。
+    spec = importlib.util.spec_from_file_location(f"{__name__}.harness", ROOT / "harness.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+harness = _load_harness()
+
 # Codex 首 token 思考 + 首轮工具探索常常就需要 3 分钟、首份代码落盘约 5 分钟；
 # 旧版写死 asyncio.timeout(300) 会在草稿刚写完时腰斩任务。默认总预算 25 分钟
 # （宿主 execute_turn 包裹于 _in_flight_phase，在途硬上限 IN_FLIGHT_MAX_SECONDS=1800 秒，
@@ -389,7 +399,7 @@ CODEX_NPM_PKG = "@openai/codex@0.172.0"
 def _data_root():
     """获取宿主插件持久数据根目录（优先走 storage.data_dir 能力，离线/测试时回落用户目录）。"""
     try:
-        reader = caps_for("storage.data_dir", plugin=PLUGIN_NAME, surface="ui")
+        reader = caps_for("storage.data_dir", plugin=PLUGIN_NAME, surface="tool")
         val = reader() if callable(reader) else ""
         if val:
             return Path(str(val)).expanduser().resolve()
@@ -603,12 +613,14 @@ def launch_args(demo, config):
 class StdioExecutor(ExternalSubAgentExecutor):
     """把宿主外部子代理接口桥接到 ACP v1 stdio 进程。"""
 
+    id = PLUGIN_NAME
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         spec = self.executor_spec or {}
         self.demo = spec.get("demo") is True
         self.check_only = spec.get("check_only") is True
-        read = None if self.demo else caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
+        read = None if self.demo else caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="tool")
         config = (read() or {}) if read else {}
         self.config = config
         self.provider = ""
@@ -743,7 +755,7 @@ class StdioExecutor(ExternalSubAgentExecutor):
                 "initialize",
                 protocolVersion=1,
                 clientCapabilities={},
-                clientInfo={"name": "drifox-local-acp", "version": "0.3.1"},
+                clientInfo={"name": "drifox-local-acp", "version": "0.3.3"},
                 idle_timeout=handshake_idle,
                 max_timeout=handshake_idle,
             )
@@ -886,5 +898,5 @@ class StdioExecutor(ExternalSubAgentExecutor):
             ) from exc
 
 
-def register_ui(registry):
-    registry.register_subagent_executor("codex-acp", "codex-acp", StdioExecutor)
+def register(pool):
+    pool["runtime.executor.register"](StdioExecutor)
