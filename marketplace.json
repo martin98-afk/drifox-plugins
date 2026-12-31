@@ -362,7 +362,7 @@
             "display_name": {
                 "zh": "AutoLoop 自动循环"
             },
-            "downloads": 15,
+            "downloads": 16,
             "keywords": [
                 "autoloop",
                 "loop",
@@ -2635,7 +2635,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 86,
+            "downloads": 87,
             "keywords": [
                 "cron",
                 "schedule",
@@ -10744,7 +10744,7 @@
             "display_name": {
                 "zh": "自进化工具集"
             },
-            "downloads": 46,
+            "downloads": 47,
             "keywords": [
                 "self-evolve",
                 "plugin",
