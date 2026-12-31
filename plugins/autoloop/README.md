@@ -75,7 +75,7 @@ plugins/autoloop/
 
 | 能力 | 用途 |
 |---|---|
-| `engine.stack` / `model.config` / `tool.execute` / `agent.read` | 创建配置并驱动独立对话执行栈 |
+| `engine.stack` / `model.config` / `agent.read` | 创建配置并驱动独立对话执行栈 |
 | `model.schema` | 获取自动循环可用的工具 |
 | `workdir.write` / `workdir.read` | 切换项目目录并在结束后还原 |
 | `ui.exclusive` | 运行期间独占输入 |

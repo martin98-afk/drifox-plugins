@@ -42,7 +42,6 @@ def _make_worker_bare():
     worker = AutoLoopWorker.__new__(AutoLoopWorker)
     worker._config = MagicMock()
     worker._model_config_getter = lambda: {}
-    worker._tool_executor = MagicMock()
     worker._tools_schema = []
     worker._all_tools_schema = []
     worker._agent_system_prompt_getter = lambda _n: ""
@@ -64,7 +63,7 @@ def test_worker_uses_injected_stack():
             return fake_core
 
         @staticmethod
-        def create_executor(core, config=None, tool_executor=None, agent_manager=None):
+        def create_executor(core, config=None, agent_manager=None):
             assert config is create_config.return_value
             return fake_executor
 
@@ -79,7 +78,6 @@ def test_worker_uses_injected_stack():
     worker.configure(
         config=worker._config,
         model_config_getter=worker._model_config_getter,
-        tool_executor=worker._tool_executor,
         tools_schema=[],
         agent_system_prompt_getter=worker._agent_system_prompt_getter,
         agent_manager=None,
@@ -102,7 +100,6 @@ def test_worker_missing_stack_stops_before_execution():
         worker.configure(
             config=worker._config,
             model_config_getter=worker._model_config_getter,
-            tool_executor=worker._tool_executor,
             tools_schema=[],
             agent_system_prompt_getter=worker._agent_system_prompt_getter,
             agent_manager=None,

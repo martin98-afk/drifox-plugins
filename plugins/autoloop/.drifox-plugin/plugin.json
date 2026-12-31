@@ -23,7 +23,6 @@
         "ui.exclusive",
         "agent.read",
         "model.config",
-        "tool.execute",
         "model.schema",
         "workdir.read",
         "workdir.write",

@@ -23,7 +23,6 @@
         "agent.read",
         "model.config",
         "model.schema",
-        "tool.execute",
         "workdir.read",
         "ui.notify"
     ],

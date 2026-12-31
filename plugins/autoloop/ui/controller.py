@@ -116,7 +116,7 @@ class AutoLoopController:
             return "已有 AutoLoop 在运行，请先停止"
 
         required = ("engine.stack", "ui.exclusive", "model.config", "agent.read", "model.schema",
-                    "tool.execute", "ui.card.show", "ui.card.hide", "workdir.read", "workdir.write")
+                    "ui.card.show", "ui.card.hide", "workdir.read", "workdir.write")
         if any(cap not in pool for cap in required):
             return "当前窗口缺少运行所需的能力"
         stack = pool["engine.stack"]()
@@ -163,7 +163,6 @@ class AutoLoopController:
             worker.configure(
                 config=config,
                 model_config_getter=pool["model.config"],
-                tool_executor=pool["tool.execute"](),
                 tools_schema=pool["model.schema"]("auto_loop"),
                 agent_system_prompt_getter=lambda name: getattr(manager.get_agent(name), "prompt", ""),
                 agent_manager=manager,

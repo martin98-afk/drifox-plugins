@@ -152,7 +152,6 @@ class TaskWorker(QThread):
         self._log_file: Optional[Path] = None
 
         self._model_config_getter: Optional[Callable[[], Dict]] = None
-        self._tool_executor: Optional[Any] = None
         self._tools_schema: List[Dict] = []
         self._agent_manager: Optional[Any] = None
         self._conversation_stack: Optional[Any] = None
@@ -188,7 +187,6 @@ class TaskWorker(QThread):
         self._log_file = log_file
 
         self._model_config_getter = capabilities["model.config"]
-        self._tool_executor = capabilities["tool.execute"]()
         self._tools_schema = capabilities["model.schema"](self._agent_name)
         self._agent_manager = capabilities["agent.read"]
         create_stack = capabilities["engine.stack"]
@@ -211,7 +209,6 @@ class TaskWorker(QThread):
         self._conversation_executor = stack.create_executor(
             core=core,
             config=conv_config,
-            tool_executor=self._tool_executor,
             agent_manager=self._agent_manager,
         )
         self._adapter = TaskConversationAdapter(core=core, executor=self._conversation_executor)

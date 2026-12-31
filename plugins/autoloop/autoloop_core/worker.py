@@ -57,7 +57,6 @@ class AutoLoopWorker(QThread):
         super().__init__(parent)
         self._config: Optional[AutoLoopConfig] = None
         self._model_config_getter: Optional[Callable[[], Dict]] = None
-        self._tool_executor: Optional[Any] = None
         self._tools_schema: Optional[List[Dict]] = None
         self._all_tools_schema: Optional[List[Dict]] = None  # 保留完整工具集
         self._agent_system_prompt_getter: Optional[Callable[[str], str]] = None
@@ -119,7 +118,6 @@ class AutoLoopWorker(QThread):
         self,
         config: AutoLoopConfig,
         model_config_getter: Callable[[], Dict],
-        tool_executor: Any,
         tools_schema: List[Dict],
         agent_system_prompt_getter: Callable[[str], str],
         agent_manager: Any = None,
@@ -132,7 +130,6 @@ class AutoLoopWorker(QThread):
         """
         self._config = config
         self._model_config_getter = model_config_getter
-        self._tool_executor = tool_executor
         self._tools_schema = tools_schema
         self._all_tools_schema = tools_schema  # 保存完整工具集
         self._agent_system_prompt_getter = agent_system_prompt_getter
@@ -151,7 +148,6 @@ class AutoLoopWorker(QThread):
         self._conversation_executor = stack.create_executor(
             core=self._conversation_core,
             config=conv_config,
-            tool_executor=tool_executor,
             agent_manager=agent_manager,
         )
         self._adapter = AutoLoopConversationAdapter(
