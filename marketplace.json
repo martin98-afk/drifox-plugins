@@ -5095,7 +5095,7 @@
         {
             "name": "gateway-dingtalk",
             "description": "钉钉 (DingTalk) Stream 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，支持群/单聊/媒体；基于 dingtalk-stream SDK。设置卡支持扫码登录（官方设备注册接口，免开放平台配置）。",
-            "version": "1.6.8",
+            "version": "1.6.9",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5156,29 +5156,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.8/gateway-dingtalk-1.6.8-darwin.tar.gz",
-                    "sha256": "6de31b986b21a204c36b5138ae51c7df383b845a9d4e5f438950da85f5b02987",
-                    "size": 2169222
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.8/gateway-dingtalk-1.6.8-linux.tar.gz",
-                    "sha256": "1eb4a8d788aece36f423ee595c935053e62b1ec3f23a2d9cc082ce6d71a4e2fb",
-                    "size": 3342856
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-dingtalk-v1.6.8/gateway-dingtalk-1.6.8-win32.tar.gz",
-                    "sha256": "7a6568a8247fcfef1886e6a287e07b7ee88722ddb82c4065c07e342e58b9385d",
-                    "size": 1613167
-                }
             }
         },
         {
             "name": "gateway-discord",
             "description": "Discord 机器人平台适配器（社区插件，万物即插件 Phase E）：频道/私聊/线程/Slash Command/媒体，基于 discord.py。",
-            "version": "1.6.5",
+            "version": "1.6.6",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [],
@@ -5229,24 +5212,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-discord-v1.6.5/gateway-discord-1.6.5-linux.tar.gz",
-                    "sha256": "c563f71b1ce2247b2f2b8b12d8630a59f5988f3773f49f250c927615755d77c5",
-                    "size": 3701657
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-discord-v1.6.5/gateway-discord-1.6.5-win32.tar.gz",
-                    "sha256": "d2be8124a46a34a5205a336d5392f6ba76d356f0d8329805124b149502e54f91",
-                    "size": 1974570
-                }
             }
         },
         {
             "name": "gateway-feishu",
             "description": "飞书 (Feishu/Lark) WebSocket 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，基于 lark-oapi SDK。设置卡支持扫码创建/更新应用并自动申请消息权限（官方设备授权端点）。",
-            "version": "1.10.12",
+            "version": "1.11.0",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5306,29 +5277,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.12/gateway-feishu-1.10.12-darwin.tar.gz",
-                    "sha256": "ec0fea64855f1c7ac7fb573620f766a49a7d314799b6e03343bab6d8493fd8c4",
-                    "size": 6156486
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.12/gateway-feishu-1.10.12-linux.tar.gz",
-                    "sha256": "b74bf345ac6e0f0f06f44b1090013197e65f11ef4a2e3990bcfd67f6353ce1e6",
-                    "size": 5813034
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.12/gateway-feishu-1.10.12-win32.tar.gz",
-                    "sha256": "c18a571b48ef4b17a2f5b5555b46e2478743eaa9f7316a5894b37c07eba55382",
-                    "size": 5209651
-                }
             }
         },
         {
             "name": "gateway-qq",
             "description": "QQ 机器人适配器（QQ 开放平台）：WebSocket 长连接收发群聊/单聊消息；不依赖第三方 SDK，复用宿主 aiohttp/httpx。设置卡支持扫码绑定机器人（官方绑定任务接口，凭据本地解密）。",
-            "version": "1.6.8",
+            "version": "1.6.9",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5372,29 +5326,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.8/gateway-qq-1.6.8-darwin.tar.gz",
-                    "sha256": "c9233208ea7ab4029bc1b5821cb217ef2dba7b75d90ad45dbfcd7607cbe71df8",
-                    "size": 5506493
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.8/gateway-qq-1.6.8-linux.tar.gz",
-                    "sha256": "fedc1e31511a11d2f43a221839702b28d3317b7c95b3583246986091dd2f179f",
-                    "size": 7996652
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-qq-v1.6.8/gateway-qq-1.6.8-win32.tar.gz",
-                    "sha256": "913ce7e9773e244d442698b55f9d45f9dc9e4ecd51e9686d69144da7284876f4",
-                    "size": 5542013
-                }
             }
         },
         {
             "name": "gateway-slack",
             "description": "Slack 平台适配器（社区插件，万物即插件 Phase E）：使用 Slack Web API 收发消息，支持 Block Kit 格式、长消息分片；基于 slack-sdk。",
-            "version": "1.3.5",
+            "version": "1.4.0",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [],
@@ -5429,24 +5366,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-slack-v1.3.5/gateway-slack-1.3.5-linux.tar.gz",
-                    "sha256": "69a5d9fe1ca7a9f7385110edcfdf4f2bb77ef7e551f1dd61b37833da80779746",
-                    "size": 253241
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-slack-v1.3.5/gateway-slack-1.3.5-win32.tar.gz",
-                    "sha256": "ea48307b675f3cfda1a90c7bf2fa20e0364fe96c66ca69b94ab71595daff4202",
-                    "size": 253315
-                }
             }
         },
         {
             "name": "gateway-telegram",
             "description": "Telegram 机器人平台适配器（社区插件，万物即插件 Phase E）：私聊/群组/论坛主题/媒体/命令，基于 python-telegram-bot 长轮询。",
-            "version": "1.6.6",
+            "version": "1.6.7",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [],
@@ -5488,24 +5413,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-telegram-v1.6.6/gateway-telegram-1.6.6-linux.tar.gz",
-                    "sha256": "2eab0c5cb8cae5906be4d029ec198da711567f64d04de1547caa5034cc55b153",
-                    "size": 998818
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-telegram-v1.6.6/gateway-telegram-1.6.6-win32.tar.gz",
-                    "sha256": "a4794cc35af00bf5d41b7f348338fba72a046fb9e0804e3a19222c09582091d1",
-                    "size": 1007196
-                }
             }
         },
         {
             "name": "gateway-wechat",
             "description": "微信机器人适配器（iLink 官方接口）：设置卡扫码登录、长轮询收发单聊消息；无需公众号配置，复用宿主 httpx。",
-            "version": "0.9.9",
+            "version": "0.10.0",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5546,29 +5459,12 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.9/gateway-wechat-0.9.9-darwin.tar.gz",
-                    "sha256": "d92fb1683472e23d5a8b96f951f41ab3896d2c496c988b708e37246fb7958edb",
-                    "size": 94570
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.9/gateway-wechat-0.9.9-linux.tar.gz",
-                    "sha256": "d92fb1683472e23d5a8b96f951f41ab3896d2c496c988b708e37246fb7958edb",
-                    "size": 94570
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wechat-v0.9.9/gateway-wechat-0.9.9-win32.tar.gz",
-                    "sha256": "062994bf2098c114234fb700afd4026a75e48b345c837f233376c7ff293a736b",
-                    "size": 95711
-                }
             }
         },
         {
             "name": "gateway-wecom",
             "description": "企业微信 (WeCom) AI Bot 适配器（社区插件，万物即插件 Phase E）：通过 WebSocket 长连接与 AI Bot Gateway 通信；不依赖第三方 SDK，复用宿主 aiohttp/httpx。",
-            "version": "1.4.5",
+            "version": "1.4.6",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [],
@@ -5605,18 +5501,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wecom-v1.4.5/gateway-wecom-1.4.5-linux.tar.gz",
-                    "sha256": "dc996c99ece7b2a0a9ddd6af35cb8345acf0cc1084350a909a242fad3ea1b4e3",
-                    "size": 3303376
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-wecom-v1.4.5/gateway-wecom-1.4.5-win32.tar.gz",
-                    "sha256": "969577d9667b03be149adbbcfd5bb7b19b67a82bc4e5d362c0ec9e5a2eceee8b",
-                    "size": 1375474
-                }
             }
         },
         {
