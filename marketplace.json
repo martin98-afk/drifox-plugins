@@ -2133,6 +2133,58 @@
             }
         },
         {
+            "name": "codex-review",
+            "description": "在侧栏浏览 GitHub Pull Request 与 GitLab 合并请求，查看动态和逐行差异，撰写评论、提交审查或请 Codex 私下复核。",
+            "version": "1.0.0",
+            "author": "DriFox Contributors",
+            "license": "GPL-3.0-or-later",
+            "categories": [
+                "ui",
+                "workflow"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/codex-review",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "Codex 代码审查",
+                "en": "Codex Code Review"
+            },
+            "keywords": [
+                "codex",
+                "review",
+                "git",
+                "diff",
+                "代码审查",
+                "github",
+                "gitlab",
+                "pr",
+                "mr"
+            ],
+            "min_host_version": "0.8.4",
+            "api_version": 2,
+            "capabilities": [
+                "ui.slots",
+                "plugin.config.read",
+                "ui.clipboard.write",
+                "ui.url.open",
+                "secret.read",
+                "secret.write",
+                "net.http",
+                "service.voice-input:transcribe",
+                "storage.data_dir"
+            ],
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon_dark.svg"
+            }
+        },
+        {
             "name": "comfyui",
             "description": "在 DriFox 打开原版 ComfyUI 节点工作台，导入工作流，查看任务队列与多图结果，保存选图并将路径带回主窗。",
             "version": "0.1.1",
