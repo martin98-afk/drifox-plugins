@@ -13518,7 +13518,24 @@
                 "config.read",
                 "plugin.read"
             ],
-            "icon": "icon.svg"
+            "icon": "icon.svg",
+            "tarball": {
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-web-preview-v1.1.0/web-preview-1.1.0-win32.tar.gz",
+                    "sha256": "9b1c98029f329223d0812ffc4e40332a5a3dfd86e5b5355f7738462496953327",
+                    "size": 2946065
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-web-preview-v1.1.0/web-preview-1.1.0-linux.tar.gz",
+                    "sha256": "45a119839da76e0970115104082e90dd46f91983d578d3dfa47c05547b935dfb",
+                    "size": 2925502
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-web-preview-v1.1.0/web-preview-1.1.0-darwin.tar.gz",
+                    "sha256": "3b5d0006c7b973e1de7ff1ed2aa68a2b0a85975c387c2ca87a47bc3070a69ec0",
+                    "size": 2925531
+                }
+            }
         },
         {
             "name": "webapp-testing",
