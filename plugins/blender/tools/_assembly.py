@@ -5,43 +5,66 @@ import re
 
 UNITS = {"mm": 0.001, "cm": 0.01, "m": 1.0}
 SHAPES = ("box", "cylinder", "cone", "sphere", "torus")
-FINISHES = ("plain", "walnut", "oak", "marble", "linen", "brushed", "glass", "glaze")
+FINISHES = ("plain", "walnut", "oak", "marble", "linen", "brushed", "metallic", "glass", "glaze")
+HOLE_FIELDS = {
+    "diameter": {"type": "number", "exclusiveMinimum": 0, "description": "孔直径"},
+    "x": {"type": "number", "description": "孔中心相对本件中心的 X 偏移，默认 0"},
+    "y": {"type": "number", "description": "孔中心相对本件中心的 Y 偏移，默认 0"},
+    "corner_inset": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "description": "板件四角孔心距边距离，只填一组，省略 x、y",
+    },
+    "blind_depth": {"type": "number", "exclusiveMinimum": 0, "description": "盲孔从顶面向下的深度，通孔省略"},
+}
 FIELDS = {
     "name": {"type": "string", "description": "部件名"},
     "shape": {"type": "string", "enum": list(SHAPES)},
     "diameter": {
         "type": "number",
         "exclusiveMinimum": 0,
-        "description": "圆柱、圆锥、球或圆环的外径，直接填直径",
+        "description": "圆柱、锥、球、环的外直径",
     },
     "width": {
         "type": "number",
         "exclusiveMinimum": 0,
-        "description": "长方体或椭球的长度（长沿 X，如长30宽8取30）",
+        "description": "盒子或椭球的长度（沿 X）",
     },
     "depth": {
         "type": "number",
         "exclusiveMinimum": 0,
-        "description": "长方体或椭球的宽度（宽沿 Y），默认等于 width",
+        "description": "盒子或椭球的宽度（沿 Y），默认同 width",
     },
     "height": {
         "type": "number",
         "minimum": 0,
-        "description": "本层厚度或高度，球体默认用直径。指定总高时，待推算的这一层填 0",
+        "description": "本层厚度，球体默认等于直径。总高已知时待推算层填 0",
     },
-    "color": {"type": "string", "description": "颜色填 #RRGGBB，用户指定颜色（包括金属表面颜色）时必填"},
+    "color": {"type": "string", "description": "#RRGGBB，指定颜色时必填，含金属"},
     "finish": {
         "type": "string",
         "enum": list(FINISHES),
-        "description": "可选的材质。胡桃木 walnut、橡木 oak、大理石 marble、亚麻 linen、拉丝金属 brushed、玻璃 glass、陶瓷釉面 glaze。纯色时省略此字段",
+        "description": "胡桃木 walnut、橡木 oak、大理石 marble、亚麻 linen、拉丝金属 brushed、光面金属 metallic、玻璃 glass、釉面 glaze。纯色省略",
     },
     "metallic": {"type": "number", "minimum": 0, "maximum": 1},
     "roughness": {"type": "number", "minimum": 0, "maximum": 1},
     "bevel": {"type": "number", "minimum": 0, "description": "盒子或圆柱倒角宽度"},
     "count": {"type": "integer", "minimum": 1, "maximum": 64, "description": "水平圆周等距摆放件数，默认 1"},
     "spread": {"type": "number", "minimum": 0, "description": "多件时各中心到圆心的距离"},
-    "x": {"type": "number", "description": "本层整体 X 方向偏移"},
-    "y": {"type": "number", "description": "本层整体 Y 方向偏移"},
+    "x": {"type": "number", "description": "相对中心的 X 偏移，居中省略"},
+    "y": {"type": "number", "description": "相对中心的 Y 偏移，居中省略"},
+    "z": {"type": "number", "minimum": 0, "description": "校验底面高度，自动叠放时省略"},
+    "holes": {
+        "type": "array",
+        "maxItems": 64,
+        "description": "本件沿 Z 钻孔，通孔填直径和位置。孔不单独成层",
+        "items": {
+            "type": "object",
+            "properties": HOLE_FIELDS,
+            "required": ["diameter"],
+            "additionalProperties": False,
+        },
+    },
 }
 
 PARAMS = {
@@ -49,13 +72,13 @@ PARAMS = {
     "total_height": {
         "type": "number",
         "exclusiveMinimum": 0,
-        "description": "仅当用户明确给定总高时填写。未知层高度填 0。否则省略此参数，让工具自动计算",
+        "description": "仅当用户指定总高时填写，待推算层高度填 0",
     },
     "bottom_to_top": {
         "type": "array",
         "minItems": 1,
         "maxItems": 64,
-        "description": "第一个元素必须是触地的底部（如脚、支柱、底盘），最后一个是顶部（如盖板、桌面、屋顶）。按空间顺序排列，每层可有多个部件",
+        "description": "按空间顺序从下往上，第一层触地（脚、底盘），最后一层在顶部（桌面、屋顶）",
         "items": {
             "type": "object",
             "properties": FIELDS,
@@ -78,8 +101,21 @@ def _heights(layers, height):
         if not isinstance(layer, dict):
             raise ValueError("bottom_to_top 每一层需要一份部件参数")
         if extra := set(layer) - FIELDS.keys():
-            raise ValueError(f"请移除不支持的字段 {', '.join(sorted(extra))}。Z 位置由各层高度自动确定")
+            raise ValueError(
+                f"请移除不支持的字段 {', '.join(sorted(extra))}。居中摆放请删除 x、y、z，"
+                "原点在底面中心，Z 位置由各层高度自动确定"
+            )
         shape = layer.get("shape")
+        holes = layer.get("holes")
+        if (
+            shape != "box"
+            and isinstance(holes, list)
+            and any(isinstance(spec, dict) and "corner_inset" in spec for spec in holes)
+        ):
+            raise ValueError(
+                "四角孔请将 holes 移到板件（shape=box）内，原样保留 diameter 和 corner_inset。"
+                "删除单独的孔层，不要展开成多个坐标。只加工一块矩形板时 bottom_to_top 只有一项"
+            )
         if "diameter" in layer:
             width = depth = _number(layer["diameter"])
             if shape == "box" or any(_number(layer[k]) != width for k in ("width", "depth") if k in layer):
@@ -95,6 +131,11 @@ def _heights(layers, height):
     if pending:
         names = "、".join(str(layers[i].get("name") or f"第 {i + 1} 层") for i in pending)
         if height is None:
+            if any(row.get("holes") for row in layers):
+                raise ValueError(
+                    f"{names}缺少高度。holes 已在所属部件加工孔位，请删除额外的孔层。"
+                    "四角等距孔只需一组 diameter 和 corner_inset，其他实体仍需正的 height"
+                )
             raise ValueError(
                 f"{names}缺少高度。未给定总高时，请对照原始需求为每一层填写实际的 height，必须大于 0。"
             )
@@ -123,12 +164,62 @@ def _material(name, layer):
     return f"mat = df.material(label, {color!r}, metallic={metal}, roughness={rough}, finish={finish!r})"
 
 
+def _holes(layer, size):
+    """在部件局部坐标中解析孔位，避免把孔心距边缘的距离误作中心偏移量。"""
+    holes = layer.get("holes", [])
+    name = layer["name"]
+    if not isinstance(holes, list) or len(holes) > 64:
+        raise ValueError(f"{name} 的 holes 请填数组，每件最多 64 孔")
+    if holes and layer["shape"] not in {"box", "cylinder"}:
+        raise ValueError(f"{name} 只有盒子和圆柱可用 holes，异形件请用 blender_build 的 df.hole")
+    w, d, h = size
+    result = []
+    for spec in holes:
+        if not isinstance(spec, dict) or set(spec) - HOLE_FIELDS.keys() or "diameter" not in spec:
+            raise ValueError(f"{name} 每个孔需 diameter，位置用 x、y 或 corner_inset，盲孔加 blind_depth")
+        r = _number(spec["diameter"]) / 2
+        depth = _number(spec["blind_depth"]) if "blind_depth" in spec else None
+        if r <= 0 or (depth is not None and not 0 < depth < h):
+            raise ValueError(f"{name} 孔径须为正，盲孔深度须在 0 和厚度 {h:g} 之间。通孔省略 blind_depth")
+        if "corner_inset" in spec:
+            inset = _number(spec["corner_inset"])
+            if layer["shape"] != "box" or "x" in spec or "y" in spec or not 0 < inset < min(w, d) / 2:
+                raise ValueError(f"{name} 的 corner_inset 仅用于矩形四角，须小于短边一半且不同时指定 x、y")
+            points = [(a * (w / 2 - inset), b * (d / 2 - inset)) for a in (-1, 1) for b in (-1, 1)]
+        else:
+            points = [(_number(spec.get("x", 0)), _number(spec.get("y", 0)))]
+        for x, y in points:
+            clearance = min(w / 2 - abs(x), d / 2 - abs(y))
+            if layer["shape"] == "cylinder":
+                # 圆柱截面是内接 64 边形，按内切圆估计安全余量。
+                clearance = w / 2 * math.cos(math.pi / 64) - math.hypot(x, y)
+            if clearance <= r + layer.get("bevel", 0):
+                hint = (
+                    f"孔心从板中心 (0,0) 起算。若从左下角标注，请将每个 x 减 {w / 2:g}、y 减 {d / 2:g}。"
+                    "四角等距孔可只写一组 diameter 和 corner_inset，省略 x、y"
+                    if layer["shape"] == "box"
+                    else "圆孔中心按圆盘中心偏移，请减小偏移或检查直径、倒角"
+                )
+                raise ValueError(f"{name} 的孔 ({x:g}, {y:g}) 越出或接触边界、倒角。{hint}")
+            if any(math.hypot(x - u, y - v) <= r + radius for u, v, radius, _ in result):
+                raise ValueError(f"{name} 的孔位相切或重叠。四角等距孔只填一组 corner_inset")
+            if len(result) >= 64:
+                raise ValueError(f"{name} 每件最多 64 孔")
+            result.append((x, y, r, depth))
+    return result
+
+
 def _part(layer, size, base, scale):
     name, shape = layer.get("name"), layer.get("shape")
     if not isinstance(name, str) or not name.strip() or shape not in SHAPES:
         raise ValueError("请为每层填写名称和有效形状")
     if min(size) <= 0 or base < 0:
         raise ValueError(f"{name} 尺寸要大于零，底面高度不能为负。请核对总高与各层")
+    if "z" in layer and not math.isclose(_number(layer["z"]), base, abs_tol=1e-8, rel_tol=1e-6):
+        raise ValueError(
+            f"{name} 的底面实际在 z={base:g}。居中摆放请删除 x、y、z，Z 位置由下方各层的高度自动确定。"
+            "要开孔请在被加工的盒子或圆柱上填 holes，删除多余的孔层。切槽、斜孔或重叠时用 blender_build"
+        )
     w, d, h = [n * scale for n in size]
     x, y = [_number(layer.get(k, 0)) * scale for k in ("x", "y")]
     bevel = _number(layer.get("bevel", 0)) * scale
@@ -147,13 +238,28 @@ def _part(layer, size, base, scale):
         "sphere": f"sphere(label, {(w / 2, d / 2, h / 2)!r}, at, mat)",
         "torus": f"torus(label, {(w - h) / 2}, {h / 2}, at, mat)",
     }
-    return [
+    holes = _holes(layer, size)
+    lines = [
         f"label = {name!r}",
         _material(name, layer),
         f"for dx, dy, z in df.radial({count}, {spread}, {z}, offset={math.pi / count if count > 2 else 0}):",
         f"    at = ({x} + dx, {y} + dy, z)",
-        "    df." + forms[shape],
+        "    part = df." + forms[shape],
     ]
+    top = (base + size[2]) * scale
+    for dx, dy, radius, depth in holes:
+        low = top - depth * scale if depth else base * scale - h * 0.1
+        lines.extend(
+            [
+                f"    x, y = at[0] + {dx * scale}, at[1] + {dy * scale}",
+                f"    df.hole(part, (x, y, {low}), (x, y, {top + h * 0.1}), {radius * scale})",
+            ]
+        )
+    if holes:
+        lines.append(
+            f"print(label, '每件 {len(holes)} 个孔，孔心相对偏移 X、Y、半径、盲孔深度（None 为通孔）', {holes!r})"
+        )
+    return lines, count * (1 + len(holes))
 
 
 def script(layers, unit="cm", height=None):
@@ -167,11 +273,18 @@ def script(layers, unit="cm", height=None):
     high = 0.0
     count = 0
     for layer, size in zip(layers, sizes):
-        lines.extend(_part(layer, size, high, UNITS[unit]))
+        part, amount = _part(layer, size, high, UNITS[unit])
+        lines.extend(part)
+        if layer.get("x") or layer.get("y"):
+            note = (
+                f"请核对偏心摆放。{layer['name']} 相对中心偏移 X={layer.get('x', 0)} {unit}、"
+                f"Y={layer.get('y', 0)} {unit}。若要求居中，请移除 x、y 后重新装配。"
+            )
+            lines.append(f"print({note!r})")
         high += size[2]
-        count += layer.get("count", 1)
-    if count > 512:
-        raise ValueError("单次最多生成 512 个部件，更大的阵列请用 blender_build 做实例")
+        count += amount
+        if count > 512:
+            raise ValueError("单次最多生成 512 个部件（含钻孔用的圆柱），更大的阵列请用 blender_build 做实例")
     if target is not None and not math.isclose(high, target, rel_tol=1e-6):
         parts = " + ".join(f"{layer['name']} {size[2]:g}" for layer, size in zip(layers, sizes))
         choices = [
@@ -184,11 +297,17 @@ def script(layers, unit="cm", height=None):
                 f"总高错误。{parts} = {high:g} {unit}，应为 {target:g} {unit}。"
                 "单独调整一层无法满足目标，请核对各层高度、排列方式和单位。"
             )
-        hint = " 或".join(choices)
+        hint = " 或 ".join(choices)
+        fixed = "，".join(
+            f"{layer['name']} {key}={layer[key]:g}"
+            for layer in layers
+            for key in ("diameter", "width", "depth")
+            if key in layer
+        )
         raise ValueError(
             f"总高错误。{parts} = {high:g} {unit}，应为 {target:g} {unit}。"
-            "保留用户给出的明确尺寸，只需修正一项。请对照最初需求重新调用 blender_assemble。"
-            f"{hint}。水平长、宽分别用 width、depth。"
+            "只修改用户未指定的那一层的 height，其他参数原样保留。"
+            f"可选修正为 {hint}。保持 {fixed}。请对照最初需求重新调用 blender_assemble。"
         )
     return "\n".join(lines) + "\n"
 

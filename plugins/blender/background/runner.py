@@ -185,9 +185,19 @@ def _execute(path, report):
         "Matrix": mathutils.Matrix,
     }
     stdout = io.StringIO()
+    source = path.read_text(encoding="utf-8")
+    try:
+        program = compile(source, str(path), "exec")
+    except SyntaxError as exc:
+        if "\\n" in source and "\n" not in source.strip():
+            raise ValueError(
+                "code 中的换行被重复转义。请删除 code，改用 code_lines 逐行传入字符串数组，保留缩进。"
+                "单次造型可直接传一行 df 调用，无需 import。"
+            ) from exc
+        raise
     try:
         with contextlib.redirect_stdout(stdout):
-            exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), namespace)
+            exec(program, namespace)
     finally:
         report["stdout"] = stdout.getvalue()[-4000:]
 
@@ -213,7 +223,10 @@ def main():
 
     try:
         if bpy.app.version < (4, 2, 0):
-            raise RuntimeError("后台建模需要 Blender 4.2 或更新版本")
+            raise RuntimeError(
+                "后台建模需要 Blender 4.2 或更新版本。自动查找时请先调用 blender_prepare 跳过旧版本后重试，"
+                "手动指定程序时请核对 blender_path 或 BLENDER_EXE"
+            )
         _load(source)
         report["phase"] = "执行建模代码"
         if options["has_code"]:

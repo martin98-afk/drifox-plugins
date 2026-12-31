@@ -109,6 +109,10 @@ def _extract(archive):
     return base / archive.name.removesuffix(".tar.xz")
 
 
+class UnsupportedVersion(RuntimeError):
+    """可启动但版本过低，自动探测可以继续查找。"""
+
+
 def verify(binary):
     proc = subprocess.run(
         [
@@ -132,7 +136,7 @@ def verify(binary):
             f"无法启动 Blender 的 bpy，请核对程序与系统兼容性。{(proc.stdout + proc.stderr)[-600:]}"
         )
     if tuple(int(x) for x in version.split(".")[:2]) < (4, 2):
-        raise RuntimeError(f"当前 Blender {version} 过旧，请指定 Blender 4.2 或更新版本")
+        raise UnsupportedVersion(f"当前 Blender {version} 过旧，请指定 Blender 4.2 或更新版本")
     return version
 
 

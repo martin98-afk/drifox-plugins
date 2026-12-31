@@ -70,6 +70,24 @@ def test_plugin_registration(tool):
     assert not json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["blender"]["enabled"]
 
 
+def test_tool_search_shows_whole_parameter_tree_in_one_lookup(tool, monkeypatch):
+    search = pytest.importorskip("plugins.assistant_hub.tools.tool_search_tools")
+    registry = Mock()
+    tool.register(registry)
+    entries = {}
+    for call in registry.register.call_args_list:
+        key, schema = call.args
+        entry = Mock(schema=schema, team_only=False)
+        entry.name = key
+        entries[key] = entry
+    monkeypatch.setattr(search, "_tool_api", lambda kind: {"get": entries.get})
+    for key, entry in entries.items():
+        result = search._search_impl(tool_names=[key])
+        assert result.success and "```json" in result.content, key
+        params = result.content.split("```json", 1)[1].split("```", 1)[0]
+        assert json.loads(params) == entry.schema["function"]["parameters"], key
+
+
 def test_install_rejects_bad_checksum_before_unpacking(monkeypatch, ctx):
     runtime = load(ROOT / "tools/_runtime.py")
     fake = io.BytesIO(b"truncated")
@@ -85,7 +103,7 @@ def test_install_rejects_bad_checksum_before_unpacking(monkeypatch, ctx):
 def test_prepare_missing_then_reuse(tool, ctx, monkeypatch):
     runtime = tool._runtime
     target = runtime.executable(runtime.runtime_dir(ctx))
-    monkeypatch.setattr(tool, "_find_blender", lambda *a: target if target.exists() else None)
+    monkeypatch.setattr(tool, "_candidates", lambda **kw: [target] if target.exists() else [])
     monkeypatch.setattr(runtime, "release", lambda: ("fake.zip", hashlib.sha256(b"ok").hexdigest()))
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: io.BytesIO(b"ok"))
 
@@ -102,6 +120,51 @@ def test_prepare_missing_then_reuse(tool, ctx, monkeypatch):
     assert tool._prepare(ctx).success and target.is_file()
     monkeypatch.setattr(runtime, "install", lambda *_: pytest.fail("不应重复下载"))
     assert tool._prepare(ctx).success
+
+
+def test_prepare_skips_only_verified_old_automatic_binaries(tool, ctx, monkeypatch, tmp_path):
+    old, new = tmp_path / "old", tmp_path / "new"
+    old.touch()
+    new.touch()
+    original = tool._candidates
+    monkeypatch.setattr(
+        tool, "_candidates", lambda *args, **kw: original(*args, **kw) if args else [old, old, new]
+    )
+    attempts = []
+
+    def launch(args, **kw):
+        attempts.append(Path(args[0]))
+        version = "3.6.1" if attempts[-1] == old and not old.stat().st_size else "4.5.18 LTS"
+        return Mock(returncode=0, stdout=f"DF_BPY {version}\n", stderr="")
+
+    monkeypatch.setattr(tool.subprocess, "run", launch)
+    monkeypatch.setattr(tool._runtime, "install", lambda *_: pytest.fail("不应下载"))
+    assert tool._find_blender() == old
+    prepared = tool._prepare(ctx)
+    assert prepared.success and "已跳过" in prepared.content
+    assert attempts == [old, new]
+    assert tool._find_blender() == new
+    assert "过旧" in tool._prepare(ctx, str(old)).error
+    monkeypatch.setenv("BLENDER_EXE", str(old))
+    assert "过旧" in tool._prepare(ctx).error
+    monkeypatch.delenv("BLENDER_EXE")
+    old.write_bytes(b"updated")
+    assert tool._find_blender() == old
+    assert tool._prepare(ctx).success
+    assert attempts[-1] == old
+
+
+def test_prepare_only_old_version_installs_portable(tool, ctx, monkeypatch, tmp_path):
+    old = tmp_path / "old"
+    old.touch()
+    target = tmp_path / "portable"
+    monkeypatch.setattr(tool, "_candidates", lambda **kw: [old, target])
+    monkeypatch.setattr(tool._runtime, "verify", Mock(side_effect=tool._runtime.UnsupportedVersion("过旧")))
+    install = Mock(side_effect=lambda *_: (target.touch() or target, "4.5.18 LTS"))
+    monkeypatch.setattr(tool._runtime, "install", install)
+    assert tool._prepare(ctx).success
+    install.assert_called_once_with(ctx)
+    assert tool._find_blender() == target
 
 
 def test_explicit_error_never_downloads_or_falls_back(tool, ctx, monkeypatch, tmp_path):
@@ -145,6 +208,9 @@ def test_live_partial_reply_and_scene_count(tool, ctx, monkeypatch):
     [
         {},
         {"code": "  "},
+        {"code": "pass", "code_lines": ["pass"]},
+        {"code_lines": "pass"},
+        {"code_lines": ["pass", 5]},
         {"source": "没有这个工程.blend"},
         {"code": "pass", "views": ["bad"]},
         {"code": "pass", "formats": "glb"},
@@ -213,6 +279,7 @@ def test_assembly_guides_dimension_correction_without_silently_resizing():
         assembly.script(layers, "cm", 45)
     assert "桌腿 15 + 桌面 4 = 19 cm" in str(error.value)
     assert "桌腿 height=41" in str(error.value)
+    assert "保持 桌腿 diameter=4，桌面 diameter=80" in str(error.value)
     assert layers[0]["height"] == 15
     with pytest.raises(ValueError, match="单独调整一层无法满足目标"):
         assembly.script(layers, "cm", 3)
@@ -260,7 +327,10 @@ from df.surfaces import FINISHES
 for i, key in enumerate(FINISHES):
     mat = df.material(key, finish=key)
     obj = df.box(key, (.1,.1,.1), at=(i*.15,0,0), mat=mat)
-    if key not in ('plain','glass','glaze'):
+    if key == 'metallic':
+        node = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        assert node.inputs['Metallic'].default_value == 1
+    if key not in ('plain','metallic','glass','glaze'):
         assert len(obj.data.uv_layers) == 1
         df.project_uv(obj)
         assert len(obj.data.uv_layers) == 1
@@ -323,12 +393,27 @@ df.extrude('三角形', [(0,0),(.1,0),(.02,.1)], .02, (.01,0,.01))
 def test_real_failures_are_actionable_and_isolated(real, ctx):
     bad = real._build(ctx, code="raise ValueError('请核对轮廓')")
     assert not bad.success and "请核对轮廓" in bad.error and "model.py" in bad.error
+    assert "未生成工程" in bad.error and "可复用工程" not in bad.error
     empty = real._build(ctx, code="pass")
     assert not empty.success and "没有可见的面" in empty.error
     camera = real._build(ctx, code="df.box('A',(1,2,3))", views=["scene"])
     assert not camera.success and "相机" in camera.error
+    assert "可复用工程" in camera.error
     src = next(Path(a["path"]) for a in camera.artifacts if a["path"].endswith(".blend"))
     assert real._build(ctx, source=str(src), views=[]).success
+
+
+def test_real_source_lines_preserve_indentation_and_escapes(real, ctx):
+    bad_code = r"import df\ndf.sphere('球', .1)"
+    bad = real._build(ctx, code=bad_code, views=[])
+    assert not bad.success and "code_lines" in bad.error
+    path = next(Path(a["path"]) for a in bad.artifacts if a["name"] == "model.py")
+    assert path.read_text(encoding="utf-8") == bad_code
+    lines = ["for i in range(2):", "    df.sphere('球', .1, (i*.2, 0, .1))", r"print(r'C:\new\test')"]
+    result = real._build(ctx, code_lines=lines, views=[])
+    assert result.success, result.error
+    assert result.data["objects"] == 2 and r"C:\new\test" in result.content
+    assert (Path(result.data["folder"]) / "model.py").read_text(encoding="utf-8") == "\n".join(lines)
 
 
 def test_real_simultaneous_outputs(real, ctx):
@@ -455,3 +540,188 @@ assert hit and abs(pos.z-.005) < 1e-6 and normal.z > .999
         path = Path(result.data["blend"]).with_suffix("." + ext)
         read = real._build(ctx, source=str(path), code=check, views=[])
         assert read.success, read.error
+
+
+def test_assembly_center_and_offset_feedback():
+    assembly = load(ROOT / "tools/_assembly.py")
+    rows = [
+        {"name": "方座", "shape": "box", "width": 14, "height": 4},
+        {"name": "装饰球", "shape": "sphere", "diameter": 12},
+    ]
+    assert "偏心摆放" not in assembly.script(rows)
+    rows[1]["z"] = 4
+    assert "偏心摆放" not in assembly.script(rows)
+    rows[1].update(x=7, y=7, z=10)
+    with pytest.raises(ValueError, match="居中摆放请删除 x、y、z"):
+        assembly.script(rows)
+    rows[1].pop("z")
+    script = assembly.script(rows)
+    assert "装饰球 相对中心偏移 X=7 cm、Y=7 cm" in script
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        "圆孔",
+        [{"diameter": 6, "x": 47}],
+        [{"diameter": 6, "y": -28}],
+        [{"diameter": 6, "blind_depth": 8}],
+        [{"diameter": 6, "blind_depth": -1}],
+        [{"diameter": 6, "corner_inset": 30}],
+        [{"diameter": 6, "corner_inset": 10, "x": 3}],
+        [{"diameter": 6, "corner_inset": 10}, {"diameter": 1, "x": 40, "y": 20}],
+        [{"diameter": 6}, {"diameter": 6, "y": 6}],
+        [{"diameter": 6, "code": "pass"}],
+        [{"diameter": "6"}],
+    ],
+)
+def test_assembly_rejects_bad_holes(spec):
+    a = load(ROOT / "tools/_assembly.py")
+    layer = dict(name="底板", shape="box", width=100, depth=60, height=8, holes=spec)
+    with pytest.raises(ValueError):
+        a.script([layer], "mm")
+
+
+def test_assembly_rejects_holes_on_curved_or_beveled_edges():
+    a = load(ROOT / "tools/_assembly.py")
+    plate = dict(name="安装板", shape="box", width=100, depth=60, height=8)
+    with pytest.raises(ValueError, match="请删除额外的孔层"):
+        a.script(
+            [
+                dict(plate, holes=[dict(corner_inset=10, diameter=6)]),
+                dict(name="通孔", shape="cylinder", diameter=6),
+            ],
+            "mm",
+        )
+    with pytest.raises(ValueError, match="每个 x 减 50、y 减 30.*corner_inset"):
+        a.script([dict(plate, holes=[dict(x=90, y=50, diameter=6)])], "mm")
+    layer = dict(name="压盖", shape="cylinder", diameter=60, height=8)
+    with pytest.raises(ValueError, match="将 holes 移到板件"):
+        a.script([dict(layer, height=0, holes=[dict(corner_inset=10, diameter=6)])], "mm")
+    with pytest.raises(ValueError, match="边界"):
+        a.script([dict(layer, holes=[dict(x=20, y=20, diameter=6)])], "mm")
+    with pytest.raises(ValueError, match="倒角"):
+        a.script([dict(layer, bevel=2, holes=[dict(x=26, diameter=6)])], "mm")
+    with pytest.raises(ValueError, match="异形件"):
+        a.script([dict(layer, shape="sphere", holes=[dict(diameter=6)])], "mm")
+    with pytest.raises(ValueError, match="512"):
+        a.script([dict(layer, count=64, spread=900, holes=[dict(x=i, diameter=0.5) for i in range(8)])])
+
+
+def test_real_assembly_drills_locally_on_every_copy(real, ctx):
+    layers = [
+        dict(name="垫块", shape="box", width=10, depth=10, height=5),
+        dict(
+            name="底板",
+            shape="box",
+            width=100,
+            depth=60,
+            height=8,
+            x=10,
+            y=5,
+            count=2,
+            spread=80,
+            holes=[dict(diameter=6, corner_inset=10), dict(diameter=12, blind_depth=3)],
+        ),
+    ]
+    result = real._assemble(ctx, layers, unit="mm", formats=["stl"], views=[])
+    assert result.success, result.error
+    assert result.data["objects"] == 3 and "每件 5 个孔" in result.content
+    assert result.data["size_m"] == pytest.approx([0.260, 0.06, 0.013], abs=1e-6)
+    check = """
+scene = bpy.context.scene
+graph = bpy.context.evaluated_depsgraph_get()
+def top(x,y):
+    hit, p, *_ = scene.ray_cast(graph, Vector((x,y,.1)), Vector((0,0,-1)))
+    return p.z if hit else None
+for x in [-.070, .090]:
+    assert abs(top(x, .005) - .010) < 1e-6
+    assert abs(top(x + .007, .005) - .013) < 1e-6
+    for dx,dy,_ in df.corners(.08,.04,0):
+        assert top(x+dx, .005+dy) is None
+"""
+    read = real._build(ctx, source=str(Path(result.data["blend"]).with_suffix(".stl")), code=check, views=[])
+    assert read.success, read.error
+
+
+def test_real_between_and_editable_helix(real, ctx):
+    code = """
+start, end = Vector((.1,.2,.3)), Vector((.4,.15,-.2))
+brace = df.between("支撑", start, end, .015, "#456789")
+coil = df.helix("盘绕", .02, .01, 4, .002, mat="#DC4431")
+bpy.context.view_layer.update()
+for sign, expected in ((-1,start), (1,end)):
+    cap = brace.matrix_world @ Vector((0,0,sign*(end-start).length/2))
+    assert (cap-expected).length < 1e-6
+assert coil.type == 'CURVE'
+assert any(m.type == "WELD" for m in coil.modifiers)
+points = coil.data.splines[0].bezier_points
+assert len(points) == 49
+for i, knot in enumerate(points):
+    assert abs(math.hypot(knot.co.x,knot.co.y)-.02) < 1e-6
+    assert abs(knot.co.z-.01*i/12) < 1e-6
+    assert abs((knot.handle_right-knot.co).dot(Vector((knot.co.x,knot.co.y,0)))) < 1e-7
+"""
+    result = real._build(ctx, code=code, formats=["glb"], views=[])
+    assert result.success, result.error
+    assert result.data["objects"] == 2
+    info = json.loads((Path(result.data["folder"]) / "report.json").read_text())["geometry"]
+    assert info["boundary_edges"] == info["multi_face_edges"] == info["zero_area_faces"] == 0
+    src = Path(result.data["blend"])
+    edit = "assert bpy.data.objects['盘绕'].type == 'CURVE'"
+    check = real._build(ctx, source=str(src), code=edit, views=[])
+    assert check.success, check.error
+    info = json.loads((Path(check.data["folder"]) / "report.json").read_text())["geometry"]
+    assert info["boundary_edges"] == 0
+    check = real._build(ctx, source=str(src.with_suffix(".glb")), views=[])
+    assert check.success and check.data["objects"] == 2, check.error
+    assert check.data["size_m"] == pytest.approx(result.data["size_m"], abs=1e-5)
+
+
+def test_real_holes_and_blind_cut_in_each_format(real, ctx):
+    code = """
+plate = df.box("底板", (.10, .06, .008), at=(0,0,.004), mat="#7A8492")
+for x,y,_ in df.corners(.08,.04,0):
+    df.hole(plate, (x,y,-.002), (x,y,.010), .003)
+slot = df.box("槽", (.04,.008,.006), at=(0,0,.008))
+df.boolean(plate, slot)
+assert all(m.type == "BOOLEAN" and m.object.hide_render for m in plate.modifiers)
+"""
+    formats = ["glb", "stl", "obj", "fbx"]
+    result = real._build(ctx, code=code, formats=formats, views=[])
+    assert result.success, result.error
+    assert result.data["objects"] == 1
+    report = json.loads((Path(result.data["folder"]) / "report.json").read_text())
+    assert report["geometry"]["boundary_edges"] == report["geometry"]["zero_area_faces"] == 0
+    check = """
+scene = bpy.context.scene
+graph = bpy.context.evaluated_depsgraph_get()
+def top(x, y):
+    hit, p, *_ = scene.ray_cast(graph, Vector((x,y,.1)), Vector((0,0,-1)))
+    return p.z if hit else None
+for x,y,_ in df.corners(.08,.04,0):
+    assert top(x,y) is None and top(x+.0029,y) is None
+    assert abs(top(x+.0031,y)-.008) < 1e-6
+assert abs(top(0,0)-.005) < 1e-6
+assert abs(top(0,-.006)-.008) < 1e-6
+"""
+    for ext in ["blend", *formats]:
+        path = Path(result.data["blend"]).with_suffix("." + ext)
+        read = real._build(ctx, source=str(path), code=check, views=[])
+        assert read.success, (ext, read.error)
+        assert read.data["objects"] == 1, ext
+        assert read.data["size_m"] == pytest.approx([0.10, 0.06, 0.008], abs=1e-6), ext
+    edit = """
+plate = bpy.data.objects["底板"]
+assert len(plate.modifiers) == 5
+for mod in plate.modifiers[:-1]:
+    assert mod.object.parent == plate
+    mod.object.scale.x = mod.object.scale.y = 2
+plate.location.x = .1
+bpy.context.view_layer.update()
+graph = bpy.context.evaluated_depsgraph_get()
+hit, *_ = bpy.context.scene.ray_cast(graph, Vector((.145,.02,.1)), Vector((0,0,-1)))
+assert not hit
+"""
+    changed = real._build(ctx, source=result.data["blend"], code=edit, views=[])
+    assert changed.success, changed.error

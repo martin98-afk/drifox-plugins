@@ -96,7 +96,7 @@ def _version_key(path: Path) -> tuple:
     return tuple(int(n) for n in nums[-4:]) if nums else (0,)
 
 
-def _find_blender(explicit: str = "", tool_ctx=None) -> Path | None:
+def _candidates(explicit="", tool_ctx=None):
     """显式指定和环境变量不回退，自动发现时优先复用系统程序。"""
     for raw in (explicit, os.environ.get("BLENDER_EXE", "")):
         if not raw:
@@ -104,11 +104,13 @@ def _find_blender(explicit: str = "", tool_ctx=None) -> Path | None:
         candidate = Path(raw.strip().strip('"')).expanduser()
         if candidate.suffix.lower() == ".app":
             candidate = candidate / "Contents" / "MacOS" / "Blender"
-        return candidate.resolve() if candidate.is_file() else None
+        if candidate.is_file():
+            yield candidate.resolve()
+        return
 
     found = shutil.which("blender")
     if found:
-        return Path(found)
+        yield Path(found)
 
     home = Path.home()
     roots = [
@@ -150,14 +152,36 @@ def _find_blender(explicit: str = "", tool_ctx=None) -> Path | None:
         if root.exists():
             hits.extend(p for p in root.glob(pattern) if p.is_file())
     hits.sort(key=_version_key, reverse=True)
-    if hits:
-        return hits[0]
+    yield from hits
     folder = _runtime.runtime_dir(tool_ctx)
     if folder:
         binary = _runtime.executable(folder)
         if binary.is_file():
-            return binary
-    return None
+            yield binary
+
+
+# 只记住经实际启动确认过旧的二进制，程序更新后自动恢复候选资格。
+_outdated = set()
+
+
+def _automatic(tool_ctx):
+    seen = set()
+    for path in _candidates(tool_ctx=tool_ctx):
+        try:
+            stamp = path.stat()
+        except OSError:
+            continue
+        ident = (path.resolve(), stamp.st_mtime_ns, stamp.st_size)
+        if ident in seen or ident in _outdated:
+            continue
+        seen.add(ident)
+        yield path, ident
+
+
+def _find_blender(explicit: str = "", tool_ctx=None) -> Path | None:
+    if explicit or os.environ.get("BLENDER_EXE"):
+        return next(_candidates(explicit, tool_ctx), None)
+    return next((path for path, _ in _automatic(tool_ctx)), None)
 
 
 def _user_addons_dir(blender: Path) -> Path:
@@ -203,15 +227,27 @@ def _missing(explicit):
 
 def _prepare(tool_ctx, blender_path="", **kwargs):
     try:
-        binary = _find_blender(blender_path, tool_ctx)
-        if binary:
+        state = "复用本机安装"
+        skipped = []
+        if blender_path or os.environ.get("BLENDER_EXE"):
+            binary = _find_blender(blender_path, tool_ctx)
+            if not binary:
+                return ToolResult(False, error=_missing(blender_path))
             version = _runtime.verify(binary)
-            state = "复用本机安装"
-        elif blender_path or os.environ.get("BLENDER_EXE"):
-            return ToolResult(False, error=_missing(blender_path))
         else:
-            binary, version = _runtime.install(tool_ctx)
-            state = "已校验并安装官方便携版"
+            for binary, ident in _automatic(tool_ctx):
+                _runtime.check_cancel(tool_ctx)
+                try:
+                    version = _runtime.verify(binary)
+                    break
+                except _runtime.UnsupportedVersion:
+                    _outdated.add(ident)
+                    skipped.append(str(binary))
+            else:
+                binary, version = _runtime.install(tool_ctx)
+                state = "已校验并安装官方便携版"
+        if skipped:
+            state = "已跳过低于 4.2 的安装 " + "、".join(skipped) + "。\n" + state
         return ToolResult(
             True,
             content=f"{state}，Blender {version} 的 bpy 已验证。可直接调用 blender_assemble、blender_loft 或 blender_build。\n{binary}",
@@ -347,7 +383,9 @@ def _doctor(tool_ctx, blender_path: str = "", mode="auto", **kwargs):
         lines.append(
             "按层装配时，先列一行从地面往上的部件清单，按此顺序填 bottom_to_top。"
             "顺序示例：脚或底座 → 支撑件 → 面板。若指定了总高 total_height，"
-            "未知高度那层填 height=0 就会自动补足，其余层按需求填写实际层高。连续截面放样时按 z 填绝对高度。"
+            "未知层高填 height=0，其余填实际高度。所有层默认已居中，省略 x、y、z。"
+            "仅水平椭圆截面放样按 z 填绝对高度。圆柱或椭圆柱只用等径的底、顶两个截面。"
+            "开孔时在部件内填 holes，不要添加孔层。斜孔、凹槽、斜杆、曲线和螺旋用 blender_build。"
         )
     live = False
     if mode != "background":
@@ -504,9 +542,8 @@ def register(registry):
     entry(
         "blender_assemble",
         "Blender 按尺寸装配",
-        "新建由多个独立基本体组成的家具、灯具、机械件等优先用此工具，无需代码。空心器皿用 blender_loft。"
-        "直接填写从下往上的各层全尺寸，自动定位、对齐、圆周阵列和校验总高。返回 .blend 和预览。"
-        "只填已知尺寸，不要自行计算总高。多件同层用 count 和分布半径 spread。",
+        "按尺寸加工板件、钻孔或自动叠放多个部件，返回工程与预览。板件内填 holes，四角孔用 corner_inset。"
+        "只填已知尺寸，不要自行计算总高。同层多件用 count 和分布半径 spread。空心器皿用 blender_loft。",
         _assemble,
         {**_assembly.PARAMS, **delivery},
         required=["bottom_to_top"],
@@ -515,7 +552,7 @@ def register(registry):
     entry(
         "blender_loft",
         "Blender 截面放样",
-        "单个连续外形、花瓶、碗、管道、异形外壳等用此工具。按从下到上的绝对高度 z 和外直径 diameter 放样。"
+        "每一水平截面为单个圆或椭圆的实体、花瓶、碗、灯罩。按从下到上的绝对高度 z 和外直径 diameter 放样。"
         "需要顶部开口、内壁和内底时填 wall_mm 和 base_mm。支持椭圆和偏心截面，无需代码。",
         _loft,
         {**_assembly.LOFT_PARAMS, **delivery},
@@ -525,15 +562,22 @@ def register(registry):
     entry(
         "blender_build",
         "Blender 建模",
-        "自由造型和改版。由当前对话模型编写 bpy，在独立后台 Blender 建模、改模型或转格式。无需窗口或 addon。"
-        "新建传 code，续改传 source 和增量 code，仅预览或导出可只传 source。自动另存 .blend、检查尺寸和拓扑、回传预览。"
+        "曲线、螺旋、斜杆、钻孔、布尔、自由网格、组合场景和改版。由当前对话模型编写 bpy，在独立后台 Blender 建模、改模型或转格式。"
+        "新建传单行 code 或多行 code_lines，续改再传 source，仅预览或导出可只传 source。自动另存 .blend、检查尺寸和拓扑、回传预览。"
         "缺少程序时用 blender_prepare。执行真实 Python，请先审查代码。",
         _build,
         {
+            "code_lines": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "多行 Python 优先用此参数。每行一个字符串，保留缩进。与 code 二选一。已提供 df 和 bpy。",
+            },
             "code": {
                 "type": "string",
-                "description": "Python 源码，不带 Markdown。默认空场景，已提供 bpy、bmesh、math、mathutils、Vector、Matrix、df。"
-                "优先简短调用 df.material(name,'#RRGGBB',metallic=0,roughness=.4)、df.box(name,size,at,mat,bevel)、df.cylinder(name,radius,depth,at,mat,bevel) 等。at 是中心 XYZ。无需注释、保存或渲染。",
+                "description": "简短的 Python 源码，单句直接写调用。无需注释和导入。已提供 bpy、bmesh、math、mathutils、Vector、Matrix、df。"
+                "米制，材质 mat 可直接填 '#RRGGBB'。可用 df.box(name,size,at,mat,bevel)、df.between(name,start,end,radius,mat)、"
+                "df.tube(name,points,radius,mat)、df.helix(name,radius,pitch,turns,wire_radius,mat=颜色)、"
+                "df.hole(target,start,end,radius)、df.boolean(target,operand)。无需保存或渲染。",
             },
             "source": {
                 "type": "string",
@@ -546,7 +590,7 @@ def register(registry):
     entry(
         "blender_prepare",
         "Blender 环境准备",
-        "验证本机 Blender 的 bpy。找不到程序时，联网下载并校验数百 MB 的官方 4.5 LTS 便携版到插件数据目录。"
+        "验证本机 Blender 的 bpy。自动查找时跳过低于 4.2 的版本。未找到可用版本时，联网下载并校验数百 MB 的官方 4.5 LTS 便携版到插件数据目录。"
         "无需管理员权限，不安装 addon。",
         _prepare,
         path,

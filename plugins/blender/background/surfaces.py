@@ -13,6 +13,7 @@ FINISHES = {
     "marble": ("#E4E2DC", 0.0, 0.23),
     "linen": ("#C1AF99", 0.0, 0.86),
     "brushed": ("#A8AFB8", 0.92, 0.32),
+    "metallic": ("#BBC1C8", 1.0, 0.25),
     "glass": ("#F2FAFF", 0.0, 0.08),
     "glaze": ("#77A9A1", 0.0, 0.22),
 }
@@ -111,7 +112,7 @@ def material(name, color=None, metallic=None, roughness=None, finish="plain"):
     elif finish == "glaze":
         node.inputs["Coat Weight"].default_value = 0.38
         node.inputs["Coat Roughness"].default_value = 0.12
-    elif finish != "plain":
+    elif finish not in {"plain", "metallic"}:
         tex = tree.nodes.new("ShaderNodeTexImage")
         tex.image = _texture(finish, color)
         tex.location = (node.location.x - 360, node.location.y)

@@ -4,7 +4,7 @@ import math
 
 import bmesh
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 from . import profiles
 from .surfaces import material, project_uv
@@ -96,6 +96,41 @@ def sphere(name, radii, at=ORIGIN, mat=None, rot=ORIGIN, segments=48):
     for face in bm.faces:
         face.smooth = True
     return _finish(bm, name, at, mat, rot, 0)
+
+
+def between(name, start, end, radius, mat=None, bevel=0, segments=48):
+    """用两个端面的中心定义直杆，可直接连接不同方向的装配点。"""
+    a, b = Vector(start), Vector(end)
+    if len(a) != 3 or len(b) != 3 or a == b:
+        raise ValueError(f"{name} 请给两个不同的三维端点")
+    delta = b - a
+    rot = delta.to_track_quat("Z", "Y").to_euler()
+    return cylinder(name, radius, delta.length, (a + b) / 2, mat, bevel, rot, segments)
+
+
+def boolean(target, operand, operation="DIFFERENCE"):
+    """保留非破坏性布尔修改器。运算体仍可在工程中调整，不单独渲染或导出。"""
+    operation = operation.upper()
+    if operation not in {"DIFFERENCE", "UNION", "INTERSECT"}:
+        raise ValueError("布尔操作可选 DIFFERENCE、UNION、INTERSECT")
+    if target == operand or target.type != "MESH" or operand.type != "MESH":
+        raise ValueError("布尔运算需要两个不同的网格对象")
+    mod = target.modifiers.new(f"布尔 · {operand.name}", "BOOLEAN")
+    mod.operation = operation
+    mod.solver = "EXACT"
+    mod.object = operand
+    operand.hide_render = True
+    operand.hide_set(True)
+    return target
+
+
+def hole(target, start, end, radius, segments=64):
+    """沿世界坐标的两点直线切圆孔。切削体跟随目标，可从修改器中找回。"""
+    cutter = between(f"{target.name} · 孔", start, end, radius, segments=segments)
+    bpy.context.view_layer.update()
+    cutter.parent = target
+    cutter.matrix_parent_inverse = target.matrix_world.inverted()
+    return boolean(target, cutter)
 
 
 def mesh(name, verts, faces, at=ORIGIN, mat=None, rot=ORIGIN, bevel=0, smooth=False):
@@ -201,7 +236,33 @@ def tube(name, points, radius, mat=None, smooth=True, cyclic=False):
         else:
             knot.co = (*co, 1)
     line.use_cyclic_u = cyclic
-    return _place(name, data, ORIGIN, mat, ORIGIN)
+    obj = _place(name, data, ORIGIN, mat, ORIGIN)
+    if not cyclic:
+        # Blender 的曲线端盖与侧壁各有一圈重合顶点。求值时焊接，原曲线仍可编辑。
+        weld = obj.modifiers.new("焊接端盖", "WELD")
+        weld.merge_threshold = radius * 0.0001
+    return obj
+
+
+def helix(name, radius, pitch, turns, wire_radius, at=ORIGIN, mat=None, rot=ORIGIN):
+    """可编辑的螺旋曲线，at 是起始截面的轴心。正负螺距决定轴向。"""
+    if not radius > wire_radius > 0 or turns <= 0 or pitch == 0:
+        raise ValueError(f"{name} 需要正圈数、非零螺距且中心线半径大于线材半径")
+    steps = math.ceil(turns * 12)
+    step = math.tau * turns / steps
+    angles = [i * step for i in range(steps + 1)]
+    points = [(radius * math.cos(a), radius * math.sin(a), pitch * a / math.tau) for a in angles]
+    obj = tube(name, points, wire_radius, mat)
+    obj.location, obj.rotation_euler = at, rot
+    # 端部也按解析切向延伸。圆周用三次贝塞尔圆弧，轴向保持每圈升程。
+    length = 4 * radius * math.tan(step / 4) / 3
+    rise = pitch * turns / steps / 3
+    for angle, knot in zip(angles, obj.data.splines[0].bezier_points):
+        tangent = Vector((-length * math.sin(angle), length * math.cos(angle), rise))
+        knot.handle_left_type = knot.handle_right_type = "FREE"
+        knot.handle_left = knot.co - tangent
+        knot.handle_right = knot.co + tangent
+    return obj
 
 
 def text(name, body, size, at=ORIGIN, mat=None, rot=ORIGIN, depth=0, spacing=1, font=None, as_mesh=False):

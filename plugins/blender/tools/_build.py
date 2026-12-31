@@ -173,7 +173,11 @@ def _result(folder, report, options, error):
         detail = report.get("error") or error or "缺少完成标记"
         text = f"Blender {report.get('phase', '启动')}失败\n{detail}"
         if saved:
-            text += "\n已保留文件，修复时可复用工程\n" + "\n".join(map(str, saved))
+            if any(path.suffix == ".blend" for path in saved):
+                text += "\n已保留文件，修复时可复用工程\n"
+            else:
+                text += "\n本次未生成工程，请修正后重试。已保留文件\n"
+            text += "\n".join(map(str, saved))
         return ToolResult(False, error=text, artifacts=artifacts, image_data=images)
     info = report["geometry"]
     return ToolResult(
@@ -203,9 +207,18 @@ def build(
     samples=12,
     output_dir="Blender",
     timeout=300,
+    code_lines=None,
 ):
     if not all(isinstance(x, str) for x in (code, name, source, output_dir)):
         raise ValueError("code、name、source、output_dir 必须是字符串")
+    if code_lines is not None:
+        if (
+            code.strip()
+            or not isinstance(code_lines, list)
+            or not all(isinstance(s, str) for s in code_lines)
+        ):
+            raise ValueError("code_lines 请传入逐行源码字符串数组，不能与 code 同时使用")
+        code = "\n".join(code_lines)
     if not code.strip() and not source:
         raise ValueError("新建模型请提供 Python code，继续建模、预览或转格式请传 source 路径")
     workdir = ctx.get("workdir") or (ctx.get("env") or {}).get("app_data_dir")
