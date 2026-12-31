@@ -2009,7 +2009,7 @@
         {
             "name": "codex-acp",
             "description": "直接在对话中使用已登录的 Codex、Claude Code、Gemini 等本地助手，自动查找，支持指定助手。",
-            "version": "0.3.3",
+            "version": "0.3.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2062,23 +2062,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.3/codex-acp-0.3.3-win32.tar.gz",
-                    "sha256": "f2a0a9dafc7521dcbdc202ab723e6a3d2688fd120957c482d8d31e3a4c826fe0",
-                    "size": 6141322
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.3/codex-acp-0.3.3-linux.tar.gz",
-                    "sha256": "065599fbe62a3de04704e67dc71a7a5ab1f3fa6642f8c3f5055f31558d8b823b",
-                    "size": 6096245
-                },
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.3/codex-acp-0.3.3-darwin.tar.gz",
-                    "sha256": "967a0d39e84680999d32921a881b832973fa90c00eb9f8310ae73d2911d8b98b",
-                    "size": 6096914
-                }
             }
         },
         {
@@ -5246,7 +5229,7 @@
         {
             "name": "gateway-feishu",
             "description": "飞书 (Feishu/Lark) WebSocket 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，基于 lark-oapi SDK。设置卡支持扫码创建/更新应用并自动申请消息权限（官方设备授权端点）。",
-            "version": "1.10.10",
+            "version": "1.10.11",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5306,23 +5289,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.10/gateway-feishu-1.10.10-win32.tar.gz",
-                    "sha256": "fb6cac8d6ac3e4eb18d5b31bbb29abfe4beae05d6603ecaed8d87044e1844c92",
-                    "size": 5208557
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.10/gateway-feishu-1.10.10-linux.tar.gz",
-                    "sha256": "be7c2866019731bf53cdfe0491da585984f9751c23edbf00f34fe1e700724095",
-                    "size": 5811673
-                },
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.10/gateway-feishu-1.10.10-darwin.tar.gz",
-                    "sha256": "047908ff8a1c1210df2cba64719d8bca31d98b119034d445d1c8f94b0dc08cfa",
-                    "size": 6155237
-                }
             }
         },
         {
