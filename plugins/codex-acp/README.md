@@ -1,5 +1,7 @@
 # 本地 ACP 助手
 
+0.3.4 优先使用当前平台随包提供的 Codex 和 Claude Code 适配器，兼容旧版公共目录。
+
 0.3.3 适配 DriFox 0.8.3 的独立后端。执行器通过 `runtime.executor.register` 登记，使用已声明的配置与数据目录权限。升级后可运行「Codex ACP 离线自检」验证本地回显。如仍安装早期的 `acp-stdio`，请安装本插件后将自建代理的 `executor.kind` 改为 `codex-acp`，自定义程序路径和参数需在本插件设置中核对。
 
 离线自检可以使用 node-runtime 或本机 Node.js。启动参数填写 JSON 数组时，格式错误会提示行列。协议帧无效时，错误消息会标明失败阶段。
@@ -56,6 +58,6 @@ executor:
 
 ## 依赖和构建
 
-市场安装会按清单依赖引入 `node-runtime >= 1.0.2`。原生 ACP 命令可直接经 stdio 启动。市场包将 Codex 和 Claude Code 的 JS 适配器放在 `deps/adapter`，无需全局安装适配器。源码安装缺少这些依赖时，首次正式任务按锁文件运行 `npm ci`，在插件数据目录缓存完整的适配器。连接检查不会触发下载。
+市场安装会按清单依赖引入 `node-runtime >= 1.0.2`。原生 ACP 命令可直接经 stdio 启动。市场包将 Codex 和 Claude Code 的 JS 适配器放在 `deps/<平台>/adapter`，无需全局安装适配器。源码安装缺少这些依赖时，首次正式任务按锁文件运行 `npm ci`，在插件数据目录缓存完整的适配器。连接检查不会触发下载。
 
-在仓库根目录运行 `python tools/prepare_deps.py --plugins codex-acp` 准备依赖，再运行 `python plugins/codex-acp/opsprep/prepare.py --platform darwin --dest plugins/codex-acp/deps --check` 检查两个入口。按平台将 `darwin` 替换为 `win32` 或 `linux`。
+在仓库根目录运行 `python tools/prepare_deps.py --plugins codex-acp` 准备依赖，再运行 `python plugins/codex-acp/opsprep/prepare.py --platform darwin --dest plugins/codex-acp/deps/darwin --check` 检查两个入口。按平台将 `darwin` 替换为 `win32` 或 `linux`。

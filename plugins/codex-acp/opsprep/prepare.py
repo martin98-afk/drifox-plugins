@@ -1,4 +1,4 @@
-"""构建纯 JS 的 Codex 和 Claude ACP 适配器依赖到 deps/adapter（非平台目录，三平台共用 -all.tar.gz）。
+"""构建纯 JS 的 Codex 和 Claude ACP 适配器依赖到 deps/<平台>/adapter。
 
 不随包下载 Node（改由 dependencies.plugins["node-runtime"] 提供），也不随包塞入 523MB 的
 @openai/codex 平台胖二进制（运行时优先复用用户机器已有的 codex，缺失时首次安装到插件持久缓存目录）。

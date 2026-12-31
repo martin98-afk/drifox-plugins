@@ -419,3 +419,20 @@ def test_backend_executor_entry(mod):
     mod.register({"runtime.executor.register": registered.append})
     assert registered == [mod.StdioExecutor]
     assert registered[0].id == "codex-acp"
+
+
+@pytest.mark.parametrize("platform", ["darwin", "linux", "win32"])
+def test_market_bundle_uses_current_platform_before_shared_adapter(mod, monkeypatch, tmp_path, platform):
+    monkeypatch.setattr(mod, "ROOT", tmp_path)
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(mod, "_adapter_cache", lambda: pytest.fail("市场包不应访问下载缓存"))
+    for spec in ("codex-acp", "claude-agent-acp"):
+        relative = Path("@agentclientprotocol") / spec / "dist/index.js"
+        shared = tmp_path / "deps/adapter/node_modules" / relative
+        bundled = tmp_path / "deps" / platform / "adapter/node_modules" / relative
+        for file in (shared, bundled):
+            file.parent.mkdir(parents=True)
+            file.touch()
+        assert mod.ensure_acp_entry("node", relative) == bundled
+        bundled.unlink()
+        assert mod.ensure_acp_entry("node", relative) == shared

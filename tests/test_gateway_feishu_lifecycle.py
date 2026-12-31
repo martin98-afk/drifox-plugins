@@ -296,3 +296,18 @@ def test_disconnect_retires_reader_before_closing_and_yields_gateway_loop():
     assert events.index("reader stopped") < events.index("close")
     assert events.index("gateway tick") < events.index("closed")
     assert "closed while receiving" not in events
+
+
+def test_connection_urls_redacted_before_any_handler(caplog):
+    import logging
+
+    feishu_gw._bridge_lark_logging()
+    sdk = logging.getLogger("Lark")
+    with caplog.at_level(logging.WARNING, logger="Lark"):
+        sdk.warning("disconnected to %s [conn_id=123]", "wss://example.test/ws/v2?access_key=hidden&other=secret")
+        sdk.warning("connected to wss://example.test/ws/v2?private=hidden [conn_id=456]")
+        sdk.warning("connect failed, err: timeout")
+    assert "hidden" not in caplog.text and "secret" not in caplog.text
+    assert "example.test/ws/v2" in caplog.text
+    assert "[conn_id=123]" in caplog.text and "[conn_id=456]" in caplog.text
+    assert "connect failed, err: timeout" in caplog.text

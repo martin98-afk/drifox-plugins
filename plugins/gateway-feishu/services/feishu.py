@@ -77,6 +77,24 @@ def _bridge_lark_logging() -> None:
     """
     import logging as _logging
 
+    import re
+
+    # 先过滤 SDK 自己的输出和转发记录。热重载时旧的转发器可能已经存在。
+    sdk_logger = _logging.getLogger("Lark")
+    if not getattr(sdk_logger, "_drifox_ws_filter_installed", False):
+        ws_query = re.compile(r"(wss?://[^\s?]+)\?[^\s]*", re.IGNORECASE)
+
+        def redact_ws_query(record: _logging.LogRecord) -> bool:
+            message = record.getMessage()
+            clean = ws_query.sub(r"\1", message)
+            if clean != message:
+                record.msg = clean
+                record.args = ()
+            return True
+
+        sdk_logger.addFilter(redact_ws_query)
+        sdk_logger._drifox_ws_filter_installed = True  # type: ignore[attr-defined]
+
     _root = _logging.getLogger()
     if getattr(_root, "_drifox_lark_bridge_installed", False):
         return

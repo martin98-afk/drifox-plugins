@@ -8,6 +8,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -459,9 +460,11 @@ def _adapter_cache():
 
 
 def _existing_acp_entry(relative):
-    bundled = ROOT / "deps/adapter/node_modules" / relative
-    if bundled.is_file():
-        return bundled
+    deps = ROOT / "deps"
+    for folder in (deps / sys.platform, deps):
+        bundled = folder / "adapter/node_modules" / relative
+        if bundled.is_file():
+            return bundled
     cached = _adapter_cache() / "node_modules" / relative
     return cached if cached.is_file() else None
 
@@ -755,7 +758,7 @@ class StdioExecutor(ExternalSubAgentExecutor):
                 "initialize",
                 protocolVersion=1,
                 clientCapabilities={},
-                clientInfo={"name": "drifox-local-acp", "version": "0.3.3"},
+                clientInfo={"name": "drifox-local-acp", "version": "0.3.4"},
                 idle_timeout=handshake_idle,
                 max_timeout=handshake_idle,
             )
