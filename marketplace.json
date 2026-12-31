@@ -9856,7 +9856,19 @@
             "api_version": 2,
             "capabilities": [
                 "runtime.register"
-            ]
+            ],
+            "tarball": {
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-pi-agent-runtime-v0.4.2/pi-agent-runtime-0.4.2-win32.tar.gz",
+                    "sha256": "37a2bb0ef8d762038a7b9b97b5ed6d2f0c2d4f01c4bc48b46c10a6bc2e3e543f",
+                    "size": 27027554
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-pi-agent-runtime-v0.4.2/pi-agent-runtime-0.4.2-linux.tar.gz",
+                    "sha256": "c7c677436d6ec15f4c79d23e6b0f05bfdb47e07da5080292fa2a799674649727",
+                    "size": 26830172
+                }
+            }
         },
         {
             "name": "pixel-team-studio",
