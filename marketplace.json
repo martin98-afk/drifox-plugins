@@ -5246,7 +5246,7 @@
         {
             "name": "gateway-feishu",
             "description": "飞书 (Feishu/Lark) WebSocket 模式适配器（社区插件，万物即插件 Phase E）：实时消息收发，基于 lark-oapi SDK。设置卡支持扫码创建/更新应用并自动申请消息权限（官方设备授权端点）。",
-            "version": "1.10.11",
+            "version": "1.10.12",
             "author": "DriFoxx Team",
             "license": "MIT",
             "categories": [
@@ -5306,23 +5306,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.11/gateway-feishu-1.10.11-darwin.tar.gz",
-                    "sha256": "c63dd0f86ce8b1ec1eae59297e6211d67b2224d4f0a5f558014ca1b84151d38e",
-                    "size": 6155775
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.11/gateway-feishu-1.10.11-linux.tar.gz",
-                    "sha256": "593759549b03a787504523563a571aa027c3850a0ad03d8854dd917c92c151fb",
-                    "size": 5812228
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.11/gateway-feishu-1.10.11-win32.tar.gz",
-                    "sha256": "62b88286dda8079f7034aee81f1303c6d8193f5340b15a494077377a1c63fc0a",
-                    "size": 5208987
-                }
             }
         },
         {
