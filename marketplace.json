@@ -982,8 +982,8 @@
         },
         {
             "name": "blender",
-            "description": "把本机 Blender 接进对话：模型能看视口、跑 bpy 代码、读场景并迭代建模。随包带上游 addon，一条工具装好。",
-            "version": "1.0.3",
+            "description": "用当前对话模型在 Blender 中建模、看多角度预览、按要求改版，交付可编辑工程与 GLB、STL、OBJ、FBX。支持准备便携版和实时编辑。",
+            "version": "1.1.0",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -997,6 +997,7 @@
                 "ref": "main"
             },
             "components": {
+                "commands": true,
                 "mcp": true,
                 "tools": true,
                 "skills": true
@@ -1010,7 +1011,11 @@
                 "bpy",
                 "3d",
                 "建模",
-                "mcp"
+                "mcp",
+                "3D 打印",
+                "渲染",
+                "glb",
+                "stl"
             ],
             "min_host_version": "0.8.0",
             "api_version": 2,
@@ -1018,13 +1023,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-blender-v1.0.3/blender-1.0.3-all.tar.gz",
-                    "sha256": "bded064a7fef6db8465737570dfc9e6ec764513d9a843bf2a92fbae67d7814cf",
-                    "size": 105472
-                }
             }
         },
         {
