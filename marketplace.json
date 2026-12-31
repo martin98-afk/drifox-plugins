@@ -1023,6 +1023,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-blender-v1.1.0/blender-1.1.0-all.tar.gz",
+                    "sha256": "ac5e07f8c1ac1121866590f50e5ecb3e15afa0fcf30cdc30359d9d34d6d01e62",
+                    "size": 140206
+                }
             }
         },
         {
