@@ -230,23 +230,135 @@ def test_import_makes_generated_image_filterable(store):
     assert data["kind"] == "image" and data["source"] == "created"
 
 
-def test_official_link_scope():
-    for url in (
-        lib.HOME,
-        lib.HOME + "/",
-        lib.HOME + "/example#part",
-        lib.HOME + "?template=example",
-    ):
-        assert lib.space_url(url) == url
-    for value in (
-        None,
-        "",
-        "http://chatgpt.com/space",
-        "https://example.org/space",
-        "https://chatgpt.com/auth/login",
-        "https://chatgpt.com/space-other",
-        lib.HOME + "/%2e%2e/auth/login",
-        lib.HOME + "/../chat",
-        "file:///tmp/page",
-    ):
-        assert not lib.space_url(value)
+def test_no_remote_view():
+    """独立工作区禁止页面请求外部应用或跳到远端。"""
+    html = (ROOT / "web/index.html").read_text()
+    assert "default-src 'none'" in html and "frame-src 'none'" in html
+    for folder in ("web", "ui", "tools"):
+        for file in (ROOT / folder).glob("*"):
+            if file.suffix in {".py", ".html", ".js", ".css"}:
+                value = file.read_text()
+                assert all(
+                    expr not in value
+                    for expr in (
+                        "chatgpt.com",
+                        "WKWebView",
+                        ".setUrl(",
+                        "QDesktopServices",
+                    )
+                )
+
+
+def assistant_module():
+    spec = importlib.util.spec_from_file_location(
+        "spaces_assistant", ROOT / "ui" / "assistant.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_discussion_local_and_persistent(store):
+    from threading import Event
+    from types import SimpleNamespace
+
+    module = assistant_module()
+    book = module.Notebook(store)
+    key = new(store, body="发版时检查测试")
+    other = new(store, body="另一个页面")
+
+    class Session:
+        def turn(self, *, messages, tools, timeout):
+            assert not tools and "发版时检查测试" in str(messages)
+            assert "另一个页面" not in str(messages)
+            return SimpleNamespace(text="先跑单元测试")
+
+    result = book.ask(Session(), key, "如何检查？", "检查测试", Event())
+    assert result == module.Notebook(store).state(key)
+    assert result["turns"][0]["reply"] == "先跑单元测试"
+    assert not book.state(other)["turns"]
+    assert store.request("read", id=key)["rev"] == 1
+    book.clear(key)
+    assert not book.state(key)["turns"]
+
+
+def test_schedule_concurrency_and_revisions(store):
+    mod = assistant_module()
+    key = new(store, body="之前")
+    book = mod.Notebook(store)
+    book.set_plan(key, "day", "09:00", "整理本页")
+    with store.connect() as db:
+        db.execute("UPDATE routines SET due=0")
+    with ThreadPoolExecutor(2) as pool:
+        plans = list(pool.map(lambda _: book.claim(), range(2)))
+    assert plans.count(None) == 1
+    plan = next(p for p in plans if p)
+    assert book.finish(plan, body="定时更新")
+    assert not book.finish(plan, body="重复更新")
+    assert store.request("read", id=key)["body"] == "定时更新"
+    assert store.request("version", id=key, version=1)["body"] == "之前"
+    plan = book.claim(key)
+    store.request("edit", id=key, rev=2, body="手动更新")
+    assert not book.finish(plan, body="迟到的结果")
+    assert store.request("read", id=key)["body"] == "手动更新"
+    assert "未覆盖" in book.state(key)["plan"]["status"]
+
+
+def test_schedule_cancel_or_delete(store):
+    mod = assistant_module()
+    key = new(store, body="未修改")
+    book = mod.Notebook(store)
+    book.set_plan(key, "hour", "10:30", "整理")
+    plan = book.claim(key)
+    book.set_plan(key, "", "", "")
+    assert not book.finish(plan, body="不能保存")
+    book.set_plan(key, "day", "14:00", "整理")
+    plan = book.claim(key)
+    store.request("trash", id=key)
+    assert not book.finish(plan, body="不能保存")
+    assert not book.claim(key)
+    store.request("restore", id=key)
+    assert book.state(key)["plan"] is None
+    assert not book.finish(plan, body="不能保存")
+    store.request("trash", id=key)
+    store.request("purge", id=key)
+    with store.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM routines").fetchone()[0] == 0
+
+
+def test_schedule_clock():
+    from datetime import datetime
+
+    mod = assistant_module()
+    friday = datetime(2026, 1, 2, 18, 0)
+
+    def next_time(period, at):
+        return datetime.fromtimestamp(
+            mod.next_due(period, at, friday.timestamp() * 1000) / 1000
+        )
+
+    for value in ("16:98", "25:01", "oops", "14:00:24"):
+        with pytest.raises(ValueError, match="24 小时"):
+            next_time("day", value)
+    assert next_time("weekdays", "09:00") == datetime(2026, 1, 5, 9, 0)
+    assert next_time("4", "17:00") == datetime(2026, 1, 9, 17, 0)
+    assert next_time("hour", "09:30") == datetime(2026, 1, 2, 18, 30)
+
+
+def test_failed_model_leaves_document_untouched(store):
+    from threading import Event
+    from types import SimpleNamespace
+
+    mod = assistant_module()
+    key = new(store, body="保留")
+    book = mod.Notebook(store)
+    book.set_plan(key, "hour", "09:00", "更新")
+    plan = book.claim(key)
+    with pytest.raises(ValueError):
+        book.execute(
+            SimpleNamespace(turn=lambda **kw: SimpleNamespace(error="模型不可用")),
+            plan,
+            Event(),
+        )
+    assert store.request("read", id=key)["body"] == "保留"
+    assert "有效内容" in book.state(key)["plan"]["status"]

@@ -1,15 +1,15 @@
 {
   "name": "spaces",
   "display_name": { "zh": "资料空间", "en": "Spaces" },
-  "description": "在 DriFox 内打开官方 ChatGPT Space，登录原账号访问云端资料、模板和协作页面。另有独立本机资料库，可由 DriFox 对话读写。",
+  "description": "在 DriFox 本机整理资料、页面和聊天附件。支持模板、页面对话、自动更新、评论、版本恢复、表格、幻灯片和画布，无需登录。",
   "icon": "icon.svg",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "user",
   "api_version": 2,
   "min_host_version": "0.8.3",
   "author": { "name": "DriFox Contributors" },
   "license": "GPL-3.0-or-later",
-  "keywords": ["资料空间", "ChatGPT Space", "资料库", "页面", "Space", "Pages", "Codex", "文档", "知识库"],
+  "keywords": ["资料空间", "资料库", "页面", "Space", "Pages", "Codex", "文档", "知识库"],
   "components": { "ui": true, "tools": true },
   "capabilities": [
     "ui.slots",
@@ -18,6 +18,7 @@
     "input.write",
     "input.attach",
     "file.open",
+    "engine.session",
     "ui.card.show"
   ]
 }

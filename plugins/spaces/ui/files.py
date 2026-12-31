@@ -107,10 +107,10 @@ def snapshot(store, key):
     return str(file.absolute())
 
 
-def chat_files(history, sid, before=None):
-    """仅读取用户点选的会话。只接受结构化的成果和附件，不从聊天文本猜测路径。"""
+def chat_files(history, sid, before=None, limit=120):
+    """只接受结构化的成果和附件，不从聊天文本猜测路径。"""
     window = history["message_window"](
-        sid, before_index=before, limit=120, content_limit=1
+        sid, before_index=before, limit=limit, content_limit=1
     )
     paths = {}
     for m in reversed(window["messages"]):
@@ -134,3 +134,39 @@ def chat_files(history, sid, before=None):
     return list(paths.items()), window.get("next_before_index") if window.get(
         "has_more_before"
     ) else None
+
+
+def recent_files(history):
+    """推荐只返回显示所需的元数据，文件内容由用户选择后再复制。"""
+    found = {}
+    for session in history["list"]()[:12]:
+        sid = session.get("session_id")
+        if not sid or any(
+            session.get(k)
+            for k in ("archived", "locked", "is_locked", "is_private", "temporary")
+        ):
+            continue
+        try:
+            rows, _ = chat_files(history, sid, limit=36)
+        except (KeyError, ValueError, TypeError, RuntimeError, OSError):
+            continue
+        for path, source in rows:
+            file = Path(path)
+            if path in found or file.is_symlink() or file.name.startswith("."):
+                continue
+            try:
+                status = file.stat()
+            except OSError:
+                continue
+            if status.st_size > library.MAX_FILE:
+                continue
+            found[path] = dict(
+                title=file.name,
+                updated=status.st_mtime_ns // 1000000,
+                size=status.st_size,
+                source=source,
+                session=session.get("title") or "未命名会话",
+            )
+        if len(found) >= 48:
+            break
+    return dict(sorted(found.items(), key=lambda entry: -entry[1]["updated"])[:48])

@@ -28,14 +28,19 @@ function results() {
     if (view === "favorite" && !r.favorite) return false;
     if (!["recent", "favorite", "all", "trash"].includes(view) && !matches(r, view)) return false;
     if (filterKind && !matches(r, filterKind)) return false;
-    if ((owner === "mine" && r.source === "shared") || (owner === "shared" && r.source !== "shared")) return false;
+    if ((owner === "mine" && r.source === "shared") || (owner === "shared" && r.source !== "shared"))
+      return false;
     return !source || source === r.source;
   });
   const time = (r) =>
     view === "trash" ? r.deleted : view === "recent" ? Math.max(r.updated, r.opened) : r.updated;
   return selected.sort((a, b) => {
     const d =
-      order === "title" ? a.title.localeCompare(b.title) : order === "size" ? a.size - b.size : time(a) - time(b);
+      order === "title"
+        ? a.title.localeCompare(b.title)
+        : order === "size"
+          ? a.size - b.size
+          : time(a) - time(b);
     return asc ? d : -d;
   });
 }
@@ -114,8 +119,9 @@ function listing() {
     content += `<div class="sources">${btn("reset", esc([{ shared: "与你共享", mine: "你的条目" }[owner], { uploaded: "已上传", created: "生成的文件" }[source], kindLabel(filterKind)].filter(Boolean).join(" · ")) + ico("close", 14), "清除筛选", "active")}</div>`;
   if (view === "trash") content += '<p class="muted">项目将在 30 天后被永久删除。</p>';
   visible = results();
-  const show = visible.slice(0, limit);
-  if (!visible.length) {
+  const combined = withSuggestions(visible);
+  const show = combined.slice(0, limit);
+  if (!combined.length) {
     const empty =
       query || filterKind || owner || source
         ? "未找到任何项目"
@@ -137,7 +143,11 @@ function listing() {
 
     content += `<div class="${grid ? "cards" : "rows"}">`;
     for (const r of show) {
-      const t = view === "recent" ? Math.max(r.opened, r.updated) : r.updated;
+      const t = view === "recent" ? Math.max(r.opened || 0, r.updated) : r.updated;
+      if (r.suggested && grid) {
+        content += `<div class="tile item" tabindex="0" role="button" data-a="suggest:${r.id}" title="来自聊天 · ${esc(r.session)}"><div class="preview">${glyph(r, 40)}</div><div class="name"><span>${esc(r.title)}</span></div><div class="date">${relative(t)}</div></div>`;
+        continue;
+      }
       if (view === "recent" && !grid) {
         content += recommendation(r, t);
         continue;
@@ -158,7 +168,7 @@ function listing() {
     ${ib("more:" + r.id, "more", "打开 " + r.title + " 的操作菜单")}</div>`;
     }
     content += "</div>";
-    if (limit < visible.length) content += btn("moreRows", "加载更多", "", "outline");
+    if (limit < combined.length) content += btn("moreRows", "加载更多", "", "outline");
   }
   $("#results").innerHTML = content;
   $("#basket").innerHTML = chosen.size
@@ -205,12 +215,17 @@ function itemMenu(el, id) {
   menuId = id;
   const row = (k, i, s, cls = "") => menuRow(k + ":" + id, i, s, "", cls);
   if (r.deleted)
-    return menu(el, row("restore", "history", "恢复") + row("purge", "trash", "永久删除", "danger"), "item-menu");
+    return menu(
+      el,
+      row("restore", "history", "恢复") + row("purge", "trash", "永久删除", "danger"),
+      "item-menu",
+    );
   const canContain = !["image", "file"].includes(r.kind);
   const isRoot = ["space", "folder"].includes(r.kind);
   menu(
     el,
     row("quote", "chat", "发送到聊天") +
+      (canWrite(r) ? row("askPage", "sparkle", "页面对话") + row("planPage", "history", "自动更新") : "") +
       (canContain ? row("child", "plus", "添加子页面") : "") +
       divider +
       row("pin", "pin", r.pinned ? "取消置顶" : "置顶") +

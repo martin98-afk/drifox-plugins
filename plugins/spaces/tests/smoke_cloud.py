@@ -1,4 +1,4 @@
-"""用全新网站存储加载官方入口，检查登录跳转、界面隔离与卸载。不填写登录信息。"""
+"""升级回归：离线环境直接进入首页，不产生浏览器配置，支持关闭重开。"""
 
 import sys
 import os
@@ -23,39 +23,41 @@ def guest(directory):
     widget.move(-6000, -6000)
     widget.show()
     try:
-        view = widget.cloud
-        assert view and not widget.local, widget.notice.text()
-        print("引擎", type(view).__name__, flush=True)
-        if app.platformName() == "cocoa":
-            assert type(view).__name__ == "MacWeb"
-        for _ in range(120):
-            QTest.qWait(250)
-            if (
-                widget.location.host() == "chatgpt.com"
-                and widget.location.path() == "/auth/login"
-            ):
-                break
-        assert widget.origin.text() == "chatgpt.com", widget.origin.text()
-        assert widget.location.path() == "/auth/login", "未进入登录页面"
-        QTest.qWait(2200)
-        if len(sys.argv) > 2 and app.platformName() == "offscreen":
-            widget.grab().save(str(Path(sys.argv[2]) / "official.png"))
-        assert widget.target == "https://chatgpt.com/space"
-        widget.offline()
-        for _ in range(120):
+        for _ in range(150):
             QTest.qWait(50)
-            if widget.local.ready:
+            if widget.ready:
                 break
-        assert widget.local.ready and not view.isVisible()
-        QTest.mouseClick(widget.return_button, Qt.LeftButton)
-        QTest.qWait(300)
-        assert widget.cloud is view and view.isVisible() and widget.local.isHidden()
-        print("通过：官方入口、登录跳转、切换本机、恢复原窗口")
+        assert widget.ready, widget.message.text()
+        view = widget.view
+        assert not hasattr(widget, "cloud")
+        assert not (directory / "plugin_data" / "spaces" / "web").exists()
+        QTest.qWait(550)
+
+        def check():
+            resp = []
+            view.page().runJavaScript(
+                "document.querySelectorAll('.sample-card').length", resp.append
+            )
+            for _ in range(100):
+                if resp:
+                    break
+                QTest.qWait(25)
+            assert resp == [3], resp
+
+        check()
+        widget.hide()
+        QTest.qWait(250)
+        widget.show()
+        QTest.qWait(600)
+        assert widget.view is view
+        check()
+        print("通过：离线首页、模板呈现、关闭重开")
     finally:
         unload_ui({})
-        assert widget._stopped and widget.cloud is None
+        assert widget._stopped and widget.view is None
         widget.close()
         QTest.qWait(350)
+        app.quit()
 
 
 if __name__ == "__main__":

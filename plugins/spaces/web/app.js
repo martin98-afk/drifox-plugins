@@ -116,7 +116,10 @@ async function act(button, e) {
   const [a, k = ""] = button.dataset.a.split(":");
   const ids = k ? [k] : Array.from(chosen),
     r = byId(k);
-  if (popup.contains(button)) hideMenu();
+  if (popup.contains(button)) {
+    if (["slash", "mentions"].includes(popupName)) removeShortcut();
+    hideMenu();
+  }
   if (
     ![
       "insert",
@@ -234,7 +237,8 @@ async function act(button, e) {
     case "overview":
       return navigate(k, true);
     case "intro":
-      return sendChat([k], "帮我为这个资料空间写一段简短介绍。先问我它的用途，再根据我的回答更新概览。");
+      await navigate(k, true);
+      return dialogue("", "帮我为这个资料空间写一段简短介绍。");
     case "moreRows":
       limit += 90;
       return listing();
@@ -283,6 +287,15 @@ async function act(button, e) {
       return create(...templates[Number(k)].slice(0, 3));
     case "upload":
       return upload();
+    case "recommend":
+      await setPref({ hideChatFiles: !prefs.hideChatFiles });
+      suggestions = [];
+      listing();
+      return loadSuggestions();
+    case "suggest":
+      return suggest(k);
+    case "take":
+      return take(k);
     case "chats":
       return chatPicker();
     case "pickChat":
@@ -337,7 +350,53 @@ async function act(button, e) {
     case "quote":
       return sendChat(ids);
     case "ask":
-      return sendChat([current.id], "", selection);
+      return dialogue(selection);
+    case "askPage":
+    case "planPage":
+      if (current?.id !== k) await navigate(k, true);
+      return a === "askPage" ? dialogue() : schedule();
+    case "idea":
+      $("#question").value = [
+        "总结当前页面，列出关键结论。",
+        "把行动项整理为 Markdown 待办事项清单。",
+        "润色" + (excerpt ? "选区" : "正文") + "，保留原意和格式。",
+      ][Number(k)];
+      $("#question").focus();
+      return;
+    case "submitQuestion":
+      run(askModel);
+      return;
+    case "stop":
+      return call("stop");
+    case "copyAnswer":
+      await call("copy", { text: discussion.turns[Number(k)].reply });
+      return toast("已复制");
+    case "clearDiscussion":
+      return confirmBox(
+        "清空页面对话？",
+        "只清除这页的对话记录，正文保持不变。",
+        "清空",
+        async () => {
+          await call("clear_discussion", { id: current.id });
+          closeModal();
+          await dialogue();
+        },
+        true,
+      );
+    case "replace":
+    case "append":
+    case "rewrite":
+      return propose(a, Number(k));
+    case "applyAnswer":
+      return applyAnswer();
+    case "schedule":
+      return schedule();
+    case "planSave":
+    case "unschedule":
+      return updatePlan(a === "unschedule");
+    case "runNow":
+      run(manualPlan);
+      return;
     case "insert":
       return slash(button);
     case "mention":
@@ -567,12 +626,15 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) {
-    if (e.target === $("#find input") && e.key === "Enter" && visible.length && !visible[0].deleted)
-      run(() => navigate(visible[0].id));
+    if (e.target === $("#find input") && e.key === "Enter") {
+      const first = withSuggestions(visible)[0];
+      if (first && !first.deleted) run(() => (first.suggested ? suggest(first.id) : navigate(first.id)));
+    }
     return;
   }
   if (overlay.firstChild) return;
-  if (e.key === "Enter" && e.target.dataset?.id) e.target.click();
+  if (e.key === "Enter" && (e.target.dataset?.id || e.target.dataset?.a?.startsWith("suggest:")))
+    e.target.click();
   if (!current) {
     if (e.key === "/" || ((e.metaKey || e.ctrlKey) && e.key === "f")) {
       e.preventDefault();
@@ -601,7 +663,10 @@ function connect(bridge) {
     run(async () => {
       const data = JSON.parse(text);
       if (data.event === "theme") document.documentElement.className = data.dark ? "dark" : "light";
-      if (data.event === "visibility") shown = data.visible;
+      if (data.event === "visibility") {
+        shown = data.visible;
+        if (shown) run(loadSuggestions);
+      }
       if (data.event === "sync") await sync();
       if (data.event === "drop") await upload(true);
       if (data.event === "reveal") await reveal(data);
@@ -610,6 +675,8 @@ function connect(bridge) {
   );
   run(async () => {
     await reveal(await call("ready"));
+    await call("mounted");
+    run(loadSuggestions);
     setInterval(() => {
       if (shown && !document.hidden) run(sync);
     }, 2200);

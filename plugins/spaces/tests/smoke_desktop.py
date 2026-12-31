@@ -26,35 +26,33 @@ def test_desktop(ui_app, qtbot):
     qtbot.waitUntil(
         lambda: not ui_app["chat_window"]._initialization_in_progress, timeout=30000
     )
-    theme_mode.set_mode("light", save=False)
+    mode = os.environ.get("DRIFOX_SELFTEST_THEME", "light")
+    theme_mode.set_mode(mode, save=False)
     tm.resize(1155, 886)
     assert registry.load_plugin(name, path)
     try:
         registry.toggle_floating_card(key)
-        panel = registry.get_floating_card_widget(key)
-        qtbot.waitUntil(
-            lambda: panel.isVisible() and panel.cloud is not None, timeout=10000
-        )
-        assert not panel.local
-        folder = os.environ.get("DRIFOX_SELFTEST_OUTPUT")
-        if os.environ.get("DRIFOX_TEST_SPACE_ONLINE"):
-            qtbot.waitUntil(
-                lambda: (
-                    panel.location.path() == "/auth/login"
-                    and panel.location.host() == "chatgpt.com"
-                ),
-                timeout=45000,
-            )
-            qtbot.wait(2700)
-            if folder:
-                tm.grab().save(str(Path(folder) / "desktop-official.png"))
-        panel.offline()
-        card = panel.local
+        card = registry.get_floating_card_widget(key)
         db = base / "plugin_data/spaces/library.sqlite3"
         qtbot.waitUntil(
             lambda: card.isVisible() and card.ready and db.is_file(), timeout=10000
         )
         qtbot.wait(850)
+        assert not hasattr(card, "cloud")
+        create = card.cap("engine.session")
+        assert callable(create)
+        session = create("spaces", hook_policy="none", permission_strategy="auto_deny")
+        assert callable(session.turn)
+        session.cancel()
+        info = []
+        card.view.page().runJavaScript(
+            "document.documentElement.className", info.append
+        )
+        qtbot.waitUntil(lambda: bool(info), timeout=2000)
+        assert info[0] == mode
+        folder = os.environ.get("DRIFOX_SELFTEST_OUTPUT")
+        if folder:
+            tm.grab().save(str(Path(folder) / ("start-" + mode + ".png")))
         target = card.view._view
         qtbot.mouseClick(target, Qt.LeftButton, pos=QPoint(160, 265))
         qtbot.wait(800)
@@ -62,19 +60,18 @@ def test_desktop(ui_app, qtbot):
             assert conn.execute("SELECT title FROM items").fetchone() == (
                 "待办事项清单",
             )
-        folder = os.environ.get("DRIFOX_SELFTEST_OUTPUT")
         if folder:
-            tm.grab().save(str(Path(folder) / "desktop-page.png"))
+            tm.grab().save(str(Path(folder) / ("page-" + mode + ".png")))
         qtbot.mouseClick(target, Qt.LeftButton, pos=QPoint(34, 28))
         qtbot.wait(800)
         if folder:
-            tm.grab().save(str(Path(folder) / "desktop-home.png"))
+            tm.grab().save(str(Path(folder) / ("home-" + mode + ".png")))
         qtbot.mouseClick(target, Qt.LeftButton, pos=QPoint(160, 470))
         qtbot.wait(650)
         qtbot.mouseClick(target, Qt.LeftButton, pos=QPoint(target.width() - 168, 28))
         qtbot.wait(650)
         if folder:
-            tm.grab().save(str(Path(folder) / "desktop-quote.png"))
+            tm.grab().save(str(Path(folder) / ("quote-" + mode + ".png")))
         assert ui_app["chat_window"]._attachments
     finally:
         registry.unload_plugin(name)

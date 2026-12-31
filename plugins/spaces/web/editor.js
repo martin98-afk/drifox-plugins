@@ -44,7 +44,10 @@ function inline(text) {
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/~~(.+?)~~/g, "<s>$1</s>")
     .replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>")
-    .replace(/\[([^\]\n]+)\]\(drifox-space:([0-9a-f]{32})\)/g, '<button class="ref" data-a="open:$2">$1</button>');
+    .replace(
+      /\[([^\]\n]+)\]\(drifox-space:([0-9a-f]{32})\)/g,
+      '<button class="ref" data-a="open:$2">$1</button>',
+    );
 }
 function block(s, i) {
   if (s.match(/^\|[ |:-]+\|$/) && s.includes("---")) return "";
@@ -111,6 +114,11 @@ function editor() {
         btn("siteView", "预览站点", "", "outline") + btn("export:" + r.id, "下载 HTML", "", "outline");
     lines();
   }
+  if (r.kind === "slides")
+    $("#toolbar").insertAdjacentHTML(
+      "beforeend",
+      btn("ask", ico("sparkle", 15) + "询问 DriFox", "", "quiet"),
+    );
   renderChildren();
 }
 function renderChildren() {
@@ -130,13 +138,21 @@ function lines() {
     return;
   }
   const body = current.body;
+  let code = false;
   el.innerHTML =
     body
       .split("\n")
-      .map(
-        (s, i) =>
-          `<div class="block" data-block="${i}">${!body ? '<span class="muted">输入 / 使用命令，或输入 @ 提及页面</span>' : block(s, i)}</div>`,
-      )
+      .map((s, i) => {
+        const fence = /^`{3}/.test(s);
+        const cls = fence ? " fence" : code ? " source-line" : "";
+        const html = !body
+          ? '<span class="muted">输入 / 使用命令，或输入 @ 提及页面</span>'
+          : code || fence
+            ? esc(s) || "<br>"
+            : block(s, i);
+        if (fence) code = !code;
+        return `<div class="block${cls}" data-block="${i}">${html}</div>`;
+      })
       .join("") + '<div class="tail" data-a="tail"></div>';
 }
 function editLine(i, pos) {
@@ -179,8 +195,9 @@ function bindLine(input, i) {
       mark();
     }
     resize();
-    if (input.value.endsWith("/")) slash(input);
-    else if (input.value.endsWith("@")) mentions(input);
+    const trigger = shortcut(input);
+    if (trigger?.[1] === "/") slash(input, trigger[2]);
+    else if (trigger) mentions(input, trigger[2]);
     else if (["slash", "mentions"].includes(popupName)) hideMenu();
   };
   input.onselect = input.onmouseup = () => {
@@ -190,13 +207,22 @@ function bindLine(input, i) {
         input,
         menuRow("bold", "edit", "粗体") +
           menuRow("addComment", "chat", "添加评论") +
-          menuRow("ask", "sparkle", "发送到聊天"),
+          menuRow("ask", "sparkle", "询问 DriFox"),
         "selection",
         "left",
       );
   };
   input.onkeydown = (e) => {
     if (e.isComposing) return;
+    if (["slash", "mentions"].includes(popupName)) {
+      if (["ArrowUp", "ArrowDown"].includes(e.key)) return;
+      if (e.key === "Enter" && !e.shiftKey && popup.querySelector("button")) {
+        e.preventDefault();
+        e.stopPropagation();
+        popup.querySelector("button").click();
+        return;
+      }
+    }
     const a = input.selectionStart,
       b = input.selectionEnd;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
@@ -238,13 +264,27 @@ function bindLine(input, i) {
     }
   };
 }
+function shortcut(input) {
+  if (!input || input.selectionStart !== input.selectionEnd) return null;
+  return input.value.slice(0, input.selectionStart).match(/(?:^|\s)([/@])([^\s/@]{0,40})$/);
+}
+function removeShortcut() {
+  const input = $("#line");
+  const trigger = shortcut(input);
+  if (!trigger) return;
+  const end = input.selectionStart;
+  const start = end - 1 - trigger[2].length;
+  input.value = input.value.slice(0, start) + input.value.slice(end);
+  input.setSelectionRange(start, start);
+  input.oninput();
+  hideMenu();
+}
 function insertText(before, after = "", prefix = false) {
   if (!$("#line")) editLine(0);
   const input = $("#line");
   if (!input) return;
   let a = prefix ? 0 : input.selectionStart,
     b = prefix ? 0 : input.selectionEnd;
-  if (!prefix && a === b && a && ["/", "@"].includes(input.value[a - 1])) a--;
   const middle = prefix ? "" : input.value.slice(input.selectionStart, b);
   input.value = input.value.slice(0, a) + before + middle + after + input.value.slice(b);
   input.focus();
@@ -265,24 +305,27 @@ const slashItems = [
   ["表格", "| 名称 | 内容 |\n| --- | --- |\n|  |  |"],
   ["代码", "\x60\x60\x60\n\n\x60\x60\x60"],
 ];
-function slash(el) {
-  menu(
-    el,
-    slashItems.map(([s], i) => menuRow("slash:" + i, "", s)).join("") +
-      divider +
-      menuRow("child:" + current.id, "page", "子页面") +
-      menuRow("upload", "upload", "图片或文件"),
-    "slash",
-    "left",
+function slash(el, filter = "") {
+  const options = slashItems.map(([title], i) => ["slash:" + i, "", title]);
+  options.push(
+    ["child:" + current.id, "page", "子页面"],
+    ["upload", "upload", "图片或文件"],
+    ["ask", "sparkle", "询问 DriFox"],
   );
+  const html = options
+    .filter(([, , title]) => title.toLowerCase().includes(filter.toLowerCase()))
+    .map(([action, icon, title]) => menuRow(action, icon, title))
+    .join("");
+  if (!html) return hideMenu();
+  menu(el, html, "slash", "left");
 }
-function mentions(el) {
+function mentions(el, filter = "") {
+  const rows = live()
+    .filter((r) => r.id !== current.id && r.title.toLowerCase().includes(filter.toLowerCase()))
+    .slice(0, 60);
   menu(
     el,
-    live()
-      .filter((r) => r.id !== current.id)
-      .map((r) => menuRow("reference:" + r.id, r.kind, r.title))
-      .join("") || "<p>暂无其他项目</p>",
+    rows.map((r) => menuRow("reference:" + r.id, r.kind, r.title)).join("") || "<p>没有匹配的项目</p>",
     "mentions",
     "left",
   );

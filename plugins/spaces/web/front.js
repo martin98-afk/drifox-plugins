@@ -27,7 +27,8 @@ function recommendation(r, t) {
   const ext = r.kind === "file" ? r.title.split(".").pop().toLowerCase() : "";
   const archive = ["zip", "rar", "7z", "gz", "tar"].includes(ext);
   const text = r.preview && !["sheet", "slides", "canvas", "dashboard", "image"].includes(r.kind);
-  const type = r.kind === "file" ? (archive ? ext.toUpperCase() : ext === "pdf" ? "PDF" : "文档") : names[r.kind];
+  const type =
+    r.kind === "file" ? (archive ? ext.toUpperCase() : ext === "pdf" ? "PDF" : "文档") : names[r.kind];
   const title = archive ? r.title.slice(0, -ext.length - 1) : r.title;
   const thumb =
     r.kind === "image"
@@ -40,11 +41,11 @@ function recommendation(r, t) {
   const shared = r.source === "shared",
     user = shared ? "分享者" : "你",
     selected = chosen.has(r.id);
-  return `<div class="recent-row item ${selected ? "selected" : ""}" tabindex="0" role="button" aria-label="${esc(title)}" data-id="${r.id}">
- ${btn("select:" + r.id, ico("check", 13), "选择 " + title, "selector" + (selected ? " selected" : ""))}
+  return `<div class="recent-row item ${selected ? "selected" : ""}" tabindex="0" role="button" aria-label="${esc(title)}" ${r.suggested ? `data-a="suggest:${r.id}" title="来自聊天 · ${esc(r.session)}"` : `data-id="${r.id}"`}>
+ ${r.suggested ? "<i></i>" : btn("select:" + r.id, ico("check", 13), "选择 " + title, "selector" + (selected ? " selected" : ""))}
  <div class="file-icon ${text ? "plain" : ""}">${thumb}</div>
  <div class="summary"><div class="name"><span>${esc(title)}</span>${r.pinned ? ico("pin", 13) : ""}${r.favorite ? ico("favorite", 13) : ""}</div><div>${type} · ${relative(t)}</div></div>
- <div class="person"><span class="avatar ${shared ? "shared" : ""}">${user[0]}</span>${user}</div>${ib("more:" + r.id, "more", "打开 " + r.title + " 的操作菜单")}</div>`;
+ <div class="person"><span class="avatar ${shared ? "shared" : ""}">${user[0]}</span>${user}</div>${r.suggested ? ib("suggest:" + r.id, "plus", "从聊天添加") : ib("more:" + r.id, "more", "打开 " + r.title + " 的操作菜单")}</div>`;
 }
 function collectionMenu(el) {
   const kinds = [
@@ -73,7 +74,9 @@ async function notifications(el) {
     el,
     "<h3>通知</h3>" +
       (notes.length
-        ? notes.map((n) => menuRow("open:" + n.item, "chat", n.author + " · " + n.title + " — " + n.text)).join("")
+        ? notes
+            .map((n) => menuRow("open:" + n.item, "chat", n.author + " · " + n.title + " — " + n.text))
+            .join("")
         : '<p class="muted">暂无通知</p>'),
     "notifications",
   );

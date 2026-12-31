@@ -20,7 +20,11 @@ const templates = [
   ],
   ["meeting", "会议记录", "## 议题\n\n## 讨论与决策\n\n## 后续行动\n- [ ] "],
   ["sheet", "项目跟踪表", "任务\t负责人\t截止日期\t状态\n确认范围\t\t\t进行中\n发布\t\t\t待开始"],
-  ["sheet", "预算跟踪表", "项目\t计划\t实际\n场地\t1500\t1200\n物料\t500\t450\n合计\t=SUM(B2:B3)\t=SUM(C2:C3)"],
+  [
+    "sheet",
+    "预算跟踪表",
+    "项目\t计划\t实际\n场地\t1500\t1200\n物料\t500\t450\n合计\t=SUM(B2:B3)\t=SUM(C2:C3)",
+  ],
   ["dashboard", "季度概览", "季度\t销售额\nQ1\t43\nQ2\t69\nQ3\t58\nQ4\t90"],
   [
     "page",
@@ -94,7 +98,9 @@ function switcher(el) {
         .map((r) => menuRow("open:" + r.id, "space", r.title))
         .join("") +
       menuRow("new:space", "plus", "创建资料空间") +
-      menuRow("goto", "link", "打开本机链接"),
+      menuRow("goto", "link", "打开本机链接") +
+      divider +
+      menuRow("recommend", "chat", "显示最近聊天文件", check(!prefs.hideChatFiles)),
     "switcher",
     "left",
   );
@@ -211,9 +217,15 @@ async function download(id, pack) {
   const r = byId(id),
     ext = pack
       ? ".dfspace"
-      : ({ sheet: ".csv", dashboard: ".csv", canvas: ".json", site: ".html", slides: ".html", image: "", file: "" }[
-          r.kind
-        ] ?? ".md");
+      : ({
+          sheet: ".csv",
+          dashboard: ".csv",
+          canvas: ".json",
+          site: ".html",
+          slides: ".html",
+          image: "",
+          file: "",
+        }[r.kind] ?? ".md");
   if (await call("export", { id, pack, name: r.title + ext })) {
     toast("已保存");
     closeModal();

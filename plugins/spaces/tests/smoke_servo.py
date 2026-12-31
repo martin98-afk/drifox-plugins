@@ -31,16 +31,25 @@ def run(work, shots):
             "messages": [{"role": "tool", "artifacts": [{"path": str(file)}]}]
         },
     }
+    from types import SimpleNamespace
+
+    class Session:
+        def turn(self, *, messages, tools, timeout):
+            assert not tools and "查询资料" in messages[-1]["content"]
+            return SimpleNamespace(text="下一步：整理调研结论")
+
+        def cancel(self):
+            pass
+
     cap = {
+        "engine.session": lambda name, **kw: Session(),
         "storage.data_dir": lambda: work,
         "session.history": history,
         "input.write": lambda *a, **kw: calls.append(kw),
     }
-    panel = slots[0]["widget_class"](context={"capabilities": cap})
-    panel.offline()
-    page = panel.local
-    panel.resize(795, 909)
-    panel.show()
+    page = slots[0]["widget_class"](context={"capabilities": cap})
+    page.resize(795, 872)
+    page.show()
     view = page.view
     assert view, page.message.text()
 
@@ -98,7 +107,23 @@ def run(work, shots):
         QTest.qWait(900)
         wait("document.querySelector('.examples')")
         assert js("document.querySelectorAll('.sample-card').length") == 3
+        wait("document.querySelector('[data-a^=\"suggest:\"]')")
+        assert not store.request("index")["items"]
         snap("empty")
+        click(".recent-row")
+        wait("document.querySelector('.modal')")
+        action("cancel")
+        action("switch")
+        action("recommend")
+        wait("!document.querySelector('.recent-row')")
+        action("switch")
+        action("recommend")
+        wait("document.querySelector('.recent-row')")
+        click(".recent-row")
+        click('.modal [data-a^="take:"]')
+        wait("document.querySelector('#body pre').textContent.includes('随会话添加')")
+        assert store.request("search", query="随会话添加")[0]["source"] == "created"
+        action("back")
         action("create")
         snap("create")
         action("new:space")
@@ -117,6 +142,16 @@ def run(work, shots):
         assert js("document.querySelector('#line').value") == "Plan"
         QTest.keyClick(view._view, Qt.Key_Return)
         QTest.qWait(180)
+        input_text("#line", "/待办")
+        wait("document.querySelector('#popup button')")
+        QTest.keyClick(view._view, Qt.Key_Return)
+        wait("document.querySelector('#line').value==='- [ ] '")
+        input_text("#line", "@项目")
+        wait("document.querySelector('#popup button')")
+        click("#popup button")
+        wait(
+            "document.querySelector('#line').value.startsWith('[项目空间](drifox-space:')"
+        )
         input_text("#line", "- [ ] 查询资料")
         QTest.qWait(500)
         rows = store.request("search", query="查询资料")
@@ -128,6 +163,26 @@ def run(work, shots):
         action("comment")
         wait("document.querySelector('.note')")
         snap("page")
+        action("sideClose")
+        action("ask")
+        wait("document.querySelector('#question')")
+        input_text("#question", "下一步做什么？")
+        action("submitQuestion")
+        wait("document.querySelector('.turn')")
+        snap("discussion")
+        action("append:0")
+        action("applyAnswer")
+        wait("document.querySelector('#body').innerText.includes('整理调研结论')")
+        action("ask")
+        wait("document.querySelector('.turn')")
+        action("schedule")
+        input_text(".plan textarea", "整理当前计划")
+        action("planSave")
+        wait("document.querySelector('.writing').innerText.includes('管理自动更新')")
+        action("schedule")
+        snap("schedule")
+        action("unschedule")
+        wait("document.querySelector('.writing').innerText.includes('设置自动更新')")
         action("sideClose")
         action("tick:1")
         action("quote:" + key)
@@ -147,7 +202,7 @@ def run(work, shots):
         click(".pickFiles input")
         action("collect")
         wait("document.querySelector('.recent-row')")
-        assert store.request("search", query="随会话添加")[0]["source"] == "created"
+        assert len(store.request("search", query="随会话添加")) == 2
         action("grid")
         wait("document.querySelector('.cards')")
         snap("grid")
@@ -191,11 +246,11 @@ def run(work, shots):
         assert js("document.querySelector('#state').textContent") == "已保存"
         action("back")
         page.send("theme", dark=True)
-        panel.resize(400, 682)
+        page.resize(400, 645)
         QTest.qWait(400)
         snap("narrow")
         assert js("document.querySelector('#scroll').scrollWidth<=innerWidth+1")
-        panel.resize(795, 909)
+        page.resize(795, 872)
         QTest.qWait(450)
         snap("dark")
         spec = importlib.util.spec_from_file_location(
@@ -210,18 +265,7 @@ def run(work, shots):
                 reg[name] = kw["impl"]
 
         module.register(Registry())
-        opened = []
-        cap["ui.card.show"] = lambda name, **kwargs: (
-            opened.append((name, kwargs)) or {"submitted": True}
-        )
         ctx = {"capabilities": cap}
-        link = "https://chatgpt.com/space/example"
-        assert reg["spaces_read"](ctx, action="open", url=link).success
-        assert opened[0][0] == "spaces:home" and opened[0][1]["payload"]["url"] == link
-        assert not reg["spaces_read"](
-            ctx, action="open", url="https://example.org"
-        ).success
-        assert len(opened) == 1
         result = reg["spaces_read"](ctx, action="read", id=key)
         assert result.success, result
         edit = reg["spaces_write"](
@@ -248,7 +292,7 @@ def run(work, shots):
     finally:
         unload_ui({})
         assert page._stopped and page.view is None
-        panel.close()
+        page.close()
         QTest.qWait(200)
 
 

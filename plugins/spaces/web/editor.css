@@ -348,3 +348,95 @@ canvas {
     font-size: 24px;
   }
 }
+.writing small {
+  display: block;
+  color: var(--secondary);
+  line-height: 1.55;
+  margin-top: 8px;
+}
+.writing header,
+.turn footer,
+.when,
+.plan footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.writing header,
+.plan footer {
+  justify-content: space-between;
+}
+.turn {
+  margin: 18px 0 25px;
+  overflow-wrap: anywhere;
+}
+.question {
+  margin-left: auto;
+  background: var(--hover);
+  padding: 9px 13px;
+  border-radius: 16px;
+  max-width: 92%;
+  width: fit-content;
+}
+.question,
+.turn p,
+.proposed {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.turn footer .outline {
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 26px;
+  height: auto;
+}
+.writing blockquote {
+  max-height: 90px;
+  overflow: auto;
+}
+.starters-ai {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 0;
+}
+.starters-ai b {
+  font-size: 16px;
+  margin: 6px 0 10px;
+}
+.when {
+  margin: 12px 0;
+}
+.when select,
+.when input {
+  border: 1px solid var(--border);
+  padding: 9px 12px;
+  flex: 1;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.proposed {
+  max-height: 52vh;
+  overflow: auto;
+  padding: 16px;
+  background: var(--hover);
+  border-radius: 12px;
+}
+
+.block.fence,
+.block.source-line {
+  background: var(--hover);
+  font:
+    13px/1.6 ui-monospace,
+    Menlo,
+    monospace;
+  padding: 3px 12px;
+  margin: 0;
+  white-space: pre-wrap;
+}
+.block.fence {
+  color: var(--muted);
+}

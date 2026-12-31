@@ -3,14 +3,22 @@
 import base64
 import json
 import weakref
+from threading import Event
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PyQt5.QtCore import QObject, pyqtSignal, pyqtSlot
+from PyQt5.QtCore import QObject, QTimer, Qt, pyqtSignal, pyqtSlot
 from PyQt5.QtWebChannel import QWebChannel
-from PyQt5.QtWidgets import QApplication, QFileDialog, QLabel, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 from drifox_zero.sdk import WebView, caps_for, isDarkTheme
-from . import files
+from . import files, assistant
 
 PAGES = weakref.WeakSet()
 WEB = Path(__file__).resolve().parents[1] / "web"
@@ -30,6 +38,7 @@ def document(dark):
             "editor.js",
             "artifacts.js",
             "chat.js",
+            "writing.js",
             "app.js",
         )
     )
@@ -68,8 +77,20 @@ class SpacePage(QWidget):
         self.ready = self._stopped = False
         self.pending = {}
         self.jobs = {}
+        self.book = None
+        self.running = {}
+        self.models = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="spaces-model"
+        )
+        self.destroyed.connect(
+            lambda _, pool=self.models: pool.shutdown(wait=False, cancel_futures=True)
+        )
+        self.tick = QTimer(self)
+        self.tick.setInterval(30000)
+        self.tick.timeout.connect(self.check_due)
         self.chats = []
         self.candidates = []
+        self.suggestions = {}
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="spaces")
         self.destroyed.connect(lambda _, pool=self.pool: pool.shutdown(wait=False))
         self.finished.connect(self.complete)
@@ -78,7 +99,18 @@ class SpacePage(QWidget):
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         self.message = QLabel("正在打开资料空间…", self)
+        self.message.setAlignment(Qt.AlignCenter)
         box.addWidget(self.message)
+        self.retry = QPushButton("重新打开", self)
+        self.retry.clicked.connect(self.boot)
+        box.addWidget(self.retry, 0, Qt.AlignHCenter)
+        self.retry.hide()
+        self.watchdog = QTimer(self)
+        self.watchdog.setSingleShot(True)
+        self.watchdog.timeout.connect(self.failed)
+        self.theme_timer = QTimer(self)
+        self.theme_timer.setSingleShot(True)
+        self.theme_timer.timeout.connect(self.apply_theme)
         PAGES.add(self)
 
     def set_context(self, context):
@@ -99,6 +131,7 @@ class SpacePage(QWidget):
         if not self.view and not self._stopped:
             self.boot()
         elif self.ready:
+            self.on_theme_changed()
             self.send("visibility", visible=True)
             self.send("sync")
 
@@ -112,6 +145,11 @@ class SpacePage(QWidget):
         self.show()
 
     def boot(self):
+        if self.view or self._stopped:
+            return
+        self.retry.hide()
+        self.message.setText("正在打开资料空间…")
+        self.message.show()
         try:
             root = self.cap("storage.data_dir")
             self.base = root() if callable(root) else root
@@ -126,9 +164,12 @@ class SpacePage(QWidget):
             view.renderProcessTerminated.connect(self.failed)
             self.layout().addWidget(view)
             self.view = view
-            self.message.hide()
+            view.hide()
+            self.watchdog.start(15000)
             view.setHtml(document(isDarkTheme()))
         except Exception as exc:
+            self.release()
+            self.retry.show()
             self.message.setText("无法打开资料空间。" + str(exc))
             self.message.show()
 
@@ -136,11 +177,14 @@ class SpacePage(QWidget):
         if self.view:
             self.view.hide()
         self.ready = False
-        self.message.setText("资料空间渲染进程已退出，请重新打开工作页。")
+        self.message.setText("资料空间未能完成加载，请重新打开。")
+        self.retry.show()
         self.message.show()
         self.release()
 
     def release(self):
+        self.watchdog.stop()
+        self.theme_timer.stop()
         if self.view:
             self.view.page().setWebChannel(None)
             self.view.deleteLater()
@@ -150,9 +194,17 @@ class SpacePage(QWidget):
         self.ready = False
         self._stopped = True
         self.release()
+        self.tick.stop()
+        self.cancel_model()
+        self.models.shutdown(wait=False, cancel_futures=True)
         self.pool.shutdown(wait=False)
 
-    def on_theme_changed(self, *_):
+    def on_theme_changed(self, *_, **kwargs):
+        self.apply_theme()
+        # 主窗口的主题广播可能早于 Qt 配色切换。
+        self.theme_timer.start(380)
+
+    def apply_theme(self):
         if self.ready:
             self.send("theme", dark=isDarkTheme())
 
@@ -187,6 +239,40 @@ class SpacePage(QWidget):
             json.dumps(dict(rid=rid, data=value, error=error), ensure_ascii=False)
         )
 
+    def cancel_model(self):
+        for session, stop in self.running.values():
+            stop.set()
+            try:
+                session.cancel()
+            except Exception:
+                pass
+
+    def check_due(self):
+        if (
+            not self._stopped
+            and self.ready
+            and not self.running
+            and "timer" not in self.jobs
+        ):
+            self.dispatch({"rid": "timer", "action": "claim", "args": {}})
+
+    def launch(self, rid, action, p):
+        if self.running:
+            raise ValueError("正在处理另一个请求，请稍后再试。")
+        create = self.cap("engine.session")
+        if not callable(create):
+            raise ValueError(
+                "当前窗口没有可用的 DriFox 模型，检查模型和插件权限后重试。"
+            )
+        session = create("spaces", hook_policy="none", permission_strategy="auto_deny")
+        stop = Event()
+        self.running[rid] = (session, stop)
+        if action == "ask":
+            return self.models.submit(
+                self.book.ask, session, p["id"], p["question"], p.get("quote", ""), stop
+            )
+        return self.models.submit(self.book.execute, session, p["plan"], stop)
+
     def dispatch(self, req):
         action = req["action"]
         p = req["args"]
@@ -199,11 +285,26 @@ class SpacePage(QWidget):
                 self.reply(rid, self.pending)
                 self.pending = {}
                 return
+            if action == "mounted":
+                self.watchdog.stop()
+                self.tick.start()
+                self.check_due()
+                self.message.hide()
+                self.view.show()
+                self.on_theme_changed()
+                self.reply(rid, True)
+                return
+            if action == "stop":
+                self.cancel_model()
+                self.reply(rid, True)
+                return
+            if action == "claim" and self.running:
+                raise ValueError("有其他请求正在运行。")
             if action == "copy":
                 QApplication.clipboard().setText(p["text"])
                 self.reply(rid, True)
                 return
-            if action in {"sessions", "sessionFiles", "collect"}:
+            if action in {"sessions", "sessionFiles", "collect", "recentFiles", "take"}:
                 p["history"] = self.cap("session.history")
                 if not p["history"]:
                     raise ValueError("未取得会话历史读取权限。")
@@ -224,8 +325,20 @@ class SpacePage(QWidget):
                     self.reply(rid, False)
                     return
                 p["target"] = target
+            if action in ("ask", "run_plan"):
+                try:
+                    job = self.launch(rid, action, p)
+                except Exception:
+                    if action == "run_plan":
+                        self.pool.submit(
+                            self.book.finish, p["plan"], error="无法启动模型"
+                        )
+                    raise ValueError(
+                        "请检查当前模型和插件的引擎权限，或等待正在运行的请求结束。"
+                    ) from None
+            else:
+                job = self.pool.submit(self.work, action, p)
             self.jobs[rid] = (action, p)
-            job = self.pool.submit(self.work, action, p)
 
             def done(f):
                 try:
@@ -242,7 +355,44 @@ class SpacePage(QWidget):
     def work(self, action, p):
         if self.store is None:
             self.store = files.library.Library(self.base)
+        if self.book is None:
+            self.book = assistant.Notebook(self.store)
         store = self.store
+        if action == "discussion":
+            return self.book.state(p["id"])
+        if action == "clear_discussion":
+            return self.book.clear(p["id"])
+        if action == "set_plan":
+            return self.book.set_plan(p["id"], p["period"], p["at"], p["prompt"])
+        if action == "claim":
+            return self.book.claim(p.get("id"))
+        if action == "recentFiles":
+            entries = files.recent_files(p["history"])
+            self.suggestions = {
+                files.library.new_id(): (path, meta) for path, meta in entries.items()
+            }
+            return [
+                dict(id=key, kind="file", suggested=True, **meta)
+                for key, (_, meta) in self.suggestions.items()
+            ]
+        if action == "take":
+            choice = self.suggestions.get(p["key"])
+            if not choice:
+                raise ValueError("推荐已更新，请重新选择。")
+            path, meta = choice
+            target = Path(path)
+            status = target.stat()
+            if (
+                target.is_symlink()
+                or not target.is_file()
+                or status.st_size != meta["size"]
+                or status.st_mtime_ns // 1000000 != meta["updated"]
+            ):
+                raise ValueError("原文件已有变化，请刷新推荐。")
+            result = files.load_files(store, [path], "", {path: meta["source"]})
+            if result["errors"]:
+                raise ValueError(result["errors"][0])
+            return result["ids"][0]
         if action == "sessions":
             self.chats = [r for r in p["history"]["list"]() if r.get("session_id")]
             return [r.get("title") or "未命名会话" for r in self.chats]
@@ -319,9 +469,21 @@ class SpacePage(QWidget):
         if self._stopped:
             return
         action, p = self.jobs.pop(rid)
+        self.running.pop(rid, None)
         try:
             if error:
+                if action in ("ask", "run_plan") and not isinstance(error, ValueError):
+                    raise ValueError("调用失败，请检查当前 DriFox 模型。")
                 raise error
+            if action == "claim" and value:
+                self.dispatch(
+                    {"rid": rid, "action": "run_plan", "args": {"plan": value}}
+                )
+                return
+            if action == "run_plan":
+                self.send("sync")
+            if rid == "timer":
+                return
             if action == "chat":
                 paths, context = value
                 write = self.cap("input.write")
