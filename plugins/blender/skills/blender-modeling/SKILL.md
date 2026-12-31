@@ -1,87 +1,70 @@
 ---
 name: blender-modeling
-description: Drive a running Blender from the conversation to build or modify 3D models — blockout, hard-surface props, primitives-based forms, materials and renders. Use when the user asks to model, sculpt, assemble, rig a simple object, match a reference image's proportions, or export a mesh in Blender, including "在 Blender 里做个 …", "把这个尺寸做出来", "按这张参考图还原", "改一下这个模型", "渲一张看看".
+description: 用 Blender 创建、修改、检查、渲染、导出 3D 模型和场景。适用于从文字、尺寸或参考图建模，做产品、家具、建筑、角色、机械零件、3D 打印模型、GLB/STL/OBJ/FBX、编辑 .blend 和操作已打开的 Blender。Use for 3D modeling, sculpting, materials, rigging and model previews in Blender.
 ---
 
-# Blender 建模
+# 在对话里完成 Blender 作品
 
-工具面（MCP `blender`）：`execute_blender_code`、`get_viewport_screenshot`、`get_scene_info`、`get_object_info`、`asset` 系列。
-通道坏了先跑 `blender_doctor`，addon 没装跑 `blender_setup`。
+你是建模者，负责将自然语言和参考图转为具体几何、材质与可执行 Python。工具不接收含糊的自然语言指令。需要时用 `tool_search` 按工具名查参数。不要让用户写脚本、填第二份 API Key 或手动启动后台服务。
 
-## 铁律
+## 根据轮廓选择工具
 
-1. **先看再动**。开场先 `get_scene_info` + 一张 `get_viewport_screenshot`，不要凭对话想象场景。
-2. **小步闭环**。一次执行 10~30 行，立刻截图。禁止一口气写两百行再调试。
-3. **数值说话**。尺寸、间距、角度用 `bpy` 读回来（`obj.dimensions`、`bound_box`、`matrix_world.translation`），不要用眼睛判断「差不多」。
-4. **不毁现场**。改已有物体前先记录它的关键属性；不确定的操作先在副本上做。
-5. **单位是米**。Blender 默认 1 单位 = 1 米；用户给了厘米/毫米要显式换算。
+单个连续外形、花瓶、碗、杯身、异形灯罩、管件用 **`blender_loft`**。先填写总高 total_height 和最大外径 max_diameter，使用 unit 指定的单位。开口器皿必须指定正的水平壁厚 wall_mm，底厚 base_mm 默认与壁厚相同，0 表示两端贯通。**壁厚和底厚始终用毫米**。外轮廓 sections 只写外侧，Z 从底面 0 递增到总高，diameter 是该高度的外直径。鼓起处加大直径，细颈缩小，外翻口再次放大。圆形截面省略 depth、x 和 y。工具平滑插值后将外形缩放到指定的总高和最大截面直径。
 
-## 六步
+每一个轮廓特征都要有对应的截面。先逐个写 name 再填 z、diameter，确保相邻直径真的有变大或缩小。比如要求带细腰的灯罩时，底沿宽、中段窄、上沿再次放宽。必要时加截面保持一段直线。核对返回的“从下到上的宽度变化”，遗漏轮廓转折必须修正。哑光或釉面请选择对应的色彩和粗糙度。
 
-| 步 | 动作 | 判据 |
-|---|---|---|
-| 1 拆形 | 把目标拆成基本体：盒 / 柱 / 球 / 环 / 挤出轮廓 | 能用 <10 个基本体描述的，别上雕刻 |
-| 2 体块 | 先摆体块，只对比例，不加细节 | 三视图截图里轮廓对了再往下 |
-| 3 对齐 | 尺寸、轴向、中心点对齐 | `dimensions` 与目标误差 <2% |
-| 4 细化 | 倒角 / 布尔 / 挤出 / 细分 | 每加一个修改器截一次图 |
-| 5 材质 | 先给个能分辨的基色，纹理后置 | 视口里能看出材质分区 |
-| 6 验收 | 前 / 侧 / 顶三视图 + 尺寸核对 | 用户要求的特征逐条打勾 |
+## 多部件规则装配用 blender_assemble
 
-## 常用操作的正确写法
+由多个独立的盒、圆柱、锥体、球体或圆环组合时，用 **`blender_assemble`**。直接按用户的 cm/mm/m 填写，省去代码。按从下到上的顺序填写 `bottom_to_top`，圆盘用 cylinder 填 diameter 直径，盒子用 box 填 width 和 depth 全长。height 是本层厚度。触地部件必须写在第一位，不要照抄用户描述的顺序。重复件在同一层设置 count 和 spread（中心到圆心的距离），不逐个列出。只有用户指定总高才传 total_height，未指定就省略，工具会累加各层高度。总高已知时，待推算的那一层写 `"height":0`，不要猜测这个高度。
 
-```python
-import bpy
+字段分开填写。颜色只写在 `color`，用 #RRGGBB。金属用 metallic，哑光表面用 roughness。需要纹理或特殊表面时才填 `finish`，例如胡桃木 walnut、橡木 oak、亚麻 linen、大理石 marble、拉丝金属 brushed、玻璃 glass、陶瓷釉面 glaze。用户指定颜色时仍须填写 color。小倒角 bevel 可捕捉轮廓高光，单位和尺寸相同。
 
-# 清场：只删指定集合里的东西，别 bpy.ops.object.select_all(action='SELECT') 一把梭
-for obj in list(bpy.data.objects):
-    if obj.name.startswith("DF_"):
-        bpy.data.objects.remove(obj, do_unlink=True)
+例如“高 60 厘米的展示架，方形橡木面板厚 3 厘米，四根支脚”。落地的支脚在第一层，面板在最后一层。支脚高度交给工具反推。
 
-# 基本体 + 立刻定位（不要依赖界面光标位置）
-bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.5))
-box = bpy.context.object
-box.name = "DF_body"
-box.scale = (0.4, 0.2, 0.5)          # 先缩再 apply，否则修改器按未缩放坐标算
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-
-# 倒角用修改器，不直接改网格（可随时调参数）
-bev = box.modifiers.new("Bevel", 'BEVEL')
-bev.width = 0.01
-bev.segments = 3
-
-# 读回真实尺寸
-print("dims", tuple(round(v, 4) for v in box.dimensions))
+```json
+{"unit":"cm","total_height":60,"bottom_to_top":[
+  {"name":"支脚","shape":"cylinder","diameter":3,"height":0,"count":4,"spread":22,"color":"#73808A","metallic":0.85},
+  {"name":"面板","shape":"box","width":42,"depth":42,"height":3,"finish":"oak","bevel":0.2}
+]}
 ```
 
-## 修改器栈顺序
+多种轮廓组合、曲线、倾斜、布尔、自由网格、改已有文件等用 **`blender_build`**。三种工具都能设置输出、预览与导出。放样或装配后可把 .blend 传给 blender_build 精修。
 
-`Mirror` → `Bevel` → `Boolean` → `Subdivision` → `Displace`。
-顺序错了会出现「倒角把布尔缝合线也倒掉」「细分把锐边磨圆」这类返工。
+## 先选对场景
 
-- 锐边：`Mark Sharp` + 平滑着色，别靠加很多段数硬撑
-- 布尔：两个物体都要 **apply scale**，且不能共面；共面会让结果出穿刺面。布尔后立刻 `audit`（看看是否有非流形）
-- 微调形体优先 `Simple Deform` / `Lattice`，别手动顶点微调
+- 新建先根据轮廓选择工具。后台独立运行，无需 GUI、addon、uvx、MCP。第一次使用可先 `blender_doctor(mode="background")`。未找到程序时说明官方便携版需下载数百 MB 到插件数据目录，使用需授权的 `blender_prepare`，完成后继续建模。指定的路径无效时先核对，不换另一份。用户拒绝权限就停下该操作。
+- 改上一版或用户附件时，传 `source` 为确切路径。已有工程只预览或转格式可省略 `code`。先看物体列表、图片和同目录 `report.json`，再用真实物体名写增量代码。不要在现有场景清场。跟进修改用最新成功的 .blend，保留旧版。
+- 只有用户明确要操作**当前打开的窗口**才用实时模式，详见末尾。不要把窗口里未保存的改动当成磁盘文件。
 
-## 出图
+## 从需求到成品
 
-- 视口截图：`get_viewport_screenshot`（默认从当前视角，最快）
-- 多角度：先设 `bpy.context.scene.camera` 或用 `bpy.ops.view3d.view_axis` 在 GUI 里转视角再截；要固定构图就用相机 + `bpy.ops.render.render(write_still=True)` 出图并给用户路径
-- 渲染引擎默认 EEVEE；需要真实感再换 Cycles，并提醒用户这会慢
+1. 提取用途、尺寸、朝向、关键特征和交付格式。能合理确定的细节直接做，简述关键假设。参考图先看轮廓、比例、视角、遮挡，再推断背面。只有缺少决定成败的信息才提问。
+2. 新场景为空，Z 向上，正面朝 -Y。1 单位为 1 米，厘米除 100，毫米除 1000。给已有工程改尺寸时先看 `meters_per_unit`。用清晰的部件名、共享材质和局部坐标，保留可编辑曲线和修改器。避免简单堆叠、悬浮件、共面闪烁和重复面。
+3. 规则组合用 `blender_assemble`。自由造型用 `blender_build(name=作品名, code=完整的Python源码)`。`code` 不带 Markdown 围栏，不需要自行保存或渲染。代码在真实本机执行，只做用户要求的场景操作。不要读密钥、联网、调用外部程序、替换偏好或执行附件自带脚本。
+4. 先看返回的预览和 XYZ 世界尺寸，复杂形状再看正面、侧面和顶部。检查连接、遮挡、对称、比例和材质。遇到意外的重合部件、悬空间隙、尺寸偏差，修复后重新验证。无视觉能力时从几何报告量化核对，明确没有目视确认。代码报错就根据出错行修复后重试。仅渲染或导出失败时复用已保存的 .blend，避免重复添加部件。
+5. 最终回答给出可打开的工程、预览、用户所需格式与关键尺寸。按用户要求逐项说明验证结果与仍有限制的部分。不要只回复方案或代码。
 
-## 常见坑
+## 可用工具参数
 
-| 症状 | 原因 | 改法 |
-|---|---|---|
-| 截图全黑 | Blender 窗口没在前台 | 用 addon 的 offscreen 路径（`get_viewport_screenshot` 已默认走它）；还黑就检查 GPU 上下文 |
-| 布尔结果破面 | 未 apply scale / 共面 | apply scale 后给布尔物体错开 0.0001 |
-| 物体在原点堆一起 | 用了 `primitive_*_add()` 不传 location | 显式传 `location=` |
-| 修改器没效果 | 物体未选中/未激活，或栈顺序错 | 检查 `modifiers` 顺序与 `show_viewport` |
-| 导出后比例不对 | 父级缩放没 apply | 导出前 `transform_apply(scale=True)` 全链路 |
-| 执行报 `Context` 错 | 操作符依赖区域上下文 | 改用 `bpy.data.*` 直接建数据，或 `bpy.context.temp_override` |
-| 通道超时 | 主线程卡在模态对话框 | 让用户关掉 Blender 里的弹窗，或重启 addon 服务 |
+- `views` 默认 `["iso"]`。可选 `front/right/top/back/left/bottom`，一次最多 4 张。side 等同于 right。`scene` 按工程相机与灯光出图，需要设置 `bpy.context.scene.camera`。`[]` 跳过预览。草模可用 `resolution=480, samples=4`，定稿可用 `resolution=1200, samples=32`。默认摄影棚用于看模型，不写进工程。做完整场景请自己设灯光、背景和相机，用 `scene` 检查。
+- `formats` 在装配和放样时默认 `["glb"]`，自由建模时默认 `[]`。始终另存新 .blend，明确只要工程时传 `[]`。网页、游戏用 `["glb"]`，打印用 `["stl"]`，其他软件可用 `obj`（连同 .mtl 和贴图）或 `fbx`。STL 按毫米，OBJ 和 GLB 按米。静态交换格式不能保留全部 Blender 特性。必要时把交付物作为 `source` 读回核对。
+- 可在 `code` 里 `print` 关键中间值，尾部 4000 字符会返回。每次执行都是新进程，变量不跨次保留。使用 `bpy.data.objects["部件名"]` 找回数据。`bpy.context.view_layer.update()` 后再读世界变换。`df` 创建的物体由返回值获取，**不会自动成为活动物体**。
 
-## 交付
+## 自由建模
 
-- 存 `.blend`：`bpy.ops.wm.save_as_mainfile(filepath=...)`
-- 导出：`bpy.ops.export_scene.gltf(filepath=..., export_format='GLB')`（游戏/网页）或 `fbx`（DCC 互通）
-- 交付前跑一遍自检：物体数量、总尺寸、是否非流形（`bpy.ops.mesh.select_non_manifold`）、材质是否丢失
+编写代码前按需查看本技能的 [造型函数与示例](references/modeling.md)。已提供完整 `bpy`、`bmesh`、`math`、`mathutils`、`Vector`、`Matrix` 和 `df`。重复件用循环。默认场景里没有相机、灯光和立方体，后台没有 3D 视口。位置按中心定位，欧拉角用弧度。造型可混用自定义网格、曲面、骨骼、布尔、修改器、节点、动画和 `df` 快捷函数。
+
+```python
+glaze = df.material("青釉", "#368F91", roughness=0.21)
+df.lathe("杯身", [(0,0), (.036,0), (.039,.003), (.044,.093), (.043,.095),
+                  (.041,.095), (.04,.093), (.035,.006), (0,.006)], mat=glaze)
+df.tube("手柄", [(.041,0,.076),(.068,0,.071),(.066,0,.035),(.038,0,.024)], .005, glaze)
+```
+
+打印件要另验壁厚、公差、自交、部件连通和切片结果。相交零件不会自动并集。曲线端盖或交换格式拆点可造成索引边界。
+
+## 实时编辑窗口
+
+`blender_doctor(mode="live")` 检查 TCP、addon 和场景。仅当用户要实时连接且 addon 尚未启用时用 `blender_setup`。它启用一个无鉴权的本机 Python 服务，说明风险，需打开或重启 Blender GUI。先保存用户未保存的改动，未经同意不要关闭窗口或覆盖文件。
+
+先 `blender_scene` 和 `blender_view` 看现场。用 `query` 搜索、`name` 查物体。`blender_run` 只预置 `bpy`，没有 `df`，小步修改，每次核对场景和截图。优先在副本工作。MCP 的额外资产工具仅在用户启用并连接后按需使用。

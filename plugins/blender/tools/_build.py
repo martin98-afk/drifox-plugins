@@ -1,0 +1,248 @@
+"""DriFox 侧任务管理。建模脚本只在单独的 Blender 进程中执行。"""
+
+import base64
+import json
+import re
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from drifox_zero.sdk import ToolResult
+
+RUNNER = Path(__file__).resolve().parents[1] / "background" / "runner.py"
+FORMATS = ("glb", "stl", "obj", "fbx")
+VIEWS = ("iso", "front", "right", "top", "back", "left", "bottom", "scene", "side")
+INPUTS = (".blend", ".glb", ".gltf", ".obj", ".stl", ".fbx")
+
+
+def _options(values, choices, default, limit, aliases=None):
+    if values is None:
+        return default
+    if not isinstance(values, list) or not all(isinstance(s, str) for s in values):
+        raise ValueError(f"请传入数组，可选 {', '.join(choices)}")
+    aliases = aliases or {}
+    selected = list(dict.fromkeys(aliases.get(s.lower(), s.lower()) for s in values))
+    if len(selected) > limit or any(s not in choices for s in selected):
+        raise ValueError(f"最多选择 {limit} 项，可选 {', '.join(choices)}")
+    return selected
+
+
+def _integer(value, low, high, key):
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError(f"{key} 需要 {low} 到 {high} 之间的整数")
+    return value
+
+
+def _name(raw):
+    name = re.sub(r"[^\w -]", "_", raw).strip()[:48].rstrip()
+    if not name or re.fullmatch(r"CON|PRN|AUX|NUL|COM\d|LPT\d", name, re.I):
+        return "model"
+    return name
+
+
+def _run_process(binary, job, log, timeout, ctx):
+    args = [
+        str(binary),
+        "--background",
+        "--factory-startup",
+        "--disable-autoexec",
+        "--python-exit-code",
+        "17",
+        "--python",
+        str(RUNNER),
+        "--",
+        str(job),
+    ]
+    cancelled = ctx.get("is_cancelled")
+    if callable(cancelled) and cancelled():
+        raise InterruptedError("建模已取消")
+    stop = time.monotonic() + timeout
+    with (
+        log.open("wb") as stream,
+        subprocess.Popen(
+            args,
+            stdin=subprocess.DEVNULL,
+            stdout=stream,
+            stderr=subprocess.STDOUT,
+            cwd=job.parent,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ) as proc,
+    ):
+        try:
+            while proc.poll() is None:
+                if callable(cancelled) and cancelled():
+                    raise InterruptedError("建模已取消")
+                if time.monotonic() >= stop:
+                    raise TimeoutError(f"超过 {timeout} 秒，已停止本次 Blender。可降低 samples 或设 views=[]")
+                try:
+                    proc.wait(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    pass
+            return proc.returncode
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def _placement(info):
+    """把位置反馈给文本模型。只列可验证的现象，重合和分离也可能出自设计。"""
+    scale = info["meters_per_unit"]
+    lines, seen, gaps, overlaps = [], {}, [], []
+    high = info["min"][2]
+    tolerance = max(max(info["size"]) * 1e-5, 1e-12)
+    for row in sorted(info["items"], key=lambda r: r["min"][2]):
+        lo, hi = row["min"], row["max"]
+        if lo[2] - high > tolerance:
+            gaps.append(f"{high * scale:.5g} 至 {lo[2] * scale:.5g}")
+        high = max(high, hi[2])
+        bounds = tuple(round(v / tolerance) for v in lo + hi)
+        if bounds in seen:
+            overlaps.append(f"{seen[bounds]} 与 {row['name']}")
+        else:
+            seen[bounds] = row["name"]
+        if len(lines) < 12:
+            spans = " ".join(f"{a * scale:.5g}~{b * scale:.5g}" for a, b in zip(lo, hi))
+            lines.append(f"{row['name']} {spans}")
+    if overlaps:
+        lines.append("请核对包围盒重合的部件：" + "、".join(overlaps[:5]))
+    if gaps:
+        lines.append("请核对 Z 方向整层空隙（米）：" + "、".join(gaps[:5]))
+    return "前 12 件 XYZ 范围（米）\n" + "\n".join(lines)
+
+
+def _summarize(report, paths):
+    info = report["geometry"]
+    sizes = " × ".join(f"{n:.6g}" for n in info["size_m"])
+    names = "、".join(row["name"] for row in info["items"][:30])
+    lines = [
+        f"Blender {info['blender']}，{info['objects']} 个几何部件，{info['triangles']} 个三角面，"
+        f"{len(info['materials'])} 种材质。世界尺寸 XYZ = {sizes} 米。",
+        f"部件{'（前 30 个）' if info['objects'] > 30 else ''}：{names}",
+        _placement(info),
+        f"边界边 {info['boundary_edges']}，孤立边 {info['loose_edges']}，"
+        f"超过两面共边 {info['multi_face_edges']}，零面积面 {info['zero_area_faces']}。"
+        "仅检查已求值网格，未检查相交和壁厚。",
+    ]
+    if any(p.suffix == ".stl" for p in paths):
+        lines.append("STL 数值按毫米写出。")
+    if report.get("stdout"):
+        lines.append("脚本输出\n" + report["stdout"])
+    return "\n".join(lines + [str(p) for p in paths])
+
+
+def _result(folder, report, options, error):
+    expected = {options["name"] + "." + fmt for fmt in ["blend", *options["formats"]]}
+    expected.update(view + ".png" for view in options["views"])
+    actual = set(report.get("files", []))
+    if not expected.issubset(actual) and not error:
+        error = "未生成 " + "、".join(sorted(expected - actual))
+    allowed = expected | {options["name"] + ".mtl"}
+    if "obj" in options["formats"]:
+        allowed.update(name for name in actual if re.fullmatch(r"texture-\d+\.(png|jpg)", name))
+    saved = []
+    for name in report.get("files", []):
+        path = folder / name
+        if name not in allowed or path.is_symlink() or not path.is_file() or not path.stat().st_size:
+            error = error or f"产物校验失败 {name}"
+            continue
+        saved.append(path)
+    if options["has_code"]:
+        saved.append(folder / "model.py")
+    if report:
+        summary = folder / "report.json"
+        summary.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        saved.append(summary)
+    images, artifacts = [], []
+    budget = 8 * 1024**2
+    for path in saved:
+        if path.is_symlink() or not path.is_file():
+            continue
+        size = path.stat().st_size
+        kind = "file"
+        if path.suffix == ".png" and path.stem in options["views"]:
+            kind = "image"
+            if size <= budget:
+                images.append(
+                    {"mime": "image/png", "data": base64.b64encode(path.read_bytes()).decode("ascii")}
+                )
+                budget -= size
+        artifacts.append({"kind": kind, "path": str(path), "name": path.name, "size": size})
+    if error or not report.get("complete") or "geometry" not in report:
+        detail = report.get("error") or error or "缺少完成标记"
+        text = f"Blender {report.get('phase', '启动')}失败\n{detail}"
+        if saved:
+            text += "\n已保留文件，修复时可复用工程\n" + "\n".join(map(str, saved))
+        return ToolResult(False, error=text, artifacts=artifacts, image_data=images)
+    info = report["geometry"]
+    return ToolResult(
+        True,
+        content=_summarize(report, saved),
+        image_data=images or None,
+        artifacts=artifacts,
+        data=dict(
+            folder=str(folder),
+            blend=str(folder / (options["name"] + ".blend")),
+            size_m=info["size_m"],
+            objects=info["objects"],
+            triangles=info["triangles"],
+        ),
+    )
+
+
+def build(
+    ctx,
+    binary,
+    code="",
+    name="",
+    source="",
+    formats=None,
+    views=None,
+    resolution=800,
+    samples=12,
+    output_dir="Blender",
+    timeout=300,
+):
+    if not all(isinstance(x, str) for x in (code, name, source, output_dir)):
+        raise ValueError("code、name、source、output_dir 必须是字符串")
+    if not code.strip() and not source:
+        raise ValueError("新建模型请提供 Python code，继续建模、预览或转格式请传 source 路径")
+    workdir = ctx.get("workdir") or (ctx.get("env") or {}).get("app_data_dir")
+    if not workdir:
+        raise ValueError("当前对话没有工作目录，请先打开一个项目")
+    root = Path(workdir).resolve()
+    src = (root / Path(source).expanduser()).resolve() if source else None
+    if src and (not src.is_file() or src.suffix.lower() not in INPUTS):
+        raise ValueError(f"请提供存在的模型文件，支持 {', '.join(INPUTS)}。收到 {src}")
+    label = _name(name or (src.stem if src else "model"))
+    options = dict(
+        name=label,
+        source=str(src) if src else "",
+        has_code=bool(code.strip()),
+        formats=[fmt for fmt in _options(formats, ("blend", *FORMATS), [], 5) if fmt != "blend"],
+        views=_options(views, VIEWS, ["iso"], 4, {"side": "right"}),
+        resolution=_integer(resolution, 128, 2048, "resolution"),
+        samples=_integer(samples, 1, 128, "samples"),
+    )
+    _integer(timeout, 10, 1800, "timeout")
+    parent = (root / Path(output_dir or "Blender").expanduser()).resolve()
+    parent.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix=label + "-", dir=parent))
+    options["folder"] = str(folder)
+    if options["has_code"]:
+        (folder / "model.py").write_text(code, encoding="utf-8")
+    with tempfile.TemporaryDirectory(prefix="drifox-blender-") as tmp:
+        job, log, report_path = [Path(tmp) / s for s in ("job.json", "run.log", "report.json")]
+        job.write_text(json.dumps(options, ensure_ascii=False), encoding="utf-8")
+        error = ""
+        try:
+            status = _run_process(binary, job, log, timeout, ctx)
+            if status or not report_path.is_file():
+                with log.open("rb") as stream:
+                    stream.seek(max(0, log.stat().st_size - 2400))
+                    error = f"退出码 {status}\n" + stream.read().decode("utf-8", "replace")
+        except OSError as exc:
+            error = str(exc)
+        report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {}
+        return _result(folder, report, options, error)

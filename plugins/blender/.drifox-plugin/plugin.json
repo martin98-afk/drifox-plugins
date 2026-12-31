@@ -3,12 +3,12 @@
   "display_name": {
     "zh": "Blender 建模"
   },
-  "description": "把本机 Blender 接进对话：模型能看视口、跑 bpy 代码、读场景并迭代建模。随包带上游 addon，一条工具装好。",
+  "description": "用当前对话模型在 Blender 中建模、看多角度预览、按要求改版，交付可编辑工程与 GLB、STL、OBJ、FBX。支持准备便携版和实时编辑。",
   "icon": {
     "light": "icon.svg",
     "dark": "icon_dark.svg"
   },
-  "version": "1.0.3",
+  "version": "1.1.0",
   "author": {
     "name": "DriFox Contributor"
   },
@@ -19,12 +19,17 @@
     "bpy",
     "3d",
     "建模",
-    "mcp"
+    "mcp",
+    "3D 打印",
+    "渲染",
+    "glb",
+    "stl"
   ],
   "min_host_version": "0.8.0",
   "api_version": 2,
   "capabilities": [],
   "components": {
+    "commands": true,
     "mcp": true,
     "tools": true,
     "skills": true
