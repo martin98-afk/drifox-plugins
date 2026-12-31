@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from test_review import GH, GL, PATCH, api
+from test_review import GH, GL, PATCH, api, native
 
 
 class Platform:
@@ -171,7 +171,24 @@ def run(folder, host):
         assert gh[2]["comments"] == [dict(body="请添加测试", path="src/a.py", side="RIGHT", line=9)]
         assert gl[0].endswith("/discussions") and gl[2]["position"]["new_line"] == 9
         assert note[2] == {"body": "意见"} and approve[2] == {"sha": "b" * 40}
-        print("通过左右栏、文件树、行评论、刷新恢复、GitHub 和 GitLab 提交审查。")
+
+        def wait_for_stop(root, target, stop, update, **kwargs):
+            if stop.wait(10):
+                raise native.Cancelled
+            raise TimeoutError
+
+        native.review = wait_for_stop
+        page.resize(850, 640)
+        click("options")
+        click("startPrivate")
+        click("private")
+        wait("working")
+        wait(
+            'document.getElementById("drawer").getBoundingClientRect().bottom<=document.getElementById("composer").getBoundingClientRect().top'
+        )
+        click("stop")
+        wait('!working&&current.chat[1].text==="已取消"')
+        print("通过左右栏、文件树、行评论、刷新恢复、GitHub 和 GitLab 提交审查、矮窗口聊天和停止。")
     finally:
         page.shutdown()
         page.close()

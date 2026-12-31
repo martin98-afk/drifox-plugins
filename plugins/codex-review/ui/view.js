@@ -86,12 +86,22 @@ function composer(){
         (c.chat.length?btn("chat","关联的聊天","small dim"):"")+gap+ico("privateSettings","settings","私下审查设置")+
         ico("mic","mic",recording?"停止并转写":"语音输入",recording?"record":"")+
         (working?btn("stop","■","round","停止审查"):btn("private",icon("send",18),"round","发送私下审查请求",$("private").value.trim()?"":"disabled"));
+    placeChat();
 }
+function placeChat(){
+    const box=$("composer");
+    if(box.hidden)return;
+    const reserve=Math.min(box.offsetHeight+24,Math.max(28,innerHeight-245));
+    $("drawer").style.setProperty("--chat-bottom",reserve+"px");
+    $("content").style.paddingBottom=Math.max(158,box.offsetHeight+46)+"px";
+}
+window.addEventListener("resize",placeChat);
 function showChat(){
     const c=current;
     $("drawer").hidden=false;$("drawer").dataset.view="chat";
-    $("drawer").innerHTML=`<div class="row"><b>关联的聊天</b>${gap}${ico("closeDrawer","close","关闭")}</div>`+
-        c.chat.map(x=>`<div class="note"><b>${esc(x.title)}</b><div class="text">${esc(x.text)}</div></div>`).join("");
+    placeChat();
+    $("drawer").innerHTML=`<div class="row chatbar"><b>关联的聊天</b>${gap}${ico("closeDrawer","close","关闭")}</div>`+
+        c.chat.map(x=>`<div class="note"><b>${esc(x.title)}</b><div class="text">${markdown(x.text)}</div></div>`).join("");
     $("drawer").scrollTop=$("drawer").scrollHeight;
 }
 async function privateReview(){
@@ -110,16 +120,20 @@ async function privateReview(){
     const note={title:all?"Codex · 全部可用补丁":`Codex · ${paths.length} / ${c.filesTotal} 个文件`,text:"正在私下审查…"};
     c.chat.push(note);
     const context=[prefs.instructions,previous,c.attachment?.text,prompt].filter(Boolean).join("\n\n");
-    working=true;c.attachment=null;c.privateText="";$("private").value="";composer();showChat();
+    working=true;c.attachment=null;c.privateText="";$("private").value="";$("private").style.height="42px";composer();showChat();
     try{
         note.text=await api("private",{paths,all,prompt:context},s=>{
             if(s.startsWith("正在")){note.text=s;if(!$("drawer").hidden&&$("drawer").dataset.view==="chat")showChat()}
         });
     }catch(e){note.text=e.message}
-    finally{working=false;composer();showChat()}
+    finally{
+        working=false;composer();
+        if($("drawer").dataset.view==="chat"&&!$("drawer").hidden)showChat();
+        else toast("私下审查已结束，请在关联的聊天中查看。");
+    }
 }
 function attach(title,text,path){
-    current.attachment={title,text,path};composer();$("private").focus();
+    $("drawer").hidden=true;current.attachment={title,text,path};composer();$("private").focus();
 }
 function diffSettings(b){
     popup(b,[["split","并排差异"],["wrap","自动换行"],["word","突出显示行内变化"],["spaces","隐藏空白更改"],["imports","隐藏导入更改"],["unviewed","仅显示未查看"],["foldTests","默认折叠测试文件"]]
@@ -130,6 +144,7 @@ async function act(button,extend=false){
     const c=current,i=Number(arg),row=c?.activity[i];
     $("menu").hidden=true;
     if(cmd==="dismiss"){dismiss();return}
+    if(cmd==="stop"){await rpc("stop");return}
     if(cmd==="mobile"){document.body.classList.remove("open");return}
     if(cmd==="display"){displayDialog();return}
     if(["compact","visibility","up","down"].includes(cmd)){displayOption(cmd,arg);return}
@@ -273,7 +288,6 @@ async function act(button,extend=false){
     case "instructions":prefs.allFiles=$("allFiles").checked;prefs.instructions=$("instructions").value;remember();dismiss();break;
     case "chat":showChat();break;
     case "private":await privateReview();break;
-    case "stop":await rpc("stop");break;
     case "mic":{
         let result;
         try{result=await rpc("mic")}catch(e){recording=false;composer();throw e}

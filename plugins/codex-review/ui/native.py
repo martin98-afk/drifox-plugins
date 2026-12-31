@@ -128,7 +128,7 @@ def review(root, target, stop, update, *, binary="", timeout=1800):
         thread_id = turn_id = report = last_message = ""
         deadline = time.monotonic() + timeout
         try:
-            send("initialize", {"clientInfo": {"name": "drifox_review", "version": "1.0.0"}}, 1)
+            send("initialize", {"clientInfo": {"name": "drifox_review", "version": "1.0.1"}}, 1)
             while True:
                 if stop.is_set():
                     interrupt()
