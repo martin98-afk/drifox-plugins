@@ -2062,6 +2062,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.4/codex-acp-0.3.4-darwin.tar.gz",
+                    "sha256": "9b247671ee43279c96cfc26d00b83a5017c42c065bc28fda1796a2cea9693da1",
+                    "size": 6096932
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.4/codex-acp-0.3.4-linux.tar.gz",
+                    "sha256": "c81e6b4eeddf47830b89719bb2fa5ffcc0158c1d0692f15aace9e25f71a48063",
+                    "size": 6096331
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-acp-v0.3.4/codex-acp-0.3.4-win32.tar.gz",
+                    "sha256": "b55b8cb3b3d9fafdd7482ed840b0d058a02c1271417b26a97476bb6d302bc599",
+                    "size": 6141421
+                }
             }
         },
         {
@@ -5289,6 +5306,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.11/gateway-feishu-1.10.11-darwin.tar.gz",
+                    "sha256": "c63dd0f86ce8b1ec1eae59297e6211d67b2224d4f0a5f558014ca1b84151d38e",
+                    "size": 6155775
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.11/gateway-feishu-1.10.11-linux.tar.gz",
+                    "sha256": "593759549b03a787504523563a571aa027c3850a0ad03d8854dd917c92c151fb",
+                    "size": 5812228
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.11/gateway-feishu-1.10.11-win32.tar.gz",
+                    "sha256": "62b88286dda8079f7034aee81f1303c6d8193f5340b15a494077377a1c63fc0a",
+                    "size": 5208987
+                }
             }
         },
         {
