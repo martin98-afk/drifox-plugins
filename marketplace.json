@@ -13476,8 +13476,8 @@
         },
         {
             "name": "web-preview",
-            "description": "为项目中的静态 HTML 网页生成截图与约 6 秒的动效录屏，直接登记到成果栏。只录页面，不录桌面。使用本机 Python Playwright 和 Chrome 或 Chromium。",
-            "version": "1.0.0",
+            "description": "为本地静态 HTML 网页生成截图与约 6 秒的动效录屏，直接登记到成果栏。依赖 Node.js 运行时插件，优先使用已有 Chrome、Edge 或 Chromium，无需 Python Playwright。",
+            "version": "1.1.0",
             "author": "DriFox Team",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -13505,21 +13505,20 @@
                 "Playwright",
                 "capture_preview"
             ],
+            "dependencies": {
+                "plugins": {
+                    "node-runtime": ">=1.0.4"
+                }
+            },
             "min_host_version": "0.8.4",
             "api_version": 2,
             "capabilities": [
                 "tool.provider.register",
                 "tool.read",
-                "config.read"
+                "config.read",
+                "plugin.read"
             ],
-            "icon": "icon.svg",
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-web-preview-v1.0.0/web-preview-1.0.0-all.tar.gz",
-                    "sha256": "79a534dc40a2ddf30b8da9ed98c3faa068d8432367e4fb6bfbcf779d63951ee4",
-                    "size": 12378
-                }
-            }
+            "icon": "icon.svg"
         },
         {
             "name": "webapp-testing",
