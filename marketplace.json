@@ -5306,6 +5306,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.12/gateway-feishu-1.10.12-darwin.tar.gz",
+                    "sha256": "ec0fea64855f1c7ac7fb573620f766a49a7d314799b6e03343bab6d8493fd8c4",
+                    "size": 6156486
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.12/gateway-feishu-1.10.12-linux.tar.gz",
+                    "sha256": "b74bf345ac6e0f0f06f44b1090013197e65f11ef4a2e3990bcfd67f6353ce1e6",
+                    "size": 5813034
+                },
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-gateway-feishu-v1.10.12/gateway-feishu-1.10.12-win32.tar.gz",
+                    "sha256": "c18a571b48ef4b17a2f5b5555b46e2478743eaa9f7316a5894b37c07eba55382",
+                    "size": 5209651
+                }
             }
         },
         {
