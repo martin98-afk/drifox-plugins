@@ -1,7 +1,7 @@
 """页面预览只能通过已授权的会话工具执行，不能仅凭模型或命令输出登记成果。"""
 
+import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -13,9 +13,7 @@ import pytest
 
 
 def _load(name):
-    spec = spec_from_file_location(
-        name.split("/")[-1], Path(__file__).resolve().parents[1] / name
-    )
+    spec = spec_from_file_location(name.split("/")[-1], Path(__file__).resolve().parents[1] / name)
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -32,17 +30,9 @@ preview = _load("hooks/preview.py")
 
 def test_registration():
     entries = {}
-    capture.register(
-        {
-            "tool.provider.register": lambda name, schema, **options: entries.update(
-                {name: options}
-            )
-        }
-    )
+    capture.register({"tool.provider.register": lambda name, schema, **options: entries.update({name: options})})
     assert set(entries) == {"capture_preview"}
-    assert entries["capture_preview"]["metadata"]["nested_tools"] == {
-        "bash": "plugin:system-core"
-    }
+    assert entries["capture_preview"]["metadata"]["nested_tools"] == {"bash": "plugin:system-core"}
 
 
 def test_hint_follows_tool_availability_and_user_preference(monkeypatch):
@@ -83,9 +73,9 @@ def test_hint_follows_tool_availability_and_user_preference(monkeypatch):
 @pytest.fixture
 def page(tmp_path, monkeypatch):
     (tmp_path / "网页 1.html").write_bytes(b"<!doctype html><h1>Preview</h1>")
-    monkeypatch.setattr(
-        capture, "uuid4", lambda: SimpleNamespace(hex="abcdef0123456789")
-    )
+    monkeypatch.setattr(capture, "uuid4", lambda: SimpleNamespace(hex="abcdef0123456789"))
+    monkeypatch.setattr(capture, "_node", lambda: Path("/test/node"))
+    monkeypatch.setattr(capture, "_driver", lambda dispatch, node: Path("/test/cli.js"))
     return {"workdir": str(tmp_path)}
 
 
@@ -101,7 +91,7 @@ def page(tmp_path, monkeypatch):
 )
 def test_capture_verified_files_only(page, tmp_path, mode, movie, expected):
     def dispatch(name, args, deadline):
-        assert name == "bash" and " -I " in args["command"]
+        assert name == "bash" and "preview.cjs" in args["command"] and "python" not in args["command"].split()[0]
         assert args["command"].endswith("preview-abcdef012345 " + mode)
         assert args["timeout"] <= 55
         dest = tmp_path / "preview-abcdef012345"
@@ -109,21 +99,15 @@ def test_capture_verified_files_only(page, tmp_path, mode, movie, expected):
         (dest / "preview.png").write_bytes(b"\x89PNG\r\n\x1a\nPNG content")
         if movie == "motion.mp4":
             (dest / movie).write_bytes(b"\x00\x00\x00\x10ftypisom\x00\x00\x00\x01data")
-            (dest / "motion.webm").write_bytes(
-                b"\x1aE\xdf\xa3WebM"
-            )  # 同时存在时只发布 MP4
+            (dest / "motion.webm").write_bytes(b"\x1aE\xdf\xa3WebM")  # 同时存在时只发布 MP4
         elif movie:
-            (dest / movie).write_bytes(
-                b"GIF89a" if movie.endswith("gif") else b"\x1aE\xdf\xa3WebM"
-            )
+            (dest / movie).write_bytes(b"GIF89a" if movie.endswith("gif") else b"\x1aE\xdf\xa3WebM")
         else:
             (dest / "motion.webm").write_bytes(b"invalid")
             (dest / "motion.mp4").write_bytes(b"\x1aE\xdf\xa3WebM")
         return {"text": ("image" if mode == "image" else "video") + ": page errors: 0"}
 
-    result = capture._capture_impl(
-        dict(page, dispatch_tool=dispatch), path="网页 1.html", mode=mode
-    )
+    result = capture._capture_impl(dict(page, dispatch_tool=dispatch), path="网页 1.html", mode=mode)
     assert result.success and len(result.artifacts) == expected
     for item in result.artifacts:
         assert Path(item["path"]).as_uri() in result.content
@@ -167,9 +151,7 @@ def test_disallow_link_to_external_html(page, tmp_path):
         (work / "page.html").symlink_to(tmp_path / "网页 1.html")
     except OSError:
         pytest.skip("当前环境无法创建符号链接")
-    page.update(
-        workdir=str(work), dispatch_tool=lambda *a: pytest.fail("不能访问外部项目")
-    )
+    page.update(workdir=str(work), dispatch_tool=lambda *a: pytest.fail("不能访问外部项目"))
     assert not capture._capture_impl(page, "page.html").success
 
 
@@ -180,54 +162,64 @@ def test_no_publish_on_page_error_or_missing_output(page, tmp_path, bad_page):
         dest.mkdir()
         if bad_page:
             (dest / "preview.png").write_bytes(b"\x89PNG\r\n\x1a\nbody")
-        return {
-            "text": "video: page errors: 1"
-            if bad_page
-            else "已生成 preview.png 和 motion.webm"
-        }
+        return {"text": "video: page errors: 1" if bad_page else "已生成 preview.png 和 motion.webm"}
 
     result = capture._capture_impl(dict(page, dispatch_tool=dispatch), "网页 1.html")
     assert not result.success and not result.artifacts
 
 
-@pytest.mark.skipif(os.name == "nt", reason="Windows 使用 py -3")
-@pytest.mark.parametrize("installed", [True, False])
-def test_preview_python_selection(tmp_path, monkeypatch, installed):
-    # -S 隔离机器现有依赖。用同一个 Python 模拟系统解释器，切换后只保留 -I。
-    if installed:
-        (tmp_path / "packages").mkdir()
-        (tmp_path / "packages/playwright.py").touch()
-    (tmp_path / "playwright.py").touch()  # 工作目录中的同名文件不能参与选择
-    monkeypatch.setattr(
-        capture,
-        "_SCRIPT",
-        "import sys; print(sys.flags.isolated, sys.flags.no_site, *sys.argv[1:])",
-    )
-    python, isolated, inline, launcher, *args = shlex.split(
-        capture._command("网页 1.html", "out", "video")
-    )
-    assert (python, isolated, inline) == ("python3", "-I", "-c")
-    setup = """
-import shutil, site, sys
-site.getusersitepackages = lambda: 'packages'
-sys.prefix = 'venv'
-shutil.which = lambda name, path: sys.executable
-"""
-    run = subprocess.run(
-        [sys.executable, "-S", isolated, inline, setup + launcher, *args],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        timeout=10,
-        check=True,
-    )
-    assert run.stdout.strip() == f"1 {int(installed)} 网页 1.html out video"
+def test_requires_node_runtime():
+    manifest = json.loads((capture._ROOT / ".drifox-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert manifest["dependencies"] == {"plugins": {"node-runtime": ">=1.0.4"}}
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_upstream_node_before_path(tmp_path, monkeypatch, enabled):
+    from drifox_zero import sdk
+
+    exe = tmp_path / "deps" / sys.platform / ("node.exe" if os.name == "nt" else "bin/node")
+    exe.parent.mkdir(parents=True)
+    exe.touch(mode=0o755)
+    api = {"get": lambda name: SimpleNamespace(path=tmp_path), "is_enabled": lambda name: enabled}
+    monkeypatch.setattr(sdk, "caps_for", lambda *a, **k: lambda: api)
+    if enabled:
+        assert capture._node() == exe
+    else:
+        with pytest.raises(RuntimeError, match="上游插件"):
+            capture._node()
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_browser_setup_is_separate_and_only_once(page, tmp_path, approved):
+    calls = []
+
+    def dispatch(name, args, deadline):
+        calls.append(args["command"])
+        if len(calls) == 1:
+            return {"text": "Exit code: 0\nDRIFOX_PREVIEW_NEEDS_BROWSER"}
+        if len(calls) == 2:
+            assert "install chromium --only-shell" in calls[-1]
+            if not approved:
+                raise PermissionError("拒绝下载")
+            return {"text": "ok"}
+        assert calls[0] == calls[2]
+        dest = tmp_path / "preview-abcdef012345"
+        dest.mkdir()
+        (dest / "preview.png").write_bytes(b"\x89PNG\r\n\x1a\nPNG content")
+        return {"text": "image: page errors: 0"}
+
+    result = capture._capture_impl(dict(page, dispatch_tool=dispatch), "网页 1.html")
+    assert result.success == approved
+    assert len(calls) == (3 if approved else 2)
+    if not approved:
+        assert "拒绝下载" in result.error and not result.artifacts
 
 
 @pytest.mark.skipif(not shutil.which("ffprobe"), reason="需要 ffprobe 检查真实视频流")
 def test_recording_is_playable_h264(tmp_path):
     """有 Playwright 和 libx264 时走真实采集，检查编码而非只看扩展名。"""
-    pytest.importorskip("playwright.sync_api")
+    if not shutil.which("node") or not (capture._BUNDLED / "node_modules/playwright-core").exists():
+        pytest.skip("需要先构建 Node 预览依赖")
     ffmpeg = shutil.which("ffmpeg")
     if (
         not ffmpeg
@@ -245,15 +237,15 @@ def test_recording_is_playable_h264(tmp_path):
         "div{width:80px;height:80px;background:green;animation:slide 2s infinite}</style><div></div>"
     )
     run = subprocess.run(
-        [sys.executable, "-I", "-c", capture._SCRIPT, "index.html", "out", "video"],
+        ["node", str(capture._ADAPTER / "preview.cjs"), "index.html", "preview-000000000001", "video"],
         cwd=tmp_path,
         capture_output=True,
         timeout=45,
     )
-    if b"Executable doesn't exist" in run.stderr or b"is not found" in run.stderr:
+    if capture._BROWSER_NEEDED.encode() in run.stdout:
         pytest.skip("需要 Playwright Chromium 或 Chrome")
     assert run.returncode == 0, run.stderr
-    dest = tmp_path / "out"
+    dest = tmp_path / "preview-000000000001"
     assert {f.name for f in dest.iterdir()} == {"preview.png", "motion.mp4"}
     stream = subprocess.check_output(
         [

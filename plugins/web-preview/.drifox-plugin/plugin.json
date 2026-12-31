@@ -4,8 +4,8 @@
     "zh": "预览网页",
     "en": "Web Preview"
   },
-  "description": "为项目中的静态 HTML 网页生成截图与约 6 秒的动效录屏，直接登记到成果栏。只录页面，不录桌面。使用本机 Python Playwright 和 Chrome 或 Chromium。",
-  "version": "1.0.0",
+  "description": "为本地静态 HTML 网页生成截图与约 6 秒的动效录屏，直接登记到成果栏。依赖 Node.js 运行时插件，优先使用已有 Chrome、Edge 或 Chromium，无需 Python Playwright。",
+  "version": "1.1.0",
   "icon": "icon.svg",
   "type": "user",
   "api_version": 2,
@@ -29,6 +29,25 @@
   "capabilities": [
     "tool.provider.register",
     "tool.read",
-    "config.read"
-  ]
+    "config.read",
+    "plugin.read"
+  ],
+  "dependencies": {
+    "plugins": {
+      "node-runtime": ">=1.0.4"
+    }
+  },
+  "deps": {
+    "prepare": {
+      "win32": {
+        "script": "opsprep/prepare.py"
+      },
+      "linux": {
+        "script": "opsprep/prepare.py"
+      },
+      "darwin": {
+        "script": "opsprep/prepare.py"
+      }
+    }
+  }
 }

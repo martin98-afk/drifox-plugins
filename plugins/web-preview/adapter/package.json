@@ -1,0 +1,10 @@
+{
+  "name": "drifox-web-preview",
+  "private": true,
+  "version": "1.1.0",
+  "dependencies": {
+    "playwright-core": "1.60.0",
+    "gifenc": "1.0.3",
+    "jpeg-js": "0.4.4"
+  }
+}

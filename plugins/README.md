@@ -231,7 +231,7 @@
 | [self-evolver](self-evolver/) | DriFox 自进化工具集 — AI 可调用的 7 个工具：生成插件骨架、校验插件结构、扫描分析插件、管理 MCP 服务器配置（含 credential 凭据声明）、记录进化审计日志、查询系统日志诊断、发布到市场，配合技能引导实现自我开发/优化/修复插件。 | tools, skills |
 | [showcase](showcase/) | 递归收集目录中的图片、视频、网页和文本，合并显式指定的文件，去重后批量展示到成果栏。 | tools |
 | [tool-locator](tool-locator/) | 开发期工具：查找可热重载工具插件的实现文件路径（tools/*.py），方便直接修改并热重载生效；工具不足时可加载 plugin-creator 技能自行开发新工具。 | tools |
-| [web-preview](web-preview/) | 为项目中的静态 HTML 网页生成截图与约 6 秒的动效录屏，直接登记到成果栏。只录页面，不录桌面。使用本机 Python Playwright 和 Chrome 或 Chromium。 | tools, hooks |
+| [web-preview](web-preview/) | 为本地静态 HTML 网页生成截图与约 6 秒的动效录屏，直接登记到成果栏。依赖 Node.js 运行时插件，优先使用已有 Chrome、Edge 或 Chromium，无需 Python Playwright。 | tools, hooks |
 | [win-powershell](win-powershell/) | 专用 Windows PowerShell 执行工具——强制走 PowerShell 原生入口运行 PS 脚本/命令（cmdlet、管道对象、ConvertTo-Json），自动处理 UTF-8 编码与超时，区别于通用 bash 工具。 | tools |
 | [workflow](workflow/) | 受限 Python 脚本编排子智能体：条件/循环/并行扇出，默认后台立即返回 run_id，对话流实时卡片可见进度；支持 save/list/load/resume | tools |
 
