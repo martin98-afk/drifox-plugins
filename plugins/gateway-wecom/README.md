@@ -1,5 +1,7 @@
 # Gateway WeCom - DriFox 插件
 
+1.4.6 · 企业微信逐段核对主动消息和流式续发结果，后续分片被拒绝时报告投递失败。重连时清理旧回调凭据和流状态。
+
 企业微信 (WeCom) AI Bot 适配器（社区插件，万物即插件 Phase E）：通过 WebSocket 长连接与 AI Bot Gateway 通信；不依赖第三方 SDK，复用宿主 aiohttp/httpx。
 
 从 DriFox 主程序迁出，平台适配器独立成社区插件。

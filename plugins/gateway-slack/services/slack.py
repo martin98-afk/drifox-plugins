@@ -12,13 +12,16 @@ from __future__ import annotations
 
 
 import asyncio
+from contextvars import ContextVar
 import os
 import sys
 from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
-from drifox_zero.sdk import BasePlatformAdapter, SendResult
+from drifox_zero.sdk import BasePlatformAdapter, MessageEvent, MessageType, SendResult
+
+_reply = ContextVar("slack_reply", default=None)
 
 
 # ── 插件自包含依赖注入：优先加载本插件 deps/ 目录 ────────────────
@@ -48,11 +51,15 @@ class SlackAdapter(BasePlatformAdapter):
         self._bot_token = cfg["bot_token"] or os.getenv("SLACK_BOT_TOKEN")
         self._app_token = cfg["app_token"] or os.getenv("SLACK_APP_TOKEN")
         self._client = None
+        self._socket = None
+        self._incoming = set()
         # 流式状态：chat_id -> {ts, last_edit, last_text}
         self._stream_states: Dict[str, Dict[str, Any]] = {}
 
     async def connect(self) -> bool:
         """连接到 Slack"""
+        if self._socket or self._client:
+            await self.disconnect()
         if not self._bot_token:
             logger.error("[Slack] bot_token is required")
             return False
@@ -64,8 +71,33 @@ class SlackAdapter(BasePlatformAdapter):
             client = WebClient(token=self._bot_token)
 
             # 验证 token
-            await asyncio.to_thread(client.auth_test)
+            identity = await asyncio.to_thread(client.auth_test)
             self._client = client
+            if self._app_token:
+                from slack_sdk.socket_mode import SocketModeClient
+                from slack_sdk.socket_mode.response import SocketModeResponse
+
+                loop = asyncio.get_running_loop()
+                socket = SocketModeClient(app_token=self._app_token, web_client=client)
+                self._socket = socket
+                self._bot_user = identity.get("user_id", "")
+
+                def listen(sender, request):
+                    if sender is not self._socket or loop.is_closed():
+                        return
+                    sender.send_socket_mode_response(SocketModeResponse(envelope_id=request.envelope_id))
+                    if request.type == "events_api":
+                        loop.call_soon_threadsafe(self._schedule, sender, request.payload)
+
+                socket.socket_mode_request_listeners.append(listen)
+                opening = asyncio.create_task(asyncio.to_thread(socket.connect))
+                try:
+                    await asyncio.shield(opening)
+                except asyncio.CancelledError:
+                    # 必须在建连线程退出后关闭，否则旧连接会重新启用自动重连。
+                    await asyncio.gather(opening, return_exceptions=True)
+                    await self.disconnect()
+                    raise
             self._last_error = None
 
             self._connected = True
@@ -73,11 +105,50 @@ class SlackAdapter(BasePlatformAdapter):
             return True
 
         except Exception as e:
+            await self.disconnect()
             self._last_error = f"Slack 验证失败（{type(e).__name__}），请检查 Bot Token、工作区授权与网络"
             logger.warning("[Slack] {}", self._last_error)
             return False
 
+    def _schedule(self, socket, payload):
+        if socket is not self._socket:
+            return
+        task = asyncio.create_task(self._receive(payload))
+        self._incoming.add(task)
+        task.add_done_callback(self._incoming.discard)
+
+    async def _receive(self, payload):
+        event = payload.get("event") or {}
+        direct = event.get("channel_type") == "im"
+        if event.get("type") != ("message" if direct else "app_mention"):
+            return
+        user, channel = event.get("user"), event.get("channel")
+        if not user or not channel or event.get("bot_id") or event.get("subtype") or user == self._bot_user:
+            return
+        text = (event.get("text") or "").replace(f"<@{self._bot_user}>", "", 1).strip()
+        if not text:
+            return
+        token = _reply.set((channel, event.get("thread_ts") or event.get("ts"), user, payload.get("team_id")))
+        try:
+            await self.handle_message(MessageEvent(
+                text=text, message_type=MessageType.TEXT, platform="slack", chat_id=channel,
+                chat_type="dm" if direct else "group", user_id=user, user_name=user,
+                message_id=str(payload.get("event_id") or event.get("client_msg_id") or event.get("ts") or ""),
+            ))
+        except Exception as exc:
+            logger.warning("[Slack] 入站分发失败 {}", type(exc).__name__)
+        finally:
+            _reply.reset(token)
+
     async def disconnect(self) -> None:
+        socket, self._socket = self._socket, None
+        if socket:
+            await asyncio.to_thread(socket.close)
+        tasks = [task for task in self._incoming if task is not asyncio.current_task()]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
         self._client = None
         self._stream_states.clear()
         self._connected = False
@@ -94,12 +165,14 @@ class SlackAdapter(BasePlatformAdapter):
         """开流，返回 stream_key=``sl:<chat_id>:<ts>``；失败返回 None。"""
         if not self._client:
             return None
+        context = _reply.get()
+        params = {"channel": chat_id}
+        if context and context[0] == chat_id:
+            params.update(thread_ts=context[1], recipient_user_id=context[2])
+            if context[3]:
+                params["recipient_team_id"] = context[3]
         try:
-            response = await asyncio.to_thread(
-                self._client.api_call,
-                "chat.startStream",
-                json={"channel": chat_id, "markdown_text": "💭 正在思考…"},
-            )
+            response = await asyncio.to_thread(self._client.api_call, "chat.startStream", json=params)
             ts = response.get("ts") if response else None
         except Exception as e:
             logger.debug("[Slack] startStream 不可用，回退普通消息: {}", e)
@@ -109,12 +182,12 @@ class SlackAdapter(BasePlatformAdapter):
         self._stream_states[chat_id] = {
             "ts": ts,
             "last_edit": 0.0,
-            "last_text": "💭 正在思考…",
+            "last_text": "",
         }
         return f"sl:{chat_id}:{ts}"
 
     async def update_stream(self, stream_key: str, snapshot: str) -> bool:
-        """追加流式内容（全量 markdown_text）；单次失败不致命。"""
+        """只追加快照新增的文字，最终内容变化时在收尾阶段校正。"""
         state = self._stream_state(stream_key)
         if state is None or not self._client:
             return False
@@ -123,8 +196,9 @@ class SlackAdapter(BasePlatformAdapter):
         now = _time.monotonic()
         if now - float(state.get("last_edit") or 0.0) < self._STREAM_EDIT_INTERVAL:
             return True
-        text = (snapshot or "").strip()
-        if not text or text == state.get("last_text"):
+        text = snapshot or ""
+        prefix = state["last_text"]
+        if not text.startswith(prefix) or len(text) <= len(prefix) or len(text) > self.MAX_MESSAGE_LENGTH:
             return True
         try:
             await asyncio.to_thread(
@@ -133,7 +207,7 @@ class SlackAdapter(BasePlatformAdapter):
                 json={
                     "channel": str(stream_key.split(":", 2)[1]),
                     "ts": state["ts"],
-                    "markdown_text": text[: self.MAX_MESSAGE_LENGTH],
+                    "markdown_text": text[len(prefix):],
                 },
             )
         except Exception as e:
@@ -149,22 +223,28 @@ class SlackAdapter(BasePlatformAdapter):
         if state is None or not self._client:
             return SendResult(success=False, error="unknown stream")
         chat_id = str(stream_key.split(":", 2)[1])
+        first, *rest = self._split_message(final or "（无输出）")
+        prefix = state["last_text"]
+        rewrite = not first.startswith(prefix) and hasattr(self._client, "chat_update")
+        suffix = first if not first.startswith(prefix) else first[len(prefix):]
+        args = {"channel": chat_id, "ts": state["ts"]}
         try:
-            await asyncio.to_thread(
-                self._client.api_call,
-                "chat.stopStream",
-                json={
-                    "channel": chat_id,
-                    "ts": state["ts"],
-                    "markdown_text": (final or "（无输出）")[: self.MAX_MESSAGE_LENGTH],
-                },
-            )
+            if suffix and not rewrite:
+                args["markdown_text"] = suffix
+            await asyncio.to_thread(self._client.api_call, "chat.stopStream", json=args)
+            if rewrite:
+                await asyncio.to_thread(self._client.chat_update, **args, text=first)
+            for part in rest:
+                result = await self.send(chat_id, part)
+                if not result.success:
+                    return SendResult(success=False, message_id=state["ts"], error="部分正文未送达")
             return SendResult(success=True, message_id=state["ts"])
         except Exception as e:
             logger.warning("[Slack] stopStream failed: {}", e)
             return SendResult(success=False, error=str(e))
         finally:
-            self._stream_states.pop(chat_id, None)
+            if self._stream_states.get(chat_id) is state:
+                self._stream_states.pop(chat_id, None)
 
     def _stream_state(self, stream_key: str) -> Optional[Dict[str, Any]]:
         """解析 ``sl:<chat_id>:<ts>`` 定位流状态。"""
@@ -173,7 +253,8 @@ class SlackAdapter(BasePlatformAdapter):
         parts = stream_key.split(":", 2)
         if len(parts) != 3:
             return None
-        return self._stream_states.get(parts[1])
+        state = self._stream_states.get(parts[1])
+        return state if state and str(state["ts"]) == parts[2] else None
 
     async def send(
         self,
@@ -205,8 +286,10 @@ class SlackAdapter(BasePlatformAdapter):
                 }
 
                 # 添加线程回复
-                if reply_to:
-                    kwargs["thread_ts"] = reply_to
+                context = _reply.get()
+                thread = reply_to or (context[1] if context and context[0] == chat_id else None)
+                if thread:
+                    kwargs["thread_ts"] = thread
 
                 response = await asyncio.to_thread(self._client.chat_postMessage, **kwargs)
                 message_ids.append(response["ts"])

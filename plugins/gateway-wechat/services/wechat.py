@@ -228,6 +228,8 @@ class WechatAdapter(BasePlatformAdapter):
 
         # 长轮询游标（持久化，避免重启重复消费）
         self._get_updates_buf: str = ""
+        self._dispatch_tasks = set()
+        self._cursor_batches = []
 
         # context_token 缓存（user_id → {token, ts}）被动回复凭据
         self._context_tokens: Dict[str, Dict[str, Any]] = {}
@@ -270,7 +272,7 @@ class WechatAdapter(BasePlatformAdapter):
             self._connected = True
             self._running = True
             self._backoff_idx = 0
-            # 首次轮询已经推进了游标，必须交给同一分发逻辑。
+            # 首批同样等宿主受理后才持久化游标。
             self._poll_task = asyncio.create_task(self._poll_loop(messages))
             logger.info("[Wechat] Connected (iLink long-polling)")
             return True
@@ -310,7 +312,16 @@ class WechatAdapter(BasePlatformAdapter):
         current = asyncio.current_task()
         if task is not None and not task.done() and task is not current:
             task.cancel()
-        self._save_cursor()
+        # 未受理的批次留给下次轮询。旧连接的任务不能推进新连接的游标。
+        self._cursor_batches.clear()
+        dispatching = self._dispatch_tasks - {asyncio.current_task()}
+        for pending in dispatching:
+            pending.cancel()
+        if dispatching:
+            await asyncio.gather(*dispatching, return_exceptions=True)
+        self._dispatch_tasks.clear()
+        self._get_updates_buf = ""
+        self._context_tokens.clear()
         if self._http_client:
             await self._http_client.aclose()
         self._http_client = None
@@ -358,21 +369,26 @@ class WechatAdapter(BasePlatformAdapter):
         from drifox_zero.sdk import get_cache_dir
 
         d = get_cache_dir("wechat")
-        return d / "cursor.json"
+        account = hashlib.sha256(self._bot_token.encode()).hexdigest()[:20]
+        return d / f"cursor-{account}.json"
 
     def _load_cursor(self) -> None:
         try:
             p = self._cursor_path()
+            legacy = p.with_name("cursor.json")
+            if not p.exists() and legacy.exists():
+                legacy.replace(p)
             if p.exists():
                 self._get_updates_buf = json.loads(p.read_text(encoding="utf-8")).get("get_updates_buf", "")
         except Exception as e:
             logger.debug(f"[Wechat] load cursor failed: {e}")
 
-    def _save_cursor(self) -> None:
+    def _save_cursor(self, cursor: str) -> None:
         try:
-            self._cursor_path().write_text(
-                json.dumps({"get_updates_buf": self._get_updates_buf}), encoding="utf-8"
-            )
+            path = self._cursor_path()
+            temp = path.with_suffix(".tmp")
+            temp.write_text(json.dumps({"get_updates_buf": cursor}), encoding="utf-8")
+            temp.replace(path)
         except Exception as e:
             logger.debug(f"[Wechat] save cursor failed: {e}")
 
@@ -395,7 +411,6 @@ class WechatAdapter(BasePlatformAdapter):
         buf = data.get("get_updates_buf")
         if buf:
             self._get_updates_buf = buf
-            self._save_cursor()
 
         msgs = data.get("msgs") or []
         if msgs:
@@ -417,6 +432,8 @@ class WechatAdapter(BasePlatformAdapter):
                 else:
                     msgs, expired, err = await self._poll_once()
 
+                if not self._running:
+                    return
                 if expired:
                     logger.error("[Wechat] Session expired (errcode -14), polling stopped")
                     self._last_error = "bot_token 已失效，请重新扫码登录"
@@ -437,11 +454,7 @@ class WechatAdapter(BasePlatformAdapter):
                 self._connected = True
                 self._last_error = None
 
-                for msg in msgs:
-                    try:
-                        self._handle_inbound(msg)
-                    except Exception as e:
-                        logger.error(f"[Wechat] handle_inbound error: {e}", exc_info=True)
+                self._dispatch_batch(msgs)
         except asyncio.CancelledError:
             pass
         except Exception as e:
@@ -481,15 +494,43 @@ class WechatAdapter(BasePlatformAdapter):
                     return str(voice["text"])
         return ""
 
-    def _handle_inbound(self, msg: Dict[str, Any]) -> None:
+    def _dispatch_batch(self, messages):
+        # 各批次可并行下载附件，磁盘游标只跨过已连续受理的批次，不阻塞 /stop 和提问答案。
+        if not self._get_updates_buf:
+            for msg in messages:
+                self._handle_inbound(msg)
+            return
+        batch = [self._get_updates_buf, len(messages)]
+        self._cursor_batches.append(batch)
+
+        def advance():
+            cursor = ""
+            while self._cursor_batches and not self._cursor_batches[0][1]:
+                cursor = self._cursor_batches.pop(0)[0]
+            if cursor:
+                self._save_cursor(cursor)
+
+        def accepted(ok=True):
+            if not ok:
+                self._last_error = "宿主未能保存消息，请检查存储并重连"
+                self._connected = self._running = False
+                return
+            batch[1] -= 1
+            advance()
+
+        for msg in messages:
+            if not self._handle_inbound(msg, accepted):
+                accepted()
+        advance()
+
+    def _handle_inbound(self, msg: Dict[str, Any], accepted=None) -> bool:
         """处理入站消息 → 标准化 MessageEvent → handle_message"""
         from_user_id = msg.get("from_user_id") or ""
         if not from_user_id or from_user_id.endswith("@im.bot"):
-            return
+            return False
 
         logger.info(
-            f"[Wechat] 入站消息 from={from_user_id[:16]} "
-            f"items={len(msg.get('item_list') or [])} keys={sorted(msg.keys())[:10]}"
+            "[Wechat] 收到入站消息，{} 个内容项", len(msg.get("item_list") or [])
         )
 
         # 被动回复凭据
@@ -503,7 +544,7 @@ class WechatAdapter(BasePlatformAdapter):
         has_file = self._has_file(item_list)
         if not text.strip() and not has_image and not has_file:
             logger.debug(f"[Wechat] Non-text message skipped (from={from_user_id[:12]})")
-            return
+            return False
 
         event = MessageEvent(
             text=text.strip(),
@@ -514,7 +555,7 @@ class WechatAdapter(BasePlatformAdapter):
                 if has_file
                 else MessageType.TEXT
             ),
-            message_id=str(msg.get("client_id") or uuid.uuid4()),
+            message_id=str(msg.get("client_id") or msg.get("message_id") or ""),
             chat_id=f"dm:{from_user_id}",
             user_id=from_user_id,
             user_name=from_user_id.split("@")[0] or "微信用户",
@@ -523,7 +564,27 @@ class WechatAdapter(BasePlatformAdapter):
         )
         # 事件分发（poll_loop 已在事件循环内，create_task 安全）；
         # 有图时先下载解密再交给宿主，下载失败不阻断文本
-        asyncio.get_running_loop().create_task(self._dispatch_with_media(event, item_list))
+        if accepted:
+            event.metadata["on_accepted"] = accepted
+
+        async def dispatch():
+            try:
+                if not self._message_handler:
+                    raise RuntimeError("未绑定宿主")
+                await self._dispatch_with_media(event, item_list)
+                # 旧宿主未消费回调时，等待本轮完成再确认。
+                callback = event.metadata.pop("on_accepted", None)
+                if callback and self._running:
+                    callback()
+            except Exception as exc:
+                logger.warning("[Wechat] 入站分发失败 {}", type(exc).__name__)
+                self._last_error = "消息未交给宿主，请重新连接后恢复"
+                self._connected = self._running = False
+
+        task = asyncio.create_task(dispatch())
+        self._dispatch_tasks.add(task)
+        task.add_done_callback(self._dispatch_tasks.discard)
+        return True
 
     # ── 入站图片 ────────────────────────────────────────
 
@@ -761,7 +822,7 @@ class WechatAdapter(BasePlatformAdapter):
                 if ci < len(chunks) - 1:
                     await asyncio.sleep(0.5)  # 分片间隔，降低限流概率
 
-            return SendResult(success=ok, error=err, retryable=(err is None or "HTTP" in str(err)))
+            return SendResult(success=ok, error=None if ok else err, retryable=not ok and "HTTP" in str(err))
         except Exception as e:
             logger.error(f"[Wechat] Send failed: {e}", exc_info=True)
             return SendResult(success=False, error=str(e), retryable=True)

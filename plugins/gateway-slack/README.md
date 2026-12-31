@@ -1,5 +1,7 @@
 # Gateway Slack - DriFox 插件
 
+1.4.0 · Slack 接入 Socket Mode。为应用启用 Socket Mode 并配置具有 connections:write 权限的 App Token，订阅 message.im 和 app_mention，向机器人授权 im:history、app_mentions:read、chat:write 后重新安装到工作区。私聊和群内提及可在原线程回复。流式只追加新增文字，超长部分继续分片。仅有 Bot Token 时可主动发送，无法接收事件。
+
 Slack 平台适配器（社区插件，万物即插件 Phase E）：使用 Slack Web API 收发消息，支持 Block Kit 格式、长消息分片；基于 slack-sdk。
 
 从 DriFox 主程序迁出，平台适配器独立成社区插件。

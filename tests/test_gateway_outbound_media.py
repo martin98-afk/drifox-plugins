@@ -424,6 +424,7 @@ def test_feishu_card_action_answer_injects_message():
         coro.close()
 
     adapter._handler_loop = _Loop()
+    adapter._chat_types = {"oc_chat": "dm"}
 
     async def _handler(ev):
         return None

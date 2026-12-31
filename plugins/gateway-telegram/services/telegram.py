@@ -356,13 +356,27 @@ class TelegramAdapter(BasePlatformAdapter):
                     kwargs["reply_to_message_id"] = int(reply_to)
                 if metadata and metadata.get("thread_id"):
                     kwargs["message_thread_id"] = int(metadata["thread_id"])
-                msg = await self._bot.send_message(**kwargs)
+                msg = await self._send_text_part(part, kwargs)
                 last_msg_id = str(msg.message_id)
             return SendResult(success=True, message_id=last_msg_id)
 
         except Exception as e:
             logger.error(f"[Telegram] Send failed: {e}")
             return SendResult(success=False, error=str(e))
+
+    async def _send_text_part(self, plain, kwargs):
+        """仅在平台明确拒绝 HTML 时回退，网络超时不能当作拒绝。"""
+        try:
+            return await self._bot.send_message(**kwargs)
+        except Exception as exc:
+            detail = str(exc).lower()
+            if "parse_mode" not in kwargs or not any(
+                reason in detail for reason in ("parse entities", "unsupported start tag", "message is too long")
+            ):
+                raise
+            kwargs = {key: value for key, value in kwargs.items() if key != "parse_mode"}
+            kwargs["text"] = plain
+            return await self._bot.send_message(**kwargs)
 
     @staticmethod
     def _split_telegram(text: str, limit: int) -> list:
@@ -581,6 +595,7 @@ class TelegramAdapter(BasePlatformAdapter):
             return SendResult(success=False, error="unknown stream")
         chat_id = state["chat_id"]
         message_id = state["message_id"]
+        last_id = None
         try:
             # SDK 缺失或 HTML 解析失败时退纯文本，保证最终内容仍能送达
             try:
@@ -591,7 +606,6 @@ class TelegramAdapter(BasePlatformAdapter):
                 parse_mode = None
 
             parts = self._split_telegram(final or "（无输出）", 3800)
-            last_id = message_id
             html_kwargs = {
                 "chat_id": chat_id,
                 "message_id": message_id,
@@ -609,6 +623,7 @@ class TelegramAdapter(BasePlatformAdapter):
                         message_id=message_id,
                         text=parts[0][: self.MAX_MESSAGE_LENGTH],
                     )
+            last_id = message_id
             for part in parts[1:]:
                 send_kwargs = {
                     "chat_id": chat_id,
@@ -616,14 +631,15 @@ class TelegramAdapter(BasePlatformAdapter):
                 }
                 if parse_mode:
                     send_kwargs["parse_mode"] = parse_mode
-                msg = await self._bot.send_message(**send_kwargs)
+                msg = await self._send_text_part(part, send_kwargs)
                 last_id = msg.message_id
             return SendResult(success=True, message_id=str(last_id))
         except Exception as e:
             logger.warning(f"[Telegram] finish_stream failed: {e}")
-            return SendResult(success=False, error=str(e))
+            return SendResult(success=False, message_id=str(last_id) if last_id else None, error=str(e))
         finally:
-            self._stream_states.pop(str(chat_id), None)
+            if self._stream_states.get(str(chat_id)) is state:
+                self._stream_states.pop(str(chat_id), None)
 
     def _stream_state(self, stream_key: str) -> Optional[Dict[str, Any]]:
         """解析 ``tg:<chat_id>:<message_id>`` 定位流状态。"""
@@ -632,7 +648,8 @@ class TelegramAdapter(BasePlatformAdapter):
         parts = stream_key.split(":", 2)
         if len(parts) != 3:
             return None
-        return self._stream_states.get(parts[1])
+        state = self._stream_states.get(parts[1])
+        return state if state and str(state["message_id"]) == parts[2] else None
 
     @staticmethod
     def _is_not_modified(exc: Exception) -> bool:

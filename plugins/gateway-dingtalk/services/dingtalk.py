@@ -15,6 +15,7 @@ from __future__ import annotations
 # （平台目录优先，见 app/plugins/deps_loader.py），插件组件不再自理 sys.path。
 import asyncio
 import json
+import time
 import uuid
 from typing import Any, Dict, Optional
 
@@ -268,12 +269,6 @@ class DingTalkAdapter(BasePlatformAdapter):
     async def _on_message(self, message: Any) -> None:
         """处理收到的消息"""
         msg_id = getattr(message, "message_id", None) or ""
-        if not msg_id:
-            # 钉钉 SDK 通常会提供 message_id（对应 msgId），
-            # 如果缺失则用 conversation_id + sender_id + text 组合作为去重键
-            sender_id = getattr(message, "sender_id", "") or ""
-            text = self._extract_text(message) or ""
-            msg_id = f"{sender_id}:{text[:50]}"
         conversation_id = getattr(message, "conversation_id", "") or ""
         conversation_type = getattr(message, "conversation_type", "1")
         is_group = str(conversation_type) == "2"
@@ -323,10 +318,6 @@ class DingTalkAdapter(BasePlatformAdapter):
     def _on_message_sync(self, message: Any) -> None:
         """同步处理收到的消息（供 ChatbotHandler 调用）"""
         msg_id = getattr(message, "message_id", None) or ""
-        if not msg_id:
-            sender_id = getattr(message, "sender_id", "") or ""
-            text = self._extract_text(message) or ""
-            msg_id = f"{sender_id}:{text[:50]}"
         conversation_id = getattr(message, "conversation_id", "") or ""
         conversation_type = getattr(message, "conversation_type", "1")
         is_group = str(conversation_type) == "2"
@@ -571,7 +562,7 @@ class DingTalkAdapter(BasePlatformAdapter):
                 headers={"x-acs-dingtalk-access-token": token},
                 json=body,
             )
-            if response.status_code != 200:
+            if not self._accepted(response):
                 logger.debug(
                     "[DingTalk] AI 卡片不可用，回退普通消息: HTTP {} {}",
                     response.status_code,
@@ -619,26 +610,36 @@ class DingTalkAdapter(BasePlatformAdapter):
             return SendResult(success=False, error="unknown stream")
         chat_id = str(stream_key.split(":", 2)[1])
         text = (final or "（无输出）").strip() or "（无输出）"
+        written = False
         try:
             await self._push_card_stream(state, text, finalize=True)
+            written = True
             # 落最终态：模板的 finished 样式与完整内容
             token = await self._get_access_token()
-            if token and self._http_client:
-                await self._http_client.put(
+            if not token or not self._http_client:
+                raise RuntimeError("未能获取卡片更新凭据")
+            response = await self._http_client.put(
                     "https://api.dingtalk.com/v1.0/card/instances",
                     headers={"x-acs-dingtalk-access-token": token},
                     json={
                         "outTrackId": state["out_track_id"],
-                        "cardData": self._card_data(text, "3"),
+                        "cardData": self._card_data(text[: self._CARD_CONTENT_LIMIT], "3"),
                         "cardUpdateOptions": {"updateCardDataByKey": True},
                     },
                 )
+            if not self._accepted(response):
+                raise RuntimeError("卡片最终状态更新失败")
+            for offset in range(self._CARD_CONTENT_LIMIT, len(text), self._CARD_CONTENT_LIMIT):
+                result = await self.send(chat_id, text[offset:offset + self._CARD_CONTENT_LIMIT])
+                if not result.success:
+                    return SendResult(success=False, message_id=state["out_track_id"], error="部分正文未送达")
             return SendResult(success=True, message_id=state["out_track_id"])
         except Exception as e:
-            logger.warning("[DingTalk] finish_stream failed: {}", e)
-            return SendResult(success=False, error=str(e))
+            logger.warning("[DingTalk] finish_stream failed: {}", type(e).__name__)
+            return SendResult(success=False, message_id=state["out_track_id"] if written else None, error=str(e))
         finally:
-            self._stream_states.pop(chat_id, None)
+            if self._stream_states.get(chat_id) is state:
+                self._stream_states.pop(chat_id, None)
 
     async def _push_card_stream(self, state: Dict[str, Any], text: str, finalize: bool) -> None:
         """推一帧 v1.0/card/streaming（全量内容）。"""
@@ -658,8 +659,21 @@ class DingTalkAdapter(BasePlatformAdapter):
                 "isError": False,
             },
         )
+        if not self._accepted(response):
+            raise RuntimeError(f"卡片推送失败 HTTP {response.status_code}")
+
+    @staticmethod
+    def _accepted(response):
         if response.status_code != 200:
-            raise RuntimeError(f"HTTP {response.status_code}: {response.text[:200]}")
+            return False
+        if getattr(response, "text", None) == "":
+            return True
+        try:
+            data = response.json()
+        except ValueError:
+            return False
+        return (isinstance(data, dict) and data.get("success") is not False
+                and data.get("errcode", 0) in (0, "0") and data.get("code") in (None, 0, "0", "OK"))
 
     @staticmethod
     def _card_data(text: str, flow_status: str) -> Dict[str, Any]:
@@ -681,15 +695,12 @@ class DingTalkAdapter(BasePlatformAdapter):
         parts = stream_key.split(":", 2)
         if len(parts) != 3:
             return None
-        return self._stream_states.get(parts[1])
+        state = self._stream_states.get(parts[1])
+        return state if state and str(state["out_track_id"]) == parts[2] else None
 
     async def send(self, chat_id: str, content: str, **kwargs) -> SendResult:
         """发送消息"""
-        logger.debug(
-            "[DingTalk] send() called, chat_id="
-            + chat_id[:20]
-            + f", content_len={len(content)}, webhooks={list(self._session_webhooks.keys())}"
-        )
+        logger.debug("[DingTalk] 发送正文，{} 字符", len(content))
 
         webhook_info = self._session_webhooks.get(chat_id)
         if not webhook_info:
@@ -697,6 +708,8 @@ class DingTalkAdapter(BasePlatformAdapter):
             return SendResult(success=False, error="钉钉会话回复地址已过期或不存在，请先在该会话给机器人发一条消息", retryable=False)
 
         webhook, expired_time = webhook_info
+        if expired_time and float(expired_time) / (1000 if float(expired_time) > 1e11 else 1) <= time.time():
+            return SendResult(success=False, error="会话回复地址已过期，请重新发消息")
 
         if not self._http_client:
             return SendResult(success=False, error="HTTP client not initialized", retryable=False)
@@ -707,12 +720,12 @@ class DingTalkAdapter(BasePlatformAdapter):
 
             response = await self._http_client.post(webhook, json=payload)
 
-            if response.status_code == 200:
+            if self._accepted(response):
                 return SendResult(success=True)
             else:
                 return SendResult(
                     success=False,
-                    error=f"HTTP {response.status_code}: {response.text}",
+                    error=f"平台未确认发送，HTTP {response.status_code}",
                     retryable=response.status_code >= 500,
                 )
 
@@ -730,75 +743,11 @@ class DingTalkAdapter(BasePlatformAdapter):
 
         webhook, _ = webhook_info
 
-        try:
-            from pathlib import Path
-
-            import httpx
-
-            image_path = str(image_path)
-
-            # 如果是 URL，先下载到本地缓存
-            # 副作用：image_path 会被重写为本地 UUID 文件名，
-            # 后续 text 消息的 content 用本地文件名（避免泄漏原始 URL）。
-            if image_path.startswith("http"):
-                cache_dir = get_cache_dir("images")
-                cache_dir.mkdir(parents=True, exist_ok=True)
-
-                async with httpx.AsyncClient(timeout=30.0) as client:
-                    response = await client.get(image_path)
-                    response.raise_for_status()
-
-                    ext = ".jpg"
-                    if "." in image_path:
-                        ext = "." + image_path.rsplit(".", 1)[-1].split("?")[0]
-
-                    filename = f"img_{uuid.uuid4().hex[:12]}{ext}"
-                    filepath = cache_dir / filename
-                    filepath.write_bytes(response.content)
-                    image_path = str(filepath)
-
-            # TODO(dingtalk-media-upload): 真实图片发送需要先调钉钉 media API
-            # 上传文件获取 media_id，再构造 msgtype=image 的消息体。
-            # 当前实现是降级占位：直接发文本消息显示文件名。
-            # 参考文档: https://open.dingtalk.com/document/orgapp-server/upload-media-files
-            payload = {"msg": {"msgtype": "text", "text": {"content": f"🖼️ Image: {Path(image_path).name}"}}}
-
-            response = await self._http_client.post(webhook, json=payload)
-
-            if response.status_code == 200:
-                return SendResult(success=True)
-            else:
-                return SendResult(
-                    success=False, error=f"HTTP {response.status_code}", retryable=response.status_code >= 500
-                )
-
-        except Exception as e:
-            logger.error(f"[DingTalk] Send image failed: {e}", exc_info=True)
-            return SendResult(success=False, error=str(e), retryable=True)
+        # Webhook 没有上传文件，不能把发送文件名算作附件送达。
+        return SendResult(success=False, error="当前钉钉会话不支持原生图片上传")
 
     async def send_file(self, chat_id: str, file_path: str, **kwargs) -> SendResult:
-        """发送文件"""
-        webhook_info = self._session_webhooks.get(chat_id)
-        if not webhook_info:
-            return SendResult(success=False, error="钉钉会话回复地址已过期或不存在，请先在该会话给机器人发一条消息", retryable=False)
-
-        webhook, _ = webhook_info
-
-        try:
-            from pathlib import Path
-
-            payload = {"msg": {"msgtype": "text", "text": {"content": f"📎 File: {Path(file_path).name}"}}}
-
-            response = await self._http_client.post(webhook, json=payload)
-
-            if response.status_code == 200:
-                return SendResult(success=True)
-            else:
-                return SendResult(success=False, error=f"HTTP {response.status_code}")
-
-        except Exception as e:
-            logger.error("[DingTalk] Send file failed: {}", e, exc_info=True)
-            return SendResult(success=False, error=str(e), retryable=True)
+        return SendResult(success=False, error="当前钉钉会话不支持原生文件上传")
 
     async def get_chat_info(self, chat_id: str) -> ChatInfo:
         """获取聊天信息"""

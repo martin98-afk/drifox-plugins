@@ -316,6 +316,7 @@ class FeishuAdapter(BasePlatformAdapter):
 
         # 流式回复状态：stream_key(message_id) -> {chat_id, ts}
         self._stream_states: Dict[str, Dict[str, Any]] = {}
+        self._chat_types: Dict[str, str] = {}
 
     def set_message_handler(self, handler) -> None:
         """设置消息处理器"""
@@ -648,6 +649,7 @@ class FeishuAdapter(BasePlatformAdapter):
                 logger.debug("[Feishu] Empty message skipped: msg_type={}", msg_type)
                 return
 
+            self.__dict__.setdefault("_chat_types", {})[chat_id] = "group" if chat_type == "group" else "dm"
             # 构建 MessageEvent
             event = MessageEvent(
                 text=text,
@@ -916,15 +918,19 @@ class FeishuAdapter(BasePlatformAdapter):
             operator = getattr(event, "operator", None)
             operator_id = str(getattr(operator, "open_id", "") or "card_user") if operator else "card_user"
 
+            kind = getattr(self, "_chat_types", {}).get(chat_id)
+            if not kind or operator_id == "card_user":
+                return self._card_toast("error", "请在当前聊天重新输入命令")
+            event_id = getattr(getattr(data, "header", None), "event_id", "")
             ev = MessageEvent(
                 text=text,
                 message_type=MessageType.TEXT,
-                message_id="",
+                message_id=f"action:{event_id}" if event_id else "",
                 chat_id=chat_id,
                 user_id=operator_id,
                 user_name=operator_id,
                 platform="feishu",
-                chat_type="dm",
+                chat_type=kind,
                 media_urls=[],
                 media_types=[],
             )
@@ -1123,6 +1129,8 @@ class FeishuAdapter(BasePlatformAdapter):
                 pass
             self._http_client = None
 
+        self.__dict__.get("_stream_states", {}).clear()
+        self.__dict__.get("_chat_types", {}).clear()
         # 清除 token 缓存
         self._token = None
         self._token_expiry = 0.0
@@ -1207,12 +1215,14 @@ class FeishuAdapter(BasePlatformAdapter):
             return SendResult(success=False, error="unknown stream")
         card_id = state["card_id"]
         sequence = int(state.get("sequence") or 0) + 1
+        written = False
         try:
             await self._api_request(
                 "PUT",
                 f"cardkit/v1/cards/{card_id}/elements/stream_md/content",
                 {"content": (final or "")[: self._STREAM_CONTENT_LIMIT], "sequence": sequence},
             )
+            written = True
             sequence += 1
             await self._api_request(
                 "PATCH",
@@ -1220,10 +1230,17 @@ class FeishuAdapter(BasePlatformAdapter):
                 {"settings": json.dumps({"config": {"streaming_mode": False, "update_multi": True}}, ensure_ascii=False), "sequence": sequence},
             )
         except Exception as e:
-            logger.warning("[Feishu] finish_stream failed: {}", e)
-            self._stream_states.pop(state_key, None)
-            return SendResult(success=False, error=str(e))
-        self._stream_states.pop(state_key, None)
+            logger.warning("[Feishu] 流式收尾异常 {}", type(e).__name__)
+            if not written:
+                return SendResult(success=False, error=str(e))
+        finally:
+            if self._stream_states.get(state_key) is state:
+                self._stream_states.pop(state_key, None)
+        tail = (final or "")[self._STREAM_CONTENT_LIMIT:]
+        if tail.strip():
+            result = await self.send(state_key, tail)
+            if not result.success:
+                return SendResult(success=False, message_id=stream_key, error="部分正文未送达")
         return SendResult(success=True, message_id=stream_key)
 
     def _resolve_stream_state(self, key: str):
@@ -1283,6 +1300,8 @@ class FeishuAdapter(BasePlatformAdapter):
         if not self._connected:
             return SendResult(success=False, error="Not connected")
 
+        client = self._http_client
+        owns_client = client is None
         try:
             # 获取 token
             token = await self._get_access_token()
@@ -1297,7 +1316,8 @@ class FeishuAdapter(BasePlatformAdapter):
 
             message_ids = []
 
-            client = self._http_client
+            if not chunks or not content.strip():
+                return SendResult(success=False, error="空正文")
             if client is None:
                 import httpx
 
@@ -1352,10 +1372,13 @@ class FeishuAdapter(BasePlatformAdapter):
                         json=json_data,
                     )
 
-                if response.status_code == 200:
-                    resp_data = response.json()
-                    if resp_data.get("code") == 0:
-                        message_ids.append(resp_data.get("data", {}).get("message_id", ""))
+                resp_data = response.json() if response.status_code == 200 else {}
+                if resp_data.get("code") != 0:
+                    return SendResult(
+                        success=False, message_id=message_ids[0] if message_ids else None,
+                        error=f"第 {i + 1}/{len(chunks)} 段发送失败，HTTP {response.status_code}",
+                    )
+                message_ids.append((resp_data.get("data") or {}).get("message_id", ""))
 
             return SendResult(
                 success=True,
@@ -1363,8 +1386,11 @@ class FeishuAdapter(BasePlatformAdapter):
             )
 
         except Exception as e:
-            logger.error("[Feishu] Send failed: {}", e)
+            logger.error("[Feishu] Send failed: {}", type(e).__name__)
             return SendResult(success=False, error=str(e))
+        finally:
+            if owns_client and client:
+                await client.aclose()
 
     @staticmethod
     def _build_markdown_card(content: str) -> dict:
@@ -1421,6 +1447,28 @@ class FeishuAdapter(BasePlatformAdapter):
     def _detect_command_card(content: str) -> Optional[dict]:
         """命令输出识别入口：命中返回专属卡片，未命中返回 None"""
         try:
+            import re
+
+            # 新版宿主使用编号列表，保留其完整提示，历史切换固定到会话 ID。
+            buttons = []
+            if content.startswith("🤖 **DriFox 网关命令**"):
+                buttons = [("新建", "/new"), ("会话", "/session"), ("状态", "/status"), ("待确认", "/pending")]
+            elif content.startswith("📋 **本聊天的会话**"):
+                buttons = [(f"会话 #{n}", f"/session {sid}") for n, sid in
+                           re.findall(r"^#(\d+) `([a-zA-Z0-9_-]+)`", content, re.M)]
+            elif content.startswith("📋 **可用模型**"):
+                buttons = [(name[:24], f"/model {n}") for n, name in
+                           re.findall(r"^(\d+)\. `([^`]+)`", content, re.M)]
+            elif content.startswith("📋 **可用 Agent**"):
+                buttons = [(name[:24], f"/agent {n}") for n, name in
+                           re.findall(r"^(\d+)\. \*\*(.+?)\*\*", content, re.M)]
+            elif content.startswith("近 7 天有 "):
+                buttons = [(f"补发 {key}", f"/resend {key}") for key in re.findall(r"· /resend ([a-f0-9]{10})", content)]
+            if buttons:
+                return {"config": {"wide_screen_mode": True}, "elements": [
+                    {"tag": "markdown", "content": content},
+                    {"tag": "action", "actions": [FeishuAdapter._btn(label, cmd) for label, cmd in buttons[:5]]},
+                ]}
             if content.startswith("🤖 **DriFox Gateway 命令**"):
                 return FeishuAdapter._build_help_card()
             if content.startswith("📋 **可用模型**"):

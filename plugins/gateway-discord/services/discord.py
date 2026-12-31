@@ -327,10 +327,7 @@ class DiscordAdapter(BasePlatformAdapter):
 
             message_ids = []
 
-            for i, chunk in enumerate(chunks):
-                if len(chunks) > 1:
-                    chunk = f"[{i + 1}/{len(chunks)}] {chunk}"
-
+            for chunk in chunks:
                 msg = await channel.send(content=chunk)
                 message_ids.append(str(msg.id))
 
@@ -349,21 +346,15 @@ class DiscordAdapter(BasePlatformAdapter):
             return [content]
 
         chunks = []
-        paragraphs = content.split("\n\n")
-        current = ""
-
-        for para in paragraphs:
-            if len(current) + len(para) + 2 <= self.MAX_MESSAGE_LENGTH:
-                current += ("\n\n" if current else "") + para
-            else:
-                if current:
-                    chunks.append(current)
-                current = para
-
-        if current:
-            chunks.append(current)
-
-        return chunks if chunks else [content]
+        while len(content) > self.MAX_MESSAGE_LENGTH:
+            cut = content.rfind("\n", 0, self.MAX_MESSAGE_LENGTH) + 1
+            if cut < self.MAX_MESSAGE_LENGTH // 2:
+                cut = self.MAX_MESSAGE_LENGTH
+            chunks.append(content[:cut])
+            content = content[cut:]
+        if content:
+            chunks.append(content)
+        return chunks
 
     async def send_image(
         self,
@@ -493,6 +484,7 @@ class DiscordAdapter(BasePlatformAdapter):
         if state is None:
             return SendResult(success=False, error="unknown stream")
         chat_id = str(stream_key.split(":", 2)[1])
+        last_id = None
         message = state["message"]
         channel = state["channel"]
         try:
@@ -511,9 +503,10 @@ class DiscordAdapter(BasePlatformAdapter):
             return SendResult(success=True, message_id=str(last_id))
         except Exception as e:
             logger.warning(f"[Discord] finish_stream failed: {e}")
-            return SendResult(success=False, error=str(e))
+            return SendResult(success=False, message_id=str(last_id) if last_id else None, error=str(e))
         finally:
-            self._stream_states.pop(chat_id, None)
+            if self._stream_states.get(chat_id) is state:
+                self._stream_states.pop(chat_id, None)
 
     def _stream_state(self, stream_key: str) -> Optional[Dict[str, Any]]:
         """解析 ``dc:<chat_id>:<message_id>`` 定位流状态。"""
@@ -522,7 +515,8 @@ class DiscordAdapter(BasePlatformAdapter):
         parts = stream_key.split(":", 2)
         if len(parts) != 3:
             return None
-        return self._stream_states.get(parts[1])
+        state = self._stream_states.get(parts[1])
+        return state if state and str(state["message"].id) == parts[2] else None
 
     async def get_chat_info(self, chat_id: str) -> Dict[str, Any]:
         """获取聊天信息"""

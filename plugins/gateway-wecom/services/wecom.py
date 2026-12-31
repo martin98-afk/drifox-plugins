@@ -187,6 +187,8 @@ class WeComAdapter(BasePlatformAdapter):
     async def _cleanup(self) -> None:
         """清理资源"""
         self._connected = False
+        self._reply_req_ids.clear()
+        self._stream_states.clear()
         for future in self._pending_responses.values():
             if not future.done():
                 future.set_exception(ConnectionError("企业微信连接中断，请稍后重试"))
@@ -555,13 +557,16 @@ class WeComAdapter(BasePlatformAdapter):
                 state["req_id"], state["stream_id"], chunks[0], finish=True
             )
             for chunk in chunks[1:]:
-                await self.send(chat_id, chunk)
+                result = await self.send(chat_id, chunk)
+                if not result.success:
+                    return SendResult(success=False, message_id=state["stream_id"], error="部分正文未送达")
             return SendResult(success=True, message_id=state["stream_id"])
         except Exception as e:
             logger.warning("[WeCom] finish_stream failed: {}", e)
             return SendResult(success=False, error=str(e))
         finally:
-            self._stream_states.pop(chat_id, None)
+            if self._stream_states.get(chat_id) is state:
+                self._stream_states.pop(chat_id, None)
 
     async def _send_stream_frame(
         self, req_id: str, stream_id: str, content: str, finish: bool
@@ -589,7 +594,8 @@ class WeComAdapter(BasePlatformAdapter):
         parts = stream_key.split(":", 2)
         if len(parts) != 3:
             return None
-        return self._stream_states.get(parts[1])
+        state = self._stream_states.get(parts[1])
+        return state if state and str(state["stream_id"]) == parts[2] else None
 
     @staticmethod
     def _truncate_utf8(text: str, limit_bytes: int) -> str:
@@ -607,7 +613,7 @@ class WeComAdapter(BasePlatformAdapter):
         try:
             chunks = self._split_message(content)
 
-            for i, chunk in enumerate(chunks):
+            for chunk in chunks:
                 # 企业微信使用 markdown 格式
                 response = await self._send_request(
                     CMD_SEND,
@@ -619,14 +625,15 @@ class WeComAdapter(BasePlatformAdapter):
                     },
                 )
 
-                if i == 0 and response:
-                    errcode = response.get("errcode", 0)
-                    if errcode != 0:
-                        return SendResult(
-                            success=False,
-                            error=response.get("errmsg", "Send failed"),
-                            retryable=errcode in {40001, 40014},  # token 相关错误可重试
-                        )
+                if not response:
+                    return SendResult(success=False, error="未收到发送回执")
+                errcode = response.get("errcode", 0)
+                if errcode != 0:
+                    return SendResult(
+                        success=False,
+                        error=response.get("errmsg", "Send failed"),
+                        retryable=errcode in {40001, 40014},
+                    )
 
             return SendResult(success=True)
 

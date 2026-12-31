@@ -309,6 +309,9 @@ class QqAdapter(BasePlatformAdapter):
         """清理资源（keep_session=True 保留会话凭据供 RESUME）"""
         self._connected = False
         if not keep_session:
+            self._current_msg_ids.clear()
+            self._msg_seq_counters.clear()
+            self._stream_available = True
             self._session_id = ""
             self._last_seq = None
         # 清理全部流式任务，避免句柄泄漏
@@ -571,7 +574,9 @@ class QqAdapter(BasePlatformAdapter):
             old_msg_id = self._current_msg_ids.get(chat_id)
             if old_msg_id and old_msg_id != msg_id:
                 self._msg_seq_counters.pop(old_msg_id, None)
-                self._finalize_stream_force(chat_id)
+                active = self._streams.get(chat_id)
+                if active and active.mode != "replace":
+                    self._finalize_stream_force(chat_id)
             self._current_msg_ids[chat_id] = msg_id
 
         await self._attach_inbound_media(event, attachments)
@@ -614,10 +619,10 @@ class QqAdapter(BasePlatformAdapter):
                 and msg_id
                 and not kwargs.get("skip_stream")
             ):
-                # replace 打字机流存活期间，普通推送（如错误提示）并入快照，避免两条流交错
+                # /status 等独立回复不能覆写正在生成的正文或提前关闭流。
                 st = self._streams.get(chat_id)
-                if st and st.mode == "replace" and not st.dead:
-                    return await self._append_to_replace(chat_id, openid, st, content)
+                if st and st.mode == "replace":
+                    return await self._send_plain_chunks(openid, prefix, msg_id, content)
                 return await self._send_stream(chat_id, openid, msg_id, content)
 
             return await self._send_plain_chunks(openid, prefix, msg_id, content)
@@ -664,6 +669,9 @@ class QqAdapter(BasePlatformAdapter):
         ok, err = True, None
         # 同一 msg_id 的多轮回复 msg_seq 必须递增，重置会被 QQ 判重吞掉
         seq_start = self._msg_seq_counters.get(msg_id, 0) if msg_id else 0
+        if msg_id:
+            # 网络等待前预留序号，失败或并发发送都不能复用已发分片的序号。
+            self._msg_seq_counters[msg_id] = seq_start + len(chunks)
         for i, chunk in enumerate(chunks):
             body: Dict[str, Any] = {
                 "content": chunk,
@@ -684,10 +692,8 @@ class QqAdapter(BasePlatformAdapter):
                 logger.error("[QQ] Send failed: {}", err)
                 break
 
-        if ok and msg_id:
-            self._msg_seq_counters[msg_id] = seq_start + len(chunks)
 
-        return SendResult(success=ok, error=err)
+        return SendResult(success=ok, error=err, message_id=msg_id if not ok and i > 0 else None)
 
     # ── 打字机流式钩子（宿主 BasePlatformAdapter 契约） ──
 
@@ -752,23 +758,17 @@ class QqAdapter(BasePlatformAdapter):
             return await self._send_plain_chunks(openid, "dm", st.msg_id, final)
 
         _, openid = self._parse_chat_id(chat_id)
+        if len(final) > STREAM_MAX_CHUNK:
+            # 最终正文只发一次，保留分片的真实回执。
+            await self._send_replace(chat_id, openid, st, "完整回复见下方", final=True)
+            self._streams.pop(chat_id, None)
+            return await self._send_plain_chunks(openid, "dm", st.msg_id, final)
         ok = await self._send_replace(chat_id, openid, st, final, final=True)
         self._streams.pop(chat_id, None)
         if not ok:
             # 结束片失败（含 40007）→ 兜底普通分片
             return await self._send_plain_chunks(openid, "dm", st.msg_id, final)
         return SendResult(success=True)
-
-    async def _append_to_replace(
-        self, chat_id: str, openid: str, st: _StreamState, content: str
-    ) -> SendResult:
-        """replace 流存活期间，普通 send 推送并入快照末尾（保持前缀单调）"""
-        snapshot = st.last_snapshot + ("\n\n" if st.last_snapshot else "") + content.strip()
-        is_progress = content.startswith(PROGRESS_MARKERS)
-        ok = await self._send_replace(chat_id, openid, st, snapshot, final=not is_progress)
-        if not is_progress:
-            self._streams.pop(chat_id, None)
-        return SendResult(success=ok)
 
     async def _send_replace(
         self, chat_id: str, openid: str, st: _StreamState, snapshot: str, final: bool
@@ -812,7 +812,7 @@ class QqAdapter(BasePlatformAdapter):
             if resp.status_code == 400 and "40007" in str(code):
                 # 快照前缀跳变（如未闭合标签被清洗）→ 跳帧；连续 2 次放弃
                 st.prefix_errors += 1
-                if st.prefix_errors >= 2:
+                if final or st.prefix_errors >= 2:
                     st.dead = True
                     logger.warning("[QQ] stream abandoned (prefix mismatch x2)")
                     return False
@@ -834,7 +834,8 @@ class QqAdapter(BasePlatformAdapter):
         st.prefix_errors = 0
 
         if overflow:
-            await self._send_plain_chunks(openid, "dm", st.msg_id, overflow)
+            result = await self._send_plain_chunks(openid, "dm", st.msg_id, overflow)
+            return result.success
         return True
 
     # ── 单聊流式合并（stream_messages append 模式） ───────
@@ -986,7 +987,7 @@ class QqAdapter(BasePlatformAdapter):
 
             # 结束片已发，超长正文普通分片补发
             if overflow:
-                await self._send_plain_chunks(openid, "dm", st.msg_id, overflow)
+                return await self._send_plain_chunks(openid, "dm", st.msg_id, overflow)
 
             return SendResult(success=True)
         finally:

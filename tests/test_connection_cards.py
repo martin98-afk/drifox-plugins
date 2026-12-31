@@ -201,14 +201,16 @@ def test_automatic_cards_required_fields(ui, name, monkeypatch):
     plugin = f"gateway-{name}"
     raw = json.loads((ROOT / plugin / ".drifox-plugin/plugin.json").read_bytes())
     schema = parse_config_schema(plugin, raw["config_schema"])
-    monkeypatch.setattr(lib.plugin_config_registry.PluginConfigRegistry.get_instance(), "get", lambda _: schema)
+    from plugins.qt_frontend.widgets.cards.settings import plugin_config_form
+
+    schemas = SimpleNamespace(get=lambda _: schema)
+    monkeypatch.setattr(lib, "config_schemas", schemas)
+    monkeypatch.setattr(plugin_config_form, "config_schemas", schemas)
     store = SimpleNamespace(
         effective_values=lambda _: ui.data,
         get=lambda _, key: ui.data.get(key, schema.get_field(key).default),
         set_values=lambda _, values: ui.write(values),
     )
-    from plugins.qt_frontend.widgets.cards.settings import plugin_config_form
-
     monkeypatch.setattr(plugin_config_form, "plugin_config_store", SimpleNamespace(PluginConfigStore=lambda: store))
     monkeypatch.setattr(dependencies, "event_bus", MagicMock())
     monkeypatch.setattr(lib.PluginConfigCard, "_resolve_plugin_icon", lambda self: None)
