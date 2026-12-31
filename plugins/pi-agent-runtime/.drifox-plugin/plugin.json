@@ -5,7 +5,7 @@
     "en": "Pi Coding Agent"
   },
   "description": "Pi Coding Agent 驱动会话，复用 DriFox 模型服务、审批和外部工具。",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "author": {"name": "DriFox Contributors"},
   "license": "MIT",
   "min_host_version": "0.8.3",

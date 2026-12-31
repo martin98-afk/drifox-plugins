@@ -1,4 +1,5 @@
 // Public Pi Coding Agent SDK. No file discovery or untrusted project extensions.
+import {randomUUID} from "node:crypto";
 import {createInterface} from "node:readline";
 import {createAgentSession, createExtensionRuntime, createCodingTools, createGrepTool,
         ModelRuntime, SessionManager, SettingsManager} from "@earendil-works/pi-coding-agent";
@@ -15,10 +16,55 @@ const rpc = (kind,id,name,args) => new Promise((resolve,reject)=>{
   send({kind,id,name,args});
 });
 const blocks = items => (items||[]).filter(x=>x.type==="text").map(x=>x.text).join("\n");
+// Pi prompt 只接受文本和内嵌图片。引用只在本轮暂存，在送回宿主前恢复，
+// 不在 Node 读盘，也不让图片数据随每次工具循环穿过进程边界。
+function imageBridge() {
+  const refs = new Map();
+  const prefix = "[drifox-image-"+randomUUID()+"-";
+  function encode(messages) {
+    return messages.map(m=>{
+      if(m.role!=="user" || !Array.isArray(m.content)) return m;
+      const parts=m.content.map(part=>{
+        if(part?.type!=="image_ref") return part;
+        const key=prefix+refs.size+"]";
+        refs.set(key,part);
+        return {type:"text",text:key};
+      });
+      return {...m,content:parts};
+    });
+  }
+  function restore(messages) {
+    if(!refs.size) return;
+    const seen=new Set();
+    for(const m of messages) {
+      if(m.role!=="user") continue;
+      const parts=typeof m.content==="string"?[{type:"text",text:m.content}]:m.content;
+      if(!parts.some(p=>p.type==="text" && p.text.includes(prefix))) continue;
+      m.content=parts.flatMap(p=>{
+        if(p.type!=="text" || !p.text.includes(prefix)) return [p];
+        const out=[], lines=[];
+        function flush() {
+          if(lines.length) out.push({type:"text",text:lines.splice(0).join("\n")});
+        }
+        for(const line of p.text.split("\n")) {
+          if(!refs.has(line)) {lines.push(line);continue;}
+          flush();
+          seen.add(line);
+          out.push(refs.get(line));
+        }
+        flush();
+        return out;
+      });
+    }
+    if(seen.size!==refs.size) throw Error("Pi 未能保留完整图片附件，已停止发送");
+  }
+  return {encode,restore};
+}
 function content(value) {
   if(typeof value==="string") return [{type:"text",text:value}];
   return (value||[]).flatMap(x=>{
     if(typeof x==="string") return [{type:"text",text:x}];
+    if(x.type==="image_ref") throw Error("Pi 未处理的图片引用");
     if(x.text) return [{type:"text",text:x.text}];
     const url=x.image_url?.url||x.url||"";
     const m=/^data:(image\/[\w.+-]+);base64,(.+)$/.exec(url);
@@ -120,7 +166,7 @@ function transcript(context) {
   return {messages,tools};
 }
 
-function streamDriFox(model,context,options){
+function streamDriFox(model,context,options,images){
   const stream=createAssistantMessageEventStream();
   const output={role:"assistant",content:[],provider:model.provider,model:model.id,api:model.api,
     timestamp:Date.now(),stopReason:"stop",usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,
@@ -128,7 +174,9 @@ function streamDriFox(model,context,options){
   (async()=>{
     try {
       stream.push({type:"start",partial:output});
-      const reply=await rpc("complete","__drifox_infer__",model.id,transcript(context));
+      const request=transcript(context);
+      images.restore(request.messages);
+      const reply=await rpc("complete","__drifox_infer__",model.id,request);
       if(options?.signal?.aborted) throw Error("cancelled");
       const usage=reply.usage||{};
       output.usage.input=usage.prompt_tokens||0;
@@ -156,10 +204,12 @@ function streamDriFox(model,context,options){
 async function run(config) {
   const cfg=config.model, agentDir=process.env.PI_CODING_AGENT_DIR;
   const provider="drifox";
+  const images=imageBridge();
+  config.messages=images.encode(config.messages);
   const modelRuntime=await ModelRuntime.create({authPath:join(agentDir,"auth.json"),modelsPath:join(agentDir,"models.json")});
   modelRuntime.registerProvider(provider,{
     api:"drifox-session",baseUrl:"ipc://drifox",apiKey:"session-ipc",authHeader:false,
-    streamSimple:streamDriFox,
+    streamSimple:(model,context,options)=>streamDriFox(model,context,options,images),
     models:[{id:cfg.id,name:cfg.id,reasoning:false,input:["text","image"],
       contextWindow:cfg.context_window,maxTokens:cfg.max_tokens,cost:{input:0,output:0,cacheRead:0,cacheWrite:0}}]
   });
@@ -186,7 +236,7 @@ async function run(config) {
     const transform=agent.transformContext?.bind(agent);
     agent.transformContext=async (messages,signal)=>{
       const extra=await rpc("before_model","__drifox_before_model__");
-      const added=extra.messages.map(m=>({role:"user",content:content(m.content),timestamp:Date.now()}));
+      const added=images.encode(extra.messages).map(m=>({role:"user",content:content(m.content),timestamp:Date.now()}));
       if (added.length) {
         // Pi 1.10 keeps the active loop context separate from Agent state.
         // Keep both in step so later tool rounds and a new prompt see the same history.
@@ -215,7 +265,8 @@ async function run(config) {
     while (!failure) {
       const {messages}=await rpc("pending","__drifox_pending__");
       if(!messages.length) break;
-      await session.prompt(messages.map(m=>blocks(content(m.content))).join("\n"),{expandPromptTemplates:false});
+      const next=images.encode(messages).flatMap(m=>content(m.content));
+      await session.prompt(blocks(next),{images:next.filter(x=>x.type==="image"),expandPromptTemplates:false});
     }
     if(failure) throw Error(failure);
   } finally {session.dispose();session=undefined;}

@@ -222,7 +222,10 @@ class PiSession:
             {
                 "config": dict(
                     cwd=self.config["cwd"],
-                    tools=self.config["tools"],
+                    tools=[
+                        {k: tool[k] for k in ("name", "description", "parameters") if k in tool}
+                        for tool in self.config["tools"]
+                    ],
                     native=self.config["native"],
                     messages=messages,
                     model=model,
@@ -325,7 +328,11 @@ class PiSession:
                     response = fn(msg["id"], target, args)
                     if route.get("native") and response.get("ok"):
                         response["target"] = route
-                proc.write({"id": msg["id"], **response})
+                # 授权 context 属于宿主，可能包含 Python 文件历史回调。
+                proc.write({
+                    "id": msg["id"],
+                    **{k: response[k] for k in ("ok", "content", "end_turn", "target") if k in response},
+                })
             else:
                 raise RuntimeError("Pi 返回未知事件")
             deadline = time.monotonic() + 210
@@ -334,7 +341,8 @@ class PiSession:
 class PiRuntime:
     id = "pi-agent-runtime"
     label = "Pi Coding Agent"
-    native_tools = ("read", "write", "edit", "bash", "grep")
+    # 写入与编辑由宿主执行，以保留授权路径和文件历史事务。
+    native_tools = ("read", "bash", "grep")
 
     @staticmethod
     def prepare_input(prepare):
