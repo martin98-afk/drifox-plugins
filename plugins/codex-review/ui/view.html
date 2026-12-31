@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' qrc:; img-src data: https://avatars.githubusercontent.com https://gitlab.com https://secure.gravatar.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>代码审查</title>
+<style>/* 样式 */</style>
+</head>
+<body>
+<aside>
+    <div class="top"><b>代码审查</b><button data-act="settings" title="代码审查设置" id="settings"></button></div>
+    <div id="searchBox"><input id="query" autocomplete="off" placeholder="搜索或粘贴 Pull Request 链接" aria-label="搜索或粘贴审查链接"></div>
+    <div id="inbox" class="scroll"><div class="hint">正在加载审查…</div></div>
+</aside>
+<main>
+    <header id="tools"></header>
+    <section id="content" class="scroll"></section>
+    <section id="drawer" hidden></section>
+    <section id="composer" hidden>
+        <div id="attachment"></div>
+        <div id="ghost">私下审查此内容： 查找缺陷和回归问题。<span>按 Tab 键接受</span></div>
+        <textarea id="private" rows="2" aria-label="私下审查此内容"></textarea>
+        <div class="row" id="privateActions"></div>
+    </section>
+</main>
+<div id="menu" hidden></div>
+<div id="layer" hidden><div id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status" hidden></div>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script>/* 交互 */</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 294 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 295 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -34,6 +34,7 @@
 | [chat-companion](chat-companion/) | 桌面聊天伙伴，支持跨会话通知、就地审批、提问和带附件的快捷追问。 | ui, skills |
 | [chinese-chess](chinese-chess/) | 中国象棋 — 与大模型对弈的浮动卡片游戏 | ui |
 | [codex-acp](codex-acp/) | 直接在对话中使用已登录的 Codex、Claude Code、Gemini 等本地助手，自动查找，支持指定助手。 | ui, agents |
+| [codex-review](codex-review/) | 在侧栏浏览 GitHub Pull Request 与 GitLab 合并请求，查看动态和逐行差异，撰写评论、提交审查或请 Codex 私下复核。 | ui |
 | [comfyui](comfyui/) | 在 DriFox 打开原版 ComfyUI 节点工作台，导入工作流，查看任务队列与多图结果，保存选图并将路径带回主窗。 | ui |
 | [computer-use](computer-use/) | 默认仅后台操作。通过 CUA Driver 定位窗口与网页元素，支持可拖动的操作画面预览、局部放大、批量操作、条件等待与结果校验。 | tools, ui |
 | [context-insight](context-insight/) | 上下文洞察 — 透视会话上下文组成、逐请求演进、压缩事件、工具/技能/命令台账与多 Agent 编队；全页洞察面板内含会话上下文与 /context 命令 | ui, hooks |

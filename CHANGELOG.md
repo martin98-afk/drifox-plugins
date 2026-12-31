@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Codex 代码审查 1.0.0（2027-01-01）
+
+- 在 DriFox 侧栏或用 `/codex-review` 打开 GitHub PR 和 GitLab MR 收件箱、概览、活动与文件差异。
+- 支持逐行和多行讨论、本地草稿、提交审查、应用建议、管理审查人和标签、合并及自动合并。提交前校验版本，GitLab 部分成功时保留剩余草稿。
+- 可调用本机 Codex 私下复核选定差异。支持从已有本机 Git 对象补齐超过 3,000 个文件的 GitHub PR。使用范围和账号配置见 [插件说明](plugins/codex-review/)。
+
 ### IM 账号隔离（2026-12-31）
 
 - gateway-wechat 0.10.1、gateway-slack 1.4.1、gateway-feishu 1.11.1、gateway-qq 1.6.10、gateway-dingtalk 1.6.10、gateway-wecom 1.4.7、gateway-discord 1.6.7、gateway-telegram 1.6.8。

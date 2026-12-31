@@ -1,0 +1,58 @@
+{
+  "name": "codex-review",
+  "display_name": {
+    "zh": "Codex 代码审查",
+    "en": "Codex Code Review"
+  },
+  "description": "在侧栏浏览 GitHub Pull Request 与 GitLab 合并请求，查看动态和逐行差异，撰写评论、提交审查或请 Codex 私下复核。",
+  "version": "1.0.0",
+  "author": {
+    "name": "DriFox Contributors"
+  },
+  "license": "GPL-3.0-or-later",
+  "type": "user",
+  "api_version": 2,
+  "min_host_version": "0.8.4",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon_dark.svg"
+  },
+  "keywords": [
+    "codex",
+    "review",
+    "git",
+    "diff",
+    "代码审查",
+    "github",
+    "gitlab",
+    "pr",
+    "mr"
+  ],
+  "components": {
+    "ui": true
+  },
+  "capabilities": [
+    "ui.slots",
+    "plugin.config.read",
+    "ui.clipboard.write",
+    "ui.url.open",
+    "secret.read",
+    "secret.write",
+    "net.http",
+    "service.voice-input:transcribe",
+    "storage.data_dir"
+  ],
+  "config_schema": {
+    "title": "Codex 代码审查",
+    "fields": [
+      {
+        "key": "codex_path",
+        "type": "text",
+        "label": "Codex 路径",
+        "default": "",
+        "placeholder": "自动查找本机 Codex",
+        "description": "仅在自动查找失败或需要指定版本时填写可执行文件的绝对路径。"
+      }
+    ]
+  }
+}
