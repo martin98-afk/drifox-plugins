@@ -983,7 +983,7 @@
         {
             "name": "blender",
             "description": "用当前对话模型建模、预览、改版并导出 GLB、STL、OBJ、FBX。优先复用已有 Blender，缺少程序时先询问。操作打开的窗口时按需连接本地 MCP。",
-            "version": "1.2.1",
+            "version": "1.2.2",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -1026,13 +1026,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-blender-v1.2.1/blender-1.2.1-all.tar.gz",
-                    "sha256": "b885c3cfcc4f6f5f78dc006d07c4592ad74b28a9d90f7fa9a3a5f7628c5d0d01",
-                    "size": 161946
-                }
             }
         },
         {

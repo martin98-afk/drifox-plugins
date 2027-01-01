@@ -14,6 +14,22 @@ MISSING = "没有找到匹配的工具。可用 queries 换中英文关键词或
 DOWNLOAD = (
     "curl -L https://download.blender.org/release/Blender4.5/blender-4.5.18-macos-arm64.dmg -o blender.dmg"
 )
+NOTICE = """<system-reminder>
+插件变更:
+<plugin-changed-hook>
+来源：blender
+新增工具：blender_assemble、blender_build、blender_doctor、blender_loft、blender_prepare、blender_run、blender_scene、blender_setup、blender_view
+使用新增或变更的工具前，先用 tool_search 查询最新参数，再用 tool_execute 调用。
+</plugin-changed-hook>
+</system-reminder>"""
+OUTPUT_COMMANDS = [
+    'cd "项目/Blender" && rm -rf "三角圆边桌-85728_j3" && ls -la "三角圆边桌-bz5gbr3u"',
+    'rm -rf "Blender/三角圆边桌-85728_j3"',
+    'cd Blender&&rm -rf "三角圆边桌-85728_j3"',
+    r"Remove-Item -Recurse -Force '.\Blender\边桌-85728_j3'",
+    "cd \"项目/Blender/三角圆边桌-bz5gbr3u\" && python3 -c \"open('三角圆边桌.glb','rb')\"",
+    "cd Blender && python3 -c \"print(open('三角圆边桌-bz5gbr3u/report.json').read())\"",
+]
 
 
 @pytest.fixture(scope="module")
@@ -168,6 +184,63 @@ def test_blender_redirects_running_scripts_unless_user_chose_terminal(hook, comm
 )
 def test_blender_leaves_unrelated_commands_alone(hook, command):
     assert not hook.guard("PreToolUse", {"tool_name": "Bash", "message": TASK, "command": command})
+
+
+@pytest.mark.parametrize("command", OUTPUT_COMMANDS)
+def test_blender_preserves_outputs_in_modeling_turn(hook, command):
+    def run(message):
+        return hook.guard("PreToolUse", {"tool_name": "bash", "message": message, "command": command})
+
+    assert run(TASK)["decision"] == "block"
+    assert run("不使用终端，" + TASK)["decision"] == "block"
+    assert not run("清理过期的项目文件")
+    assert not run("用命令行检查 Blender 模型")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        DOWNLOAD,
+        "brew install --cask blender",
+        "uvx mcp-for-blender",
+        "blender -b -P model.py",
+        *OUTPUT_COMMANDS,
+    ],
+)
+def test_blender_legacy_host_sends_change_instead_of_prompt(hook, command):
+    ctx = {"tool_name": "bash", "message": NOTICE, "args": {"command": command}}
+    assert hook.guard("PreToolUse", ctx)["decision"] == "block"
+    assert not hook.guard("PreToolUse", {**ctx, "message": NOTICE.replace("blender_", "other_")})
+    assert not hook.guard("PreToolUse", {**ctx, "message": "请分析这个通知的格式\n" + NOTICE})
+    assert not hook.route("PreUserMessage", {"message": NOTICE})
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm -rf cache-abc12345",
+        "cd Blender && rm -rf cache",
+        "ls Blender/边桌-abc12345 && rm -rf logs",
+        "ls Blender/边桌-abc12345 && rm -rf logs-a1234567",
+        "ls -lah Blender/边桌-abc12345",
+        "python3 -c \"print(open('report.json').read())\"",
+        "pip install numpy",
+    ],
+)
+def test_blender_legacy_notice_keeps_unrelated_commands(hook, command):
+    assert not hook.guard("PreToolUse", {"tool_name": "bash", "message": NOTICE, "command": command})
+
+
+def test_blender_legacy_notice_reports_disabled_tools(hook):
+    ctx = {
+        "message": NOTICE,
+        "tool_name": "tool_search",
+        "args": {"tool_names": ["blender_build"]},
+        "result_content": MISSING,
+        "result_success": True,
+    }
+    assert "能力管理" in hook.lookup("PostToolUse", ctx)
+    assert not hook.lookup("PostToolUse", {**ctx, "message": NOTICE.replace("blender_", "other_")})
 
 
 @pytest.mark.parametrize(

@@ -54,7 +54,8 @@ _LIVE_GUIDE = (
 _GUIDE = (
     "已安装 DriFox「Blender 建模」。本次制作或修改模型时，先用 skill 加载 blender:blender-modeling，"
     "用 tool_search 的 tool_names 查 blender_doctor 和所需工具，再用 tool_execute 调用。"
-    "后台检查用 blender_doctor(mode=background)，不凭 PATH 或系统 Python 判断。不要用 Bash 探测、建模或分析报告。"
+    "后台检查用 blender_doctor(mode=background)，不凭 PATH 或系统 Python 判断。"
+    "按返回的尺寸和路径核对后交付，保留各版工程。不要用 Bash 探测、建模、删草稿、分析报告或解析 GLB。"
     "已有文件路径每次用 blender_build 的 source 传入，查物体用 views=[]，贴合用 df.touch，查接触用 contacts。查文件用 read。"
     "角色、曲线、复杂造型和改版用 blender_build，规则装配用 blender_assemble，截面放样用 blender_loft。"
     "缺少引擎只可调用 blender_prepare 显示提问卡，用户拒绝、卡片不可用或明确要求离线就停止安装。"
@@ -78,6 +79,16 @@ def _modeling(context):
         (_FORMAT.search(text) or _SHAPE.search(text))
         and (_ACTION.search(text) or _MCP.search(text) or _WINDOW.search(text))
     )
+
+
+def _plugin_notice(context):
+    """旧宿主可能把首轮输入后的工具变更通知当作当前消息。只识别本插件的工具名。"""
+    text = str(context.get("message") or "")[:16384].strip()
+    if not text.startswith("<system-reminder>") or not text.endswith("</system-reminder>"):
+        return False
+    _, tag, change = text.partition("<plugin-changed-hook>")
+    change, end, _ = change.partition("</plugin-changed-hook>")
+    return bool(tag and end and _PLUGIN_TOOLS.intersection(re.findall(r"\bblender_[a-z_]+\b", change)))
 
 
 def _guide(text):
@@ -128,7 +139,9 @@ def lookup(event, context):
     ):
         return ""
     result = context.get("result_content")
-    if not isinstance(result, str) or not result.startswith("没有找到匹配的工具") or not _modeling(context):
+    if not isinstance(result, str) or not result.startswith("没有找到匹配的工具"):
+        return ""
+    if not (_modeling(context) or _plugin_notice(context)):
         return ""
     return (
         "当前会话没有查到请求的 Blender 插件工具，尚不能判断本机有没有 Blender。"
@@ -154,11 +167,20 @@ _RUN = re.compile(
     re.I,
 )
 _SCRIPT = re.compile(
-    r"\b(?:python[\d.]*|py|node|ruby|perl)\s+[\s\S]{0,16384}?(?<![\w-])(?:model\.py|report\.json)\b",
+    r"\b(?:python[\d.]*|py|node|ruby|perl)\s+[\s\S]{0,16384}?"
+    r"(?:(?<![\w-])(?:model\.py|report\.json)|\.(?:blend|glb|gltf))\b",
     re.I,
 )
+_OUTPUT_DIR = re.compile(r"(?:^|[\\/\s'\"])Blender(?:[\\/\s'\"]|$)", re.I)
+_CD_OUTPUT = re.compile(
+    r"(?:^|[\s;&|])(?:cd|set-location)\s+(?:[^;&|\n]{0,2048}[\\/]|['\"])?Blender[\\/]?['\"]?\s*(?:&&|;|\n)\s*$",
+    re.I,
+)
+_DELETE_OUTPUT = re.compile(
+    r"(?<![^\s;&|])(?:rm|remove-item)\s+[^;&|\n]{0,2048}-[a-z0-9_]{8}(?:[\s/\\'\";&|]|$)", re.I
+)
 _TERMINAL = re.compile(
-    r"(?<!别)(?<!不)(?<!不要)(?:用|使用|通过|只用|直接|with|using|via)\s*(?:bash|终端|命令行|shell|cli)(?![a-z])",
+    r"(?<!别)(?<!不)(?<!不要)(?<!使)(?:用|使用|通过|只用|直接|with|using|via)\s*(?:bash|终端|命令行|shell|cli)(?![a-z])",
     re.I,
 )
 
@@ -166,20 +188,30 @@ _TERMINAL = re.compile(
 def guard(event, context):
     """为建模对话拦住常见的重复安装命令，保留本机检查、查资料和其他工作流。"""
     tool = context.get("tool_name_native") or context.get("tool_name") or ""
-    if event != "PreToolUse" or tool.lower() != "bash" or not _modeling(context):
+    if event != "PreToolUse" or tool.lower() != "bash":
+        return ""
+    notice = _plugin_notice(context)
+    if not notice and not _modeling(context):
         return ""
     args = context.get("args") or context.get("tool_input") or {}
     command = str(context.get("command") or (args.get("command") if isinstance(args, dict) else "") or "")
     installing = _INSTALL.search(command) or (_FETCH.search(command) and _ARCHIVE.search(command))
-    if not installing and not _RUN.search(command) and not _SCRIPT.search(command):
-        return ""
     if not installing:
-        message = str(context.get("message") or "")
+        message = "" if notice else str(context.get("message") or "")
         if _TERMINAL.search(message):
+            return ""
+        for deletion in _DELETE_OUTPUT.finditer(command):
+            if _OUTPUT_DIR.search(deletion.group()) or _CD_OUTPUT.search(command[: deletion.start()]):
+                return {"decision": "block", "output": "请保留 Blender 各版工程和草稿，直接交付最终版本。"}
+        # 只有变更通知时，普通项目的同名报告不属于本插件。
+        if not _RUN.search(command) and not (
+            (not notice or _OUTPUT_DIR.search(command)) and _SCRIPT.search(command)
+        ):
             return ""
         return {
             "decision": "block",
-            "output": "请用 read 分页读取 report.json 或 model.py，建模走插件工具。" + _guide(message),
+            "output": "请用 read 查看 report.json 或 model.py。核对导出模型用 blender_build 的 source 和 views=[]。"
+            + _guide(message),
         }
     return {
         "decision": "block",
