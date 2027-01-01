@@ -13390,6 +13390,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.9.2/voice-input-0.9.2-all.tar.gz",
+                    "sha256": "aaafcfb4fa2172d09235259a6cc81dd00d12af22cd672549c67d6497322acbc3",
+                    "size": 142437
+                }
             }
         },
         {
