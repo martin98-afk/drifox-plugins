@@ -68,7 +68,9 @@ def alive(w):
 
 
 def refresh_bar(chat):
-    bar = chat.findChild(QWidget, "sessionBar")
+    bar = getattr(chat, "_session_bar", None)
+    if not alive(bar):
+        bar = chat.findChild(QWidget, "sessionBar")
     if hasattr(bar, "refresh_theme"):
         bar.refresh_theme()
 
@@ -85,6 +87,7 @@ class Prism(QObject, Glass):
         self.hooks = {}
         self.panels = []
         self.original = {}
+        self.container = self.viewport = None
         self.hidden = []
         self.last_theme = None
         self.caret = None
@@ -121,6 +124,9 @@ class Prism(QObject, Glass):
         self.scan = QTimer(self)
         self.scan.setSingleShot(True)
         self.scan.timeout.connect(self.bubbles)
+        self.recheck = QTimer(self)
+        self.recheck.setSingleShot(True)
+        self.recheck.timeout.connect(self.sync_list)
 
     @guarded
     def toggle(self, checked=False):
@@ -144,6 +150,58 @@ class Prism(QObject, Glass):
                 self.panels.append(w)
             w.installEventFilter(self)
             w.update()
+
+    @guarded
+    def sync_list(self):
+        """重载、换页或主题回刷后重新核对实际挂载的两层，不能只看消息容器。"""
+        chat = self.chat
+        if not alive(chat) or not self.opt["enabled"]:
+            return
+        area = getattr(chat, "chat_scroll_area", None)
+        viewport = area.viewport() if alive(area) else None
+        container = area.widget() if alive(area) else None
+        if not alive(container):
+            container = getattr(chat, "chat_container", None)
+        rebound = container is not self.container or viewport is not self.viewport
+        if rebound:
+            self.release_list()
+            self.container, self.viewport = container, viewport
+            for w, kind in ((viewport, "scroll"), (container, "container")):
+                if alive(w):
+                    self.original[w] = (w.autoFillBackground(), w.testAttribute(Qt.WA_NoSystemBackground))
+                    self.watch(w, kind)
+                    w.setAttribute(Qt.WA_NoSystemBackground, True)
+            self.scan.start(0)
+        changed = False
+        for w in self.original:
+            if not alive(w):
+                continue
+            if w.autoFillBackground():
+                self.original[w] = (True, self.original[w][1])
+                w.setAutoFillBackground(False)
+                changed = True
+            if not w.testAttribute(Qt.WA_NoSystemBackground):
+                w.setAttribute(Qt.WA_NoSystemBackground, True)
+                changed = True
+        bar = getattr(chat, "_session_bar", None)
+        if rebound or changed or (alive(bar) and getattr(bar, "_base_color", None) is not None):
+            refresh_bar(chat)
+            if alive(viewport):
+                viewport.update()
+
+    def release_list(self):
+        self.recheck.stop()
+        original, self.original = self.original, {}
+        for w, (fill, no_background) in original.items():
+            self.hooks.pop(w, None)
+            if alive(w):
+                w.removeEventFilter(self)
+                w.setAttribute(Qt.WA_NoSystemBackground, no_background)
+                w.setAutoFillBackground(fill)
+                w.update()
+        if original and alive(self.chat):
+            refresh_bar(self.chat)
+        self.container = self.viewport = None
 
     def sync(self, chat, force=False):
         if not alive(chat):
@@ -195,10 +253,7 @@ class Prism(QObject, Glass):
 
                 self.caret = Caret(self.edit, self)
             self.watch(getattr(chat, "_input_glow_underlay", None), "clear")
-            self.watch(getattr(chat, "chat_container", None), "container")
-            area = getattr(chat, "chat_scroll_area", None)
-            if area:
-                self.watch(area.viewport(), "scroll")
+            self.sync_list()
             self.watch(chat, "host")
             self.watch(self.root.findChild(QWidget, "tabPanel"), "sidebar")
             self.pets = [Pet(chat, self, i) for i in range(self.opt["pets"])]
@@ -217,15 +272,7 @@ class Prism(QObject, Glass):
             if alive(layer) and not layer.isHidden():
                 self.hidden.append(layer)
                 layer.hide()
-        container = getattr(chat, "chat_container", None)
-        if alive(container) and container.autoFillBackground():
-            self.original[container] = True
-            container.setAutoFillBackground(False)
-            refresh_bar(chat)
-        elif alive(container) and getattr(getattr(chat, "_session_bar", None), "_base_color", None) is not None:
-            # Qt 可能已在样式重算时清掉自动填充，滚动区仍缓存着旧的实色渐变。
-            # 让宿主按当前透明背景重选消息渐隐，不要把输入卡片连同壁纸一起遮住。
-            refresh_bar(chat)
+        self.sync_list()
         welcome = bool(
             getattr(chat, "_welcome_layout_active", False)
             or getattr(getattr(chat, "_session_bar", None), "_welcome_active", False)
@@ -245,7 +292,7 @@ class Prism(QObject, Glass):
         for w in list(self.hooks):
             if not alive(w):
                 self.hooks.pop(w)
-        container = getattr(self.chat, "chat_container", None)
+        container = self.container
         if not alive(container):
             return
         for card in container.findChildren(QWidget, options=Qt.FindDirectChildrenOnly):
@@ -383,6 +430,12 @@ class Prism(QObject, Glass):
         try:
             kind = self.hooks.get(w)
             t = event.type()
+            # 主题可能在样式事件返回后才写入实底。窗口提交下一帧前只检查两层开关，
+            # 不在 Paint 回调中改属性，也不扫描消息列表。
+            if t == QEvent.UpdateRequest and kind in ("root", "host", "scroll", "container") and self.original:
+                if self.recheck.isActive() or any(alive(item) and item.autoFillBackground() for item in self.original):
+                    self.recheck.stop()
+                    self.sync_list()
             if t == QEvent.Paint and kind in (
                 "base",
                 "side",
@@ -403,6 +456,15 @@ class Prism(QObject, Glass):
                 "tools",
             ):
                 self.place()
+            if kind in ("container", "scroll", "host") and t in (
+                QEvent.Show,
+                QEvent.ParentChange,
+                QEvent.PaletteChange,
+                QEvent.StyleChange,
+                QEvent.Polish,
+            ):
+                if not self.recheck.isActive():
+                    self.recheck.start(0)
             if t in (QEvent.ChildAdded, QEvent.ChildRemoved, QEvent.ShowToParent) and kind == "container":
                 if not self.scan.isActive():
                     self.scan.start(0)
@@ -422,6 +484,7 @@ class Prism(QObject, Glass):
         return False
 
     def detach(self):
+        self.release_list()
         self.scan.stop()
         self.panels.clear()
         self.frame = None
@@ -435,12 +498,6 @@ class Prism(QObject, Glass):
                     w.removeEventFilter(self)
                     w.update()
                 del self.hooks[w]
-        for container, value in self.original.items():
-            if alive(container):
-                container.setAutoFillBackground(value)
-        if self.original and alive(self.chat):
-            refresh_bar(self.chat)
-        self.original.clear()
         for layer in self.hidden:
             if alive(layer):
                 layer.show()
