@@ -982,8 +982,8 @@
         },
         {
             "name": "blender",
-            "description": "用当前对话模型在 Blender 中建模、看多角度预览、按要求改版，交付可编辑工程与 GLB、STL、OBJ、FBX。支持准备便携版和实时编辑。",
-            "version": "1.1.1",
+            "description": "用当前对话模型建模、预览、改版并导出 GLB、STL、OBJ、FBX。优先复用已有 Blender，缺少程序时先询问。操作打开的窗口时按需连接本地 MCP。",
+            "version": "1.2.0",
             "author": "DriFox Contributor",
             "license": "MIT",
             "categories": [
@@ -997,6 +997,7 @@
                 "ref": "main"
             },
             "components": {
+                "hooks": true,
                 "commands": true,
                 "mcp": true,
                 "tools": true,
@@ -1019,17 +1020,12 @@
             ],
             "min_host_version": "0.8.0",
             "api_version": 2,
-            "capabilities": [],
+            "capabilities": [
+                "plugin.config.read"
+            ],
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-blender-v1.1.1/blender-1.1.1-all.tar.gz",
-                    "sha256": "53d56adeaea70d2f88c87574903e15c0d7aef1f3f01adf201e60a8dda8aeaf90",
-                    "size": 146134
-                }
             }
         },
         {
@@ -13325,8 +13321,8 @@
         },
         {
             "name": "voice-input",
-            "description": "输入框工具栏语音听写按钮：点击开始录音，再次点击结束并把识别文字插入输入框光标处。纯云端识别：硅基流动（免费模型，默认）与 MiniMax 双引擎可配，云端失败自动互为备用",
-            "version": "0.7.10",
+            "description": "点击麦克风听写，文字插入原对话光标处。支持识别中取消、失败免重录重试、草稿变动确认和 macOS 实时电平。可用主程序语音识别实例或自定义硅基流动、MiniMax。",
+            "version": "0.8.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -13387,13 +13383,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.7.10/voice-input-0.7.10-all.tar.gz",
-                    "sha256": "7e4dc2b9a761068047d8f38705e406804f5dfa79f49e33b7afbb2f059319a827",
-                    "size": 137777
-                }
             }
         },
         {
