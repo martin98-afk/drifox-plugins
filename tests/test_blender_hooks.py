@@ -4,11 +4,13 @@ import importlib.util
 import json
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1] / "plugins" / "blender"
 TASK = "参考项目的图标\n用Blender建模吉祥物"
+MISSING = "没有找到匹配的工具。可用 queries 换中英文关键词或用 tool_names 精确查找。"
 DOWNLOAD = (
     "curl -L https://download.blender.org/release/Blender4.5/blender-4.5.18-macos-arm64.dmg -o blender.dmg"
 )
@@ -168,6 +170,35 @@ def test_blender_leaves_unrelated_commands_alone(hook, command):
     assert not hook.guard("PreToolUse", {"tool_name": "Bash", "message": TASK, "command": command})
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"tool_name_native": "bash"},
+        {"args": {"tool_names": ["read", "blender_not_a_tool"]}},
+        {"args": {"tool_names": ["mcp__blender-live__get_scene_info"]}},
+        {"args": {"queries": ["blender"]}},
+        {"args": {"tool_names": [None, []]}},
+        {"message": "请检查 Blender 插件源码"},
+        {"result_success": False},
+        {"result_content": "已列工具直接调用，其余用 tool_execute。\n## blender_build"},
+        {"result_content": "已找到 blender_doctor。没有找到匹配的工具。"},
+        {"is_subagent_call": True},
+    ],
+)
+def test_blender_empty_lookup_only_guides_exact_plugin_search(hook, change):
+    context = {
+        "message": TASK,
+        "tool_name_native": "tool_search",
+        "args": {"tool_names": ["blender_doctor", "blender_build"]},
+        "result_content": MISSING,
+        "result_success": True,
+    }
+    advice = hook.lookup("PostToolUse", context)
+    assert "能力管理" in advice and "不要下载" in advice and "工具" in advice
+    assert not hook.lookup("PreToolUse", context)
+    assert not hook.lookup("PostToolUse", {**context, **change})
+
+
 def test_blender_real_host_hook_manager(tmp_path):
     pytest.importorskip("plugins.extension_host")
     api = pytest.importorskip("plugins.hook_dispatch.core.hooks.hook_manager")
@@ -176,7 +207,7 @@ def test_blender_real_host_hook_manager(tmp_path):
     shutil.copytree(ROOT / "hooks", hooks)
     path = hooks / "hooks.json"
     config = json.loads(path.read_text(encoding="utf-8"))
-    assert manager.register_hooks_from_json("blender", str(hooks), config, str(path)) == 2
+    assert manager.register_hooks_from_json("blender", str(hooks), config, str(path)) == 3
     try:
         results = manager.trigger_event("PreUserMessage", current_message=TASK, trigger_async=False)
         assert any(row.success and "blender_doctor" in row.output for row in results)
@@ -193,5 +224,21 @@ def test_blender_real_host_hook_manager(tmp_path):
         assert any(
             row.decision == api.HookDecision.BLOCK and "blender_prepare" in row.output for row in results
         )
+        host = pytest.importorskip("plugins.hook_dispatch.tool_hooks")
+        resources = SimpleNamespace(
+            _backend=SimpleNamespace(hook_manager=manager, session_manager=None),
+            _resolve_session_workdir=lambda _sid: str(tmp_path),
+        )
+        messages = []
+        result = host.ToolResult(True, content=MISSING)
+        host.ToolHooks(resources)._trigger_post_tool_use(
+            "tool_search",
+            {"tool_names": ["blender_build"]},
+            result,
+            current_message_text=TASK,
+            hook_messages=messages,
+        )
+        assert result.content == MISSING
+        assert len(messages) == 1 and "能力管理" in messages[0]["content"]
     finally:
         manager.unregister_skill_hooks("blender")

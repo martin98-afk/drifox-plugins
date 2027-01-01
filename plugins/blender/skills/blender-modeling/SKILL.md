@@ -9,6 +9,8 @@ description: 用 Blender 创建、修改、检查、渲染、导出 3D 模型和
 
 先选工作方式。点名 MCP 或要求操作当前打开的窗口时，直接按末尾的「实时编辑窗口」操作。普通创作、修改磁盘上的工程、预览附件、转格式都在后台进行，首次用 `blender_doctor(mode="background")` 查本机程序。不要用终端里的 `which blender` 或系统 Python 的 `import bpy` 判断可用性。禁止自行下载 Blender、bpy 或 MCP 依赖，不要写完脚本交给 Bash 执行。
 
+如果精确查找 `blender_doctor` 或所需的建模工具仍无结果，先停下并提示用户检查「能力管理 → 工具 → Blender 建模」中的工具组、单项和会话权限。此时引擎状态仍未知，不要下载程序、自行启用工具或改用其他途径执行。
+
 ## 根据轮廓选择工具
 
 先判断几何如何形成。用 `tool_search` 只找匹配的工具。沿一条空间路径延展的线缆、螺旋、支架、斜梁，以及复杂造型、修改文件，直接用 **`blender_build`**，在 code 里调用 df 或完整的 bpy。用 `df.tube(name, points, radius, mat)` 沿任意控制点连线，`df.between(name, start, end, radius, mat)` 用两个端点连直杆。弹簧、线圈用 `df.helix(name, radius, pitch, turns, wire_radius, mat=颜色)`，分别填中心线半径、每圈升程、圈数和线材半径。长度一律换算成米，颜色可直接填 '#RRGGBB'。

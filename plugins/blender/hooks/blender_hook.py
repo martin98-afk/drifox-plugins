@@ -60,6 +60,10 @@ _GUIDE = (
     "缺少引擎只可调用 blender_prepare 显示提问卡，用户拒绝、卡片不可用或明确要求离线就停止安装。"
     "不要自行用命令行、pip、MCP 或其他方式下载或安装 Blender。"
 )
+_PLUGIN_TOOLS = frozenset(
+    "blender_doctor blender_prepare blender_build blender_assemble blender_loft "
+    "blender_setup blender_scene blender_run blender_view".split()
+)
 
 
 def _modeling(context):
@@ -104,6 +108,33 @@ def route(event, context):
     if "blender:blender-modeling" in text or _TERMINAL.search(text):
         return ""
     return _guide(text)
+
+
+def lookup(event, context):
+    """精确查找没有结果时，提醒先排查工具开关，不推断引擎安装状态。"""
+    tool = context.get("tool_name_native") or context.get("tool_name")
+    if (
+        event != "PostToolUse"
+        or tool != "tool_search"
+        or context.get("is_subagent_call")
+        or context.get("current_role", "primary") != "primary"
+        or not context.get("result_success")
+    ):
+        return ""
+    args = context.get("args") or context.get("tool_input")
+    names = args.get("tool_names") if isinstance(args, dict) else None
+    if not isinstance(names, list) or not any(
+        isinstance(n, str) and n.strip() in _PLUGIN_TOOLS for n in names
+    ):
+        return ""
+    result = context.get("result_content")
+    if not isinstance(result, str) or not result.startswith("没有找到匹配的工具") or not _modeling(context):
+        return ""
+    return (
+        "当前会话没有查到请求的 Blender 插件工具，尚不能判断本机有没有 Blender。"
+        "请停止安装和建模，提示用户到「能力管理 → 工具 → Blender 建模」检查工具组和单项开关，"
+        "并核对本会话的工具权限。不要下载程序，不要改走 Bash 或 MCP，不要自行改开关。"
+    )
 
 
 _FETCH = re.compile(

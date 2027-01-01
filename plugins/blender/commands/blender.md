@@ -12,10 +12,11 @@ parameters:
 
 先区分用户要操作的对象。用 `tool_search` 的 `tool_names` 查定义，未直接列出的工具通过 `tool_execute` 调用。
 
+- 用户明确要求只在后台处理时，不连接窗口。用户要求操作现有窗口且明确不用 MCP 时，先用 `blender_scene` 读取现场，按需调用 `blender_view`，仅在要求修改时调用 `blender_run` 并复查。
 - 点名 MCP 或要求操作当前打开的 Blender 窗口时，先用 `mcp_manage(action="list", name="blender-live")`。只在按需待连接时用 `enable` 并遵守启动审批。用 `mcp__blender-live__get_scene_info` 读取现场，核对对象再操作。只读请求不执行代码。用完通过 `disable` 释放本轮启动的临时连接，保留原有连接。服务关闭、被拒绝或目标不符时停止，不绕过授权。
 - 新建、修改附件或导出文件时，先用 `blender_doctor(mode="background")` 查本机程序。普通建模无需 addon、MCP 或额外模型密钥。未找到可用程序时，仅通过 `blender_prepare` 的提问卡征求下载同意。用户拒绝、明确要求离线、提问不可用或超时就停止安装。
 
-不通过 Bash 探测引擎或执行建模脚本。禁止自行下载或安装 Blender、bpy 或 MCP 依赖。
+若按名称查不到本地建模工具，请先提示用户检查「能力管理 → 工具 → Blender 建模」及当前会话权限，停止安装。只有查到并调用工具后才能判断引擎状态。不通过 Bash 探测引擎或执行建模脚本。禁止自行下载或安装 Blender、bpy 或 MCP 依赖。
 
 曲线、倾斜结构、复杂造型和改版用 `blender_build`，多行代码可传 code_lines。空心器皿和连续椭圆截面造型用 `blender_loft` 放样，板件打孔和多部件规则造型用 `blender_assemble`。
 
