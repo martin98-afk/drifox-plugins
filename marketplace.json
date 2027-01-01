@@ -1026,6 +1026,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-blender-v1.2.1/blender-1.2.1-all.tar.gz",
+                    "sha256": "b885c3cfcc4f6f5f78dc006d07c4592ad74b28a9d90f7fa9a3a5f7628c5d0d01",
+                    "size": 161946
+                }
             }
         },
         {
@@ -13322,7 +13329,7 @@
         {
             "name": "voice-input",
             "description": "点击麦克风听写，文字插入原对话光标处。支持 Mac 本机普通话识别、主程序语音实例及硅基流动、MiniMax。可取消识别、免重录重试，草稿变动后确认插入。",
-            "version": "0.9.0",
+            "version": "0.9.1",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -13383,13 +13390,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.9.0/voice-input-0.9.0-all.tar.gz",
-                    "sha256": "762d1b9203d4e425a4c85e47fbfb1ecf7e3e03bbcc618d73cdac1ae7c307ea2a",
-                    "size": 140926
-                }
             }
         },
         {
