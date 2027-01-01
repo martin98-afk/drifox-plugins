@@ -2339,7 +2339,7 @@
             "display_name": {
                 "zh": "电脑控制"
             },
-            "downloads": 12,
+            "downloads": 13,
             "keywords": [
                 "computer-use",
                 "desktop-automation",
@@ -2712,7 +2712,7 @@
             "display_name": {
                 "zh": "定时任务中心"
             },
-            "downloads": 88,
+            "downloads": 89,
             "keywords": [
                 "cron",
                 "schedule",
@@ -4180,7 +4180,7 @@
             "display_name": {
                 "zh": "技术工程专家包"
             },
-            "downloads": 13,
+            "downloads": 14,
             "keywords": [
                 "agents",
                 "experts",
@@ -5612,7 +5612,7 @@
             "display_name": {
                 "zh": "微信网关"
             },
-            "downloads": 60,
+            "downloads": 61,
             "dependencies": {
                 "pip": {
                     "default": [
@@ -5780,7 +5780,7 @@
             "display_name": {
                 "zh": "Git 控制面板"
             },
-            "downloads": 185,
+            "downloads": 186,
             "keywords": [
                 "git",
                 "source-control",
@@ -10234,6 +10234,7 @@
                 "zh": "棱镜 · Prism",
                 "en": "Prism"
             },
+            "downloads": 1,
             "keywords": [
                 "Prism",
                 "棱镜",
@@ -10376,7 +10377,7 @@
             "display_name": {
                 "zh": "提示词优化工坊"
             },
-            "downloads": 118,
+            "downloads": 119,
             "keywords": [
                 "prompt",
                 "enhance",
@@ -10447,7 +10448,7 @@
             "display_name": {
                 "zh": "Python 开发增强"
             },
-            "downloads": 5,
+            "downloads": 6,
             "keywords": [
                 "python",
                 "typing",
@@ -10559,7 +10560,7 @@
             "display_name": {
                 "zh": "快速截图"
             },
-            "downloads": 72,
+            "downloads": 73,
             "keywords": [
                 "screenshot",
                 "clipboard",
@@ -13409,7 +13410,7 @@
             "display_name": {
                 "zh": "语音输入"
             },
-            "downloads": 70,
+            "downloads": 71,
             "keywords": [
                 "voice",
                 "dictation",
@@ -13920,7 +13921,7 @@
             "display_name": {
                 "zh": "PowerShell 工具"
             },
-            "downloads": 60,
+            "downloads": 62,
             "keywords": [
                 "powershell",
                 "windows",
@@ -14055,7 +14056,7 @@
             "display_name": {
                 "zh": "WorkBuddy 专家模式"
             },
-            "downloads": 16,
+            "downloads": 17,
             "keywords": [
                 "workbuddy",
                 "问答模式",
@@ -14187,7 +14188,7 @@
                 "zh": "亿模亿样",
                 "en": "Yimo Yiyang Gallery"
             },
-            "downloads": 21,
+            "downloads": 22,
             "keywords": [
                 "yimoyiyang",
                 "arena",
