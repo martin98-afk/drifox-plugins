@@ -3770,7 +3770,7 @@
         {
             "name": "event-deck",
             "description": "会接词变色、放流星雨、开偏导护盾、叫飞碟、打星际舰队，还会自动巡航与记忆星图的驾驶舱视图",
-            "version": "1.3.5",
+            "version": "1.3.6",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -3822,23 +3822,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.5/event-deck-1.3.5-darwin.tar.gz",
-                    "sha256": "374599575fc1643da2b0ca4bb88fa028cebbec01760087c33cc301d16f0ad0cf",
-                    "size": 10679918
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.5/event-deck-1.3.5-linux.tar.gz",
-                    "sha256": "70237be6122c3fe1428e024a98db6df7f4aac9a115adf2c91a2659ea9f07b03c",
-                    "size": 15873467
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.5/event-deck-1.3.5-win32.tar.gz",
-                    "sha256": "8330b9e494424864ca4095cd00c8d411eafb7fb7d3b5cfb4842282f3d689c37d",
-                    "size": 12671345
-                }
             }
         },
         {
