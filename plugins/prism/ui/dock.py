@@ -193,7 +193,11 @@ class Dock(QWidget):
         self.slider("glass", "折射强度")
         self.slider("glow", "光效强度")
         self.slider("radius", "圆角", 4, 24, " px")
-        self.option("ripple", "新对话字符波纹")
+        self.section("字符波纹")
+        self.choices("ripple", {"off": "关闭", "home": "新对话", "all": "全部"})
+        self.slider("glyph_strength", "字符强度")
+        self.slider("glyph_speed", "波纹速度", 25, 200)
+        self.slider("glyph_radius", "波纹半径", 80, 230, " px")
         self.option("usage", "上下文与缓存用量")
         self.page()
         self.section("精选壁纸")
@@ -230,8 +234,9 @@ class Dock(QWidget):
         self.option("flow", "任务开始时沿输入框流光")
         self.option("caret", "平滑光标")
         self.section("节能")
+        self.slider("video_fps", "视频帧上限", 8, 60, " fps")
         self.option("pause", "切换窗口时暂停")
-        self.option("idle", "静置 5 秒后暂停")
+        self.option("idle", "静置 5 秒停壁纸，波纹降频")
         self.page()
         self.section("像素伙伴")
         self.choices("pets", {0: "关闭", 1: "紫猫", 2: "双宠", 3: "三只", 4: "全员"})
@@ -244,7 +249,7 @@ class Dock(QWidget):
         self.body.addWidget(button("恢复演示参数", self.reset))
         self.body.addWidget(
             QLabel(
-                "Alt + Shift + P    打开或收起面板\n1 – 5    切换页签       Esc    收起\n\nPrism for DriFox  ·  1.0.0"
+                "Alt + Shift + P    打开或收起面板\n1 – 5    切换页签       Esc    收起\n\nPrism for DriFox  ·  1.0.1"
             )
         )
         self.section("开源致谢")

@@ -103,7 +103,7 @@ class Wallpaper(QObject):
         if self.hue is None:
             self.hue = tint(image)
         self.image = image
-        self.soft = image.scaledToWidth(100, Qt.SmoothTransformation) if not image.isNull() else image
+        self.soft = image.scaledToWidth(100, Qt.FastTransformation) if not image.isNull() else image
         self.changed.emit()
 
     def load(self, key):

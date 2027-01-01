@@ -14,6 +14,7 @@ from drifox_zero.sdk import get_app_data_dir, is_light_theme, theme_manager
 from .companions import Pet
 from .glass import Glass
 from .media import ASSETS, Wallpaper
+from .ripple import GlyphRipple
 
 logger = logging.getLogger(__name__)
 DEFAULT = dict(
@@ -31,7 +32,11 @@ DEFAULT = dict(
     glow=81,
     radius=18,
     motion=2,
-    ripple=True,
+    ripple="home",
+    glyph_strength=76,
+    glyph_speed=100,
+    glyph_radius=142,
+    video_fps=20,
     pets=2,
     caret=True,
     winter=False,
@@ -85,7 +90,9 @@ class Prism(QObject, Glass):
         self.caret = None
         self.chat = self.input = self.edit = self.tools = self.send = self.dock = None
         self.pets = []
-        self.grid_key = self.blur_key = None
+        self.blur_key = None
+        self.glyphs = GlyphRipple()
+        self.frame = None
         self.welcome = self.active = self.busy = False
         self.flow = self.started = self.typing = self.pause_until = 0
         self.cursor = QCursor.pos()
@@ -173,7 +180,7 @@ class Prism(QObject, Glass):
                 ("workbenchFrame", "work"),
             ]:
                 self.watch(self.root.findChild(QWidget, name), kind)
-            frame = self.root.findChild(QWidget, "chatFrame")
+            frame = self.frame = self.root.findChild(QWidget, "chatFrame")
             if frame:
                 for w in frame.findChildren(QWidget, options=Qt.FindDirectChildrenOnly):
                     if type(w).__name__ == "SceneLayer":
@@ -215,9 +222,14 @@ class Prism(QObject, Glass):
             self.original[container] = True
             container.setAutoFillBackground(False)
             refresh_bar(chat)
-        welcome = bool(getattr(getattr(chat, "_session_bar", None), "_welcome_active", False))
+        welcome = bool(
+            getattr(chat, "_welcome_layout_active", False)
+            or getattr(getattr(chat, "_session_bar", None), "_welcome_active", False)
+        )
         if self.welcome != welcome:
             self.welcome = welcome
+            self.glyphs.reset()
+            self.wake()
             self.repaint_wall()
         self.stats()
         self.place()
@@ -308,6 +320,10 @@ class Prism(QObject, Glass):
     def wake(self):
         self.last = monotonic()
 
+    def show_ripple(self):
+        scope = self.opt["ripple"]
+        return scope == "all" or (scope == "home" and self.welcome)
+
     def step(self, now):
         if not self.root.isVisible() or self.root.isMinimized() or not self.opt["enabled"]:
             return False
@@ -320,9 +336,13 @@ class Prism(QObject, Glass):
         if moved:
             self.cursor = pos
             self.wake()
-        if (not active and self.opt["pause"]) or now < self.pause_until:
+        if not active and self.opt["pause"]:
             return False
-        if self.opt["idle"] and now - self.last > 5 and not self.busy:
+        idle = self.opt["idle"] and now - self.last > 5 and not self.busy
+        if self.show_ripple() and alive(self.frame) and self.opt["glyph_strength"]:
+            live = self.wall.surface and self.wall.running and now - self.wall.surface.last < 0.12
+            self.glyphs.advance(self.frame, self.cursor, now, idle, now < self.typing, live, self)
+        if idle or now < self.pause_until:
             return False
         duration = (now - self.started) / 1.5
         old = self.flow
@@ -331,16 +351,25 @@ class Prism(QObject, Glass):
             for w in (self.input, self.tools):
                 if alive(w):
                     w.update()
-        if self.owner.tick % 4 == 0:
+        if now - getattr(self, "pet_at", 0) > 0.13:
+            self.pet_at = now
             for pet in self.pets:
                 if alive(pet):
                     pet.update()
-            if self.welcome and self.opt["ripple"] and not self.wall.player:
-                self.repaint_wall()
         return True
 
     @guarded
     def repaint_wall(self):
+        if (
+            self.sender() is self.wall
+            and self.wall.running
+            and (
+                not self.root.isVisible()
+                or self.root.isMinimized()
+                or (self.opt["pause"] and not self.root.isActiveWindow())
+            )
+        ):
+            return
         self.colors()
         for w in self.panels:
             if alive(w) and w.isVisible():
@@ -380,6 +409,7 @@ class Prism(QObject, Glass):
                     self.pause_until = self.last + 0.3
                 if t == QEvent.Wheel:
                     self.pause_until = self.last + 0.18
+                    self.glyphs.scroll_until = self.pause_until
         except Exception:
             logger.exception("Prism 绘制失败，恢复目标控件")
             self.hooks.pop(w, None)
@@ -390,6 +420,8 @@ class Prism(QObject, Glass):
     def detach(self):
         self.scan.stop()
         self.panels.clear()
+        self.frame = None
+        self.glyphs.reset()
         if alive(self.caret) and alive(self.edit):
             self.caret.stop()
         self.caret = None
@@ -442,6 +474,8 @@ class Plugin(QObject):
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
+                if isinstance(data.get("ripple"), bool):
+                    data["ripple"] = "home" if data["ripple"] else "off"
                 for key, val in DEFAULT.items():
                     v = data.get(key)
                     if type(v) is type(val):
@@ -455,11 +489,17 @@ class Plugin(QObject):
             ("motion", 0, 3),
             ("pets", 0, 4),
             ("width", 380, 560),
+            ("glyph_speed", 25, 200),
+            ("glyph_radius", 80, 230),
+            ("video_fps", 8, 60),
             ("blur", 0, 24),
             *((k, 0, 100) for k in ("glow", "shade", "panel", "veil", "bubble", "glass")),
         ]:
             self.opt[name] = max(lo, min(hi, self.opt[name]))
         self.opt["library"] = [f for f in self.opt["library"] if isinstance(f, str) and f][:16]
+        if self.opt["ripple"] not in ("home", "off", "all"):
+            self.opt["ripple"] = "home"
+        self.opt["glyph_strength"] = max(0, min(100, self.opt["glyph_strength"]))
         if self.opt["accent"] not in ("auto", "theme", "#81baff", "#b398fa", "#efb77b"):
             self.opt["accent"] = "auto"
         self.wall = Wallpaper(self)
@@ -522,7 +562,7 @@ class Plugin(QObject):
         level = self.opt["motion"]
         states = [s.step(now) for s in self.skins.values() if alive(s)] if level else []
         running = any(states)
-        self.wall.play(running, [1, 12, 24, 60][level])
+        self.wall.play(running, min(self.opt["video_fps"], [1, 12, 24, 60][level]))
         interval = [400, 65, 33, 17][level] if running else (160 if level else 400)
         if self.clock.interval() != interval:
             self.clock.setInterval(interval)

@@ -1,13 +1,8 @@
 """Qt 原控件表面绘制。背景与折射采样共用窗口坐标，不截取窗口内容。"""
 
-import math
-from time import monotonic
-
 from PyQt5.QtCore import QPoint, QPointF, QRectF, Qt
 from PyQt5.QtGui import (
     QColor,
-    QFont,
-    QImage,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -54,44 +49,6 @@ class Glass:
             self.accent = QColor.fromHsv(self.wall.hue, 190 if self.light else 118, 130 if self.light else 250)
         elif opt["accent"].startswith("#"):
             self.accent = QColor(opt["accent"])
-
-    def ripple(self, p, w):
-        # 稳定的字符网格单次栅格化，指针附近只刷新小块。
-        key = (w.size(), self.light)
-        if self.grid_key != key:
-            grid = QImage(w.size(), QImage.Format_ARGB32_Premultiplied)
-            grid.fill(Qt.transparent)
-            q = QPainter(grid)
-            f = QFont("Menlo")
-            f.setPixelSize(10)
-            q.setFont(f)
-            q.setPen(alpha(self.fg, 0.085))
-            for y in range(15, w.height(), 15):
-                line = "".join(
-                    "0+ 1    · /   * "[((x * 331 + y * 79) ^ (x * y * 17 >> 4)) % 16] for x in range(w.width() // 6)
-                )
-                q.drawText(0, y, line)
-            q.end()
-            self.grid_key = key
-            self.grid = grid
-        p.drawImage(0, 0, self.grid)
-        if not self.opt["motion"]:
-            return
-        pt = w.mapFromGlobal(self.cursor)
-        if not w.rect().contains(pt):
-            return
-        t = monotonic() * 4
-        p.setPen(alpha(self.accent, 0.66))
-        f = QFont("Menlo")
-        f.setPixelSize(10)
-        p.setFont(f)
-        for x in range(pt.x() // 7 - 18, pt.x() // 7 + 19):
-            for y in range(pt.y() // 15 - 8, pt.y() // 15 + 9):
-                r = math.hypot(x * 7 - pt.x(), y * 15 - pt.y())
-                if r < 125 and math.sin(r * 0.09 - t) > 0.12:
-                    p.setOpacity((1 - r / 125) * 0.85)
-                    p.drawText(x * 7, y * 15, "01+·/"[(x * y + int(t)) % 5])
-        p.setOpacity(1)
 
     def paint(self, w, kind):
         if kind == "send" and (
@@ -140,8 +97,8 @@ class Glass:
             p.fillRect(rect, alpha(self.bg, opacity))
         if kind == "chat":
             p.fillRect(rect, alpha(self.bg, o["veil"] / 100))
-            if self.welcome and o["ripple"]:
-                self.ripple(p, w)
+            if self.show_ripple():
+                self.glyphs.paint(p, w, self)
             g = QLinearGradient(0, 0, 0, 65)
             g.setColorAt(0, alpha(self.bg, 0.47))
             g.setColorAt(1, alpha(self.bg, 0))
