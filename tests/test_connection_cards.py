@@ -346,6 +346,8 @@ def test_voice_test_missing_input_and_stale_response(ui, name, monkeypatch):
     monkeypatch.setattr(mod, "host_models", lambda *_: [])
     ui.data["engine"] = "api"
     asr = name == "voice-input"
+    if asr:
+        ui.data["macos_local"] = False
     card = show(mod._VoiceInputConfigCard() if asr else mod._VoiceConfigCard())
     editor = card._sf_key if asr else card._key_edit
     QTest.mouseClick(card._test_btn, Qt.LeftButton)
@@ -838,7 +840,7 @@ def test_voice_input_model_default_and_legacy_id(ui, monkeypatch):
     mod = importlib.import_module("voice-input.ui.config_card")
     monkeypatch.setattr(mod, "host_providers", lambda _: [("speech", "语音服务")])
     monkeypatch.setattr(mod, "host_models", lambda *_: [("first", True), ("second", False)])
-    ui.data.update(host_provider="speech:first", siliconflow_api_key="unused")
+    ui.data.update(macos_local=False, host_provider="speech:first", siliconflow_api_key="unused")
     card = show(mod._VoiceInputConfigCard())
     models = card._source_model_combo
     assert models.currentData() == "first"
@@ -862,7 +864,7 @@ def test_voice_input_local_isolated_from_cloud(ui, monkeypatch):
     monkeypatch.setattr(mod, "supported", lambda: True)
     monkeypatch.setattr(mod, "host_providers", lambda _: [("speech", "语音服务")])
     monkeypatch.setattr(mod, "host_models", lambda *_: [("asr", True)])
-    ui.data.update(host_provider="speech", host_model="asr", siliconflow_api_key="unchanged")
+    ui.data.update(macos_local=False, host_provider="speech", host_model="asr", siliconflow_api_key="unchanged")
     before = ui.data.copy()
     check = MagicMock(return_value="模型已就绪")
     monkeypatch.setattr(mod, "recognize", check)
@@ -889,6 +891,7 @@ def test_voice_input_narrow_dark_layout_and_resize(ui, monkeypatch):
     monkeypatch.setattr(mod, "supported", lambda: True)
     monkeypatch.setattr(mod, "host_providers", lambda _: [("mm", "语音识别 · MiniMax 语音识别")])
     monkeypatch.setattr(mod, "host_models", lambda *_: [("asr-1.0", True)])
+    ui.data["macos_local"] = False
     card = show(mod._VoiceInputConfigCard(), width=320)
     title = card.card.titleLabel
     palette = title.palette()
@@ -935,3 +938,29 @@ def test_voice_input_narrow_dark_layout_and_resize(ui, monkeypatch):
     card._invalidate_probe()
     assert not card._test_result.isVisible()
     fits(320)
+
+
+@pytest.mark.parametrize("mac, saved, expected", [
+    (True, None, True), (True, False, False), (True, True, True),
+    (False, None, False), (False, True, False),
+])
+def test_voice_input_platform_default(ui, monkeypatch, mac, saved, expected):
+    mod = importlib.import_module("voice-input.ui.config_card")
+    local = importlib.import_module("voice-input.ui.local_recognizer")
+    voice = importlib.import_module("voice-input.ui")
+    monkeypatch.setattr(local, "supported", lambda: mac)
+    monkeypatch.setattr(mod, "supported", lambda: mac)
+    monkeypatch.setattr(mod, "host_providers", lambda _: [])
+    monkeypatch.setattr(mod, "host_models", lambda *_: [])
+    ui.data["siliconflow_api_key"] = "mock"
+    if saved is not None:
+        ui.data["macos_local"] = saved
+    card = show(mod._VoiceInputConfigCard(), width=320)
+    assert card._local.isChecked() == expected
+    assert card._local.isEnabled() == mac
+    chain = voice._build_chain(voice._read_config())
+    assert chain == card._probe_chain()
+    assert (chain == [local.LOCAL_SERVICE]) == expected
+    ui.write.assert_not_called()
+    card._reset_btn.click()
+    assert card._local.isChecked() == mac

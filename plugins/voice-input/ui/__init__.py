@@ -79,11 +79,11 @@ def _read_config() -> Dict[str, Any]:
     try:
         from drifox_zero.sdk import caps_for
 
-        from .local_recognizer import LOCAL_KEY, LOCAL_SERVICE
+        from .local_recognizer import LOCAL_SERVICE, local_enabled
         from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
 
         read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
-        if read(LOCAL_KEY, False) is True:
+        if local_enabled(read):
             return {"host_chain": LOCAL_SERVICE}
         host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
         host_model = str(read(HOST_MODEL_KEY, "") or "").strip()

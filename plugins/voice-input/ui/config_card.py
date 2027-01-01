@@ -19,7 +19,7 @@ from typing import Any, List, Tuple
 
 from loguru import logger
 
-from .local_recognizer import LOCAL_KEY, LOCAL_SERVICE, recognize, supported
+from .local_recognizer import LOCAL_KEY, LOCAL_SERVICE, local_enabled, recognize, supported
 from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
 
 _UI_AVAILABLE = False
@@ -335,7 +335,7 @@ if _UI_AVAILABLE:
 
             read = caps_for("plugin.config.read", plugin="voice-input", surface="ui")
             self._local.blockSignals(True)
-            self._local.setChecked(read(LOCAL_KEY, False) is True)
+            self._local.setChecked(local_enabled(read))
             self._local.blockSignals(False)
             provider = str(read("provider", "") or "auto")
             sf_key = str(read("siliconflow_api_key", "") or "")
@@ -550,7 +550,7 @@ if _UI_AVAILABLE:
 
         def _on_reset(self) -> None:
             keys = ("provider", "siliconflow_model", "siliconflow_api_key", "minimax_api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY)
-            if self._save_fields({**dict.fromkeys(keys, ""), LOCAL_KEY: False}):
+            if self._save_fields({**dict.fromkeys(keys, ""), LOCAL_KEY: supported()}):
                 self._echo()
 
         def _save(self, key: str, value: str) -> bool:

@@ -19,6 +19,11 @@ def supported():
     return int(platform.mac_ver()[0].split(".")[0] or 0) >= 26
 
 
+def local_enabled(read):
+    """设置卡和按钮共用平台默认值，用户明确关闭后始终使用云端。"""
+    return supported() and read(LOCAL_KEY, True) is True
+
+
 def recognize(audio=None, cancelled=None):
     """后台调用。无音频只检查环境。有音频时通过管道传输 PCM，取消即终止。"""
     if not supported():
