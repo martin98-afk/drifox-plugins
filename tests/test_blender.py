@@ -385,6 +385,112 @@ def test_build_keeps_script_and_delivery_with_empty_extra_fields(tool, ctx, tmp_
     build.assert_called_once_with(ctx, binary.resolve(), code="", **options)
 
 
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        ({"code": "pass", "code_file": "造型.py"}, "code"),
+        ({"code_lines": ["pass"], "code_file": "造型.py"}, "code_lines"),
+        ({"code_file": 2}, "code_file"),
+        ({"code_file": "没有.py"}, "code_file"),
+        ({"code_file": "说明.txt"}, ".py"),
+        ({"code_file": "编码.py"}, "UTF-8"),
+        ({"source": "造型.py"}, "code_file"),
+        ({"code_file": "../外部.py"}, "工作目录"),
+        ({"code_file": "子目录"}, ".py"),
+        ({"code_file": "空白.py"}, "空"),
+        ({"code": "pass", "edits": [{"old": "pass", "new": "other"}]}, "code_file"),
+        ({"code_file": "造型.py", "edits": {}}, "edits"),
+        ({"code_file": "造型.py", "edits": ["pass"]}, "edits"),
+        ({"code_file": "造型.py", "edits": [{"old": "1"}]}, "new"),
+        ({"code_file": "造型.py", "edits": [{"old": "x", "new": None}]}, "new"),
+        ({"code_file": "造型.py", "edits": [{"old": "x", "new": "y", "all": True}]}, "old"),
+        ({"code_file": "造型.py", "edits": [{"old": " ", "new": "y"}]}, "old"),
+        ({"code_file": "造型.py", "edits": [{"old": "x", "new": "x"}]}, "相同"),
+        ({"code_file": "造型.py", "edits": [{"old": "z", "new": "x"}]}, "未找到"),
+        ({"code_file": "造型.py", "edits": [{"old": "1", "new": "2"}]}, "多处"),
+        ({"code_file": "造型.py", "edits": [{"old": "11", "new": "2"}]}, "多处"),
+        ({"code_file": "造型.py", "edits": [{"old": "x = 111", "new": ""}]}, "空"),
+    ],
+)
+def test_code_file_invalid_input(tool, ctx, tmp_path, monkeypatch, args, message):
+    root = ctx["workdir"]
+    root.mkdir()
+    (root / "造型.py").write_text("x = 111\n", encoding="utf-8")
+    (root / "空白.py").write_text("\n", encoding="utf-8")
+    (root / "说明.txt").write_text("print(2)", encoding="utf-8")
+    (root / "编码.py").write_bytes(b"\xff")
+    (root / "子目录").mkdir()
+    (tmp_path / "外部.py").write_text("print(3)", encoding="utf-8")
+    monkeypatch.setattr(tool._model, "_run_process", lambda *_: pytest.fail("不应启动"))
+    result = tool._build(ctx, blender_path=__file__, **args)
+    assert not result.success and message in result.error
+    assert not (root / "Blender").exists()
+    assert (root / "造型.py").read_text(encoding="utf-8") == "x = 111\n"
+
+
+def test_code_file_requires_project_and_rejects_external_symlink(tool, ctx, tmp_path, monkeypatch):
+    outside = tmp_path / "外部.py"
+    outside.write_text("pass", encoding="utf-8")
+    monkeypatch.setattr(tool._model, "_run_process", lambda *_: pytest.fail("不应启动"))
+    failed = tool._build({"env": {"app_data_dir": tmp_path}}, blender_path=__file__, code_file=str(outside))
+    assert not failed.success and "工作目录" in failed.error
+    ctx["workdir"].mkdir()
+    try:
+        (ctx["workdir"] / "造型.py").symlink_to(outside)
+    except OSError:
+        pytest.skip("当前系统不支持创建符号链接")
+    failed = tool._build(ctx, blender_path=__file__, code_file="造型.py")
+    assert not failed.success and "工作目录" in failed.error
+
+
+def test_code_file_snapshots_bom_crlf_and_edits_in_order(tool, ctx, monkeypatch):
+    root = ctx["workdir"]
+    root.mkdir()
+    src = root / "造型.py"
+    original = "数字 = 3\r\nprint(数字)\r\n".encode("utf-8-sig")
+    src.write_bytes(original)
+    captured = []
+
+    def run(binary, job, log, timeout, context):
+        opts = json.loads(job.read_text(encoding="utf-8"))
+        captured.append((Path(opts["folder"]) / "model.py").read_text(encoding="utf-8"))
+        log.write_text("测试到此停止", encoding="utf-8")
+        return 2
+
+    monkeypatch.setattr(tool._model, "_run_process", run)
+    for opts in ({}, {"edits": [{"old": "= 3", "new": "= 4"}, {"old": "数字 = 4", "new": "数字 = 5"}]}):
+        tool._build(ctx, blender_path=__file__, code_file="造型.py", formatsExtra=None, **opts)
+    assert captured == ["数字 = 3\nprint(数字)\n", "数字 = 5\nprint(数字)\n"]
+    assert src.read_bytes() == original
+
+
+def test_real_retry_code_file_preserves_failed_script_and_source(real, ctx):
+    original = real._build(ctx, name="原件", code="df.box('台座', (.1, .2, .03))", views=[])
+    assert original.success, original.error
+    src = Path(original.data["blend"])
+    before = src.read_bytes()
+    lines = ["r = [.1, .2]", "df.box('上盖', (r[0],r[2],.01), (0,0,.02))"]
+    failed = real._build(ctx, source=str(src), code_lines=lines, views=[], formatsExtra=None)
+    assert not failed.success and "IndexError" in failed.error
+    assert "code_file" in failed.error and "edits" in failed.error and str(src) in failed.error
+    script = next(Path(a["path"]) for a in failed.artifacts if a["name"] == "model.py")
+    repaired = real._build(
+        ctx,
+        source=str(src),
+        code_file=str(script),
+        edits=[{"old": "r[2]", "new": "r[1]"}],
+        formatsExtra={},
+        views=[],
+        formats=["glb"],
+    )
+    assert repaired.success, repaired.error
+    folder = Path(repaired.data["folder"])
+    assert repaired.data["objects"] == 2 and Path(repaired.data["blend"]).with_suffix(".glb").is_file()
+    assert (folder / "model.py").read_text(encoding="utf-8") == "\n".join(lines).replace("r[2]", "r[1]")
+    assert folder != script.parent and script.read_text(encoding="utf-8") == "\n".join(lines)
+    assert src.read_bytes() == before
+
+
 @pytest.mark.parametrize("value", [{"glb": True}, ["obj"], "fbx", True, False, 0, 3])
 def test_build_reports_unknown_values_before_launch(tool, ctx, monkeypatch, value):
     monkeypatch.setattr(tool._model, "_run_process", lambda *_: pytest.fail("不能启动 Blender"))

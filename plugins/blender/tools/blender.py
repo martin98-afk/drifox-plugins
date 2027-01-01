@@ -236,7 +236,7 @@ def _prepare(tool_ctx, blender_path="", **kwargs):
 _DELIVERY = frozenset(
     {"name", "formats", "views", "resolution", "samples", "output_dir", "timeout", "blender_path"}
 )
-_BUILD_OPTIONS = _DELIVERY | {"source", "code", "code_lines", "contacts"}
+_BUILD_OPTIONS = _DELIVERY | {"source", "code", "code_lines", "code_file", "edits", "contacts"}
 
 
 def _checked_options(options, allowed):
@@ -258,7 +258,7 @@ def _build(tool_ctx, code="", blender_path="", **kwargs):
         return ToolResult(
             False,
             error=f"blender_build 不支持参数 {extra}。导出格式用 formats，视角用 views。"
-            "请保留原来的 code 或 code_lines 和有效参数，只修正多余字段后重试。尚未启动 Blender。",
+            "请保留原来的 code、code_lines 或 code_file 和有效参数，只修正多余字段后重试。尚未启动 Blender。",
         )
     try:
         binary, preferred = _locate(blender_path, tool_ctx)
@@ -554,7 +554,7 @@ def register(registry):
         "blender_build",
         "Blender 建模",
         "曲线、螺旋、斜杆、钻孔、布尔、自由网格、组合场景和改版。由当前对话模型编写 bpy，在独立后台 Blender 建模、改模型或转格式。"
-        "每次独立运行。检查或修改已有场景每次都先填 source，再传 code 或 code_lines。仅预览或导出可只传 source。自动另存 .blend、检查尺寸和拓扑、回传预览。"
+        "每次独立运行。检查或修改已有场景每次都先填 source。仅预览或导出可只传 source。代码出错用 code_file 加 edits 修订副本。自动另存 .blend、检查尺寸和拓扑、回传预览。"
         "缺少程序时用 blender_prepare。执行真实 Python，请先审查代码。",
         _build,
         {
@@ -565,7 +565,24 @@ def register(registry):
             "code_lines": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "多行 Python 优先用此参数。每行一个字符串，保留缩进。与 code 二选一。已提供 df 和 bpy。",
+                "description": "多行 Python 优先用此参数。每行一个字符串，保留缩进。code、code_lines、code_file 三选一。已提供 df 和 bpy。",
+            },
+            "code_file": {
+                "type": "string",
+                "description": "当前工作目录内已审阅的 UTF-8 .py 路径，如上次返回的 model.py。读取副本后执行，原件不变。增量脚本仍需原 source。",
+            },
+            "edits": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "old": {"type": "string", "minLength": 1},
+                        "new": {"type": "string"},
+                    },
+                    "required": ["old", "new"],
+                    "additionalProperties": False,
+                },
+                "description": "仅与 code_file 同用。按顺序精确替换，每次 old 在当前副本中须唯一。保留缩进，new 为空字符串表示删除。",
             },
             "code": {
                 "type": "string",

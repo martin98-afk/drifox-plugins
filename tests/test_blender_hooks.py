@@ -52,6 +52,8 @@ def test_blender_routes_requests_without_command(hook, text):
         "tool_execute",
         "blender_doctor",
         "blender_build",
+        "code_file",
+        "edits",
     ):
         assert word in guidance
 

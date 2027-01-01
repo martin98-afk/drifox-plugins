@@ -57,6 +57,46 @@ def _contacts(pairs):
     return pairs
 
 
+def _edit_script(code, edits):
+    """所有替换先在内存副本上完成，多处命中时不猜测目标位置。"""
+    if not isinstance(edits, list):
+        raise ValueError("edits 需要由 old、new 字符串组成的数组")
+    for index, edit in enumerate(edits, 1):
+        key = f"edits 第 {index} 项"
+        if not isinstance(edit, dict) or set(edit) != {"old", "new"}:
+            raise ValueError(f"{key} 仅填写 old、new 两个字段")
+        old, new = edit["old"], edit["new"]
+        if not isinstance(old, str) or not old.strip() or not isinstance(new, str):
+            raise ValueError(f"{key} 的 old 需包含原文，new 需为字符串，删除时传空字符串")
+        old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
+        if old == new:
+            raise ValueError(f"{key} 的 old 和 new 相同，请检查要修改的内容")
+        start = code.find(old)
+        if start < 0:
+            raise ValueError(f"{key} 未找到 old。请用 read 核对原文、缩进和前面的修改")
+        if code.find(old, start + 1) >= 0:
+            raise ValueError(f"{key} 的 old 匹配多处，请补充前后文以唯一定位")
+        code = code.replace(old, new, 1)
+    return code
+
+
+def _project_script(root, filename, edits):
+    path = (root / Path(filename).expanduser()).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("code_file 只接受当前对话工作目录内的脚本")
+    if path.suffix.lower() != ".py" or not path.is_file():
+        raise ValueError(f"code_file 请提供已存在的 .py 文件。收到 {path}")
+    try:
+        code = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("code_file 需要 UTF-8 编码的 .py 文件") from exc
+    if edits is not None:
+        code = _edit_script(code, edits)
+    if not code.strip():
+        raise ValueError("code_file 读入或修改后的脚本为空，请检查脚本和 edits")
+    return code
+
+
 def _run_process(binary, job, log, timeout, ctx):
     args = [
         str(binary),
@@ -180,7 +220,7 @@ def _summarize(report, paths):
     return "\n".join(lines + [str(p) for p in paths])
 
 
-def _result(folder, report, options, error, code=""):
+def _result(folder, report, options, error, code="", project=None):
     expected = {options["name"] + "." + fmt for fmt in ["blend", *options["formats"]]}
     expected.update(view + ".png" for view in options["views"])
     if len(options["views"]) > 1 and report.get("skipped_views") == ["scene"]:
@@ -245,7 +285,16 @@ def _result(folder, report, options, error, code=""):
             if any(path.suffix == ".blend" for path in saved):
                 text += "\n已保留文件，修复时可复用工程\n"
             else:
-                text += "\n本次未生成工程，请修正后重试。已保留文件\n"
+                text += "\n本次未生成工程，请修正后重试。"
+                if options["has_code"] and project and folder.is_relative_to(project):
+                    text += (
+                        "\n用 blender_build 重试，code_file 填下方 model.py 路径，"
+                        'edits 传 [{"old":"唯一原文","new":"修正内容"}]。'
+                        "保留交付参数，不再传 code 或 code_lines，无需重写或用 Bash。"
+                    )
+                    if options.get("source"):
+                        text += f"\n本次为增量脚本，重试仍需传 source 为 {options['source']}"
+                text += "\n已保留文件\n"
             text += "\n".join(map(str, saved))
         return ToolResult(False, error=text, artifacts=artifacts, image_data=images)
     info = report["geometry"]
@@ -281,9 +330,22 @@ def build(
     timeout=300,
     code_lines=None,
     contacts=None,
+    code_file="",
+    edits=None,
 ):
     if not all(isinstance(x, str) for x in (code, name, source, output_dir)):
         raise ValueError("code、name、source、output_dir 必须是字符串")
+    if not isinstance(code_file, str):
+        raise ValueError("code_file 请填写当前工作目录下的 .py 路径")
+    project = Path(ctx["workdir"]).resolve() if ctx.get("workdir") else None
+    if code_file:
+        if code.strip() or code_lines is not None:
+            raise ValueError("code、code_lines、code_file 只能选择一种源码")
+        if not project:
+            raise ValueError("使用 code_file 需要当前对话有工作目录")
+        code = _project_script(project, code_file, edits)
+    elif edits is not None and edits != []:
+        raise ValueError("edits 需要同时填写 code_file，请传入要修订的脚本路径")
     if code_lines is not None:
         if (
             code.strip()
@@ -293,12 +355,16 @@ def build(
             raise ValueError("code_lines 请传入逐行源码字符串数组，不能与 code 同时使用")
         code = "\n".join(code_lines)
     if not code.strip() and not source:
-        raise ValueError("新建模型请提供 Python code，继续建模、预览或转格式请传 source 路径")
-    workdir = ctx.get("workdir") or (ctx.get("env") or {}).get("app_data_dir")
+        raise ValueError(
+            "新建模型请提供 code、code_lines 或 code_file，继续建模、预览或转格式请传 source 路径"
+        )
+    workdir = project or (ctx.get("env") or {}).get("app_data_dir")
     if not workdir:
         raise ValueError("当前对话没有工作目录，请先打开一个项目")
     root = Path(workdir).resolve()
     src = (root / Path(source).expanduser()).resolve() if source else None
+    if src and src.suffix.lower() == ".py":
+        raise ValueError("source 只接受模型。工作目录内已审阅的 .py 脚本请改用 code_file")
     if src and (not src.is_file() or src.suffix.lower() not in INPUTS):
         raise ValueError(f"请提供存在的模型文件，支持 {', '.join(INPUTS)}。收到 {src}")
     label = _name(name or (src.stem if src else "model"))
@@ -332,4 +398,4 @@ def build(
         except OSError as exc:
             error = str(exc)
         report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {}
-        return _result(folder, report, options, error, code)
+        return _result(folder, report, options, error, code, project)
