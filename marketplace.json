@@ -10249,6 +10249,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prism-v1.0.2/prism-1.0.2-all.tar.gz",
+                    "sha256": "719b4683fc4fbeb27db2aea0c97f36afaa2399691a3bac10c0414c376f194964",
+                    "size": 20087636
+                }
             }
         },
         {
