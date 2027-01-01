@@ -10213,6 +10213,45 @@
             }
         },
         {
+            "name": "prism",
+            "description": "在现有 DriFox 窗口启用极光视频、折射玻璃、像素伙伴与任务流光。Alt + Shift + P 调节。",
+            "version": "1.0.0",
+            "author": "DriFox Community",
+            "license": "GPL-3.0-only",
+            "categories": [
+                "ui"
+            ],
+            "source": {
+                "type": "git-subdir",
+                "url": "https://github.com/martin98-afk/drifox-plugins",
+                "path": "plugins/prism",
+                "ref": "main"
+            },
+            "components": {
+                "ui": true
+            },
+            "display_name": {
+                "zh": "棱镜 · Prism",
+                "en": "Prism"
+            },
+            "keywords": [
+                "Prism",
+                "棱镜",
+                "动态壁纸",
+                "玻璃",
+                "主题",
+                "像素伙伴",
+                "wallpaper",
+                "glass"
+            ],
+            "api_version": 2,
+            "capabilities": [],
+            "icon": {
+                "light": "icon.svg",
+                "dark": "icon.svg"
+            }
+        },
+        {
             "name": "prisma",
             "description": "Prisma — 管理 Prisma Postgres 数据库、备份与连接。",
             "version": "1.0.3",
