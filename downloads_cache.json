@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1798748416.2764661,
+  "fetched_at": 1798766979.3092685,
   "downloads": {
     "agent-trace": 0,
     "ai-town": 1,
@@ -45,7 +45,7 @@
     "codegraph-tools": 15,
     "codex-acp": 3,
     "codex-proxy-provider": 3,
-    "codex-review": 0,
+    "codex-review": 1,
     "comfyui": 0,
     "command-code": 25,
     "computer-use": 12,

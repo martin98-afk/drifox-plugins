@@ -2160,6 +2160,7 @@
                 "zh": "DriFox 代码审查",
                 "en": "DriFox Code Review"
             },
+            "downloads": 1,
             "keywords": [
                 "review",
                 "git",
