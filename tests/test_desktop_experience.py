@@ -58,6 +58,50 @@ def capture(widget, name):
         assert widget.grab().save(str(Path(destination) / (name + ".png")))
 
 
+def test_event_deck_chat_button(load, app, monkeypatch, tmp_path):
+    from PyQt5.QtWidgets import QPushButton, QWidget
+
+    deck = load("event-deck", "__init__")
+    monkeypatch.setattr(deck, "_PRESETS_PATH", str(tmp_path / "presets.json"))
+    scene = importlib.import_module("plugins.desktop-studio.ui.scene").Scene
+    chat = QWidget()
+    chat.resize(720, 480)
+    chat.show()
+    layer = scene(chat, lambda: chat, None)
+    cockpit = Mock()
+
+    def layout(method, steps, *, widgets):
+        assert method == "mount"
+        if steps[0]["target"] == "desktop":
+            return cockpit()
+        layer.factories.update(widgets)
+        layer.apply(steps)
+        return layer.clear
+
+    toggles = []
+    clear = deck.mount({deck.SERVICE: layout, "session.active": lambda *_: {}}, toggles)
+    try:
+        button = chat.findChild(QPushButton, "goLive")
+        assert button and button.isVisible() and "星际观测站" in button.text()
+        assert button.y() >= 40 and chat.childAt(button.geometry().center()) is button
+        for width, height in ((280, 480), (720, 250)):
+            chat.resize(width, height)
+            app.processEvents()
+            assert not button.text() and not button.icon().isNull()
+            assert button.width() == button.height() and chat.rect().contains(button.geometry())
+        chat.resize(720, 480)
+        app.processEvents()
+        assert "星际观测站" in button.text()
+        QTest.mouseClick(button, Qt.LeftButton)
+        cockpit.assert_called_once()
+        toggles[0]("关闭")
+        cockpit.return_value.assert_called_once()
+    finally:
+        clear()
+        chat.close()
+    assert not toggles and chat.findChild(QPushButton, "goLive") is None
+
+
 def test_autoloop_start(load, monkeypatch, tmp_path):
     mod = load("autoloop", "cards")
     controller = importlib.import_module(mod.__package__ + ".controller").AutoLoopController

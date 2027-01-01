@@ -11,13 +11,14 @@ import time
 from pathlib import Path
 
 from drifox_zero.sdk import pool_for
-from PyQt5.QtCore import QObject, QPointF, QProcess, QProcessEnvironment, QRectF, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QEvent, QObject, QPointF, QProcess, QProcessEnvironment, QRectF, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import (
     QBrush,
     QColor,
     QConicalGradient,
     QFont,
     QFontMetrics,
+    QIcon,
     QImage,
     QLinearGradient,
     QPainter,
@@ -3137,6 +3138,37 @@ class MainChatBridgeLink:
 
 
 
+class ObservatoryButton(QPushButton):
+    """跟随当前聊天区，窄栏或底部面板展开时给聊天内容留出空间。"""
+
+    def __init__(self, parent, open_deck):
+        super().__init__(parent)
+        self.setObjectName("goLive")
+        self.setAccessibleName("星际观测站")
+        self.setToolTip("打开星际观测站（/orion）")
+        self.setIcon(QIcon(str(HERE.parent / "icon.svg")))
+        self.setCursor(Qt.PointingHandCursor)
+        self.setStyleSheet(
+            "QPushButton{background:#ffdeae;color:#141212;border:1px solid #e8bc83;"
+            "border-radius:14px;font-size:13px;font-weight:600}"
+            "QPushButton:hover{background:#fff1dc}"
+            "QPushButton:pressed{background:#ffc98e}"
+        )
+        self.clicked.connect(open_deck)
+        self.fit_chat(parent)
+        parent.installEventFilter(self)
+
+    def fit_chat(self, chat):
+        compact = chat.width() < 420 or chat.height() < 480
+        self.setText("" if compact else "星际观测站  ↗")
+        self.setFixedSize(28 if compact else 134, 28 if compact else 34)
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Resize:
+            self.fit_chat(obj)
+        return False
+
+
 def mount(ready, toggles):
     layout = ready[SERVICE]
     live = []
@@ -3364,11 +3396,20 @@ def mount(ready, toggles):
                     bridge.trigger_prompt_cues(command)
                     bridge.persist_now()
 
+    # 聊天区顶部还会显示项目名和会话标题，浮层避开标题行。
+    remove_button = layout(
+        "mount",
+        [dict(op="add", target="chat", kind="star", id="gate", place="float", x=8, y=42)],
+        widgets={"star": lambda parent, options: ObservatoryButton(parent, show)},
+    )
     toggles[:] = [navigate]
 
     def clear():
         toggles.clear()
-        exit_bridge()
+        try:
+            exit_bridge()
+        finally:
+            remove_button()
 
     return clear
 
@@ -3391,7 +3432,7 @@ def register_ui(registry):
         if toggles:
             toggles[0](_arg)
 
-    # 入口跟随宿主侧栏，避免聊天区收窄后浮层遮挡输入框和欢迎页签。
+    # 侧栏和命令与聊天区悬浮入口共用同一个驾驶台。
     registry["ui.slots"](
         "register",
         slot="sidebar",
