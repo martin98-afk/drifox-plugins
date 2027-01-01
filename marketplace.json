@@ -3822,6 +3822,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.6/event-deck-1.3.6-win32.tar.gz",
+                    "sha256": "4affe78d9d28cdd0625a4864ce36986d3dcf59edc23693ccae4335320d518cd7",
+                    "size": 12671852
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.6/event-deck-1.3.6-darwin.tar.gz",
+                    "sha256": "d00319818f6026b2c70101834e3451084364bbf661f141798f025028789b6544",
+                    "size": 10680529
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-event-deck-v1.3.6/event-deck-1.3.6-linux.tar.gz",
+                    "sha256": "96ad6623beb5fd23d8d4411bdaf61fe9bd1c84ef94b339d8ec8ea082cb03b9a4",
+                    "size": 15874204
+                }
             }
         },
         {
