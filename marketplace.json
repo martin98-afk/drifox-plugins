@@ -1006,7 +1006,7 @@
             "display_name": {
                 "zh": "Blender 建模"
             },
-            "downloads": 4,
+            "downloads": 6,
             "keywords": [
                 "blender",
                 "bpy",
@@ -2163,7 +2163,7 @@
                 "zh": "DriFox 代码审查",
                 "en": "DriFox Code Review"
             },
-            "downloads": 1,
+            "downloads": 4,
             "keywords": [
                 "review",
                 "git",

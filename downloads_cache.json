@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": 1798766979.3092685,
+  "fetched_at": 1798793270.8498163,
   "downloads": {
     "agent-trace": 0,
     "ai-town": 1,
@@ -21,7 +21,7 @@
     "biaoqingbao": 11,
     "bili-scroll": 71,
     "bili-summary": 3,
-    "blender": 4,
+    "blender": 6,
     "breakout": 20,
     "calendar": 50,
     "canva": 3,
@@ -45,7 +45,7 @@
     "codegraph-tools": 15,
     "codex-acp": 3,
     "codex-proxy-provider": 3,
-    "codex-review": 1,
+    "codex-review": 4,
     "comfyui": 0,
     "command-code": 25,
     "computer-use": 12,
@@ -212,6 +212,7 @@
     "post-apocalyptic": 8,
     "postman": 4,
     "ppt-deck": 3,
+    "prism": 0,
     "prisma": 0,
     "project-dashboard": 50,
     "prompt-enhancer": 118,
