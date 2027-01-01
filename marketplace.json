@@ -2140,7 +2140,7 @@
         {
             "name": "codex-review",
             "description": "在侧栏浏览 GitHub PR 和 GitLab MR，查看差异、逐行评论、提交审查，用 DriFox 当前会话模型私下复核。",
-            "version": "1.1.0",
+            "version": "1.2.0",
             "author": "DriFox Contributors",
             "license": "GPL-3.0-or-later",
             "categories": [
@@ -2183,6 +2183,7 @@
                 "secret.write",
                 "net.http",
                 "service.voice-input:transcribe",
+                "service.integrations:github_review",
                 "storage.data_dir",
                 "model.complete",
                 "model.metadata",
@@ -2192,13 +2193,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-codex-review-v1.1.0/codex-review-1.1.0-all.tar.gz",
-                    "sha256": "ae969d3e99e001f3d324701aafc585e3b7df5951ffff477803a6812fa2bd47c1",
-                    "size": 63945
-                }
             }
         },
         {
