@@ -75,10 +75,18 @@ def request_transcript(url: str, model: str, key: str, wav: bytes, timeout: floa
     except HTTPError as e:
         hint = {
             401: "API Key 无效或无权限",
+            402: "请检查服务商余额和额度",
             403: "API Key 无效或无权限",
             404: "端点或模型不存在",
             429: "请求被限流，请稍后重试",
         }.get(e.code, "服务请求失败")
+        if e.code == 402:
+            try:
+                reason = e.read(2048).decode("utf-8", "ignore").lower()
+            except Exception:
+                reason = ""
+            if "insufficient balance" in reason or "insufficient_balance" in reason:
+                hint = "账户余额不足，请更换服务或充值"
         raise RuntimeError(f"{hint}（HTTP {e.code}）") from e
     except (TimeoutError, URLError) as e:
         if isinstance(e, TimeoutError) or "timed out" in str(e):
@@ -172,12 +180,12 @@ def _build_multipart(fields: dict[str, str], file_bytes: bytes) -> bytes:
     return b"".join(lines)
 
 
-class CloudRecognizeWorker(QObject):
+class RecognizeWorker(QObject):
     """后台只持有请求数据，不持有窗口。取消时无需等待网络超时。"""
 
     done = pyqtSignal(str, str)
 
-    def __init__(self, audio: bytes, url: str, model: str, api_key: str):
+    def __init__(self, audio: bytes, url: str | None, model: str, api_key: str):
         super().__init__()
         self._args = (url, model, api_key, audio)
         self._cancelled = Event()
@@ -193,9 +201,15 @@ class CloudRecognizeWorker(QObject):
             return
         text = error = ""
         try:
-            text = transcribe_wav(*self._args)
+            if self._args[0] is None:
+                from .local_recognizer import recognize
+
+                text = recognize(self._args[3], self._cancelled)
+            else:
+                text = transcribe_wav(*self._args)
         except (ValueError, RuntimeError) as exc:
-            error = str(exc).replace(self._args[2], "••••")[:160]
+            key = self._args[2]
+            error = (str(exc).replace(key, "••••") if key else str(exc))[:160]
         except Exception as exc:
             logger.warning(f"[voice-input] 识别请求异常：{type(exc).__name__}")
             error = "识别请求异常，请检查网络和模型配置"

@@ -146,3 +146,13 @@ def test_probe_wav_matches_declared_format(cr):
             assert audio.readframes(16000) != bytes(32000)
     finally:
         Path(path).unlink(missing_ok=True)
+
+
+def test_insufficient_balance_hint(cr, wav, monkeypatch):
+    def unpaid(*_args, **_kwargs):
+        body = b'{"error":{"message":"insufficient balance (1008)"}}'
+        raise HTTPError("https://example.invalid", 402, "", None, io.BytesIO(body))
+
+    monkeypatch.setattr(cr, "urlopen", unpaid)
+    with pytest.raises(RuntimeError, match="余额不足"):
+        cr.transcribe_wav("https://example.invalid", "m", "test", wav)

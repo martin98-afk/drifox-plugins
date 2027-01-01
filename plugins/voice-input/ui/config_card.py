@@ -19,6 +19,7 @@ from typing import Any, List, Tuple
 
 from loguru import logger
 
+from .local_recognizer import LOCAL_KEY, LOCAL_SERVICE, recognize, supported
 from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, host_models, host_providers, resolve_override
 
 _UI_AVAILABLE = False
@@ -33,6 +34,7 @@ try:  # 宿主提供 UI SDK；缺失时降级不注册卡
         HyperlinkButton,
         PasswordLineEdit,
         PushButton,
+        SwitchButton,
     )
 
     _UI_AVAILABLE = True
@@ -116,8 +118,11 @@ if _UI_AVAILABLE:
                 wav = ""
                 started = time.monotonic()
                 try:
-                    wav = make_probe_wav()
-                    detail = probe_asr(url, model, key, wav)
+                    if url is None:
+                        detail = recognize()
+                    else:
+                        wav = make_probe_wav()
+                        detail = probe_asr(url, model, key, wav)
                 except Exception as e:  # noqa: BLE001 — 逐条收集，最后合并展示
                     detail = str(e).replace(key, "••••") if key else str(e)
                     errors.append(f"{name}：{detail}")
@@ -140,7 +145,7 @@ if _UI_AVAILABLE:
             super().__init__(
                 AppIcon.MUSIC,
                 "语音听写配置",
-                "选择主程序语音识别实例，或使用插件自定义服务。测试连接会上传 1 秒测试音。",
+                "本机普通话识别不上传音频。测试云端连接会上传 1 秒合成音调。",
                 parent,
             )
             self.viewLayout.setContentsMargins(48, 8, 48, 8)
@@ -151,6 +156,11 @@ if _UI_AVAILABLE:
             self._mm_rows: List[QWidget] = []
 
             # ── 配置来源（主程序服务商 / 插件自定义） ──
+            self._local = SwitchButton("仅在这台 Mac 上识别普通话", self.view)
+            self._local.setToolTip("需要 macOS 26、Xcode 命令行工具和已安装的简体中文语音模型。关闭后恢复原云端配置。")
+            self._local.checkedChanged.connect(self._on_local_changed)
+            self._local_row = _FieldRow("本机识别", self._local, self.view)
+            self.viewLayout.addWidget(self._local_row)
             self._source_combo = ComboBox(self.view)
             self._source_combo.addItem("插件自定义", userData="")
             for config_id, label in host_providers(PLUGIN_NAME):
@@ -159,7 +169,8 @@ if _UI_AVAILABLE:
                 "选主程序语音识别实例时，仅使用该实例的端点、模型和 Key。"
             )
             self._source_combo.currentIndexChanged.connect(self._on_source_changed)
-            self.viewLayout.addWidget(_FieldRow("配置来源", self._source_combo, self.view))
+            self._source_row = _FieldRow("云端配置来源", self._source_combo, self.view)
+            self.viewLayout.addWidget(self._source_row)
 
             self._source_model_combo = ComboBox(self.view)
             self._source_model_combo.setToolTip("所选语音识别实例的具体模型；不使用宿主实例时不可用。")
@@ -244,6 +255,9 @@ if _UI_AVAILABLE:
             from drifox_zero.sdk import caps_for
 
             read = caps_for("plugin.config.read", plugin="voice-input", surface="ui")
+            self._local.blockSignals(True)
+            self._local.setChecked(read(LOCAL_KEY, False) is True)
+            self._local.blockSignals(False)
             provider = str(read("provider", "") or "auto")
             sf_key = str(read("siliconflow_api_key", "") or "")
             sf_model = str(read("siliconflow_model", "") or "") or _DEFAULT_MODEL
@@ -316,19 +330,32 @@ if _UI_AVAILABLE:
 
         def _apply_engine_state(self) -> None:
             """切换来源时隐藏另一套配置；自定义模式下保留平台置灰规则。"""
+            local = self._local.isChecked()
+            self._local_row.setEnabled(local or supported())
+            self._source_row.setEnabled(not local)
+            self._provider_row.setEnabled(not local)
+            self._source_model_row.setEnabled(not local and self._source_model_combo.count() > 0)
+            if self._test_btn.isEnabled():
+                self._test_btn.setText("检查本机" if local else "测试连接")
             host_mode = bool(self._source_combo.currentData())
             self._source_model_row.setVisible(host_mode)
             self._provider_row.setVisible(not host_mode)
             provider = str(self._provider_combo.currentData() or "auto")
             for row in self._sf_rows:
                 row.setVisible(not host_mode)
-                row.setEnabled(provider in ("auto", "siliconflow"))
+                row.setEnabled(not local and provider in ("auto", "siliconflow"))
             for row in self._mm_rows:
                 row.setVisible(not host_mode)
-                row.setEnabled(provider in ("auto", "minimax"))
+                row.setEnabled(not local and provider in ("auto", "minimax"))
             self._adjustViewSize()
 
         # ── 事件 ────────────────────────────────────────────
+
+        def _on_local_changed(self, checked: bool) -> None:
+            if not self._save_fields({LOCAL_KEY: checked}):
+                self._echo()
+                return
+            self._apply_engine_state()
 
         def _on_source_changed(self, _index: int) -> None:
             config_id = str(self._source_combo.currentData() or "")
@@ -361,6 +388,8 @@ if _UI_AVAILABLE:
             """按当前 UI 值（不是已存值）组装探测链：[(url, model, key, 名称), ...]。"""
             from . import _build_chain
 
+            if self._local.isChecked():
+                return [LOCAL_SERVICE]
             provider = str(self._provider_combo.currentData() or "auto")
             host_query = str(self._source_combo.currentData() or "").strip()
             host_model = str(self._source_model_combo.currentData() or "").strip()
@@ -402,7 +431,7 @@ if _UI_AVAILABLE:
         def _on_probe_done(self, ok: bool, message: str) -> None:
             self._probe = None
             self._test_btn.setEnabled(True)
-            self._test_btn.setText("测试连接")
+            self._test_btn.setText("检查本机" if self._local.isChecked() else "测试连接")
             if self._tested_revision == self._revision:
                 self._show_probe(ok, message)
             elif not self._test_result.text():
@@ -429,7 +458,7 @@ if _UI_AVAILABLE:
 
         def _on_reset(self) -> None:
             keys = ("provider", "siliconflow_model", "siliconflow_api_key", "minimax_api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY)
-            if self._save_fields(dict.fromkeys(keys, "")):
+            if self._save_fields({**dict.fromkeys(keys, ""), LOCAL_KEY: False}):
                 self._echo()
 
         def _save(self, key: str, value: str) -> bool:

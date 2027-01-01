@@ -855,3 +855,27 @@ def test_voice_input_model_default_and_legacy_id(ui, monkeypatch):
     models.setCurrentIndex(models.findData("first"))
     assert models.currentData() == ""
     assert "未保存" in card._test_result.text()
+
+
+def test_voice_input_local_isolated_from_cloud(ui, monkeypatch):
+    mod = importlib.import_module("voice-input.ui.config_card")
+    monkeypatch.setattr(mod, "supported", lambda: True)
+    monkeypatch.setattr(mod, "host_providers", lambda _: [("speech", "语音服务")])
+    monkeypatch.setattr(mod, "host_models", lambda *_: [("asr", True)])
+    ui.data.update(host_provider="speech", host_model="asr", siliconflow_api_key="unchanged")
+    before = ui.data.copy()
+    check = MagicMock(return_value="模型已就绪")
+    monkeypatch.setattr(mod, "recognize", check)
+    card = show(mod._VoiceInputConfigCard())
+    card._local.click()
+    assert ui.data == dict(before, macos_local=True)
+    assert not card._source_row.isEnabled() and not card._source_model_row.isEnabled()
+    assert card._test_btn.text() == "检查本机"
+    card._test_btn.click()
+    wait_until(card._test_btn.isEnabled)
+    check.assert_called_once_with()
+    assert "模型已就绪" in card._test_result.text()
+    card._local.click()
+    assert ui.data == dict(before, macos_local=False)
+    assert card._source_row.isEnabled() and card._source_model_row.isEnabled()
+    assert card._test_btn.text() == "测试连接"

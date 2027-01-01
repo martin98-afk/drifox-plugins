@@ -77,7 +77,7 @@
 | [tetris](tetris/) | 经典俄罗斯方块——在 DriFox 中直接玩的浮動卡片 | ui |
 | [token-usage](token-usage/) | 欢迎卡片 Token 用量 — 30 天四指标 + GitHub 风格年度活动热力图，数据取自会话里的真实 API usage | ui |
 | [vision-proxy](vision-proxy/) | 图片代理 — 当前模型不支持视觉时，把图片转发给配置的多模态模型，取回文字描述交给当前模型继续推理 | tools, ui |
-| [voice-input](voice-input/) | 点击麦克风听写，文字插入原对话光标处。支持识别中取消、失败免重录重试、草稿变动确认和 macOS 实时电平。可用主程序语音识别实例或自定义硅基流动、MiniMax。 | ui |
+| [voice-input](voice-input/) | 点击麦克风听写，文字插入原对话光标处。支持 Mac 本机普通话识别、主程序语音实例及硅基流动、MiniMax。可取消识别、免重录重试，草稿变动后确认插入。 | ui |
 | [voice-reply](voice-reply/) | 消息卡片页脚「朗读」按钮：点击播报本条 AI 回复。双引擎：本地系统语音（Windows SAPI5 / macOS say，免费零配置，默认）+ OpenAI 兼容在线 TTS API（默认预填硅基流动 CosyVoice2，可指向任意兼容服务） | ui |
 | [webdav-backup](webdav-backup/) | WebDAV 备份 — 将 DriFox 数据（会话/配置/插件数据）全量备份到坚果云、Nextcloud 等 WebDAV 网盘，支持定时自动备份、可选 AES-256 加密、历史版本管理与一键恢复 | ui |
 | [workbuddy](workbuddy/) | 把 WorkBuddy「专家全能模式」的问答体验完整搬进 DriFox：BuildSystemPrompt 钩子注入专家提示词；present_files 产物呈现 + Tab 式产物面板；Stop 钩子记忆更新提醒 + wb_memory 记忆读写工具，还原 WorkBuddy 的记忆与产物体验。 | tools, hooks, ui, skills |

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""voice-input UI 插件：输入框按钮 → 录音 → 云端识别 → 文本插入输入框光标处。
+"""voice-input UI 插件：输入框按钮 → 录音 → 本机或云端识别 → 文本插入输入框光标处。
 
 每次听写由独立会话管理录音、识别、重试和回填。浮窗取消或 Esc 放弃本轮。
 仅插件自定义的自动模式允许从硅基流动转用 MiniMax。
@@ -79,9 +79,12 @@ def _read_config() -> Dict[str, Any]:
     try:
         from drifox_zero.sdk import caps_for
 
+        from .local_recognizer import LOCAL_KEY, LOCAL_SERVICE
         from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
 
         read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
+        if read(LOCAL_KEY, False) is True:
+            return {"host_chain": LOCAL_SERVICE}
         host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
         host_model = str(read(HOST_MODEL_KEY, "") or "").strip()
         host_query = f"{host_provider}:{host_model}" if host_provider and host_model else host_provider
@@ -164,7 +167,11 @@ def _mac_first_use_hint(main_widget) -> None:
         logger.warning(f"[voice-input] 权限提示失败（忽略）: {e}")
 
 
-def _on_button_clicked(context: Dict[str, Any]) -> None:
+def _on_local_clicked(context):
+    _on_button_clicked(context, local=True)
+
+
+def _on_button_clicked(context: Dict[str, Any], *, local=False) -> None:
     """工具栏只操作发起窗口的听写。"""
     global _active
     from .dictation import Dictation
@@ -173,12 +180,16 @@ def _on_button_clicked(context: Dict[str, Any]) -> None:
     if _active is not None:
         if _active.owner is not owner or not _active.at_origin():
             _notify(owner, "info", "语音听写", "请回到发起听写的对话，或在浮窗取消")
+        elif local and _active.state in ("recording", "retry"):
+            _active.use_local()
         else:
             _active.advance()
         return
 
-    cfg = _read_config()
-    chain = _build_chain(cfg)
+    from .local_recognizer import LOCAL_SERVICE
+
+    cfg = {} if local else _read_config()
+    chain = [LOCAL_SERVICE] if local else _build_chain(cfg)
     if not chain:
         message = cfg.get("config_error") or "请在设置 → 语音听写配置中选择服务商或填写 Key"
         _notify(owner, "error", "语音听写", message)
@@ -231,14 +242,20 @@ def register_ui(registry) -> None:
     for k in stale:
         del sys.modules[k]
 
+    from .local_recognizer import supported
+
     icons = _icons_dir()
+    options = {}
+    if supported():
+        options["on_right_click"] = _on_local_clicked
     registry["ui.slots"](
         "register",
         slot="toolbar:input",
         entry_id=_BUTTON_ID,
         icon_path=str(icons / "mic.svg"),
         icon_light_path=str(icons / "mic_light.svg"),
-        tooltip=_TOOLTIP,
+        tooltip="语音听写（左键按设置录音，右键仅在本机识别普通话）" if options else _TOOLTIP,
+        **options,
         on_click=_on_button_clicked,
         position="after:quick-screenshot",
     )

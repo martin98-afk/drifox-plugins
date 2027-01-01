@@ -10,7 +10,8 @@ from PyQt5.QtCore import QObject, QTimer, Qt
 from PyQt5.QtWidgets import QApplication
 
 from . import _build_chain, _finished, _mac_first_use_hint, _make_recorder, _notify, _read_config
-from .cloud_recognizer import CloudRecognizeWorker
+from .cloud_recognizer import RecognizeWorker
+from .local_recognizer import LOCAL_SERVICE, supported
 from .overlay import RecordingOverlay
 from .wav_utils import read_recording
 
@@ -28,6 +29,7 @@ class Dictation(QObject):
         super().__init__()
         self.owner = owner
         self.session_id = session_id or ""
+        self.local = chain == [LOCAL_SERVICE]
         self.chain = chain
         self.area = getattr(owner, "input_area", None)
         self.state = "starting"
@@ -70,9 +72,10 @@ class Dictation(QObject):
             self.overlay = RecordingOverlay(self.owner)
             self.overlay.action.connect(self.advance)
             self.overlay.cancelled.connect(self.cancel)
+            self.overlay.local_requested.connect(self.use_local)
             self.state = "recording"
             self.timer.start(_MAX_RECORD_SEC * 1000)
-            self.overlay.start_recording(_MAX_RECORD_SEC, getattr(self.recorder, "level", None))
+            self.overlay.start_recording(_MAX_RECORD_SEC, getattr(self.recorder, "level", None), self.local)
         except Exception as exc:
             self._fail(f"录音启动失败：{exc}")
 
@@ -102,7 +105,16 @@ class Dictation(QObject):
         elif self.state == "recognizing" and self.at_origin():
             _notify(self.owner, "info", "语音听写", "正在识别，可在浮窗取消")
 
+    def use_local(self):
+        if self.state in ("recording", "retry"):
+            self.local = True
+            self.advance()
+
     def _submit(self, retry=False):
+        if self.local:
+            self.chain = [LOCAL_SERVICE]
+            self._recognize()
+            return
         cfg = _read_config()
         chain = _build_chain(cfg)
         if not chain:
@@ -116,10 +128,11 @@ class Dictation(QObject):
     def _recognize(self):
         self.timer.stop()
         self.state = "recognizing"
+        self.local = self.chain == [LOCAL_SERVICE]
         url, model, key, name = self.chain[0]
         self.overlay.enter_recognizing(name)
         try:
-            self.worker = CloudRecognizeWorker(self.audio, url, model, key)
+            self.worker = RecognizeWorker(self.audio, url, model, key)
             self.worker.done.connect(self._result, Qt.QueuedConnection)
             self.worker.start()
         except Exception:
@@ -164,7 +177,7 @@ class Dictation(QObject):
         self.state = state
         self.chain = []
         self.timer.start(_RETAIN_SEC * 1000)
-        self.overlay.hold(state, message, _RETAIN_SEC)
+        self.overlay.hold(state, message, _RETAIN_SEC, offer_local=not self.local and supported())
 
     def _fail(self, message):
         self.cancel()

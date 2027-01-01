@@ -3,8 +3,8 @@
     "display_name": {
         "zh": "语音输入"
     },
-    "version": "0.8.0",
-    "description": "点击麦克风听写，文字插入原对话光标处。支持识别中取消、失败免重录重试、草稿变动确认和 macOS 实时电平。可用主程序语音识别实例或自定义硅基流动、MiniMax。",
+    "version": "0.9.0",
+    "description": "点击麦克风听写，文字插入原对话光标处。支持 Mac 本机普通话识别、主程序语音实例及硅基流动、MiniMax。可取消识别、免重录重试，草稿变动后确认插入。",
     "icon": {
         "light": "icon.png",
         "dark": "icon_dark.png"
@@ -40,6 +40,13 @@
     "config_schema": {
         "title": "语音听写配置",
         "fields": [
+            {
+                "key": "macos_local",
+                "type": "bool",
+                "default": false,
+                "label": "本机识别",
+                "description": "仅在 Mac 本机识别普通话，不上传录音，不使用云端备用。需 macOS 26、Xcode 命令行工具和已安装的简体中文语音模型。"
+            },
             {
                 "key": "host_provider",
                 "label": "配置来源",

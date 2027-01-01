@@ -246,3 +246,61 @@ def test_no_fallback_after_provider_change(voice):
     voice.click()
     wait_for(lambda: active.state == "retry")
     voice.post.assert_called_once()
+
+
+def test_local_click_never_contacts_cloud(voice, monkeypatch):
+    local = importlib.import_module("voice-input.ui.local_recognizer")
+    transcribe = Mock(return_value="本机识别")
+    monkeypatch.setattr(local, "recognize", transcribe)
+    monkeypatch.setattr(voice.ui, "_read_config", lambda: pytest.fail("本机入口不读取云端配置"))
+    voice.ui._on_local_clicked(voice.context)
+    active = voice.ui._active
+    assert active.local
+    active.overlay.primary.click()
+    wait_for(lambda: voice.ui._active is None)
+    assert voice.area.toPlainText() == "甲本机识别乙"
+    assert transcribe.call_args.args[0] == voice.audio
+    voice.post.assert_not_called()
+
+
+def test_retry_locally_stays_local(voice, monkeypatch):
+    local = importlib.import_module("voice-input.ui.local_recognizer")
+    monkeypatch.setattr(voice.flow, "supported", lambda: True)
+    voice.post.side_effect = RuntimeError("服务余额不足")
+    transcribe = Mock(side_effect=[RuntimeError("本机暂不可用"), "中文"])
+    monkeypatch.setattr(local, "recognize", transcribe)
+    active = voice.click()
+    voice.click()
+    wait_for(lambda: active.state == "retry")
+    assert active.overlay.local_button.isVisible()
+    active.overlay.local_button.click()
+    wait_for(lambda: active.state == "retry")
+    assert not active.overlay.local_button.isVisible()
+    active.overlay.primary.click()
+    wait_for(lambda: voice.ui._active is None)
+    assert voice.area.toPlainText() == "甲中文乙"
+    assert transcribe.call_count == 2
+    voice.post.assert_called_once()
+    voice.recorder.start.assert_called_once()
+    assert all(call.args[0] == voice.audio for call in transcribe.call_args_list)
+
+
+def test_native_rejects_bad_audio_without_running_swift(voice, monkeypatch):
+    import subprocess
+
+    local = importlib.import_module("voice-input.ui.local_recognizer")
+    monkeypatch.setattr(local, "supported", lambda: True)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0))
+    monkeypatch.setattr(Path, "exists", lambda _: True)
+    with pytest.raises(ValueError, match="16 kHz"):
+        local.recognize(b"broken")
+
+
+def test_right_click_to_stop_cloud_recording_keeps_audio_local(voice, monkeypatch):
+    local = importlib.import_module("voice-input.ui.local_recognizer")
+    monkeypatch.setattr(local, "recognize", lambda *_: "本机")
+    voice.click()
+    voice.ui._on_local_clicked(voice.context)
+    wait_for(lambda: voice.ui._active is None)
+    assert voice.area.toPlainText() == "甲本机乙"
+    voice.post.assert_not_called()

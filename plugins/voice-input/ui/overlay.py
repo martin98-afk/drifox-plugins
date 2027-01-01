@@ -42,6 +42,7 @@ class _Meter(QWidget):
 class RecordingOverlay(QWidget):
     action = pyqtSignal()
     cancelled = pyqtSignal()
+    local_requested = pyqtSignal()
 
     def __init__(self, owner):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
@@ -83,20 +84,25 @@ class RecordingOverlay(QWidget):
             label.setMinimumWidth(1)
             labels.addWidget(label)
         row.addLayout(labels, 1)
+        self.local_button = QPushButton("本机识别")
+        self.local_button.setToolTip("仅在这台 Mac 上识别本次录音，不再上传")
+        self.local_button.clicked.connect(self.local_requested)
+        self.local_button.hide()
         self.primary = QPushButton("结束")
         self.primary.setObjectName("action")
         self.primary.clicked.connect(self.action)
         self.discard = QPushButton("取消")
         self.discard.setToolTip("取消本次听写 (Esc)")
         self.discard.clicked.connect(self.cancelled)
-        for button in (self.primary, self.discard):
+        for button in (self.local_button, self.primary, self.discard):
             button.setCursor(Qt.PointingHandCursor)
             row.addWidget(button)
         self.setFixedSize(406, 76)
         self._tick = QTimer(self)
         self._tick.timeout.connect(self._refresh)
 
-    def start_recording(self, limit, level=None):
+    def start_recording(self, limit, level=None, local=False):
+        self._local = local
         self._state = "recording"
         self._level = level
         self._limit = limit
@@ -115,12 +121,17 @@ class RecordingOverlay(QWidget):
         self._level = None
         self._since = monotonic()
         self._detail = name
+        self.local_button.hide()
         self.primary.hide()
         self.meter.indicator("#91c9ff")
         self._refresh()
         self._tick.start(250)
 
-    def hold(self, state, message, limit):
+    def hold(self, state, message, limit, offer_local=False):
+        self.local_button.setVisible(state == "retry" and offer_local)
+        if self.local_button.isVisible() and self.width() < 500:
+            self.move(self.x() - 94, self.y())
+            self.setFixedWidth(500)
         self._state = state
         self._since = monotonic()
         self._limit = limit
@@ -138,7 +149,7 @@ class RecordingOverlay(QWidget):
         if self._state == "recording":
             if self._level:
                 self.meter.update_level(self._level())
-            title = f"正在聆听   {stamp}"
+            title = ("本机听写" if self._local else "正在聆听") + f"   {stamp}"
             hint = f"还剩 {left} 秒，随后自动识别" if left <= 10 else "说完点结束，Esc 取消"
         elif self._state == "recognizing":
             title = f"正在识别   {stamp}"
