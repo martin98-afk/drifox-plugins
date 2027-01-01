@@ -142,3 +142,20 @@ def test_level_across_padding_blocks(wu, tmp_path):
 def test_level_non_16bit_returns_minus_one(wu, tmp_path):
     p = _write(tmp_path, "float.wav", _wav(bits=32))
     assert wu.wav_level(p) == (-1.0, -1.0)
+
+
+@pytest.mark.parametrize(("blob", "reason"), [
+    (_wav(frames=b"\x01\x00" * 3199), "不足"),
+    (_wav(frames=bytes(6400) + b"LISTdata", data_declared=6400), "没有录到声音"),
+    (_wav(frames=b"\x80" * 3200, bits=8), "没有录到声音"),
+    (_wav(frames=bytes(6400), data_declared=12800), "不完整"),
+    (b"not a wav", "格式异常"),
+])
+def test_reject_invalid_recording(wu, tmp_path, blob, reason):
+    with pytest.raises(ValueError, match=reason):
+        wu.read_recording(_write(tmp_path, "audio.wav", blob))
+
+
+def test_keep_very_quiet_recording(wu, tmp_path):
+    blob = _wav(cover=_chunk(b"JUNK", bytes(137)), frames=b"\x01\x00" * 3200)
+    assert wu.read_recording(_write(tmp_path, "quiet.wav", blob)) == blob

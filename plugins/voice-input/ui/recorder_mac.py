@@ -185,6 +185,7 @@ class MacVoiceRecorder:
         try:
             with _autorelease_pool():
                 self._recorder = self._create_recorder()
+                _msg(None, c_bool)(self._recorder, _sel("setMeteringEnabled:"), True)
                 if not _msg(c_bool)(self._recorder, _sel("prepareToRecord")):
                     raise RuntimeError("录音设备准备失败")
                 if not _msg(c_bool)(self._recorder, _sel("record")):
@@ -194,6 +195,15 @@ class MacVoiceRecorder:
         except Exception:
             self.close()
             raise
+
+    def level(self) -> float:
+        """将当前通道的平均功率映射到浮窗的 0～1 区间。"""
+        if not self._recording:
+            return 0.0
+        with _autorelease_pool():
+            _msg(None)(self._recorder, _sel("updateMeters"))
+            db = _msg(c_float, c_long)(self._recorder, _sel("averagePowerForChannel:"), 0)
+        return max(0.0, min(1.0, (db + 60) / 60))
 
     def _create_recorder(self) -> int:
         """构造 AVAudioRecorder（含 16kHz PCM settings）。"""

@@ -121,3 +121,28 @@ def test_transcribe_reports_silence_and_errors(cr, wav, monkeypatch, payload, me
     monkeypatch.setattr(cr, "urlopen", lambda *a, **k: _FakeResp(payload))
     with pytest.raises(RuntimeError, match=message):
         cr.transcribe_wav("https://example.invalid/asr", "asr-model", "test", wav)
+
+
+@pytest.mark.parametrize("body", [
+    b"[]", b"{}", b'{"text":123}', b'{"text":"bad","base_resp":{"status_code":1}}',
+    b'{"text":"bad","error":{"message":"denied test-credential"}}',
+    b'{"code":400,"message":"invalid"}', b'\xff',
+])
+def test_probe_and_dictation_agree_on_invalid_responses(cr, wav, monkeypatch, body):
+    monkeypatch.setattr(cr, "urlopen", lambda *a, **k: _FakeResp(body))
+    for fn in (cr.probe_asr, cr.transcribe_wav):
+        with pytest.raises(RuntimeError) as error:
+            fn("https://example.invalid", "m", "test-credential", wav)
+        assert "test-credential" not in str(error.value)
+
+
+def test_probe_wav_matches_declared_format(cr):
+    import wave
+
+    path = cr.make_probe_wav()
+    try:
+        with wave.open(path) as audio:
+            assert audio.getparams()[:4] == (1, 2, 16000, 16000)
+            assert audio.readframes(16000) != bytes(32000)
+    finally:
+        Path(path).unlink(missing_ok=True)

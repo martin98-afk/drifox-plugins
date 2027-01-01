@@ -1,14 +1,7 @@
 # -*- coding: utf-8 -*-
 """宿主服务商配置接入层（voice-input）。
 
-设计口径：**宿主有配置就用宿主，没有就回退插件自存**。
-- 插件配置项 `host_provider` 存主程序里语音识别实例的配置 ID（空 = 不用宿主）
-- `resolve_override()` 经能力池 `model.config_for(query, capability_type="speech_recognition")`
-  取该实例的明文 Key / 端点 / 模型名
-- 失败一律返回 None，调用方沿用原有「硅基流动 / MiniMax 自存 Key」识别链，
-  行为与改造前完全一致
-
-宿主实例在识别链里排首位（用户显式选了它），自存 Key 继续排后面作后备。
+主程序实例和自填配置互斥。解析失败时由调用方提示用户检查配置。
 """
 
 from __future__ import annotations
@@ -98,6 +91,6 @@ def resolve_override(plugin: str, query: str) -> Optional[Dict[str, str]]:
             or "宿主服务商"
         ).strip()
         return {"api_url": url, "api_key": key, "api_model": model, "name": name}
-    except Exception as e:  # noqa: BLE001 — 解析失败走回退
+    except Exception as e:  # noqa: BLE001 — 解析失败由调用方提示
         logger.warning(f"[voice-input] 宿主服务商解析失败: {e}")
         return None

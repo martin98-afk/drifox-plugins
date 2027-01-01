@@ -117,7 +117,7 @@ def _pool(reg, name):
     import json
 
     manifest = json.loads((ROOT / "plugins" / name / ".drifox-plugin/plugin.json").read_bytes())
-    assert manifest["min_host_version"] == "0.8.0"
+    assert tuple(map(int, manifest["min_host_version"].split("."))) >= (0, 8, 0)
     return reg.build_pool(plugin=name, host=None, surface="ui", declared=manifest["capabilities"])
 
 
@@ -193,13 +193,16 @@ def test_voice_service_keeps_credentials_and_releases_access(monkeypatch, zero_h
     from plugins.qt_frontend.ui_plugin_registry import UIPluginRegistry
 
     reg = zero_host
-    reg.register("plugin.config.read", lambda _: lambda k, default: "example" if k == "siliconflow_api_key" else default,
-                 surface="ui")
+    from plugins.foundation.capabilities import ui_core
+    from plugins.qt_frontend.capabilities.ui_entry import UIEntry
+
+    monkeypatch.setattr(ui_core, "_plugin_config_read", lambda _: {"siliconflow_api_key": "example"}.get)
     ui = UIPluginRegistry()
     monkeypatch.setattr(UIPluginRegistry, "_instance", ui)
     monkeypatch.setattr(sdk, "pool_for", lambda plugin, surface: _pool(reg, plugin))
     voice = _package(monkeypatch, ROOT / "plugins/voice-input/ui")
-    voice.register_ui(ui)
+    voice.register_ui(UIEntry(ui, "voice-input"))
+    assert [button.button_id for button in ui.get_input_buttons()] == ["voice-input"]
     notes = _package(monkeypatch, ROOT / "plugins/meeting-notes/ui")
     config = importlib.import_module(f"{notes.__name__}.config")
     asr = importlib.import_module(f"{notes.__name__}.asr")

@@ -7,9 +7,9 @@
 Key 无效或模型名写错。自绘卡按更高 priority 覆盖自动卡，config_schema 里
 两条 link 字段（获取 Key）在本卡内以行尾外链形式补回。
 
-测试语义（真实请求，不耗余额可忽略）：
+测试语义（真实请求，可能计费）：
 - 生成 1 秒 440Hz 音调 WAV → 上传到当前引擎的识别端点
-- HTTP 200 且无错误字段即判可用；识别文本为空属正常（测试音频不是人声）
+- 响应含识别字段且无错误时判可用；识别文本为空属正常（测试音频不是人声）
 - auto 模式下按链依次试，任一成功即通过，全失败时合并展示两条原因
 """
 
@@ -23,8 +23,8 @@ from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, h
 
 _UI_AVAILABLE = False
 try:  # 宿主提供 UI SDK；缺失时降级不注册卡
-    from PyQt5.QtCore import Qt, QThread, pyqtSignal
-    from PyQt5.QtWidgets import QApplication, QHBoxLayout, QWidget
+    from PyQt5.QtCore import QObject, Qt, pyqtSignal
+    from PyQt5.QtWidgets import QHBoxLayout, QWidget
     from drifox_zero.sdk import (
         BodyLabel,
         ComboBox,
@@ -87,7 +87,7 @@ if _UI_AVAILABLE:
             layout.addWidget(control, 1)
             layout.addWidget(tail, 0, Qt.AlignRight | Qt.AlignVCenter)
 
-    class _AsrProbeWorker(QThread):
+    class _AsrProbeWorker(QObject):
         """连通性探测：按引擎链依次发真实上传请求。"""
 
         done = pyqtSignal(bool, str)
@@ -95,6 +95,11 @@ if _UI_AVAILABLE:
         def __init__(self, chain: List[Tuple[str, str, str, str]], parent=None):
             super().__init__(parent)
             self._chain = list(chain)
+
+        def start(self):
+            from threading import Thread
+
+            Thread(target=self.run, name="voice-input-probe", daemon=True).start()
 
         def run(self) -> None:  # noqa: C901 — 单链短流程，拆开反而碎
             import os
@@ -135,7 +140,7 @@ if _UI_AVAILABLE:
             super().__init__(
                 AppIcon.MUSIC,
                 "语音听写配置",
-                "硅基流动免费模型默认；两个引擎都配 Key 才会互为备用",
+                "选择主程序语音识别实例，或使用插件自定义服务。测试连接会上传 1 秒测试音。",
                 parent,
             )
             self.viewLayout.setContentsMargins(48, 8, 48, 8)
@@ -287,23 +292,19 @@ if _UI_AVAILABLE:
             """按语音实例重填模型下拉；不使用宿主实例（config_id 空）时置灰。"""
             self._source_model_combo.blockSignals(True)
             self._source_model_combo.clear()
-            current_name = ""
             if config_id:
                 self._source_model_combo.addItem("使用实例默认模型", userData="")
             for name, is_current in host_models(PLUGIN_NAME, config_id):
                 label = f"{name}（当前）" if is_current else name
                 self._source_model_combo.addItem(label, userData=name)
-                if is_current and not current_name:
-                    current_name = name
             if selected:
                 idx = self._source_model_combo.findData(selected)
                 if idx < 0:
                     self._source_model_combo.insertItem(0, selected, userData=selected)
                     idx = 0
                 self._source_model_combo.setCurrentIndex(idx)
-            elif current_name:
-                # 没存过实例模型：显示实例当前模型，与实际生效一致（不写盘）
-                self._source_model_combo.setCurrentIndex(self._source_model_combo.findData(current_name))
+            elif config_id:
+                self._source_model_combo.setCurrentIndex(0)
             self._source_model_combo.blockSignals(False)
             self._source_model_row.setEnabled(bool(config_id) and self._source_model_combo.count() > 0)
 
@@ -339,25 +340,28 @@ if _UI_AVAILABLE:
 
         def _on_source_model_changed(self, _index: int) -> None:
             model = str(self._source_model_combo.currentData() or "")
-            self._save(HOST_MODEL_KEY, model)
+            config_id = str(self._source_combo.currentData() or "")
+            if not self._save_fields({HOST_PROVIDER_KEY: config_id, HOST_MODEL_KEY: model}):
+                self._echo()
 
         def _on_provider_changed(self, _index: int) -> None:
-            self._save("provider", str(self._provider_combo.currentData() or "auto"))
+            if not self._save("provider", str(self._provider_combo.currentData() or "auto")):
+                self._echo()
+                return
             self._apply_engine_state()
 
         def _on_sf_model_changed(self, _index: int) -> None:
             data = str(self._sf_model.currentData() or "")
-            if data:
-                self._save("siliconflow_model", data)
+            if data and not self._save("siliconflow_model", data):
+                self._echo()
 
         # ── 连通性测试 ──────────────────────────────────────
 
         def _probe_chain(self) -> List[Tuple[str, str, str, str]]:
             """按当前 UI 值（不是已存值）组装探测链：[(url, model, key, 名称), ...]。"""
-            from . import _MINIMAX_MODEL, _MINIMAX_URL, _SILICONFLOW_URL
+            from . import _build_chain
 
             provider = str(self._provider_combo.currentData() or "auto")
-            chain: List[Tuple[str, str, str, str]] = []
             host_query = str(self._source_combo.currentData() or "").strip()
             host_model = str(self._source_model_combo.currentData() or "").strip()
             if host_query:
@@ -366,13 +370,12 @@ if _UI_AVAILABLE:
                 if not host:
                     return []
                 return [(host["api_url"], host["api_model"], host["api_key"], host["name"])]
-            sf_key = self._sf_key.text().strip()
-            mm_key = self._mm_key.text().strip()
-            if provider in ("auto", "siliconflow") and sf_key:
-                chain.append((_SILICONFLOW_URL, self._current_model(), sf_key, "硅基流动"))
-            if provider in ("auto", "minimax") and mm_key:
-                chain.append((_MINIMAX_URL, _MINIMAX_MODEL, mm_key, "MiniMax"))
-            return chain
+            return _build_chain({
+                "provider": provider,
+                "sf_key": self._sf_key.text().strip(),
+                "sf_model": self._current_model(),
+                "mm_key": self._mm_key.text().strip(),
+            })
 
         def _on_test(self) -> None:
             chain = self._probe_chain()
@@ -392,12 +395,12 @@ if _UI_AVAILABLE:
             self._test_btn.setEnabled(False)
             self._test_btn.setText("测试中…")
             self._test_result.setText("")
-            self._probe = _AsrProbeWorker(chain, QApplication.instance())
-            self._probe.done.connect(self._on_probe_done)
-            self._probe.finished.connect(self._probe.deleteLater)
+            self._probe = _AsrProbeWorker(chain)
+            self._probe.done.connect(self._on_probe_done, Qt.QueuedConnection)
             self._probe.start()
 
         def _on_probe_done(self, ok: bool, message: str) -> None:
+            self._probe = None
             self._test_btn.setEnabled(True)
             self._test_btn.setText("测试连接")
             if self._tested_revision == self._revision:

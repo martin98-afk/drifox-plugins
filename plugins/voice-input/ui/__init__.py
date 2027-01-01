@@ -1,15 +1,8 @@
 # -*- coding: utf-8 -*-
 """voice-input UI 插件：输入框按钮 → 录音 → 云端识别 → 文本插入输入框光标处。
 
-交互流：点按钮开始录音（右下角浮窗反馈）→ 再点结束 → 识别 → 文本插入
-input_area 光标处（不自动发送）。浮窗取消 / Esc 丢弃录音。单实例状态机：
-idle → recording → recognizing → idle，识别中再点只提示不叠加。
-
-识别引擎（设置 → 语音听写配置 可选）：纯云端双链 ——
-- 硅基流动（默认优先）：免费 ASR 模型（Qwen3-ASR 等），国内直连
-- MiniMax：asr-1.0，按量计费
-自动模式下硅基流动失败（限流/超时/key 无效）自动转 MiniMax，两个都配才互为备用；
-仅选单引擎时失败即报错。云端全部失败不落本地识别。
+每次听写由独立会话管理录音、识别、重试和回填。浮窗取消或 Esc 放弃本轮。
+仅插件自定义的自动模式允许从硅基流动转用 MiniMax。
 
 录音后端按平台分派（manifest platforms 声明 windows / darwin）：
 - Windows：winmm (mciSendStringW)，见 recorder.py
@@ -19,9 +12,7 @@ idle → recording → recognizing → idle，识别中再点只提示不叠加�
 
 from __future__ import annotations
 
-import os
 import sys
-import tempfile
 from typing import Any, Dict
 
 from loguru import logger
@@ -30,22 +21,13 @@ PLUGIN_NAME = "voice-input"
 _BUTTON_ID = "voice-input"
 _TOOLTIP = "语音听写（点击开始，再点结束，文字插入输入框）"
 
-# 单次录音上限（秒），超时自动结束并识别
-_MAX_RECORD_SEC = 60
-
 # 云端引擎端点（协议同构：multipart 上传 + Bearer + {"text": ...}）
 _SILICONFLOW_URL = "https://api.siliconflow.cn/v1/audio/transcriptions"
 _MINIMAX_URL = "https://api.minimaxi.com/v1/speech_to_text"
 _MINIMAX_MODEL = "asr-1.0"
 _SILICONFLOW_DEFAULT_MODEL = "Qwen/Qwen3-ASR-1.7B"
 
-# 状态机
-_state = "idle"  # idle | recording | recognizing
-_recorder = None  # VoiceRecorder
-_overlay = None  # RecordingOverlay
-_worker = None  # CloudRecognizeWorker
-_wav_path = ""
-_max_timer = None  # QTimer，60 秒自动停
+_active = None  # 当前听写会话
 
 
 def _icons_dir():
@@ -85,17 +67,6 @@ def _notify(main_widget, kind: str, title: str, msg: str) -> None:
         logger.warning(f"[voice-input] InfoBar 提示失败: {e}")
 
 
-def _cleanup_wav() -> None:
-    """删除临时 WAV（失败忽略：%TEMP% 文件系统会兜底清理）。"""
-    global _wav_path
-    if _wav_path and os.path.exists(_wav_path):
-        try:
-            os.remove(_wav_path)
-        except OSError as e:
-            logger.warning(f"[voice-input] 临时 WAV 删除失败（忽略）: {e}")
-    _wav_path = ""
-
-
 def _read_config() -> Dict[str, Any]:
     """读插件配置。主程序未注入配置系统/读取失败时返回空 dict（调用方拦截并提示）。
 
@@ -110,7 +81,7 @@ def _read_config() -> Dict[str, Any]:
 
         from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, resolve_override
 
-        read = caps_for("plugin.config.read")
+        read = caps_for("plugin.config.read", plugin=PLUGIN_NAME, surface="ui")
         host_provider = str(read(HOST_PROVIDER_KEY, "") or "").strip()
         host_model = str(read(HOST_MODEL_KEY, "") or "").strip()
         host_query = f"{host_provider}:{host_model}" if host_provider and host_model else host_provider
@@ -193,220 +164,41 @@ def _mac_first_use_hint(main_widget) -> None:
         logger.warning(f"[voice-input] 权限提示失败（忽略）: {e}")
 
 
-def _reset_state() -> None:
-    """回 idle：清引用、停定时器、删临时文件。"""
-    global _state, _recorder, _overlay, _worker, _max_timer
-    _state = "idle"
-    _recorder = None
-    _overlay = None
-    _worker = None
-    if _max_timer is not None:
-        _max_timer.stop()
-        _max_timer = None
-    _cleanup_wav()
-
-
-def _close_overlay() -> None:
-    global _overlay
-    if _overlay is not None:
-        try:
-            _overlay.close()
-        except RuntimeError:
-            pass  # C++ 对象已被 Qt 销毁
-        _overlay = None
-
-
-def _insert_text(main_widget, text: str) -> bool:
-    """文本插入输入框光标处。输入框控件缺失（异构窗口）返回 False。"""
-    area = getattr(main_widget, "input_area", None)
-    if area is None:
-        logger.warning("[voice-input] main_widget 无 input_area，无法插入")
-        return False
-    cursor = area.textCursor()
-    cursor.insertText(text)
-    area.setTextCursor(cursor)
-    area.setFocus()
-    return True
-
-
 def _on_button_clicked(context: Dict[str, Any]) -> None:
-    """按钮点击：按状态机分派 开始 / 结束识别 / 提示等待。"""
-    main_widget = context.get("main_widget")
-    if _state == "idle":
-        _start_recording(context)
-    elif _state == "recording":
-        _stop_and_recognize(context)
-    else:
-        _notify(main_widget, "info", "语音听写", "正在识别中，请稍候")
+    """工具栏只操作发起窗口的听写。"""
+    global _active
+    from .dictation import Dictation
 
-
-def _start_recording(context: Dict[str, Any]) -> None:
-    """开始录音：读配置判可用性 → 平台录音后端 → 弹浮窗 + 超时看门狗。"""
-    global _state, _recorder, _overlay, _wav_path, _max_timer
-    main_widget = context.get("main_widget")
-    try:
-        from .overlay import RecordingOverlay
-    except Exception as e:  # noqa: BLE001 — 子模块加载失败（热重载竞态等）
-        logger.error(f"[voice-input] 模块加载失败: {e}")
+    owner = context.get("main_widget")
+    if _active is not None:
+        if _active.owner is not owner or not _active.at_origin():
+            _notify(owner, "info", "语音听写", "请回到发起听写的对话，或在浮窗取消")
+        else:
+            _active.advance()
         return
 
-    try:
-        cfg = _read_config()
-        chain = _build_chain(cfg)
-        if not chain:
-            message = str(cfg.get("config_error") or "请在插件设置中配置听写服务")
-            logger.warning(f"[voice-input] 无可用识别链: {message}")
-            _notify(
-                main_widget,
-                "error",
-                "语音听写",
-                message,
-            )
-            return
-
-        fd, wav_path = tempfile.mkstemp(suffix=".wav", prefix="drifox_voice_")
-        os.close(fd)
-        _wav_path = wav_path
-
-        _mac_first_use_hint(main_widget)
-        recorder = _make_recorder(wav_path)
-        recorder.start()
-        _recorder = recorder
-
-        overlay = RecordingOverlay()
-        overlay.stop_requested.connect(lambda: _stop_and_recognize(context))
-        overlay.cancelled.connect(_on_cancelled)
-        overlay.start_recording()
-        _overlay = overlay
-
-        # 60 秒看门狗：到点自动结束并识别
-        from PyQt5.QtCore import QTimer
-
-        timer = QTimer()
-        timer.setSingleShot(True)
-        timer.timeout.connect(lambda: _stop_and_recognize(context))
-        timer.start(_MAX_RECORD_SEC * 1000)
-        _max_timer = timer
-
-        _state = "recording"
-        logger.info("[voice-input] 语音听写开始")
-    except Exception as e:  # noqa: BLE001 — 启动失败必须完整回滚，不留设备占用/浮窗残留
-        logger.error(f"[voice-input] 启动录音失败: {e}")
-        if _recorder is not None:
-            try:
-                _recorder.close()
-            except Exception:  # noqa: BLE001 — 设备已坏也要走完清理
-                pass
-        _close_overlay()
-        _reset_state()
-        _notify(main_widget, "error", "语音听写", f"录音启动失败：{e}")
-
-
-def _stop_and_recognize(context: Dict[str, Any]) -> None:
-    """停止录音 → 保存 WAV → 按识别链启动云端识别，浮窗转识别态。"""
-    global _state
-    if _state != "recording":
-        return
-    main_widget = context.get("main_widget")
-    try:
-        assert _recorder is not None
-        _recorder.stop_and_save(_wav_path)
-    except Exception as e:  # noqa: BLE001 — 停止失败回滚整个会话
-        logger.error(f"[voice-input] 结束录音失败: {e}")
-        _close_overlay()
-        _reset_state()
-        _notify(main_widget, "error", "语音听写", f"识别启动失败：{e}")
-        return
-
-    chain = _build_chain(_read_config())
+    cfg = _read_config()
+    chain = _build_chain(cfg)
     if not chain:
-        _close_overlay()
-        _reset_state()
-        _notify(main_widget, "error", "语音听写", "配置来源不可用，请到 设置 → 语音听写配置 检查")
+        message = cfg.get("config_error") or "请在设置 → 语音听写配置中选择服务商或填写 Key"
+        _notify(owner, "error", "语音听写", message)
         return
-
-    if _overlay is not None:
-        _overlay.enter_recognizing()
-    _state = "recognizing"
-    _start_cloud(context, chain)
-
-
-def _start_cloud(context: Dict[str, Any], chain: list) -> None:
-    """启动识别链头部引擎；失败时 _on_cloud_failed 自动转后续引擎。"""
-    main_widget = context.get("main_widget")
-    url, model, key, name = chain[0]
-    try:
-        from .cloud_recognizer import CloudRecognizeWorker
-
-        worker = CloudRecognizeWorker(_wav_path, url, model, key)
-        worker.finished_ok.connect(lambda text: _on_recognized(context, text))
-        worker.failed.connect(
-            lambda err, rest=chain[1:], n=name: _on_cloud_failed(context, err, rest, n)
-        )
-        worker.status.connect(_on_worker_status)
-        worker.start()
-        _set_worker(worker)
-    except Exception as e:  # noqa: BLE001 — 启动失败回滚整个会话
-        logger.error(f"[voice-input] 云端识别启动失败: {e}")
-        _close_overlay()
-        _reset_state()
-        _notify(main_widget, "error", "语音听写", f"识别启动失败：{e}")
-
-
-def _on_cloud_failed(context: Dict[str, Any], err: str, rest: list, tried: str) -> None:
-    """链内引擎失败：有备用自动转（本次录音不丢），否则报错收场。"""
-    main_widget = context.get("main_widget")
-    logger.warning(f"[voice-input] {tried} 识别失败: {err}")
-    if rest:
-        fallback_name = rest[0][3]
-        _notify(main_widget, "warning", "语音听写", f"{tried}识别失败，转用{fallback_name}")
-        _start_cloud(context, rest)
+    if owner is None:
         return
-    _close_overlay()
-    _reset_state()
-    _notify(main_widget, "error", "语音听写", f"云端识别失败：{err}")
+    _active = Dictation(owner, context.get("session_id"), chain)
+    _active.start()
 
 
-def _set_worker(worker) -> None:
-    global _worker
-    _worker = worker
+def _finished(session) -> None:
+    global _active
+    if _active is session:
+        _active = None
 
 
-def _on_worker_status(text: str) -> None:
-    """识别 worker 阶段文案 → 浮窗状态标签。"""
-    if _overlay is not None:
-        _overlay.set_status(text)
-
-
-def _on_cancelled() -> None:
-    """浮窗取消 / Esc：丢弃录音，不留临时文件。"""
-    global _recorder
-    if _recorder is not None:
-        try:
-            _recorder.close()
-        except Exception:  # noqa: BLE001 — 设备已坏也要走完清理
-            pass
-        _recorder = None
-    _close_overlay()
-    _reset_state()
-    logger.info("[voice-input] 语音听写已取消")
-
-
-def _on_recognized(context: Dict[str, Any], text: str) -> None:
-    """识别成功：插入 input_area 光标处，InfoBar 反馈。"""
-    main_widget = context.get("main_widget")
-    _close_overlay()
-    _reset_state()
-    if not text:
-        _notify(
-            main_widget, "warning", "语音听写", "未识别到语音内容，请靠近麦克风重试"
-        )
-        return
-    if _insert_text(main_widget, text):
-        preview = text if len(text) <= 24 else text[:24] + "…"
-        _notify(main_widget, "success", "语音听写", f"已插入：{preview}")
-    else:
-        _notify(main_widget, "error", "语音听写", "当前窗口不支持插入文本")
+def unload_ui(registry) -> None:
+    """热重载和卸载都要释放设备，并让迟到的结果失效。"""
+    if _active is not None:
+        _active.cancel()
 
 
 class _Transcription:

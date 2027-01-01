@@ -832,3 +832,26 @@ def test_magpie_model_requires_user_click(ui, monkeypatch):
     QTest.mouseClick(card._apply_btn, Qt.LeftButton)
     switch.assert_called_once_with(model="demo/a", provider="magpie")
     assert card._apply_btn.isHidden() and "已应用到当前对话" in card._notice_text.toPlainText()
+
+
+def test_voice_input_model_default_and_legacy_id(ui, monkeypatch):
+    mod = importlib.import_module("voice-input.ui.config_card")
+    monkeypatch.setattr(mod, "host_providers", lambda _: [("speech", "语音服务")])
+    monkeypatch.setattr(mod, "host_models", lambda *_: [("first", True), ("second", False)])
+    ui.data.update(host_provider="speech:first", siliconflow_api_key="unused")
+    card = show(mod._VoiceInputConfigCard())
+    models = card._source_model_combo
+    assert models.currentData() == "first"
+    models.setCurrentIndex(models.findData("second"))
+    ui.write.assert_called_with({"host_provider": "speech", "host_model": "second"})
+    models.setCurrentIndex(0)
+    card._echo()
+    assert models.currentData() == ""
+    resolve = MagicMock(return_value=None)
+    monkeypatch.setattr(mod, "resolve_override", resolve)
+    assert card._probe_chain() == []
+    resolve.assert_called_once_with("voice-input", "speech")
+    ui.write.side_effect = lambda _: False
+    models.setCurrentIndex(models.findData("first"))
+    assert models.currentData() == ""
+    assert "未保存" in card._test_result.text()

@@ -111,16 +111,33 @@ def wav_level(path: str) -> tuple[float, float]:
 
 
 def log_saved(wav_path: str, tag: str) -> None:
-    """录音保存后统一打日志（时长 + 字节数 + 电平），供两平台录音器复用。"""
+    """仅记录时长和字节数，避免在主线程扫描整段录音。"""
     from loguru import logger
 
     dur = wav_duration(wav_path)
     size = os.path.getsize(wav_path) if os.path.exists(wav_path) else -1
-    rms, peak = wav_level(wav_path)
     if dur >= 0:
         logger.info(
-            f"[voice-input] 录音已保存({tag}): {wav_path}（{dur:.1f} 秒, {size} 字节, "
-            f"电平 rms={rms:.4f}/peak={peak:.4f}）"
+            f"[voice-input] 录音已保存({tag})（{dur:.1f} 秒, {size} 字节）"
         )
     else:
-        logger.info(f"[voice-input] 录音已保存({tag}): {wav_path}（时长读取失败）")
+        logger.info(f"[voice-input] 录音已保存({tag})（时长读取失败）")
+
+
+def read_recording(path: str) -> bytes:
+    """上传前检查录音。只拦截损坏、误触和确定的数字静音，保留轻声说话。"""
+    with open(path, "rb") as stream:
+        raw = stream.read()
+    rate, channels, bits, offset = parse_wav_header(raw)
+    if not offset or not rate or not channels or bits not in (8, 16, 24, 32):
+        raise ValueError("录音为空或格式异常，请检查麦克风")
+    size = int.from_bytes(raw[offset - 4 : offset], "little")
+    if not size or size > len(raw) - offset:
+        raise ValueError("录音数据不完整，请重新录音")
+    frame_size = channels * (bits // 8)
+    if size < rate * frame_size // 5:
+        raise ValueError("录音不足 0.2 秒，请说完后再点结束")
+    silence = 128 if bits == 8 else 0
+    if raw.count(silence, offset, offset + size) == size:
+        raise ValueError("没有录到声音，请检查麦克风权限和输入设备")
+    return raw
