@@ -13328,8 +13328,8 @@
         },
         {
             "name": "voice-input",
-            "description": "点击麦克风听写，文字插入原对话光标处。支持识别中取消、失败免重录重试、草稿变动确认和 macOS 实时电平。可用主程序语音识别实例或自定义硅基流动、MiniMax。",
-            "version": "0.8.0",
+            "description": "点击麦克风听写，文字插入原对话光标处。支持 Mac 本机普通话识别、主程序语音实例及硅基流动、MiniMax。可取消识别、免重录重试，草稿变动后确认插入。",
+            "version": "0.9.0",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -13390,13 +13390,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-voice-input-v0.8.0/voice-input-0.8.0-all.tar.gz",
-                    "sha256": "7ebfe21019d98cc150b7ec738316070a503564dad01be12c6c8f563d3fcda525",
-                    "size": 137370
-                }
             }
         },
         {
