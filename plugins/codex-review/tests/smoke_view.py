@@ -5,7 +5,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from test_review import GH, GL, PATCH, api
 
@@ -103,6 +103,35 @@ def run(folder, host):
             raise TimeoutError
         return "审查完成 src/a.py:9"
 
+    local = None
+    attempts = []
+
+    def review(path="", **options):
+        nonlocal local
+        identity = {"login": "tester", "generation": 3}
+        action = options.get("action")
+        if action == "saved":
+            return local
+        if action == "login":
+            attempts.append(options["cancel"])
+            options["progress"]("ABCD-TEST")
+            if len(attempts) == 1:
+                if options["cancel"].wait(8):
+                    raise RuntimeError("已取消")
+                raise TimeoutError
+            local = {"login": "tester", "local": "fixture-local"}
+            return local
+        if action == "logout":
+            assert options["identity"] == local
+            local = None
+            return True
+        if not path:
+            return identity
+        assert options["identity"] in (identity, local)
+        query = urlencode(options["params"])
+        url = "https://api.github.com" + path + ("?" + query if query else "")
+        return platform(url, options["method"], options["body"])
+
     page = ReviewPage()
     page.set_context_provider(
         lambda: {
@@ -113,7 +142,8 @@ def run(folder, host):
                 "plugin.config.read": config.get,
                 "net.http": platform,
                 "storage.data_dir": folder,
-                "secret.read": lambda _: "fixture",
+                "secret.read": lambda provider: "fixture" if provider == "gitlab" else "",
+                "service.integrations:github_review": review,
             },
         }
     )
@@ -153,6 +183,32 @@ def run(folder, host):
     try:
         page.show()
         wait('document.querySelectorAll(".entry").length===2')
+        wait('github.method==="drifox" && account.github.name==="tester"')
+        click("settings")
+        click("githubAccount")
+        wait('document.getElementById("modal").textContent.includes("@tester")')
+        click("githubSource:guest")
+        wait('github.method==="guest"&&!account.github')
+        click("settings")
+        click("githubAccount")
+        click("githubLogin")
+        wait('document.getElementById("deviceCode").textContent==="ABCD-TEST"')
+        click("dismiss")
+        assert attempts[0].is_set() and local is None
+        click("settings")
+        click("githubAccount")
+        click("githubLogin")
+        wait('github.method==="oauth" && account.github.name==="tester"')
+        click("settings")
+        click("githubAccount")
+        click("githubLogout")
+        click("githubForget")
+        wait('github.method==="guest"&&!account.github')
+        assert local is None
+        click("settings")
+        click("githubAccount")
+        click("githubSource:drifox")
+        wait('github.method==="drifox" && github.source==="drifox" && listing.length===2')
         n = len(platform.reads)
         fill("query", "仅本地搜索")
         QTest.qWait(650)
@@ -238,7 +294,7 @@ def run(folder, host):
         wait('!working&&current.chat[9].text.includes("审查完成")')
         assert len(calls) == 5
         print(
-            "通过会话模型、自选模型、追问、分批确认与取消、左右栏、文件树、行评论、刷新恢复、GitHub 和 GitLab 提交审查、矮窗口聊天和停止。"
+            "通过 DriFox 账号、GitHub 设备授权和取消、独立退出、访客切换、会话模型、自选模型、追问、分批确认与取消、左右栏、文件树、行评论、刷新恢复、GitHub 和 GitLab 提交审查、矮窗口聊天和停止。"
         )
     finally:
         page.shutdown()

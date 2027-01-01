@@ -165,6 +165,20 @@ async function act(button,extend=false){
     if(cmd==="table"){inboxTable();return}
     if(cmd==="tableGroup"){inboxTable(arg);return}
     if(sending&&!["dismiss","closeDrawer"].includes(cmd))return toast("正在提交，请稍候。");
+    if(cmd.startsWith("github")&&(working||sending||recording))return toast("请等待当前操作完成");
+    if(cmd==="githubAccount"){await githubAccount();return}
+    if(cmd==="githubSource"){await useGithub(arg,c);return}
+    if(cmd==="githubLogin"){await signInGithub(c);return}
+    if(cmd==="devicePage"){await rpc("devicePage");return}
+    if(cmd==="copyDevice"){await rpc("copy",{text:$("deviceCode").textContent});toast("已复制验证码");return}
+    if(cmd==="githubLogout"){
+        modal("退出 GitHub 登录","<p>移除此插件在本机保存的 @"+esc(github.saved)+" 授权，保留审查草稿和 DriFox 个人账号。</p>"+footer("githubForget","退出登录"));
+        return;
+    }
+    if(cmd==="githubForget"){
+        await rpc("githubLogout");
+        await useGithub(github.source==="oauth"?"guest":github.source,c);return;
+    }
     if(cmd==="credentials"){
         if(working||sending)return toast("请等待当前操作完成");
         if(await rpc("credentials",{provider:arg})){await init();if(c)await select(c.url,c.tab)}

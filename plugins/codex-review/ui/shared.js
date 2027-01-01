@@ -33,7 +33,7 @@ function since(value) {
     }
     return "刚刚";
 }
-let projectRef=null;
+let projectRef=null, github={}, loginAttempt=null;
 let host, serial=0, toastTimer, account={}, groups={}, recent=[], pinned=[], current=null;
 let requests=new Map(), prefs={}, listing=[], scope="", sequence=0, searching=0, sending=false, working=false;
 const memory=new Map(), folded=new Set(), sections={pinned:"置顶",created:"我创建的",requested:"待我审查",team:"需要我的团队审查",project:"当前仓库",merged:"最近合并",recent:"最近查看",search:"搜索结果"};
@@ -83,13 +83,75 @@ function modal(title,html){
 }
 const footer=(cmd,label)=>`<div class="row">${gap}${btn("dismiss","取消")}${btn(cmd,label,"primary")}</div>`;
 function dismiss(){
+    if(loginAttempt){
+        loginAttempt=null;
+        rpc("cancelLogin").catch(e=>toast(e.message));
+        $("modal").replaceChildren();
+    }
     if(!$("layer").hidden&&$("confirmBatches"))rpc("stop").catch(e=>toast(e.message));
     $("layer").hidden=true;$("menu").hidden=true;
 }
 function settings(b){
     popup(b,["","github","gitlab"].map((item,i)=>btn("scope:"+item,(scope===item?icon("check"):"")+["全部平台","GitHub","GitLab"][i])).join("")+
-        "<hr>"+["github","gitlab"].map(key=>btn("credentials:"+key,icon(key)+esc(account[key]?.name||("连接 "+(key==="github"?"GitHub":"GitLab"))))).join("")+
+        "<hr>"+btn("githubAccount",icon("github")+esc(account.github?.name||"连接 GitHub")+(github.method==="drifox"?gap+'<span class="sub">DriFox</span>':""))+
+        btn("credentials:gitlab",icon("gitlab")+esc(account.gitlab?.name||"连接 GitLab"))+
         "<hr>"+btn("table","收件箱")+btn("display","显示选项")+btn("reload","刷新列表"));
+}
+async function githubAccount(){
+    github=await rpc("githubAccount");
+    const titles={oauth:"GitHub OAuth",drifox:"DriFox 登录",token:"个人访问令牌",cli:"GitHub CLI",guest:"访客模式"};
+    const active=account.github?"@"+account.github.name+" · "+titles[github.method]:"当前以访客身份浏览";
+    const note=github.login?"使用 DriFox 账号时，由主程序访问 GitHub，插件只接收审查数据。":
+        github.supported?"也可以复用 DriFox「个人信息」里已登录的 GitHub 账号。":"当前 DriFox 未提供 GitHub 登录接口，请更新主程序并确认插件权限。";
+    const choice=(key,label,available=true)=>btn("githubSource:"+key,esc(label)+gap+
+        (github.source===key?icon("check"):""),"option","",available?"":"disabled");
+    modal("GitHub 账号","<p>"+esc(active)+"</p>"+
+        (github.login?choice("drifox","使用 DriFox 登录 · @"+github.login):"")+
+        (github.saved?choice("oauth","GitHub OAuth · @"+github.saved):"")+
+        (github.supported?btn("githubLogin",icon("github")+(github.saved?"重新授权 GitHub":"使用 GitHub 登录"),"option")+
+        "<p>将在浏览器中请求仓库读写权限。独立授权只用于代码审查，不会开启云同步。</p>":"")+
+        (github.saved?btn("githubLogout","退出此插件的 GitHub 登录","option"):"")+
+        "<p>"+esc(note)+"</p><hr>"+
+        choice("auto","自动选择")+
+        choice("cli","使用 GitHub CLI",github.cli)+
+        btn("credentials:github","管理个人访问令牌"+gap+icon("right"),"option")+
+        choice("guest","仅浏览公开请求")+
+        "<p>自动选择依次使用已保存的个人访问令牌、DriFox 登录、GitHub CLI。切换方式会保留各账号的本地草稿。</p>"+
+        '<div class="row">'+gap+btn("reload","刷新列表")+"</div>");
+}
+async function useGithub(source,c){
+    await rpc("githubSource",{source});
+    await init();
+    if(c)await select(c.url,c.tab);
+}
+async function signInGithub(c){
+    const attempt={};
+    loginAttempt=attempt;
+    modal("使用 GitHub 登录",'<p id="deviceMessage">正在向 GitHub 申请一次性验证码…</p>'+
+        '<div id="deviceControls" hidden><div class="row"><h2 id="deviceCode"></h2>'+gap+btn("copyDevice","复制验证码")+'</div>'+
+        '<p>只在 github.com/login/device 输入此验证码。授权完成后，审查列表会自动刷新。</p></div>'+
+        '<div class="row">'+btn("dismiss","取消")+gap+btn("devicePage","打开 GitHub","primary","","hidden")+'</div>');
+    let login;
+    try{
+        login=await rpc("githubLogin",{},code=>{
+            if(loginAttempt!==attempt)return;
+            $("deviceMessage").textContent="请在浏览器中确认登录，等待 GitHub 授权…";
+            $("deviceCode").textContent=code;
+            $("deviceControls").hidden=false;
+            $("modal").querySelector('[data-act="devicePage"]').hidden=false;
+        });
+    }catch(error){
+        if(loginAttempt!==attempt)return;
+        loginAttempt=null;
+        modal("GitHub 登录未完成","<p>"+esc(error.message)+"</p>"+footer("githubLogin","重试"));
+        return;
+    }
+    if(loginAttempt!==attempt)return;
+    loginAttempt=null;
+    $("modal").replaceChildren();
+    dismiss();
+    await useGithub("oauth",c);
+    if(account.github?.name===login)toast("已登录 GitHub · @"+login);
 }
 function short(item){
     return Object.fromEntries(["url","title","updated","created","number","repo","author","provider","merged","state"].map(k=>[k,item[k]]));
@@ -116,7 +178,13 @@ function list(){
     }
     if(!listing.length)html+=hint(groups.search?"未找到匹配的请求":Object.keys(account).length?"暂无审查请求":"粘贴公开请求链接，或连接账号以查看审查列表。");
     if(groups.search&&groups.search.length>=30)html+=btn("moreSearch","显示更多","option");
-    if(!Object.keys(account).length&&!groups.search&&!listing.length)html+=btn("settings","连接账号","option");
+    if(!groups.search&&!listing.length){
+        if(!account.github&&github.supported&&scope!=="gitlab"){
+            html+=btn("githubLogin",icon("github")+"使用 GitHub 登录","option")+
+                hint("在浏览器中授权仓库读写，仅用于审查。");
+        }
+        if(!Object.keys(account).length)html+=btn("settings","连接账号","option");
+    }
     $("inbox").innerHTML=html;
 }
 let searchPage=1,lastSearch="";
@@ -137,16 +205,18 @@ function remember(){
 }
 async function init(){
     if(working||sending){toast("请等待当前操作完成");return}
-    current=null;sequence++;searching++;groups={};memory.clear();dismiss();clearTimeout(debounce);
+    const connection=++sequence;
+    current=null;account={};pinned=[];recent=[];listing=[];searching++;groups={};memory.clear();dismiss();clearTimeout(debounce);
     $("drawer").hidden=true;$("inbox").innerHTML=hint("正在连接…");
     $("query").value="";$("composer").hidden=true;$("tools").innerHTML="";
     $("content").innerHTML=`<div class="center">${icon("pr",34,"sub")}<h2>选择审查请求</h2><p>从左侧选择请求，或粘贴 GitHub Pull Request 或 GitLab 合并请求链接。</p></div>`;
     try{
         const res=await rpc("connect");
-        projectRef=res.project;account=res.accounts;recent=res.recent||[];pinned=res.pinned||[];prefs=res.prefs||{};
+        if(connection!==sequence)return;
+        github=res.github;projectRef=res.project;account=res.accounts;recent=res.recent||[];pinned=res.pinned||[];prefs=res.prefs||{};
         if(res.errors.length)toast(res.errors.join("\n"));
         await loadList();
-    }catch(error){$("inbox").innerHTML=hint(error.message)+btn("reload","重试","option")}
+    }catch(error){if(connection===sequence)$("inbox").innerHTML=hint(error.message)+btn("reload","重试","option")}
 }
 function markdown(value){
     return esc(value).split("```").map((piece,index)=>{

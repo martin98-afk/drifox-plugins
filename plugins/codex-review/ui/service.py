@@ -9,10 +9,18 @@ from . import actions, api, pending, pulls, snapshot, suggestions
 
 
 class Service:
-    def __init__(self, http, folder, keys):
+    def __init__(self, http, folder, keys, github_review=None, source="auto"):
         self.folder = folder
         self.review = None
-        self.clients = {k: api.Client(http, k, keys.get(k), api.cli(k)) for k in api.SERVICES}
+        self.github_review = github_review
+        self.identity = github_review() if github_review else None
+        self.source = source
+        self.local = None
+        self.authorizing = None
+        self.clients = {
+            "github": self._github(http, keys.get("github")),
+            "gitlab": api.Client(http, "gitlab", keys.get("gitlab"), api.cli("gitlab")),
+        }
         self.accounts = {}
         self.cache = OrderedDict()
         self.pending = set()
@@ -20,8 +28,49 @@ class Service:
         self.closed = threading.Event()
         self.own = None
 
+    def _github(self, http, token):
+        # 已保存的显式账号优先。选定来源后，失败或断开均不得静默切换身份。
+        client = api.Client(http, "github")
+        if self.source == "auto" and token:
+            client.token = token
+        elif self.source in ("auto", "drifox") and self.identity:
+            client.oauth = self.github_review
+            client.identity = self.identity
+        elif self.source in ("auto", "cli"):
+            client.program = api.cli("github")
+        return client
+
+    def begin_login(self):
+        if not self.github_review:
+            raise ValueError("请先更新 DriFox 并授权 GitHub 审查服务。")
+        if self.authorizing:
+            raise ValueError("正在等待 GitHub 授权。")
+        self.authorizing = threading.Event()
+
+    def cancel_login(self):
+        if self.authorizing:
+            self.authorizing.set()
+
+    def github_status(self):
+        client = self.clients["github"]
+        method = "guest"
+        if client.user:
+            if client.oauth:
+                method = "oauth" if self.source == "oauth" else "drifox"
+            else:
+                method = "cli" if client.program else "token"
+        return {
+            "method": method,
+            "source": self.source,
+            "saved": self.local["login"] if self.local else "",
+            "supported": bool(self.github_review),
+            "login": self.identity["login"] if self.identity else "",
+            "cli": bool(api.cli("github")),
+        }
+
     def close(self):
         self.closed.set()
+        self.cancel_login()
         if self.review:
             self.review.stop.set()
 
@@ -29,7 +78,19 @@ class Service:
         self.own = api.origin(self.folder)
         errors = []
         for provider, client in self.clients.items():
-            if client.token or client.program:
+            if provider == "github" and self.source == "oauth":
+                try:
+                    self.local = self.github_review(action="saved") if self.github_review else None
+                    if self.local:
+                        client.oauth = self.github_review
+                        client.identity = self.local
+                    else:
+                        errors.append("请在审查页的 GitHub 账号中重新登录。")
+                except Exception as exc:
+                    errors.append(str(exc))
+            if provider == "github" and self.source == "drifox" and not self.identity:
+                errors.append("请在 DriFox 的「个人信息」中登录 GitHub 后刷新列表。")
+            if client.token or client.program or client.oauth:
                 try:
                     self.accounts[provider] = client.login()
                 except Exception as exc:
@@ -38,6 +99,7 @@ class Service:
                         client.program = None
         return {
             "accounts": self.accounts,
+            "github": self.github_status(),
             "project": {"repo": self.own.repo, "provider": self.own.provider} if self.own else None,
             "errors": errors,
         }
@@ -89,6 +151,29 @@ class Service:
             raise ValueError("已关闭审查页")
         if method == "connect":
             return self.connect()
+        if method == "githubAccount":
+            if self.github_review:
+                try:
+                    self.local = self.github_review(action="saved")
+                except RuntimeError:
+                    # 保存记录无效时仍允许重新授权。
+                    self.local = None
+            return self.github_status()
+        if method == "githubLogin":
+            cancel = self.authorizing
+            if not cancel:
+                raise ValueError("请重新发起 GitHub 登录。")
+            try:
+                self.local = self.github_review(action="login", cancel=cancel, progress=update)
+                return self.local["login"]
+            finally:
+                self.authorizing = None
+        if method == "githubLogout":
+            if not self.local or not self.github_review:
+                raise ValueError("未保存独立的 GitHub 登录。")
+            self.github_review(action="logout", identity=self.local)
+            self.local = None
+            return True
         if method == "inbox":
             return self.inbox(data)
         ref = api.parse(data.get("url", ""))

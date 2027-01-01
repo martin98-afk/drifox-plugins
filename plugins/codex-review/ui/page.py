@@ -14,6 +14,12 @@ from . import api, model_review
 from .service import Service
 from .storage import Store
 
+GITHUB_REVIEW = "service.integrations:github_review"
+
+
+def github_service(pool):
+    return pool[GITHUB_REVIEW] if GITHUB_REVIEW in pool else None
+
 
 def document():
     def asset(name):
@@ -90,7 +96,10 @@ class ReviewPage(QWidget):
             self.view.setHtml(document())
         elif self.ready:
             self.refresh_style()
-            if self.folder != self.provider().get("project_root", ""):
+            ctx = self.provider() or {}
+            review = github_service(ctx.get("capabilities") or {})
+            identity = review() if review else None
+            if self.folder != ctx.get("project_root", "") or identity != self.service.identity:
                 self.reply(0, "reload", None)
 
     def hideEvent(self, event):
@@ -124,10 +133,13 @@ class ReviewPage(QWidget):
             self.destroyed.disconnect(self.service.close)
             self.service.close()
         read = pool.get("secret.read")
-        keys = {k: read(k) for k in api.SERVICES} if read else {}
         self.folder = ctx.get("project_root", "")
         self.store = Store(pool["storage.data_dir"])
-        self.service = Service(pool["net.http"], self.folder, keys)
+        source = self.store.github_source()
+        keys = {"gitlab": read("gitlab")} if read else {}
+        if source == "auto" and read:
+            keys["github"] = read("github")
+        self.service = Service(pool["net.http"], self.folder, keys, github_service(pool), source)
         self.destroyed.connect(self.service.close)
         self.ready = True
         self.refresh_style()
@@ -139,6 +151,14 @@ class ReviewPage(QWidget):
             self.connect_service(pool, ctx)
         if method in ("save", "drafts"):
             self.store.write(self.service.accounts, data, method == "drafts")
+            return self.reply(key, "done", True)
+        if method == "cancelLogin":
+            self.service.cancel_login()
+            return self.reply(key, "done", True)
+        if method == "devicePage":
+            return self.reply(key, "done", bool(pool["ui.url.open"]("https://github.com/login/device")))
+        if method == "githubSource":
+            self.store.set_github_source(data["source"])
             return self.reply(key, "done", True)
         if method == "credentials":
             name = data["provider"]
@@ -152,6 +172,8 @@ class ReviewPage(QWidget):
             )
             if ok and not pool["secret.write"](name, token.strip()):
                 raise ValueError("无法保存到系统密钥库，请使用官方 CLI 登录。")
+            if ok and name == "github":
+                self.store.set_github_source("auto")
             return self.reply(key, "done", ok)
         if method == "copy":
             if not pool["ui.clipboard.write"](str(data["text"])):
@@ -190,6 +212,8 @@ class ReviewPage(QWidget):
                 return {"text": voice("transcribe", wav, "Qwen/Qwen3-ASR-1.7B").get("text", "")}
         else:
             service = self.service
+            if method == "githubLogin":
+                service.begin_login()
             if method == "private":
                 service.review = model_review.Review(pool, ctx.get("session_id"))
 

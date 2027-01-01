@@ -89,6 +89,58 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(seen[0][0], "https://api.github.com/user")
         self.assertEqual(seen[0][1]["headers"]["Authorization"], "Bearer test-value")
 
+    def test_drifox_login_before_cli_and_no_fallback(self):
+        seen = []
+        profile = {"login": "tester", "generation": 5}
+
+        def review(path="", **kwargs):
+            if not path:
+                return profile.copy()
+            if kwargs["identity"] != profile:
+                raise RuntimeError("账号变化")
+            seen.append((path, kwargs))
+            return {"status": 200, "text": '{"login":"tester","id":13}'}
+
+        with patch.object(api, "cli", side_effect=lambda k: "gh" if k == "github" else None):
+            app = service.Service(None, "", {}, review)
+            result = app.connect()
+            self.assertEqual(result["accounts"]["github"]["name"], "tester")
+            self.assertEqual(result["github"]["method"], "drifox")
+            self.assertNotIn("generation", json.dumps(result))
+            client = app.clients["github"]
+            self.assertIsNone(client.program)
+            self.assertFalse(client.token)
+            client.call("/repos/acme/foo/pulls/42/reviews", "POST", {"event": "APPROVE"})
+            self.assertEqual(seen[-1][1]["body"], {"event": "APPROVE"})
+            profile["generation"] += 1
+            with self.assertRaisesRegex(RuntimeError, "账号变化"):
+                client.call("/user")
+            self.assertEqual(len(seen), 2)
+
+    def test_account_source_and_older_host(self):
+        def review():
+            return {"login": "tester", "generation": 5}
+
+        with patch.object(api, "cli", return_value="gh"):
+            keys = {"github": "saved"}
+            client = service.Service(None, "", keys, review).clients["github"]
+            self.assertEqual(client.token, "saved")
+            self.assertFalse(client.oauth)
+            client = service.Service(None, "", keys, review, "drifox").clients["github"]
+            self.assertIs(client.oauth, review)
+            self.assertFalse(client.token)
+            self.assertEqual(service.Service(None, "", {}).clients["github"].program, "gh")
+            for source in ("drifox", "guest"):
+                client = service.Service(None, "", keys, None, source).clients["github"]
+                self.assertFalse(client.program or client.token or client.oauth)
+        with tempfile.TemporaryDirectory() as folder:
+            store = storage.Store(folder)
+            self.assertEqual(store.github_source(), "auto")
+            store.set_github_source("drifox")
+            self.assertEqual(storage.Store(folder).github_source(), "drifox")
+            with self.assertRaises(ValueError):
+                store.set_github_source("invalid")
+
     def test_lines(self):
         for index, old, new in [(1, 8, 8), (2, 9, None), (3, None, 9), (6, None, 22)]:
             note = pulls.line_at(FILE, index)

@@ -97,6 +97,7 @@ class Client:
         self.token = token
         self.program = program if not token else None
         self.user = None
+        self.oauth = self.identity = None
 
     def call(self, endpoint, method="GET", body=None, **params):
         path = endpoint + ("?" + urlencode(params) if params else "")
@@ -118,17 +119,37 @@ class Client:
                 raise RuntimeError(f"{self.provider} CLI 请求失败，请检查登录、仓库权限及当前版本。")
             text = response.stdout
         else:
-            headers = {
-                "Accept": "application/vnd.github+json" if self.provider == "github" else "application/json"
-            }
-            if self.token:
-                headers["Authorization"] = "Bearer " + self.token
-            base = (
-                "https://gitlab.com/api" if graphql and self.provider == "gitlab" else SERVICES[self.provider]
-            )
-            result = self.http(base + path, method=method, headers=headers, json_body=body, timeout=35)
+            if self.oauth:
+                result = self.oauth(
+                    endpoint,
+                    method=method,
+                    params=params,
+                    body=body,
+                    identity=self.identity,
+                )
+            else:
+                accept = "application/vnd.github+json" if self.provider == "github" else "application/json"
+                headers = {"Accept": accept}
+                if self.token:
+                    headers["Authorization"] = "Bearer " + self.token
+                base = (
+                    "https://gitlab.com/api"
+                    if graphql and self.provider == "gitlab"
+                    else SERVICES[self.provider]
+                )
+                result = self.http(
+                    base + path,
+                    method=method,
+                    headers=headers,
+                    json_body=body,
+                    timeout=35,
+                )
             status = result.get("status", 0)
             if not 200 <= status < 300:
+                if self.oauth and status == 401:
+                    if "local" in self.identity:
+                        raise RuntimeError("GitHub 授权已失效，请从审查页的 GitHub 账号重新登录。")
+                    raise RuntimeError("GitHub 授权已失效，请到 DriFox 设置的「个人信息」重新登录。")
                 reason = {
                     401: "请重新连接账号",
                     403: "权限不足或 API 请求次数已达上限",

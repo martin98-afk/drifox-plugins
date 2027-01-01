@@ -12,6 +12,19 @@ class Store:
         self.base = Path(base) / "plugin_data" / "codex-review"
         self.base.mkdir(mode=0o700, parents=True, exist_ok=True)
 
+    def github_source(self):
+        try:
+            return (self.base / "github-source").read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return "auto"
+
+    def set_github_source(self, source):
+        if source not in ("auto", "drifox", "oauth", "cli", "guest"):
+            raise ValueError("未知的 GitHub 登录方式。")
+        with tempfile.NamedTemporaryFile(mode="w", dir=self.base, delete=False, encoding="utf-8") as stream:
+            stream.write(source)
+        os.replace(stream.name, self.base / "github-source")
+
     def path(self, accounts, data=None):
         if data:
             provider = "github" if data["url"].startswith("https://github.com/") else "gitlab"
