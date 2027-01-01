@@ -1,6 +1,6 @@
 # 官方插件索引
 
-共 295 个插件。点击插件名查看使用说明、依赖和设置方法。
+共 296 个插件。点击插件名查看使用说明、依赖和设置方法。
 
 [安装插件](../README.md#安装一个插件到-drifox) · [贡献插件](../CONTRIBUTING.md)
 
@@ -178,6 +178,7 @@
 | [notion](notion/) | Notion — 搜索、阅读和编辑你的 Notion 页面与数据库。 | commands, mcp |
 | [paypal](paypal/) | PayPal — 管理 PayPal 的发票、订单、交易与订阅。 | commands, mcp |
 | [postman](postman/) | Postman — 管理 Postman 的工作区、集合、环境与 API。 | commands, mcp |
+| [prism](prism/) | 在现有 DriFox 窗口启用极光视频、折射玻璃、像素伙伴与任务流光。Alt + Shift + P 调节。 | ui |
 | [prisma](prisma/) | Prisma — 管理 Prisma Postgres 数据库、备份与连接。 | commands, mcp |
 | [semgrep](semgrep/) | Semgrep — 扫描代码中的安全漏洞与问题。 | commands, mcp |
 | [sentry](sentry/) | Sentry — 查看 Sentry 里的错误、性能问题与发布信息。 | commands, mcp |

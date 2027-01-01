@@ -1,0 +1,33 @@
+{
+  "name": "prism",
+  "display_name": {
+    "zh": "棱镜 · Prism",
+    "en": "Prism"
+  },
+  "version": "1.0.0",
+  "type": "user",
+  "description": "在现有 DriFox 窗口启用极光视频、折射玻璃、像素伙伴与任务流光。Alt + Shift + P 调节。",
+  "author": {
+    "name": "DriFox Community"
+  },
+  "license": "GPL-3.0-only",
+  "icon": {
+    "light": "icon.svg",
+    "dark": "icon.svg"
+  },
+  "api_version": 2,
+  "components": {
+    "ui": true
+  },
+  "capabilities": [],
+  "keywords": [
+    "Prism",
+    "棱镜",
+    "动态壁纸",
+    "玻璃",
+    "主题",
+    "像素伙伴",
+    "wallpaper",
+    "glass"
+  ]
+}
