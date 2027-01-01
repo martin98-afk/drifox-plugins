@@ -79,6 +79,14 @@ def test_plugin_registration(tool):
     prepare = tools["blender_prepare"]
     assert prepare.kwargs["metadata"]["nested_tools"] == {"question": "plugin:system-question"}
     assert set(prepare.args[1]["function"]["parameters"]["properties"]) == {"blender_path"}
+    for key, fields in (
+        ("blender_build", tool._BUILD_OPTIONS),
+        ("blender_assemble", tool._DELIVERY | tool._assembly.PARAMS.keys()),
+        ("blender_loft", tool._DELIVERY | tool._assembly.LOFT_PARAMS.keys()),
+    ):
+        params = tools[key].args[1]["function"]["parameters"]
+        assert params["additionalProperties"] is False
+        assert fields == params["properties"].keys()
     assert not json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["blender"]["enabled"]
 
 
@@ -337,6 +345,8 @@ def test_live_partial_reply_and_scene_count(tool, ctx, monkeypatch):
         {"source": "没有这个工程.blend"},
         {"code": "pass", "views": ["bad"]},
         {"code": "pass", "formats": "glb"},
+        {"code": "pass", "formats": {}, "formatsExtra": {}},
+        {"code": "pass", "views": {}, "profiles": None},
         {"code": "pass", "resolution": 0},
         {"code": "pass", "samples": True},
         {"code": "pass", "timeout": 6000},
@@ -354,6 +364,77 @@ def test_bad_arguments_do_not_start_blender(tool, ctx, tmp_path, bad, monkeypatc
     result = tool._build(ctx, blender_path=str(binary), **bad)
     assert not result.success and result.error
     assert not ctx["workdir"].exists()
+
+
+def test_build_keeps_script_and_delivery_with_empty_extra_fields(tool, ctx, tmp_path, monkeypatch):
+    binary = tmp_path / "blender"
+    binary.touch()
+    build = Mock(return_value=tool.ToolResult(True, content="已生成"))
+    monkeypatch.setattr(tool._model, "build", build)
+    options = dict(
+        name="DriFox_Mascot",
+        formats=["glb"],
+        views=["iso", "front", "right", "scene"],
+        timeout=900,
+        resolution=880,
+        code_lines=["import math, bisect", "from mathutils import Vector, Matrix", "CM = 0.01"] * 100,
+    )
+    extra = {"formatsExtra": {}, "profiles": None, "tagsExtra": [], "commentExtra": ""}
+    result = tool._build(ctx, blender_path=str(binary), **options, **extra)
+    assert result.success, result.error
+    build.assert_called_once_with(ctx, binary.resolve(), code="", **options)
+
+
+@pytest.mark.parametrize("value", [{"glb": True}, ["obj"], "fbx", True, False, 0, 3])
+def test_build_reports_unknown_values_before_launch(tool, ctx, monkeypatch, value):
+    monkeypatch.setattr(tool._model, "_run_process", lambda *_: pytest.fail("不能启动 Blender"))
+    result = tool._build(ctx, code_lines=["pass"], formatsExtra=value)
+    assert not result.success and "formatsExtra" in result.error and "code_lines" in result.error
+    assert "unexpected keyword" not in result.error and not ctx["workdir"].exists()
+
+
+@pytest.mark.parametrize("tool_name", ["_assemble", "_loft"])
+def test_parametric_empty_fields_do_not_bypass_other_validation(tool, ctx, monkeypatch, tool_name):
+    fn = getattr(tool, tool_name)
+    args = (
+        dict(name="圆桌", bottom_to_top=table(), total_height=45)
+        if tool_name == "_assemble"
+        else dict(
+            name="圆柱",
+            sections=[{"z": 0, "diameter": 5}, {"z": 10, "diameter": 5}],
+            total_height=10,
+            max_diameter=5,
+        )
+    )
+    build = Mock(return_value=tool.ToolResult(True, content="已生成"))
+    monkeypatch.setattr(tool, "_build", build)
+    result = fn(ctx, **args, formatsExtra={}, profiles=None, views=[], formats=[])
+    assert result.success, result.error
+    sent = build.call_args.kwargs
+    assert sent["views"] == sent["formats"] == [] and "formatsExtra" not in sent and "profiles" not in sent
+    for unsupported in ({"formatsExtra": ["stl"]}, {"code": "pass"}, {"source": "scene.blend"}):
+        error = fn(ctx, **args, **unsupported)
+        assert not error.success and next(iter(unsupported)) in error.error
+    build.assert_called_once()
+
+
+def test_real_build_extra_field_keeps_usable_model(real, ctx):
+    result = real._build(
+        ctx,
+        name="DriFox_Mascot",
+        code_lines=["df.box('台座', (.1, .2, .03))"],
+        formatsExtra={},
+        profiles=None,
+        formats=["glb"],
+        views=[],
+        timeout=900,
+        resolution=880,
+    )
+    assert result.success, result.error
+    project = Path(result.data["blend"])
+    assert project.exists() and project.with_suffix(".glb").is_file()
+    assert result.data["size_m"] == pytest.approx((0.1, 0.2, 0.03))
+    assert not list(project.parent.glob("*.png"))
 
 
 def table():
@@ -516,6 +597,40 @@ df.extrude('三角形', [(0,0),(.1,0),(.02,.1)], .02, (.01,0,.01))
         assert check.data["size_m"] == pytest.approx(result.data["size_m"], abs=1e-5), ext
         assert check.data["triangles"] == result.data["triangles"], ext
         assert check.data["objects"] == (1 if ext == "stl" else 5), ext
+
+
+@pytest.mark.parametrize("camera", [False, True])
+def test_real_mixed_previews_keep_other_views_without_camera(real, ctx, camera):
+    lines = ["df.box('台座', (.1, .2, .03))"]
+    if camera:
+        lines += [
+            "bpy.ops.object.camera_add(location=(0, 0, 0.6))",
+            "bpy.context.scene.camera = bpy.context.object",
+        ]
+    result = real._build(
+        ctx,
+        code_lines=lines,
+        formatsExtra={},
+        formats=["glb"],
+        views=["iso", "front", "right", "scene"],
+        samples=1,
+        resolution=156,
+    )
+    assert result.success, result.error
+    folder = Path(result.data["folder"])
+    expected = {"iso.png", "front.png", "right.png"}
+    if camera:
+        expected.add("scene.png")
+    assert {p.name for p in folder.glob("*.png")} == expected
+    assert len(result.image_data) == len(expected)
+    assert ("未生成 scene.png" in result.content) == (not camera)
+    assert result.data.get("skipped_views", []) == ([] if camera else ["scene"])
+    assert next(folder.glob("*.glb")).is_file()
+    report = json.loads((folder / "report.json").read_bytes())
+    assert report.get("skipped_views", []) == ([] if camera else ["scene"])
+    assert set(report["files"]) == {
+        p.name for p in folder.iterdir() if p.suffix in {".png", ".glb", ".blend"}
+    }
 
 
 def test_real_failures_are_actionable_and_isolated(real, ctx):

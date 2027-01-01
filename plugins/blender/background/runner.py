@@ -266,10 +266,15 @@ def main():
                     done(path)
                     if fmt == "obj" and path.with_suffix(".mtl").is_file():
                         done(path.with_suffix(".mtl"))
-        if options["views"]:
+        views = options["views"]
+        if "scene" in views and len(views) > 1 and not bpy.context.scene.camera:
+            # 没有工程相机时仍可渲染其他视角，不能把摄影棚预览冒充原工程画面。
+            report["skipped_views"] = ["scene"]
+            views = [view for view in views if view != "scene"]
+        if views:
             report["phase"] = "渲染预览"
             write()
-            studio.render(folder, info, options["views"], options["resolution"], options["samples"], done)
+            studio.render(folder, info, views, options["resolution"], options["samples"], done)
         report.update(complete=True, phase="完成")
     except BaseException:
         report["error"] = traceback.format_exc()[-3800:]

@@ -164,6 +164,10 @@ def _summarize(report, paths):
         f"超过两面共边 {info['multi_face_edges']}，零面积面 {info['zero_area_faces']}。"
         "仅检查已求值网格，未检查自交和壁厚。",
     ]
+    if "scene" in report.get("skipped_views", []):
+        lines.append(
+            "未生成 scene.png，工程没有活动相机。已保留其他视角。需要原场景画面时，用已保存的工程作为 source，设置 scene.camera 后再渲染。"
+        )
     if info.get("contacts"):
         lines.append("指定部件表面检查，采样距离为上界。包含、相切或共面可能未检出。")
         lines.extend(_contact_text(row) for row in info["contacts"])
@@ -179,6 +183,8 @@ def _summarize(report, paths):
 def _result(folder, report, options, error, code=""):
     expected = {options["name"] + "." + fmt for fmt in ["blend", *options["formats"]]}
     expected.update(view + ".png" for view in options["views"])
+    if len(options["views"]) > 1 and report.get("skipped_views") == ["scene"]:
+        expected.discard("scene.png")
     actual = set(report.get("files", []))
     if not expected.issubset(actual) and not error:
         error = "未生成 " + "、".join(sorted(expected - actual))
@@ -256,6 +262,7 @@ def _result(folder, report, options, error, code=""):
             objects=info["objects"],
             triangles=info["triangles"],
             contacts=info.get("contacts", []),
+            skipped_views=report.get("skipped_views", []),
         ),
     )
 

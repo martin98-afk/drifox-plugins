@@ -233,7 +233,33 @@ def _prepare(tool_ctx, blender_path="", **kwargs):
         )
 
 
+_DELIVERY = frozenset(
+    {"name", "formats", "views", "resolution", "samples", "output_dir", "timeout", "blender_path"}
+)
+_BUILD_OPTIONS = _DELIVERY | {"source", "code", "code_lines", "contacts"}
+
+
+def _checked_options(options, allowed):
+    """只忽略模型附加的空占位。正式字段交给各自的校验器，保留 []、0 和 False 的原意。"""
+    unexpected = []
+    for key in options.keys() - allowed:
+        value = options[key]
+        if value is None or (isinstance(value, (dict, list, str)) and not value):
+            del options[key]
+        else:
+            unexpected.append(key)
+    if unexpected:
+        return "、".join(sorted(unexpected))
+    return ""
+
+
 def _build(tool_ctx, code="", blender_path="", **kwargs):
+    if extra := _checked_options(kwargs, _BUILD_OPTIONS):
+        return ToolResult(
+            False,
+            error=f"blender_build 不支持参数 {extra}。导出格式用 formats，视角用 views。"
+            "请保留原来的 code 或 code_lines 和有效参数，只修正多余字段后重试。尚未启动 Blender。",
+        )
     try:
         binary, preferred = _locate(blender_path, tool_ctx)
         if not binary:
@@ -244,17 +270,11 @@ def _build(tool_ctx, code="", blender_path="", **kwargs):
 
 
 def _parametric(tool_ctx, make_script, params, options):
-    if set(options) - {
-        "name",
-        "formats",
-        "views",
-        "resolution",
-        "samples",
-        "output_dir",
-        "timeout",
-        "blender_path",
-    }:
-        return ToolResult(False, error="只接受几何、材质与交付参数。修改已有文件或写代码请用 blender_build")
+    if extra := _checked_options(options, _DELIVERY):
+        return ToolResult(
+            False,
+            error=f"不支持参数 {extra}。只接受几何、材质与交付参数。导出格式用 formats，修改文件或写代码请用 blender_build。",
+        )
     try:
         code = make_script(**params)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -487,7 +507,7 @@ def register(registry):
             "type": "array",
             "items": {"type": "string", "enum": list(_model.VIEWS)},
             "maxItems": 4,
-            "description": "最多四个视角。默认 [iso]，三视图 [front,right,top]，scene 使用工程相机与灯光，[] 跳过渲染",
+            "description": "最多四个视角。默认 [iso]，三视图 [front,right,top]，仅已设置 scene.camera 时选 scene。[] 跳过渲染",
         },
         "resolution": {
             "type": "integer",
