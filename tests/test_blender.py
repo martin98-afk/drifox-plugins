@@ -36,6 +36,15 @@ def ctx(tmp_path):
     return {"env": {"app_data_dir": tmp_path / "数据"}, "workdir": tmp_path / "新 项目"}
 
 
+def accept_download(name, args, deadline):
+    assert name == "question"
+    [item] = args["questions"]
+    assert "download.blender.org" in item["question"] and "3 GiB" in item["question"]
+    assert [row["label"] for row in item["options"]] == ["暂不下载", "下载并安装"]
+    assert not item["multiple"]
+    return {"text": f"问题「{item['question']}」的回答：\n【下载并安装】"}
+
+
 @pytest.fixture
 def real(tool, monkeypatch):
     binary = os.environ.get("BLENDER_TEST_EXE")
@@ -67,6 +76,9 @@ def test_plugin_registration(tool):
         assert call.kwargs["danger"] == ("safe" if readonly else "dangerous")
         if key in {"blender_build", "blender_assemble", "blender_loft", "blender_view"}:
             assert call.kwargs["metadata"]["provides_image"]
+    prepare = tools["blender_prepare"]
+    assert prepare.kwargs["metadata"]["nested_tools"] == {"question": "plugin:system-question"}
+    assert set(prepare.args[1]["function"]["parameters"]["properties"]) == {"blender_path"}
     assert not json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]["blender"]["enabled"]
 
 
@@ -89,6 +101,7 @@ def test_tool_search_shows_whole_parameter_tree_in_one_lookup(tool, monkeypatch)
 
 
 def test_install_rejects_bad_checksum_before_unpacking(monkeypatch, ctx):
+    ctx["dispatch_readonly"] = accept_download
     runtime = load(ROOT / "tools/_runtime.py")
     fake = io.BytesIO(b"truncated")
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: fake)
@@ -101,6 +114,7 @@ def test_install_rejects_bad_checksum_before_unpacking(monkeypatch, ctx):
 
 
 def test_prepare_missing_then_reuse(tool, ctx, monkeypatch):
+    ctx["dispatch_readonly"] = Mock(side_effect=accept_download)
     runtime = tool._runtime
     target = runtime.executable(runtime.runtime_dir(ctx))
     monkeypatch.setattr(tool, "_candidates", lambda **kw: [target] if target.exists() else [])
@@ -120,6 +134,105 @@ def test_prepare_missing_then_reuse(tool, ctx, monkeypatch):
     assert tool._prepare(ctx).success and target.is_file()
     monkeypatch.setattr(runtime, "install", lambda *_: pytest.fail("不应重复下载"))
     assert tool._prepare(ctx).success
+    assert ctx["dispatch_readonly"].call_count == 1
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        None,
+        "",
+        "同意",
+        "【暂不下载】",
+        "[AI 代答] 【下载并安装】",
+        "（用户未在 120 秒内回答，已跳过）",
+        "【下载并安装】；不要下载",
+        TimeoutError(),
+        PermissionError(),
+        InterruptedError(),
+    ],
+)
+def test_missing_engine_never_downloads_without_the_card_choice(tool, ctx, monkeypatch, answer):
+    runtime = tool._runtime
+    monkeypatch.setattr(tool, "_candidates", lambda **kw: [])
+    monkeypatch.setattr(runtime, "release", lambda: ("fake.zip", "0" * 64))
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: pytest.fail("不得联网"))
+    monkeypatch.setattr(runtime, "_download", lambda *a: pytest.fail("不得开始下载"))
+
+    def reply(name, args, deadline):
+        if isinstance(answer, Exception):
+            raise answer
+        return {"text": "问题「" + args["questions"][0]["question"] + "」的回答：\n" + answer}
+
+    if answer is not None:
+        ctx["dispatch_readonly"] = reply
+    result = tool._prepare(ctx, download=True, confirmed=True, dispatch_readonly=accept_download)
+    assert not result.success and "未下载" in result.error
+    assert not runtime.runtime_dir(ctx).parent.exists()
+    assert not tool._doctor(ctx, mode="background").success
+    assert not tool._build(ctx, code="pass").success
+
+
+def test_download_consent_is_bound_to_question_and_request(tool, ctx, monkeypatch):
+    runtime = tool._runtime
+    monkeypatch.setattr(runtime, "_download", lambda *a: pytest.fail("不得开始下载"))
+    monkeypatch.setattr(runtime, "release", lambda: ("fake.zip", "0" * 64))
+    monkeypatch.setattr(tool, "_candidates", lambda **kw: [])
+    ctx["dispatch_readonly"] = lambda *a: {"text": "问题「另一个问题」的回答：\n【下载并安装】"}
+    assert "未下载" in tool._prepare(ctx).error
+
+    def stop(name, args, deadline):
+        assert "另一项" in tool._prepare(ctx).error
+        ctx["is_cancelled"] = lambda: True
+        return accept_download(name, args, deadline)
+
+    ctx["dispatch_readonly"] = stop
+    assert "已取消" in tool._prepare(ctx).error
+    ctx.clear()
+    with pytest.raises(runtime.DownloadDeclined):
+        runtime._confirm_download(ctx)
+
+
+def test_download_declines_late_card_reply(tool, ctx, monkeypatch):
+    runtime = tool._runtime
+    ctx["dispatch_readonly"] = accept_download
+    monkeypatch.setattr(runtime, "time", Mock(monotonic=Mock(side_effect=[0, 301])))
+    with pytest.raises(runtime.DownloadDeclined, match="未下载"):
+        runtime._confirm_download(ctx)
+
+
+def test_plugin_setting_respected_before_auto_detection(tool, ctx, monkeypatch, tmp_path):
+    chosen = tmp_path / "自定义安装" / "blender"
+    chosen.parent.mkdir()
+    chosen.touch()
+    override = tmp_path / "测试程序"
+    override.touch()
+    read = Mock(return_value=str(chosen))
+    ctx["capabilities"] = {"plugin.config.read": read}
+    ctx["dispatch_readonly"] = lambda *a: pytest.fail("有自定义路径时不能建议下载")
+    monkeypatch.setattr(tool.shutil, "which", lambda *_: pytest.fail("有自定义路径时不自动查找"))
+    monkeypatch.setattr(tool._runtime, "verify", lambda path: "4.5.18 LTS")
+    assert tool._find_blender(tool_ctx=ctx) == chosen.resolve()
+    read.assert_called_once_with("blender_path", "")
+    read.reset_mock()
+    assert tool._doctor(ctx, mode="background").data["binary"] == str(chosen.resolve())
+    read.assert_called_once_with("blender_path", "")
+    assert tool._prepare(ctx).success
+    chosen.unlink()
+    for fn in (tool._prepare, tool._doctor, tool._build, tool._setup):
+        assert "插件设置" in fn(ctx).error
+    monkeypatch.setenv("BLENDER_EXE", str(override))
+    assert tool._find_blender(tool_ctx=ctx) == override.resolve()
+    assert tool._find_blender(str(chosen), ctx) is None
+
+
+def test_find_user_portable_without_path(tool, ctx, monkeypatch, tmp_path):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(tool.shutil, "which", lambda *_: None)
+    binary = tool._runtime.executable(tmp_path / "blender-app")
+    binary.parent.mkdir(parents=True)
+    binary.touch()
+    assert binary in tool._candidates(tool_ctx=ctx)
 
 
 def test_prepare_skips_only_verified_old_automatic_binaries(tool, ctx, monkeypatch, tmp_path):
@@ -181,9 +294,19 @@ def test_background_does_not_depend_on_live_server(tool, ctx, monkeypatch, tmp_p
     connect = Mock(side_effect=ConnectionRefusedError())
     monkeypatch.setattr(tool.socket, "create_connection", connect)
     assert tool._doctor(ctx, str(binary), mode="background").success
+    assert tool._doctor(ctx, str(binary)).data["live"] is None
+    assert not tool._doctor(ctx, str(binary), mode="incorrect").success
     connect.assert_not_called()
     assert not tool._doctor(ctx, str(binary), mode="live").success
-    assert tool._doctor(ctx, str(binary)).success
+    assert tool._doctor(ctx, str(binary), mode="auto").success
+
+
+@pytest.mark.parametrize("value", ["not-a-port", "0", "65536"])
+def test_invalid_live_port_never_targets_another_window(tool, ctx, monkeypatch, value):
+    monkeypatch.setenv("BLENDER_PORT", value)
+    monkeypatch.setattr(tool.socket, "create_connection", lambda *a, **kw: pytest.fail("不应连接"))
+    assert "BLENDER_PORT" in tool._doctor(ctx, mode="live").error
+    assert "BLENDER_PORT" in tool._scene(ctx).error
 
 
 def test_live_partial_reply_and_scene_count(tool, ctx, monkeypatch):
@@ -217,6 +340,11 @@ def test_live_partial_reply_and_scene_count(tool, ctx, monkeypatch):
         {"code": "pass", "resolution": 0},
         {"code": "pass", "samples": True},
         {"code": "pass", "timeout": 6000},
+        {"code": "pass", "contacts": ["底座", "支架"]},
+        {"code": "pass", "contacts": [["底座", "底座"]]},
+        {"code": "pass", "contacts": [[" ", "支架"]]},
+        {"code": "pass", "contacts": [["底座", 1]]},
+        {"code": "pass", "contacts": [["底座", "支架"]] * 13},
     ],
 )
 def test_bad_arguments_do_not_start_blender(tool, ctx, tmp_path, bad, monkeypatch):
@@ -401,6 +529,14 @@ def test_real_failures_are_actionable_and_isolated(real, ctx):
     assert "可复用工程" in camera.error
     src = next(Path(a["path"]) for a in camera.artifacts if a["path"].endswith(".blend"))
     assert real._build(ctx, source=str(src), views=[]).success
+    missing = "print(bpy.data.objects['左鳍'])"
+    no_source = real._build(ctx, code="from mathutils.bvhtree import BVHTree\n" + missing, views=[])
+    assert not no_source.success and "没有填写 source" in no_source.error
+    assert "df.touch" in no_source.error and "contacts" in no_source.error
+    wrong_name = real._build(ctx, source=str(src), code=missing, views=[])
+    assert not wrong_name.success and "核对真实物体名" in wrong_name.error
+    curve = real._build(ctx, code="print(df.helix('弹簧', .02, .01, 4, .002).data.vertices)", views=[])
+    assert not curve.success and "to_mesh" in curve.error and "contacts" in curve.error
 
 
 def test_real_source_lines_preserve_indentation_and_escapes(real, ctx):
@@ -409,11 +545,87 @@ def test_real_source_lines_preserve_indentation_and_escapes(real, ctx):
     assert not bad.success and "code_lines" in bad.error
     path = next(Path(a["path"]) for a in bad.artifacts if a["name"] == "model.py")
     assert path.read_text(encoding="utf-8") == bad_code
-    lines = ["for i in range(2):", "    df.sphere('球', .1, (i*.2, 0, .1))", r"print(r'C:\new\test')"]
+    lines = [
+        "import bpy",
+        "assert not bpy.app.online_access",
+        "for i in range(2):",
+        "    df.sphere('球', .1, (i*.2, 0, .1))",
+        r"print(r'C:\new\test')",
+    ]
     result = real._build(ctx, code_lines=lines, views=[])
     assert result.success, result.error
     assert result.data["objects"] == 2 and r"C:\new\test" in result.content
     assert (Path(result.data["folder"]) / "model.py").read_text(encoding="utf-8") == "\n".join(lines)
+
+
+def test_real_contact_checks_measure_world_direction_and_preserve_file(real, ctx):
+    pairs = [["左", "右"], ["右", "左"], ["左", "穿过"], ["左", "上方"], ["左", "不存在"]]
+    lines = [
+        "bpy.context.scene.unit_settings.system='METRIC'",
+        "bpy.context.scene.unit_settings.scale_length=.001",
+        "p=bpy.data.objects.new('支撑', None)",
+        "bpy.context.collection.objects.link(p)",
+        "p.location.x=3",
+        "df.box('左', (10, 10, 10), (0, 0, 5))",
+        "b=df.box('右', (10, 10, 10), (11, 0, 5))",
+        "b.parent=p",
+        "df.sphere('穿过', 2, at=(0, 5, 5))",
+        "df.box('上方', (10, 10, 10), (0, 0, 15))",
+    ]
+    first = real._build(ctx, code_lines=lines, views=[], contacts=pairs)
+    assert first.success, first.error
+    before = Path(first.data["blend"]).read_bytes()
+    a, b, intersect, touching, missing = first.data["contacts"]
+    assert a["status"] == b["status"] == "not_detected"
+    assert a["sample_mm"] == pytest.approx(4)
+    assert a["offset_mm"] == pytest.approx([4, 0, 0])
+    assert b["offset_mm"] == pytest.approx([-4, 0, 0])
+    assert intersect["status"] == "intersect"
+    assert touching["status"] in ("intersect", "near")
+    assert missing["status"] == "unavailable" and "不存在" in missing["reason"]
+    assert "未检出表面接触" in first.content and "采样距离" in first.content
+    assert "df.touch" in first.content and "code_lines" in first.content
+    second = real._build(ctx, source=first.data["blend"], views=[], contacts=pairs)
+    assert second.success and second.data["contacts"] == first.data["contacts"]
+    fixed = real._build(
+        ctx,
+        source=first.data["blend"],
+        views=[],
+        contacts=pairs,
+        code="bpy.data.objects['右'].location.x -= 4.1",
+    )
+    assert fixed.success and fixed.data["contacts"][0]["status"] == "intersect"
+    assert Path(first.data["blend"]).read_bytes() == before
+
+
+def test_real_touch_moves_only_one_part_and_rolls_back(real, ctx):
+    code = """
+bpy.context.scene.unit_settings.system='METRIC'
+bpy.context.scene.unit_settings.scale_length=.001
+anchor=df.box('目标',(10,10,10))
+o=df.box('移动件',(8,8,8),(10,0,0))
+parent=bpy.data.objects.new('支架',None)
+bpy.context.collection.objects.link(parent)
+parent.scale.x=2
+o.parent=parent
+try:
+    df.touch('移动件','目标',overlap_mm=40)
+    raise AssertionError('超出物体范围时应恢复')
+except ValueError as exc:
+    assert '恢复原位' in str(exc)
+assert abs(o.location.x-10)<1e-6
+assert df.touch(o,anchor,overlap_mm=.2)==o
+assert abs(o.matrix_world.translation.x-12.8)<1e-5
+assert anchor.location.length<1e-6 and parent.scale.x==2
+df.touch('移动件','目标',overlap_mm=.2)
+assert abs(o.matrix_world.translation.x-12.8)<1e-5
+ball=df.sphere('球',4,at=(0,30,0))
+df.touch(ball,'目标')
+assert abs(ball.location.y-9)<1e-4
+"""
+    data = real._build(ctx, code=code, views=[], contacts=[["移动件", "目标"], ["球", "目标"]])
+    assert data.success, data.error
+    assert all(p["status"] in ("intersect", "near") for p in data.data["contacts"])
 
 
 def test_real_simultaneous_outputs(real, ctx):

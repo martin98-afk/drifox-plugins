@@ -1,0 +1,31 @@
+{
+  "description": "识别建模请求，引导模型使用插件。阻止在建模时另行下载 Blender。",
+  "hooks": {
+    "PreUserMessage": [
+      {
+        "matcher": "(?is).*(?:blender|建模|3d|三维|立体模型|\\.blend|glb|gltf|stl|fbx)",
+        "hooks": [
+          {
+            "type": "python",
+            "function": ".blender_hook:route",
+            "add_output_to_context": true,
+            "id": "blender-modeling-route"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "tool:bash",
+        "hooks": [
+          {
+            "type": "python",
+            "function": ".blender_hook:guard",
+            "add_output_to_context": true,
+            "id": "blender-download-guard"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import base64
 import importlib.util
 import json
 import os
@@ -12,13 +11,10 @@ import socket
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 from drifox_zero.sdk import ToolResult
 
-DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 9876
 ADDON_MODULE = "blender_mcp_addon"
 PLUGIN_DIR = Path(__file__).resolve().parent.parent
 ADDON_SRC = PLUGIN_DIR / "addon" / "blender_mcp_addon.py"
@@ -35,55 +31,7 @@ def _helper(name):
 _runtime = _helper("runtime")
 _model = _helper("build")
 _assembly = _helper("assembly")
-
-
-# ---------------------------------------------------------------- 通道
-
-
-def _port() -> int:
-    try:
-        port = int(os.environ.get("BLENDER_PORT") or DEFAULT_PORT)
-        return port if 1 <= port <= 65535 else DEFAULT_PORT
-    except ValueError:
-        return DEFAULT_PORT
-
-
-def _rpc(cmd_type: str, params: dict | None = None, timeout: float = 30.0) -> dict:
-    """发一条命令并等一条应答（一次一连接，避免跨调用残留半帧）。"""
-    with socket.create_connection((DEFAULT_HOST, _port()), timeout=5.0) as sock:
-        stop = time.monotonic() + timeout
-        sock.sendall(json.dumps({"type": cmd_type, "params": params or {}}).encode("utf-8"))
-        buf = bytearray()
-        while True:
-            remaining = stop - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("等待 Blender 应答超时")
-            sock.settimeout(remaining)
-            chunk = sock.recv(65536)
-            if not chunk:
-                raise ConnectionError("addon 关闭了连接（Blender 退出或 addon 被停用）")
-            buf.extend(chunk)
-            if len(buf) > 16 * 1024**2:
-                raise ValueError("Blender 应答超过 16 MiB，请缩小查询范围")
-            if not chunk.rstrip().endswith(b"}"):
-                continue
-            try:
-                return json.loads(buf.decode("utf-8"))
-            except (json.JSONDecodeError, UnicodeDecodeError):
-                # 半帧：多字节字符被 recv 边界劈开也会走到这里，继续读
-                continue
-
-
-def _ok(resp: dict) -> dict:
-    """把 addon 应答归一化成 result dict；error 抛异常。"""
-    if not isinstance(resp, dict):
-        raise ValueError("addon 应答格式不正确")
-    if resp.get("status") != "success":
-        raise RuntimeError(resp.get("message") or "addon 返回失败但没带原因")
-    result = resp.get("result")
-    if isinstance(result, dict) and result.get("error"):
-        raise RuntimeError(str(result["error"]))
-    return result if isinstance(result, dict) else {"result": result}
+_live = _helper("live")
 
 
 # ---------------------------------------------------------------- Blender 定位
@@ -94,6 +42,15 @@ def _version_key(path: Path) -> tuple:
 
     nums = re.findall(r"\d+", str(path))
     return tuple(int(n) for n in nums[-4:]) if nums else (0,)
+
+
+def _preferred(explicit, tool_ctx):
+    """单次指定、环境变量和设置路径均不能静默换成另一份安装。"""
+    if explicit or os.environ.get("BLENDER_EXE"):
+        return explicit or os.environ["BLENDER_EXE"]
+    caps = (tool_ctx or {}).get("capabilities") or {}
+    read = caps.get("plugin.config.read")
+    return str(read("blender_path", "") or "").strip() if callable(read) else ""
 
 
 def _candidates(explicit="", tool_ctx=None):
@@ -135,6 +92,7 @@ def _candidates(explicit="", tool_ctx=None):
             (base, "Blender*.app/Contents/MacOS/Blender")
             for base in (Path("/Applications"), home / "Applications")
         ]
+        roots.append((home / "blender-app", "Blender.app/Contents/MacOS/Blender"))
         roots.append(
             (
                 home / "Library/Application Support/Steam/steamapps/common/Blender",
@@ -147,6 +105,9 @@ def _candidates(explicit="", tool_ctx=None):
         ]
         roots.extend((Path(base), "blender") for base in ("/usr/bin", "/usr/local/bin", "/snap/bin"))
         roots.append((home / ".local/share/Steam/steamapps/common/Blender", "blender"))
+    if sys.platform != "darwin":
+        exe = "blender.exe" if sys.platform == "win32" else "blender"
+        roots.extend((home / "blender-app", pattern) for pattern in (exe, f"blender-*/{exe}"))
     hits: list[Path] = []
     for root, pattern in roots:
         if root.exists():
@@ -178,10 +139,16 @@ def _automatic(tool_ctx):
         yield path, ident
 
 
+def _locate(explicit, tool_ctx):
+    """一次读取设置，返回程序路径和用户指定的值。"""
+    explicit = _preferred(explicit, tool_ctx)
+    if explicit:
+        return next(_candidates(explicit, tool_ctx), None), explicit
+    return next((path for path, _ in _automatic(tool_ctx)), None), ""
+
+
 def _find_blender(explicit: str = "", tool_ctx=None) -> Path | None:
-    if explicit or os.environ.get("BLENDER_EXE"):
-        return next(_candidates(explicit, tool_ctx), None)
-    return next((path for path, _ in _automatic(tool_ctx)), None)
+    return _locate(explicit, tool_ctx)[0]
 
 
 def _user_addons_dir(blender: Path) -> Path:
@@ -221,15 +188,19 @@ def _user_addons_dir(blender: Path) -> Path:
 
 def _missing(explicit):
     if explicit or os.environ.get("BLENDER_EXE"):
-        return "指定的 blender_path 或 BLENDER_EXE 无效。请检查路径，未切换到其他安装。"
-    return "未找到 Blender。请用 blender_prepare 准备官方便携版后重试，也可用 blender_path 指定本机安装。"
+        return "指定的 blender_path、BLENDER_EXE 或插件设置中的程序路径无效。请检查路径，未切换到其他安装。"
+    return (
+        "未找到本机 Blender。可在插件设置填写已有程序的路径，或调用 blender_prepare 显示下载提问卡。"
+        "未经用户在卡片上明确选择不得下载，勿改用命令行、pip 或 MCP 安装。"
+    )
 
 
 def _prepare(tool_ctx, blender_path="", **kwargs):
     try:
+        blender_path = _preferred(blender_path, tool_ctx)
         state = "复用本机安装"
         skipped = []
-        if blender_path or os.environ.get("BLENDER_EXE"):
+        if blender_path:
             binary = _find_blender(blender_path, tool_ctx)
             if not binary:
                 return ToolResult(False, error=_missing(blender_path))
@@ -253,6 +224,8 @@ def _prepare(tool_ctx, blender_path="", **kwargs):
             content=f"{state}，Blender {version} 的 bpy 已验证。可直接调用 blender_assemble、blender_loft 或 blender_build。\n{binary}",
             data=dict(binary=str(binary), version=version),
         )
+    except _runtime.DownloadDeclined as exc:
+        return ToolResult(False, error=f"{exc} 请停止安装，不要重试或改用命令行下载。")
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         return ToolResult(
             False,
@@ -262,9 +235,9 @@ def _prepare(tool_ctx, blender_path="", **kwargs):
 
 def _build(tool_ctx, code="", blender_path="", **kwargs):
     try:
-        binary = _find_blender(blender_path, tool_ctx)
+        binary, preferred = _locate(blender_path, tool_ctx)
         if not binary:
-            return ToolResult(False, error=_missing(blender_path))
+            return ToolResult(False, error=_missing(preferred))
         return _model.build(tool_ctx or {}, binary, code=code, **kwargs)
     except (TypeError, ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         return ToolResult(False, error=f"后台建模失败。{exc}")
@@ -302,9 +275,9 @@ def _loft(tool_ctx, sections, **options):
 
 
 def _setup(tool_ctx, blender_path: str = "", **kwargs):
-    blob = _find_blender(blender_path, tool_ctx)
+    blob, preferred = _locate(blender_path, tool_ctx)
     if not blob:
-        return ToolResult(False, error=_missing(blender_path))
+        return ToolResult(False, error=_missing(preferred))
     if not ADDON_SRC.exists():
         return ToolResult(False, error=f"随包 addon 缺失：{ADDON_SRC}")
 
@@ -364,21 +337,25 @@ def _setup(tool_ctx, blender_path: str = "", **kwargs):
             f"addon: {state}（模块 {ADDON_MODULE}）\n\n"
             "下一步：\n"
             "1. 打开 Blender（GUI）。addon 启用时会自起本地服务，端口默认 9876。\n"
-            "2. 跑 blender_doctor 确认 TCP → addon → bpy 三级通过。\n"
-            "3. 用 blender_scene 读取现场，blender_run 修改，blender_view 截图。"
+            "2. 用 blender_doctor(mode=live) 检查端口、addon 和场景。\n"
+            "3. 用 mcp_manage 查询并按需连接 blender-live，先读取场景再操作。"
         ),
     )
 
 
-def _doctor(tool_ctx, blender_path: str = "", mode="auto", **kwargs):
-    blob = _find_blender(blender_path, tool_ctx)
-    if not blob and (blender_path or os.environ.get("BLENDER_EXE")):
+def _doctor(tool_ctx, blender_path: str = "", mode="background", **kwargs):
+    if mode not in ("background", "auto", "live"):
+        return ToolResult(False, error="mode 必须是 background、live 或 auto")
+    blob, blender_path = _locate(blender_path, tool_ctx)
+    if not blob and blender_path and mode != "live":
         return ToolResult(False, error=_missing(blender_path))
-    lines = [
-        f"后台建模：已找到 {blob}，规则装配用 blender_assemble，连续轮廓和空心器皿用 blender_loft，自由建模用 blender_build"
-        if blob
-        else _missing(blender_path)
-    ]
+    lines = []
+    if mode != "live":
+        lines.append(
+            f"后台建模：已找到 {blob}，规则装配用 blender_assemble，连续轮廓和空心器皿用 blender_loft，自由建模用 blender_build"
+            if blob
+            else _missing(blender_path)
+        )
     if blob and mode != "live":
         lines.append(
             "按层装配时，先列一行从地面往上的部件清单，按此顺序填 bottom_to_top。"
@@ -396,16 +373,18 @@ def _doctor(tool_ctx, blender_path: str = "", mode="auto", **kwargs):
                 if addon.is_file()
                 else "默认目录未发现实时 addon，仅编辑已打开窗口时需要 blender_setup。"
             )
-        stage = f"TCP {DEFAULT_HOST}:{_port()}"
+        stage = "端口配置"
         try:
-            with socket.create_connection((DEFAULT_HOST, _port()), timeout=2):
+            port = _live.port()
+            stage = f"TCP {_live.DEFAULT_HOST}:{port}"
+            with socket.create_connection((_live.DEFAULT_HOST, port), timeout=2):
                 lines.append(stage + " 已连通")
             stage = "addon ping"
-            if not _ok(_rpc("ping", timeout=5)).get("pong"):
+            if not _live.request("ping", timeout=5).get("pong"):
                 raise RuntimeError("未收到 pong")
             lines.append("addon ping 正常")
             stage = "bpy 场景"
-            scene = _ok(_rpc("get_scene_info", timeout=15))
+            scene = _live.request("get_scene_info", timeout=15)
             objects = scene.get("objects") or []
             names = "、".join(o.get("name", "?") for o in objects[:8])
             count = scene.get("object_count", len(objects))
@@ -426,11 +405,11 @@ def _doctor(tool_ctx, blender_path: str = "", mode="auto", **kwargs):
 def _scene(tool_ctx, name="", query="", **kwargs):
     try:
         if name:
-            data = _ok(_rpc("get_object_info", {"name": name}))
+            data = _live.request("get_object_info", {"name": name})
         elif query:
-            data = _ok(_rpc("list_scene_items", {"query": query, "limit": 50}))
+            data = _live.request("list_scene_items", {"query": query, "limit": 50})
         else:
-            data = _ok(_rpc("get_scene_info"))
+            data = _live.request("get_scene_info")
         return ToolResult(True, content=json.dumps(data, ensure_ascii=False), data=data)
     except (OSError, ValueError, RuntimeError) as exc:
         return ToolResult(False, error=f"读取实时场景失败。{exc}。用 blender_doctor(mode='live') 检查连接")
@@ -440,7 +419,7 @@ def _run(tool_ctx, code: str = "", **kwargs):
     if not code.strip():
         return ToolResult(False, error="code 为空")
     try:
-        result = _ok(_rpc("execute_code", {"code": code}, timeout=120))
+        result = _live.request("execute_code", {"code": code}, timeout=120)
     except Exception as exc:  # noqa: BLE001
         return ToolResult(False, error=f"{exc}")
     output = (result.get("result") or "").strip()
@@ -452,22 +431,11 @@ def _view(tool_ctx, max_size: int = 900, **kwargs):
         max_size = max(120, min(int(max_size or 900), 1600))
     except (TypeError, ValueError):
         max_size = 900
-    folder = tempfile.TemporaryDirectory(prefix="drifox_blender_view_")
-    tmp = Path(folder.name) / "view.png"
     try:
-        info = _ok(_rpc("get_viewport_screenshot", {"filepath": str(tmp), "max_size": max_size}, timeout=60))
-        if not tmp.is_file() or not tmp.stat().st_size:
-            return ToolResult(False, error="addon 说拍到了，但文件没落盘")
-        data = tmp.read_bytes()
-        return ToolResult(
-            True,
-            content=f"视口截图 {info.get('width', '?')}x{info.get('height', '?')}（{info.get('method', 'offscreen')}）",
-            image_data={"mime": "image/png", "data": base64.b64encode(data).decode("ascii")},
-        )
-    except Exception as exc:  # noqa: BLE001
+        text, png = _live.capture(max_size)
+        return ToolResult(True, content=text, image_data={"mime": "image/png", "data": png})
+    except (OSError, ValueError, RuntimeError) as exc:
         return ToolResult(False, error=f"截图失败：{exc}")
-    finally:
-        folder.cleanup()
 
 
 # ---------------------------------------------------------------- 注册
@@ -480,6 +448,14 @@ def register(registry):
         parameters = dict(type="object", properties=fields, additionalProperties=False)
         if required:
             parameters["required"] = list(required)
+        metadata = {
+            "provides_image": images,
+            "cancellable": name in ("blender_prepare", "blender_build", "blender_assemble", "blender_loft"),
+            "legacy_services": (),
+        }
+        if name == "blender_prepare":
+            # 仅用宿主的只读提问通道。模型参数不能伪造这次审批。
+            metadata.update(nested_tools={"question": "plugin:system-question"}, ordered_calls=True)
         registry.register(
             name,
             {"type": "function", "function": dict(name=name, description=description, parameters=parameters)},
@@ -490,12 +466,7 @@ def register(registry):
             group="Blender",
             description=description,
             aliases=list(aliases),
-            metadata={
-                "provides_image": images,
-                "cancellable": name
-                in ("blender_prepare", "blender_build", "blender_assemble", "blender_loft"),
-                "legacy_services": (),
-            },
+            metadata=metadata,
         )
 
     path = {
@@ -563,10 +534,14 @@ def register(registry):
         "blender_build",
         "Blender 建模",
         "曲线、螺旋、斜杆、钻孔、布尔、自由网格、组合场景和改版。由当前对话模型编写 bpy，在独立后台 Blender 建模、改模型或转格式。"
-        "新建传单行 code 或多行 code_lines，续改再传 source，仅预览或导出可只传 source。自动另存 .blend、检查尺寸和拓扑、回传预览。"
+        "每次独立运行。检查或修改已有场景每次都先填 source，再传 code 或 code_lines。仅预览或导出可只传 source。自动另存 .blend、检查尺寸和拓扑、回传预览。"
         "缺少程序时用 blender_prepare。执行真实 Python，请先审查代码。",
         _build,
         {
+            "source": {
+                "type": "string",
+                "description": "检查或改版每次必填已有 .blend/.glb/.gltf/.obj/.stl/.fbx 的路径。省略会从空场景开始。STL 按毫米读取",
+            },
             "code_lines": {
                 "type": "array",
                 "items": {"type": "string"},
@@ -577,11 +552,18 @@ def register(registry):
                 "description": "简短的 Python 源码，单句直接写调用。无需注释和导入。已提供 bpy、bmesh、math、mathutils、Vector、Matrix、df。"
                 "米制，材质 mat 可直接填 '#RRGGBB'。可用 df.box(name,size,at,mat,bevel)、df.between(name,start,end,radius,mat)、"
                 "df.tube(name,points,radius,mat)、df.helix(name,radius,pitch,turns,wire_radius,mat=颜色)、"
-                "df.hole(target,start,end,radius)、df.boolean(target,operand)。无需保存或渲染。",
+                "df.hole(target,start,end,radius)、df.boolean(target,operand)、df.touch(移动件名,目标名,overlap_mm=0) 让部件接触。无需保存或渲染。",
             },
-            "source": {
-                "type": "string",
-                "description": "已有 .blend/.glb/.gltf/.obj/.stl/.fbx 的绝对路径或工作目录相对路径。STL 按毫米读取",
+            "contacts": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {"type": "string", "minLength": 1, "maxLength": 256},
+                },
+                "description": '按名称成对检查接触，如 [["左手","杯子"],["右手","杯子"]]。只检查。要贴合用代码 df.touch("左手","杯子")，再用 contacts 复查。',
             },
             **delivery,
         },
@@ -590,29 +572,30 @@ def register(registry):
     entry(
         "blender_prepare",
         "Blender 环境准备",
-        "验证本机 Blender 的 bpy。自动查找时跳过低于 4.2 的版本。未找到可用版本时，联网下载并校验数百 MB 的官方 4.5 LTS 便携版到插件数据目录。"
-        "无需管理员权限，不安装 addon。",
+        "验证和复用本机 Blender 4.2+。只有缺少可用引擎且用户在 DriFox 提问卡选择下载时，"
+        "才下载并校验官方 4.5 LTS 便携版。用户拒绝或提问不可用就停止，禁止改用命令行安装。",
         _prepare,
         path,
     )
     entry(
         "blender_doctor",
         "Blender 体检",
-        "只读检查 Blender 程序路径和可选的实时连接。后台建模用 mode=background。",
+        "只读检查本机 Blender。默认只检查程序路径，不连接窗口。实时场景连接排错用 mode=live。",
         _doctor,
         {
             **path,
             "mode": {
                 "type": "string",
                 "enum": ["auto", "background", "live"],
-                "description": "auto 任一通道可用即可，live 要求 TCP、addon 和 bpy 场景都正常",
+                "default": "background",
+                "description": "background 只查程序，live 检查端口、addon 与场景，auto 检查两者，任一可用即可",
             },
         },
         danger="safe",
     )
     entry(
         "blender_setup",
-        "Blender 安装",
+        "Blender 启用实时扩展",
         "仅实时编辑已打开的 Blender 窗口时，安装并启用随包 addon。它会在 GUI 中启动无鉴权的本机服务。"
         "普通后台建模用 blender_build。",
         _setup,

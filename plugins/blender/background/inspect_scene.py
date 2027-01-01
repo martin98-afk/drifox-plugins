@@ -53,7 +53,7 @@ def geometry():
         yield obj, instance.matrix_world.copy(), instance.is_instance
 
 
-def inspect():
+def inspect(checks=None):
     bpy.context.view_layer.update()
     scene = bpy.context.scene
     rows, totals, materials = [], {}, set()
@@ -66,6 +66,8 @@ def inspect():
             low, high = _bounds(mesh, world)
             lower, upper = np.minimum(lower, low), np.maximum(upper, high)
             counts = _metrics(mesh)
+            if checks:
+                checks.collect(obj.name, mesh, world)
             for key, value in counts.items():
                 totals[key] = totals.get(key, 0) + value
             names = [s.material.name for s in obj.material_slots if s.material]
@@ -87,7 +89,7 @@ def inspect():
     if not totals.get("faces"):
         raise ValueError("场景中没有可见的面。请创建几何、检查隐藏状态或为路径设置粗细")
     scale = scene.unit_settings.scale_length if scene.unit_settings.system != "NONE" else 1.0
-    return dict(
+    result = dict(
         blender=bpy.app.version_string,
         scene=scene.name,
         objects=len(rows),
@@ -100,3 +102,6 @@ def inspect():
         items=rows,
         **totals,
     )
+    if checks:
+        result["contacts"] = checks.results(scale)
+    return result

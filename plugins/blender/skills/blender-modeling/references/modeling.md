@@ -20,6 +20,7 @@ for i, pos in enumerate(df.radial(6, 0.11, t + (h-t)/2)):
 |---|---|
 | `df.material(name, color=None, metallic=None, roughness=None, finish="plain")` | 颜色为 sRGB 十六进制或线性 RGB 三元组，不填则采用材质默认值 |
 | `df.project_uv(obj)` | 为无 UV 的网格按局部主轴分面投影，已有 UV 将保留 |
+| `df.touch(moving, target, overlap_mm=0)` | 两个参数可传名称或对象。按世界坐标下的采样点平移第一件，让两件接触。可额外推进少量毫米。已贴近或相交不移动。移动件须无子级、动画或约束，仅支持普通对象父级。复查失败恢复原位。请同时传 `contacts` 核对其他连接 |
 | `df.box(name, size, at, mat, bevel, rot)` | size 是长、宽、高全尺寸，中心定位 |
 | `df.cylinder(name, radius, depth, at, mat, bevel, rot, segments=64, top=None)` | 默认沿 Z，中心定位。top 是顶面半径，设 0 做尖锥 |
 | `df.sphere(name, radii, at, mat, rot, segments=48)` | 单半径或 XYZ 三个半径 |

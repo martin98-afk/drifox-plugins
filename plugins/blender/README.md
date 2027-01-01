@@ -11,7 +11,11 @@
 四条哑黑金属腿，总高 45 厘米。给我工程、GLB 和一张预览。
 ```
 
-第一次使用，插件会先查找本机 Blender。没有安装或版本低于 4.2 时，让助手调用 `blender_prepare`。经工具授权后，它会验证本机安装，自动查找时跳过已验证过旧的程序。没有合适版本时从 [Blender 官方发布目录](https://download.blender.org/release/Blender4.5/) 下载 4.5.18 LTS 便携版（数百 MB），按[官方 SHA-256](https://download.blender.org/release/Blender4.5/blender-4.5.18.sha256) 校验，解包并启动 `bpy` 自检。请预留至少 3 GiB。无需管理员权限。模型和 Blender 程序都不随插件安装包分发。
+插件小包不包含 Blender 程序或模型权重。首次建模先检查已有程序，包括常见安装位置、用户目录里的便携版和插件数据目录里的旧安装。安装插件、检查程序、建模和导出都不会自动下载引擎。可用版本为 Blender 4.2 或以上。
+
+缺少可用程序时，`blender_prepare` 会先逐个验证本机程序，再通过 DriFox 提问卡询问。**只有本次明确选择「下载并安装」才会下载**。首项为「暂不下载」。普通工具授权、跳过、取消、超时、AI 代答或会话没有提问能力都不会放行。也可以自行安装，再提供程序路径。
+
+确认后从 [Blender 官方发布目录](https://download.blender.org/release/Blender4.5/) 获取 4.5.18 LTS 便携版（数百 MB），按[官方 SHA-256](https://download.blender.org/release/Blender4.5/blender-4.5.18.sha256) 校验，解包并启动 `bpy` 自检。需预留至少 3 GiB，无需管理员权限。
 
 成功后，预览和文件会进入消息成果栏。接着可以对同一模型提出修改。
 
@@ -20,6 +24,8 @@
 ```
 
 每次生成一个新目录，默认位于当前工作目录下的 `Blender/<作品名>-<随机后缀>/`。同名任务可以并发运行。助手可将上一版工程作为 `source` 续改，也能读入你自己的文件。
+
+主会话里，插件通过 `PreUserMessage` 识别建模或实时编辑请求，引导模型用 `tool_search` 查工具、用 `tool_execute` 调用。没有匹配到时可直接用 `/blender`。有些模型会用终端列出项目文件。建模请求中的 `PreToolUse` 会拦截常见的 Bash 下载、安装 Blender 或 bpy、拉起第三方 Blender MCP、直接运行建模脚本以及用脚本解析 `report.json` 的命令。用户明确要求命令行运行脚本时保留该工作方式。此检查依赖宿主启用插件钩子和当前请求文本，无法拦截任意程序或脚本的所有行为。
 
 | 成果 | 用途 |
 | --- | --- |
@@ -42,13 +48,22 @@
 
 尺寸按当前视图层求值后的几何顶点计算，考虑世界变换、实例和场景单位，不含隐藏渲染的物体、相机和灯光。报告会提示相同包围盒、Z 方向整层空隙、边界边、孤立边、超过两面共边和零面积面。不同格式可能拆点、合并物体或丢失特定修改器、复杂材质和动画。打印前还要检查自交、壁厚、部件连接和切片结果。复杂作品的准确度取决于对话模型以及给出的尺寸与参考图。
 
+### 核对部件有没有接触
+
+若需让两个独立部件相接，可在代码中调用 `df.touch("左鳍", "星星", overlap_mm=0.1)`。它沿采样点间的向量平移第一个物体，保留姿态，不改变第二个物体。可选的额外推进量以毫米计，默认 0。已贴近或相交时保持原位。移动后未检测到接触会恢复原位。移动件不能带子级、动画或约束，仅支持普通物体父级。需要绕铰链旋转、保持骨骼姿态或避开障碍时请用具体的 Blender Python 约束。
+
+对“握住杯子”“抱住星星”等需求，可给 `blender_build` 传 `contacts=[["左鳍","星星"],["右鳍","星星"]]`。按物体的精确名称最多检查 12 对。已有工程可只传 `source`、`contacts` 和 `views=[]`。工具按修改器求值后的世界坐标检查表面，不移动物体。结果在工具回复和 `report.json` 的 `geometry.contacts` 中。若未检出接触，回复会提示如何在下一次调用中用 `df.touch` 调整并复查。
+
+- 表面相交时请核对是否穿插过深。未检出相交时，工具双向取样，给出采样距离上界及由前者指向后者的 XYZ 向量，单位均为毫米。0.001 毫米内标为贴近。相切、共面、包含可能漏检。
+- 每个物体最多采用 2048 个顶点做距离采样。检查预算为单件 10 万三角面、20 万顶点，合计 25 万三角面。名称缺失、实例重名或超过预算时明确报告未检查。建模和导出仍可继续。
+
 ## 环境和排错
 
 | 情况 | 处理 |
 | --- | --- |
-| 未找到 Blender 或版本过旧 | `blender_doctor(mode="background")` 只检查路径。`blender_prepare` 会启动程序验证 `bpy`，自动跳过已确认低于 4.2 的安装。无法启动时请检查兼容性或指定其他程序 |
-| 装在自定义位置 | 给工具传 `blender_path` 或设置 `BLENDER_EXE`。可传 macOS 的 Blender.app。优先级依次为显式路径、环境变量、PATH、常见安装目录、插件便携版。指定的路径无效时不会换到别处 |
-| 自动下载失败 | 检查网络、校验信息及可用空间。也可以从 [Blender 官网](https://www.blender.org/download/) 安装后指定路径。后台模式要求 Blender 4.2 或以上 |
+| 未找到 Blender 或版本过旧 | `blender_doctor` 默认只查路径。显式传 `mode="live"` 检查窗口，`mode="auto"` 检查两者。`blender_prepare` 会启动程序验证 `bpy`，自动查找时跳过已确认低于 4.2 的安装 |
+| 装在自定义位置 | 在插件设置的「Blender 程序」填写可执行文件路径，macOS 也可填 Blender.app。优先级依次为单次 `blender_path`、环境变量 `BLENDER_EXE`、插件设置、PATH、常见目录（含 `~/blender-app`）、插件便携版。指定的路径无效时不会换到别处 |
+| 同意下载后失败 | 检查网络、校验信息及可用空间。也可以从 [Blender 官网](https://www.blender.org/download/) 安装后指定路径 |
 | 程序位置和卸载 | 便携版在当前 DriFox 数据目录的 `plugin_data/blender/blender-4.5.18/`。macOS 支持 Intel 和 Apple 芯片，Windows 支持 x64 和 ARM64，Linux 支持 x64。关闭相关 Blender 进程后可以移除该便携版目录。用户作品在独立目录 |
 | 提示端口未连通 | 仅实时编辑需要端口。普通建模直接使用 `blender_build`、`blender_assemble` 或 `blender_loft` |
 | 超时或内存紧张 | 减少细分、预览张数、分辨率和采样，必要时先保存工程再出图。会话取消时插件会停止本次后台 Blender |
@@ -56,19 +71,26 @@
 
 ## 可选的实时编辑
 
-只有要操作**当前打开的 Blender 窗口**时才需要此模式。先保存手头工作，在可信设备上调用 `blender_setup` 安装随包 addon 并启用。打开或重启对应 Blender，执行 `blender_doctor(mode="live")` 检查 TCP、addon 和 `bpy`。使用 `blender_scene` 查场景或物体，`blender_run` 修改当前场景，再用 `blender_view` 看视口截图。实时模式不预置 `df`。
+例如发送「看看当前打开的 Blender 窗口，列出企鹅胸前的星星用了什么材质，只读」。操作已打开的窗口或明确点名 MCP 时，模型会先查询 `blender-live`，按需启动。打开附件里的 .blend 并导出文件仍走后台。
 
-`.mcp.json` 的 `blender` 服务从 1.1.0 起默认关闭。需要上游额外的资产库等工具时，在 DriFox 的 MCP 管理页手动启用。首次使用 `uvx` 会联网拉取 `mcp-for-blender`。可安装 `python-runtime` 插件提供 `uvx`。
+1. 实时模式需本机有可用的 Python 3 和随包 addon。在可信设备上确认风险后可用 `blender_setup` 启用 addon。先保存手头工作再打开或重启对应 Blender。窗口连不上时用 `blender_doctor(mode="live")` 核对端口、addon 和场景。
+2. 随包的 `blender-live` 只用 Python 标准库，采用本机标准输入输出通信，无需 uvx 和第三方 MCP 包。默认按需启动，首次启动按 DriFox 提示确认。MCP 或服务被禁用时请在能力管理中检查。关闭或拒绝后不会由插件自行恢复。
+3. 助手通过 `mcp_manage` 查询连接状态，用 `tool_search` 查工具，先读取实际场景。支持查 addon、读场景、搜索、读取物体详情、截取视口及执行 Python。工具名称以 `mcp__blender-live__` 开头。完成后应释放本轮启动的临时服务，保留原有连接。手动选择原生实时工具时也可用 `blender_scene`、`blender_run` 和 `blender_view`。实时模式只预置 `bpy`。
+
+随包的上游 addon 在 Blender 前台启动时可能检查更新。需要关闭这项检查时，在启动 Blender 前设置环境变量 `BLENDERMCP_NO_UPDATE_CHECK=1`。版本检查不会安装 Blender。
+
+旧的 `blender` 服务提供上游额外资产工具，新装默认关闭。启动命令现在使用 `uvx --offline --no-python-downloads`，需已有 uvx、可用的 Python 3.11 和已缓存的 `mcp-for-blender`。缺少缓存会报错。上游资产服务、在线素材和模型服务可能自行联网，普通建模及本机 MCP 不依赖这些服务。
 
 ## 授权与隐私
 
-- 后台进程和实时连接都以本机当前用户权限运行。`blender_build` 和 `blender_run` 能执行任意 Python，独立进程没有沙箱隔离。授权前请核对代码和文件路径。安装、装配、放样、建模和实时执行都注册为危险工具。工具的自动另存策略无法约束脚本自己执行的写入或删除。
+- 后台建模以 Blender 离线模式运行。后台进程和实时连接都以本机当前用户权限运行。`blender_build`、`blender_run` 和 MCP 的 `execute_blender_code` 能执行任意 Python，没有沙箱隔离。授权前请核对代码和文件路径。离线偏好、自动另存或命令检查无法限制任意 Python 的联网、写入或删除。
+- `plugin.config.read` 用于读取本插件的 Blender 程序路径。留空时自动查找。
 - 后台建模不需要监听端口。实时 addon 默认在本机回环地址的 9876 端口启动无鉴权的 Python 服务，本机其他进程也能调用它。不要对外开放或转发。不用时可在 Blender 偏好设置中停用 addon。改端口后要同步设置 `BLENDER_PORT`。
 - 本机生成的内容摘要、路径、预览和脚本输出会随对话交给所选模型。处理保密设计时请确认模型和数据处理方式。
 
 ## 开发验证
 
-将 `PYTHONPATH` 指向 DriFox 主仓库，使用宿主开发虚拟环境的 Python。设置 `BLENDER_TEST_EXE` 为真实程序或 .app 路径后，从插件仓库根目录运行 `python -m pytest -q tests/test_blender.py tests/test_tool_experience.py -k blender`。不设置时跳过真实 Blender 用例，测试不会自动下载程序。真实测试使用独立临时工作目录。
+将 `PYTHONPATH` 指向 DriFox 主仓库，使用宿主开发虚拟环境的 Python。设置 `BLENDER_TEST_EXE` 为真实程序或 .app 路径后，从插件仓库根目录运行 `python -m pytest -q tests/test_blender.py tests/test_blender_hooks.py tests/test_blender_mcp.py tests/test_tool_experience.py -k blender`。不设置时跳过真实 Blender 用例，测试不会自动下载程序。真实测试使用独立临时工作目录。
 
 ## 许可
 

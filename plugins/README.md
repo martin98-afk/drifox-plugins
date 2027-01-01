@@ -138,7 +138,7 @@
 | [baidu-map](baidu-map/) | 百度地图 — 地点检索、路线规划、实时路况与天气查询。 | commands, mcp |
 | [bailian-amap](bailian-amap/) | 高德地图（百炼） — 地点搜索、路线规划、天气与周边查询，经阿里云百炼接入。安装后填入百炼 API Key。 | commands, mcp |
 | [bailian-websearch](bailian-websearch/) | 阿里云百炼 联网搜索 — 通过阿里云百炼进行实时联网搜索。安装后填入百炼 API Key。 | commands, mcp |
-| [blender](blender/) | 用当前对话模型在 Blender 中建模、看多角度预览、按要求改版，交付可编辑工程与 GLB、STL、OBJ、FBX。支持准备便携版和实时编辑。 | commands, mcp, tools, skills |
+| [blender](blender/) | 用当前对话模型建模、预览、改版并导出 GLB、STL、OBJ、FBX。优先复用已有 Blender，缺少程序时先询问。操作打开的窗口时按需连接本地 MCP。 | hooks, commands, mcp, tools, skills |
 | [canva](canva/) | 无缝调用Canva可画的设计能力。一句话生成海报、演示文稿、小红书封面等设计，通过文字描述调整尺寸、填充品牌模板及检索已有内容 | commands, mcp, skills |
 | [clickup](clickup/) | ClickUp — 查看和管理 ClickUp 的任务、文档与空间。 | commands, mcp |
 | [cloudflare-bindings](cloudflare-bindings/) | Cloudflare Workers — 管理 Cloudflare Workers 与 KV、R2、D1 等存储资源。 | commands, mcp |

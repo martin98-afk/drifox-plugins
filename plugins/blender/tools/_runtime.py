@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -55,11 +56,51 @@ def check_cancel(ctx):
         raise InterruptedError("操作已取消")
 
 
+class DownloadDeclined(RuntimeError):
+    """没有本次下载的明确选择，不得将普通工具授权当成下载许可。"""
+
+
+_installing = threading.Lock()
+
+
+def _confirm_download(ctx):
+    dispatch = (ctx or {}).get("dispatch_readonly")
+    if not callable(dispatch):
+        raise DownloadDeclined(
+            "当前会话无法显示 DriFox 提问卡，未下载。可在插件设置填写已有 Blender 的路径，"
+            "或在支持提问卡的主会话重新准备。"
+        )
+    question = (
+        f"未找到可用的 Blender。要从 download.blender.org 下载 Blender {VERSION} LTS 便携版吗？"
+        "约数百 MB，需预留 3 GiB，校验后解压到 DriFox 的 plugin_data/blender 目录。"
+    )
+    accept = "下载并安装"
+    choices = [
+        {"label": "暂不下载", "description": "保留当前环境，可在插件设置填写已有程序的路径"},
+        {"label": accept, "description": "仅允许这一次下载，无需管理员权限"},
+    ]
+    deadline = time.monotonic() + 300
+    try:
+        reply = dispatch(
+            "question",
+            {"questions": [{"question": question, "options": choices, "multiple": False}]},
+            deadline,
+        )
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise DownloadDeclined("提问被取消、超时或不可用，未下载。") from exc
+    # 只接受宿主提问卡本题的单一选择。自由文本、跳过和带 [AI 代答] 的回答均不放行。
+    expected = f"问题「{question}」的回答：\n【{accept}】"
+    if time.monotonic() >= deadline or not isinstance(reply, dict) or reply.get("text") != expected:
+        raise DownloadDeclined("没有收到本次下载的明确确认，未下载。")
+    check_cancel(ctx)
+
+
 def _download(path, digest, ctx):
     from urllib.request import urlopen
 
     checksum = hashlib.sha256()
     started = time.monotonic()
+    check_cancel(ctx)
     with urlopen(BASE_URL + path.name, timeout=40) as response, path.open("xb") as file:
         while chunk := response.read(1024 * 1024):
             check_cancel(ctx)
@@ -141,6 +182,15 @@ def verify(binary):
 
 
 def install(ctx):
+    if not _installing.acquire(blocking=False):
+        raise DownloadDeclined("另一项准备工作正在等待确认或安装，本次未下载。")
+    try:
+        return _install(ctx)
+    finally:
+        _installing.release()
+
+
+def _install(ctx):
     dest = runtime_dir(ctx)
     package = release()
     if not package or not dest:
@@ -148,11 +198,17 @@ def install(ctx):
             "当前平台或数据目录不支持自动安装，请从 https://www.blender.org/download/ 安装并指定 blender_path"
         )
     check_cancel(ctx)
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    if executable(dest).is_file():
+        return executable(dest), verify(executable(dest))
     if dest.exists():
         raise RuntimeError(f"便携版目录已存在但没有找到程序，未覆盖 {dest}。请检查目录或指定 blender_path")
-    if shutil.disk_usage(dest.parent).free < 3 * 1024**3:
+    volume = next(path for path in dest.parents if path.exists())
+    if shutil.disk_usage(volume).free < 3 * 1024**3:
         raise OSError("可用空间不足，请至少预留 3 GiB 用于下载与解包")
+    _confirm_download(ctx)
+    if executable(dest).is_file():
+        return executable(dest), verify(executable(dest))
+    dest.parent.mkdir(parents=True, exist_ok=True)
     filename, digest = package
     # 临时目录和最终目录在同一个卷，只有完整、能启动的程序才可被后续任务发现。
     with tempfile.TemporaryDirectory(prefix=".install-", dir=dest.parent) as tmp:

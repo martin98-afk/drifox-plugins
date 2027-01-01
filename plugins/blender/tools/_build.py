@@ -41,11 +41,28 @@ def _name(raw):
     return name
 
 
+def _contacts(pairs):
+    if pairs is None:
+        return []
+    if not isinstance(pairs, list) or len(pairs) > 12:
+        raise ValueError("contacts 请传入最多 12 对物体名")
+    for pair in pairs:
+        if (
+            not isinstance(pair, list)
+            or len(pair) != 2
+            or not all(isinstance(s, str) and s.strip() and len(s) <= 256 for s in pair)
+            or pair[0] == pair[1]
+        ):
+            raise ValueError('contacts 每对填写两个不同的物体名，例如 [["左手", "杯子"], ["右手", "杯子"]]')
+    return pairs
+
+
 def _run_process(binary, job, log, timeout, ctx):
     args = [
         str(binary),
         "--background",
         "--factory-startup",
+        "--offline-mode",
         "--disable-autoexec",
         "--python-exit-code",
         "17",
@@ -112,6 +129,28 @@ def _placement(info):
     return "前 12 件 XYZ 范围（米）\n" + "\n".join(lines)
 
 
+def _contact_text(row):
+    names = f"{row['a']} 与 {row['b']}"
+    if row["status"] == "unavailable":
+        return f"{names} 未检查，{row['reason']}"
+    if row["status"] == "intersect":
+        return f"{names} 表面相交，请按需要核对穿插深度"
+    if row["status"] == "near":
+        return f"{names} 采样点贴近，间距不超过 0.001 mm"
+    offset = ", ".join(f"{n:.4g}" for n in row["offset_mm"])
+    return (
+        f"{names} 未检出表面接触，采样距离 {row['sample_mm']:.4g} mm，"
+        f"前者采样点到后者的世界坐标向量 XYZ = ({offset}) mm"
+    )
+
+
+_TOUCH_HINT = (
+    "需要贴合独立部件时，用同一次 blender_build 传 source、code_lines 和 contacts。"
+    "每对在 code_lines 中写一行 df.touch('移动件名', '目标名')，仅平移前者。"
+    "在 contacts 中列出需复查的物体对，无需另写求交脚本。"
+)
+
+
 def _summarize(report, paths):
     info = report["geometry"]
     sizes = " × ".join(f"{n:.6g}" for n in info["size_m"])
@@ -123,8 +162,13 @@ def _summarize(report, paths):
         _placement(info),
         f"边界边 {info['boundary_edges']}，孤立边 {info['loose_edges']}，"
         f"超过两面共边 {info['multi_face_edges']}，零面积面 {info['zero_area_faces']}。"
-        "仅检查已求值网格，未检查相交和壁厚。",
+        "仅检查已求值网格，未检查自交和壁厚。",
     ]
+    if info.get("contacts"):
+        lines.append("指定部件表面检查，采样距离为上界。包含、相切或共面可能未检出。")
+        lines.extend(_contact_text(row) for row in info["contacts"])
+        if any(row["status"] == "not_detected" for row in info["contacts"]):
+            lines.append(_TOUCH_HINT)
     if any(p.suffix == ".stl" for p in paths):
         lines.append("STL 数值按毫米写出。")
     if report.get("stdout"):
@@ -132,7 +176,7 @@ def _summarize(report, paths):
     return "\n".join(lines + [str(p) for p in paths])
 
 
-def _result(folder, report, options, error):
+def _result(folder, report, options, error, code=""):
     expected = {options["name"] + "." + fmt for fmt in ["blend", *options["formats"]]}
     expected.update(view + ".png" for view in options["views"])
     actual = set(report.get("files", []))
@@ -172,6 +216,25 @@ def _result(folder, report, options, error):
     if error or not report.get("complete") or "geometry" not in report:
         detail = report.get("error") or error or "缺少完成标记"
         text = f"Blender {report.get('phase', '启动')}失败\n{detail}"
+        if ("KeyError" in detail and "bpy_prop_collection" in detail) or (
+            not options.get("source") and "场景中没有可见的面" in detail
+        ):
+            if not options.get("source"):
+                text += (
+                    "\n这次调用没有填写 source，每次调用都会从空场景开始。"
+                    "要检查或修改已有物体，请在 arguments 中先填 source 为原工程或上一版 .blend 的路径，"
+                    "再传 code_lines。不要只重复代码。新建物体时请核对创建顺序和实际名称。"
+                )
+            else:
+                text += "\n已加载 source，请先用相同的 source 和 views=[] 不传代码核对真实物体名，再修改。"
+        elif "AttributeError" in detail and "Curve" in detail and "vertices" in detail:
+            text += (
+                "\n曲线没有网格顶点。检查部件接触可直接传 contacts，无需另写求交脚本。"
+                "若要读取曲线的求值网格，用 obj.evaluated_get(bpy.context.evaluated_depsgraph_get())，"
+                "在求值对象上调用 to_mesh()，完成后调用 to_mesh_clear()。"
+            )
+        if "BVHTree" in code:
+            text += "\n" + _TOUCH_HINT
         if saved:
             if any(path.suffix == ".blend" for path in saved):
                 text += "\n已保留文件，修复时可复用工程\n"
@@ -182,7 +245,8 @@ def _result(folder, report, options, error):
     info = report["geometry"]
     return ToolResult(
         True,
-        content=_summarize(report, saved),
+        content=_summarize(report, saved)
+        + ("\n继续检查或修改时，每次都要传 source 为目标 .blend 路径。" if options.get("source") else ""),
         image_data=images or None,
         artifacts=artifacts,
         data=dict(
@@ -191,6 +255,7 @@ def _result(folder, report, options, error):
             size_m=info["size_m"],
             objects=info["objects"],
             triangles=info["triangles"],
+            contacts=info.get("contacts", []),
         ),
     )
 
@@ -208,6 +273,7 @@ def build(
     output_dir="Blender",
     timeout=300,
     code_lines=None,
+    contacts=None,
 ):
     if not all(isinstance(x, str) for x in (code, name, source, output_dir)):
         raise ValueError("code、name、source、output_dir 必须是字符串")
@@ -233,6 +299,7 @@ def build(
         name=label,
         source=str(src) if src else "",
         has_code=bool(code.strip()),
+        contacts=_contacts(contacts),
         formats=[fmt for fmt in _options(formats, ("blend", *FORMATS), [], 5) if fmt != "blend"],
         views=_options(views, VIEWS, ["iso"], 4, {"side": "right"}),
         resolution=_integer(resolution, 128, 2048, "resolution"),
@@ -258,4 +325,4 @@ def build(
         except OSError as exc:
             error = str(exc)
         report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {}
-        return _result(folder, report, options, error)
+        return _result(folder, report, options, error, code)

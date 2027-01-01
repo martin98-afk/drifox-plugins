@@ -5,7 +5,9 @@ description: 用 Blender 创建、修改、检查、渲染、导出 3D 模型和
 
 # 在对话里完成 Blender 作品
 
-你是建模者，负责将自然语言和参考图转为具体几何、材质与可执行 Python。工具不接收含糊的自然语言指令。需要时用 `tool_search` 按工具名查参数。不要让用户写脚本、填第二份 API Key 或手动启动后台服务。
+你是建模者，负责将自然语言和参考图转为具体几何、材质与可执行 Python。工具不接收含糊的自然语言指令。未直接列出的工具用 `tool_search` 的 `tool_names` 查参数，再用 `tool_execute` 调用。不要让用户写脚本、填第二份 API Key 或手动启动后台服务。
+
+先选工作方式。点名 MCP 或要求操作当前打开的窗口时，直接按末尾的「实时编辑窗口」操作。普通创作、修改磁盘上的工程、预览附件、转格式都在后台进行，首次用 `blender_doctor(mode="background")` 查本机程序。不要用终端里的 `which blender` 或系统 Python 的 `import bpy` 判断可用性。禁止自行下载 Blender、bpy 或 MCP 依赖，不要写完脚本交给 Bash 执行。
 
 ## 根据轮廓选择工具
 
@@ -38,9 +40,9 @@ description: 用 Blender 创建、修改、检查、渲染、导出 3D 模型和
 
 ## 先选对场景
 
-- 新建先根据轮廓选择工具。后台独立运行，无需 GUI、addon、uvx、MCP。第一次使用可先 `blender_doctor(mode="background")`。未找到程序或自动找到的版本低于 4.2 时，说明可能需下载数百 MB 的官方便携版到插件数据目录，调用需授权的 `blender_prepare`，完成后继续建模。指定的路径无效时先核对，不换另一份。用户拒绝权限就停下该操作。
-- 改上一版或用户附件时，传 `source` 为确切路径。已有工程只预览或转格式可省略 `code`。先看物体列表、图片和同目录 `report.json`，再用真实物体名写增量代码。不要在现有场景清场。跟进修改用最新成功的 .blend，保留旧版。
-- 只有用户明确要操作**当前打开的窗口**才用实时模式，详见末尾。不要把窗口里未保存的改动当成磁盘文件。
+- 新建先根据轮廓选择工具。后台独立运行，无需 GUI、addon、uvx、MCP。未找到程序或自动找到的版本低于 4.2 时，调用 `blender_prepare` 复查并由 DriFox 向用户询问是否下载数百 MB 的官方便携版。用户拒绝、要求离线、提问不可用或超时就停止安装，不重试、不绕行。已有自定义路径时可在插件设置填写或传 blender_path。指定路径无效时先核对，不换另一份。
+- 每次调用都会启动独立进程。检查、试算和修改已有场景时，**每次都先填写 `source` 的确切路径**，然后再写代码。已有工程只预览或转格式可省略 `code`。先看物体列表、图片和同目录 `report.json`，再用真实物体名写增量代码。不要在现有场景清场。跟进修改用最新成功的 .blend，保留旧版。
+- 实时场景可能有未保存的改动。连接失败时不要把磁盘上的旧版本当作当前窗口，也不要在另一个后台场景里改同名对象。
 
 ## 从需求到成品
 
@@ -52,6 +54,8 @@ description: 用 Blender 创建、修改、检查、渲染、导出 3D 模型和
 
 ## 可用工具参数
 
+- 需要把两个独立零件靠拢时，优先使用 `df.touch("左手", "杯子", overlap_mm=0.1)`。第一个物体平移到第二个物体表面，方向由插件计算。省略 overlap_mm 默认不额外推进。已贴近或相交则保持不动。对两侧部件分别操作，在同一次调用中传 contacts 检查，并复查与主体的连接。一般无需另写距离测量、角度扫描或求交代码。
+- 「握住」「托住」「贴合」「装在」等相接要求，给 `blender_build` 传 `contacts` 成对核对，例如 `[["左手","杯子"],["右手","杯子"]]`。用精确物体名，最多 12 对。已有工程先传 source 和 `views=[]` 检查，修正后传同样的 contacts 复查。未检出接触时，返回从第一个物体的采样点指向第二个表面的世界向量（毫米）。换算为工程单位再调整，核对固定端与周边部件。采样给出距离上界，相切、共面和包含可能漏检。表面相交仍须排除过度穿插。检查本身不会移动物体。
 - `views` 默认 `["iso"]`。可选 `front/right/top/back/left/bottom`，一次最多 4 张。side 等同于 right。`scene` 按工程相机与灯光出图，需要设置 `bpy.context.scene.camera`。`[]` 跳过预览。草模可用 `resolution=480, samples=4`，定稿可用 `resolution=1200, samples=32`。默认摄影棚用于看模型，不写进工程。做完整场景请自己设灯光、背景和相机，用 `scene` 检查。
 - `formats` 在装配和放样时默认 `["glb"]`，自由建模时默认 `[]`。始终另存新 .blend，明确只要工程时传 `[]`。网页、游戏用 `["glb"]`，打印用 `["stl"]`，其他软件可用 `obj`（连同 .mtl 和贴图）或 `fbx`。STL 按毫米，OBJ 和 GLB 按米。静态交换格式不能保留全部 Blender 特性。必要时把交付物作为 `source` 读回核对。
 - 可在 `code` 里 `print` 关键中间值，尾部 4000 字符会返回。每次执行都是新进程，变量不跨次保留。使用 `bpy.data.objects["部件名"]` 找回数据。`bpy.context.view_layer.update()` 后再读世界变换。`df` 创建的物体由返回值获取，**不会自动成为活动物体**。
@@ -71,6 +75,9 @@ df.tube("手柄", [(.041,0,.076),(.068,0,.071),(.066,0,.035),(.038,0,.024)], .00
 
 ## 实时编辑窗口
 
-`blender_doctor(mode="live")` 检查 TCP、addon 和场景。仅当用户要实时连接且 addon 尚未启用时用 `blender_setup`。它启用一个无鉴权的本机 Python 服务，说明风险，需打开或重启 Blender GUI。先保存用户未保存的改动，未经同意不要关闭窗口或覆盖文件。
+1. 用户要求 MCP 或操作已打开的 Blender 时，主动用 `mcp_manage(action="list", name="blender-live")`。已连接就复用，按需待连接才用 `mcp_manage(action="enable", name="blender-live")`。遵守启动审批。遇到明确停用、缺少 Python 或用户拒绝，请说明并停止，不自行安装、不切换其他通道。
+2. 通过 `tool_search` 查 `mcp__blender-live__get_scene_info`，用 `tool_execute` 先读取场景。服务启动成功后仍须核对目标窗口。场景仅展示前十个物体，可用同服务的 `list_scene_items` 按名称片段搜索，再用 `get_object_info` 查精确名称、尺寸范围、材质和网格数。需要看视口时用 `get_viewport_screenshot`。工具全名均以 `mcp__blender-live__` 开头。
+3. 只读任务不执行代码。仅在确实要求修改时，审阅并用 `execute_blender_code` 对目标做小步修改，只预置 `bpy`，没有 `df`。每次读回核对。写入超时先复查，不直接重放。不要清空用户场景、擅自保存、覆盖或关闭窗口。
+4. 完成或遇到错误后，用 `mcp_manage(action="disable", name="blender-live")` 释放本轮临时开启的服务。保留用户本来已连接的服务。
 
-先 `blender_scene` 和 `blender_view` 看现场。用 `query` 搜索、`name` 查物体。`blender_run` 只预置 `bpy`，没有 `df`，小步修改，每次核对场景和截图。优先在副本工作。MCP 的额外资产工具仅在用户启用并连接后按需使用。
+连接器已启动但窗口无响应时，用 `blender_doctor(mode="live")` 检查端口、addon 和场景。仅当用户同意启用无鉴权的本机 Python 服务时，才用 `blender_setup` 安装随包 addon。已有窗口可能需要用户先保存再重启。用户明确选择不用 MCP 的实时工具时，可用 `blender_scene`、`blender_view`、`blender_run`。不额外安装上游资产服务。

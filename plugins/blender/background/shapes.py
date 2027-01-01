@@ -7,6 +7,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 from . import profiles
+from .contacts import touch as touch
 from .surfaces import material, project_uv
 
 ORIGIN = (0, 0, 0)

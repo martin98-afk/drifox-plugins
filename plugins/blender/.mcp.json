@@ -1,9 +1,17 @@
 {
   "mcpServers": {
+    "blender-live": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["-I", "-S", "-B", "-u", "${CLAUDE_PLUGIN_ROOT}/mcp/blender_live.py"],
+      "enabled": false,
+      "onDemand": true
+    },
     "blender": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--python", "3.11", "mcp-for-blender"],
+      "args": ["--offline", "--no-python-downloads", "--python", "3.11", "mcp-for-blender"],
+      "env": {"BLENDERMCP_NO_UPDATE_CHECK": "1"},
       "enabled": false
     }
   }

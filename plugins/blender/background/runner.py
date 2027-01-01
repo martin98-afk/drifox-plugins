@@ -235,7 +235,9 @@ def main():
             _check(bpy.ops.object.mode_set(mode="OBJECT"), "请退出编辑模式")
         report["phase"] = "检查几何"
         inspector = _module("inspect_scene")
-        info = report["geometry"] = inspector.inspect()
+        pairs = options.get("contacts")
+        checks = _module("contacts").ContactChecks(pairs) if pairs else None
+        info = report["geometry"] = inspector.inspect(checks)
         studio = _module("studio")
         if not source or source.suffix.lower() != ".blend":
             studio.frame_workspace(info)

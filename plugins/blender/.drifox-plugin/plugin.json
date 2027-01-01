@@ -3,12 +3,12 @@
   "display_name": {
     "zh": "Blender 建模"
   },
-  "description": "用当前对话模型在 Blender 中建模、看多角度预览、按要求改版，交付可编辑工程与 GLB、STL、OBJ、FBX。支持准备便携版和实时编辑。",
+  "description": "用当前对话模型建模、预览、改版并导出 GLB、STL、OBJ、FBX。优先复用已有 Blender，缺少程序时先询问。操作打开的窗口时按需连接本地 MCP。",
   "icon": {
     "light": "icon.svg",
     "dark": "icon_dark.svg"
   },
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": {
     "name": "DriFox Contributor"
   },
@@ -27,8 +27,24 @@
   ],
   "min_host_version": "0.8.0",
   "api_version": 2,
-  "capabilities": [],
+  "capabilities": [
+    "plugin.config.read"
+  ],
+  "config_schema": {
+    "title": "Blender 建模",
+    "fields": [
+      {
+        "key": "blender_path",
+        "type": "text",
+        "label": "Blender 程序",
+        "default": "",
+        "placeholder": "留空自动查找，或填写 Blender 可执行文件或 .app 的路径",
+        "description": "已有 Blender 4.2 或以上可直接使用。找不到程序时先询问，只有在提问卡明确选择下载后才会联网。"
+      }
+    ]
+  },
   "components": {
+    "hooks": true,
     "commands": true,
     "mcp": true,
     "tools": true,
