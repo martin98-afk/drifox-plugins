@@ -4,7 +4,7 @@
     "zh": "棱镜 · Prism",
     "en": "Prism"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "user",
   "description": "在现有 DriFox 窗口启用极光视频、折射玻璃、像素伙伴与任务流光。Alt + Shift + P 调节。",
   "author": {

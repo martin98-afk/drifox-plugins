@@ -249,7 +249,7 @@ class Dock(QWidget):
         self.body.addWidget(button("恢复演示参数", self.reset))
         self.body.addWidget(
             QLabel(
-                "Alt + Shift + P    打开或收起面板\n1 – 5    切换页签       Esc    收起\n\nPrism for DriFox  ·  1.0.1"
+                "Alt + Shift + P    打开或收起面板\n1 – 5    切换页签       Esc    收起\n\nPrism for DriFox  ·  1.0.2"
             )
         )
         self.section("开源致谢")

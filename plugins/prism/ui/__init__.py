@@ -222,6 +222,10 @@ class Prism(QObject, Glass):
             self.original[container] = True
             container.setAutoFillBackground(False)
             refresh_bar(chat)
+        elif alive(container) and getattr(getattr(chat, "_session_bar", None), "_base_color", None) is not None:
+            # Qt 可能已在样式重算时清掉自动填充，滚动区仍缓存着旧的实色渐变。
+            # 让宿主按当前透明背景重选消息渐隐，不要把输入卡片连同壁纸一起遮住。
+            refresh_bar(chat)
         welcome = bool(
             getattr(chat, "_welcome_layout_active", False)
             or getattr(getattr(chat, "_session_bar", None), "_welcome_active", False)
