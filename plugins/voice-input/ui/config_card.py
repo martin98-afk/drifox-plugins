@@ -24,8 +24,8 @@ from .host_source import HOST_CONFIG_ERROR, HOST_MODEL_KEY, HOST_PROVIDER_KEY, h
 
 _UI_AVAILABLE = False
 try:  # 宿主提供 UI SDK；缺失时降级不注册卡
-    from PyQt5.QtCore import QObject, Qt, pyqtSignal
-    from PyQt5.QtWidgets import QHBoxLayout, QWidget
+    from PyQt5.QtCore import QEvent, QObject, Qt, pyqtSignal
+    from PyQt5.QtWidgets import QGridLayout, QHBoxLayout, QSizePolicy, QWidget, QWIDGETSIZE_MAX
     from drifox_zero.sdk import (
         BodyLabel,
         ComboBox,
@@ -33,6 +33,7 @@ try:  # 宿主提供 UI SDK；缺失时降级不注册卡
         AppIcon,
         HyperlinkButton,
         PasswordLineEdit,
+        PrimaryPushButton,
         PushButton,
         SwitchButton,
     )
@@ -66,28 +67,43 @@ if _UI_AVAILABLE:
 
 
     class _FieldRow(QWidget):
-        """字段行：左侧定宽 label，右侧控件撑满剩余宽度。"""
+        """窄卡把输入控件放在标签下方，获取密钥的链接随标签走。"""
 
-        def __init__(self, label_text: str, control: Any, parent=None):
+        def __init__(self, label_text: str, control: Any, parent=None, link=None):
             super().__init__(parent)
-            layout = QHBoxLayout(self)
-            layout.setContentsMargins(0, 4, 0, 4)
-            layout.setSpacing(12)
-            label = BodyLabel(label_text, self)
-            label.setMinimumWidth(_LABEL_MIN_WIDTH)
-            layout.addWidget(label, 0, Qt.AlignLeft | Qt.AlignVCenter)
-            layout.addWidget(control, 1)
+            self.label = BodyLabel(label_text, self)
+            self.label.setMinimumWidth(_LABEL_MIN_WIDTH)
+            self.label.setBuddy(control)
+            self.control = control
+            self.link = link
+            self.grid = QGridLayout(self)
+            self.grid.setContentsMargins(0, 4, 0, 4)
+            self.grid.setHorizontalSpacing(10)
+            self.grid.setVerticalSpacing(4)
+            self.stacked = None
+            if not isinstance(control, SwitchButton):
+                control.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            self.arrange(False)
 
-    class _InlineRow(QWidget):
-        """一行两控件：主轴撑满，尾部固定宽（Key 输入框 + 获取链接）。"""
-
-        def __init__(self, control: Any, tail: Any, parent=None):
-            super().__init__(parent)
-            layout = QHBoxLayout(self)
-            layout.setContentsMargins(0, 0, 0, 0)
-            layout.setSpacing(8)
-            layout.addWidget(control, 1)
-            layout.addWidget(tail, 0, Qt.AlignRight | Qt.AlignVCenter)
+        def arrange(self, narrow):
+            stacked = narrow and not isinstance(self.control, SwitchButton)
+            if self.stacked == stacked:
+                return
+            self.stacked = stacked
+            for item in (self.label, self.control, self.link):
+                if item is not None:
+                    self.grid.removeWidget(item)
+            self.grid.setColumnStretch(0, int(stacked))
+            self.grid.setColumnStretch(1, int(not stacked))
+            self.grid.addWidget(self.label, 0, 0, Qt.AlignLeft | Qt.AlignVCenter)
+            if stacked:
+                self.grid.addWidget(self.control, 1, 0, 1, 2)
+            else:
+                self.grid.addWidget(self.control, 0, 1)
+            if self.link:
+                self.grid.addWidget(self.link, 0, 1 if stacked else 2, Qt.AlignRight | Qt.AlignVCenter)
+            self.grid.invalidate()
+            self.updateGeometry()
 
     class _AsrProbeWorker(QObject):
         """连通性探测：按引擎链依次发真实上传请求。"""
@@ -148,6 +164,9 @@ if _UI_AVAILABLE:
                 "本机普通话识别不上传音频。测试云端连接会上传 1 秒合成音调。",
                 parent,
             )
+            self.card.contentLabel.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            self._layout_width = 0
+            self._result_ok = None
             self.viewLayout.setContentsMargins(48, 8, 48, 8)
             self.viewLayout.setSpacing(4)
 
@@ -180,8 +199,8 @@ if _UI_AVAILABLE:
 
             # ── 识别引擎 ──
             self._provider_combo = ComboBox(self.view)
-            self._provider_combo.addItem("自动（硅基流动优先，失败转 MiniMax）", userData="auto")
-            self._provider_combo.addItem("仅硅基流动（免费）", userData="siliconflow")
+            self._provider_combo.addItem("自动 · 硅基流动 → MiniMax", userData="auto")
+            self._provider_combo.addItem("仅硅基流动", userData="siliconflow")
             self._provider_combo.addItem("仅 MiniMax", userData="minimax")
             self._provider_combo.currentIndexChanged.connect(self._on_provider_changed)
             self._provider_row = _FieldRow("识别引擎", self._provider_combo, self.view)
@@ -197,7 +216,7 @@ if _UI_AVAILABLE:
             sf_link = HyperlinkButton(_SF_KEY_URL, "获取 Key", self.view, icon=AppIcon.LINK)
             sf_link.setToolTip("前往硅基流动创建 API Key")
             self._sf_rows.append(
-                _FieldRow("硅基流动 Key", _InlineRow(self._sf_key, sf_link, self.view), self.view)
+                _FieldRow("硅基流动 Key", self._sf_key, self.view, sf_link)
             )
 
             self._sf_model = ComboBox(self.view)
@@ -217,7 +236,7 @@ if _UI_AVAILABLE:
             mm_link = HyperlinkButton(_MM_KEY_URL, "获取 Key", self.view, icon=AppIcon.LINK)
             mm_link.setToolTip("前往 MiniMax 开放平台创建 API Key")
             self._mm_rows.append(
-                _FieldRow("MiniMax Key", _InlineRow(self._mm_key, mm_link, self.view), self.view)
+                _FieldRow("MiniMax Key", self._mm_key, self.view, mm_link)
             )
 
             for row in self._sf_rows + self._mm_rows:
@@ -228,10 +247,12 @@ if _UI_AVAILABLE:
             action_layout = QHBoxLayout(action_row)
             action_layout.setContentsMargins(0, 4, 0, 4)
             action_layout.setSpacing(12)
-            self._test_btn = PushButton("测试连接", action_row)
+            self._test_btn = PrimaryPushButton("测试连接", action_row)
             self._test_btn.setFixedWidth(_TEST_BTN_WIDTH)
             self._test_btn.clicked.connect(self._on_test)
-            self._test_result = BodyLabel("", action_row)
+            self._test_result = BodyLabel("", self.view)
+            self._test_result.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            self._test_result.hide()
             self._test_result.setTextFormat(Qt.PlainText)
             self._test_result.setWordWrap(True)
             self._test_result.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -243,11 +264,69 @@ if _UI_AVAILABLE:
             self._reset_btn.setFixedWidth(_RESET_BTN_WIDTH)
             self._reset_btn.clicked.connect(self._on_reset)
             action_layout.addWidget(self._test_btn)
-            action_layout.addWidget(self._test_result, 1)
+            action_layout.addStretch(1)
             action_layout.addWidget(self._reset_btn)
             self.viewLayout.addWidget(action_row)
-
+            self.viewLayout.addWidget(self._test_result)
+            self._rows = self.view.findChildren(_FieldRow)
+            self.card.titleLabel.installEventFilter(self)
+            self._sync_colors()
             self._echo()
+            self._layout_for_width(self.width())
+
+        def eventFilter(self, source, event):
+            if (event.type() == QEvent.PaletteChange and hasattr(self, "_rows")
+                    and source is self.card.titleLabel):
+                self._sync_colors()
+            return super().eventFilter(source, event)
+
+        def _sync_colors(self):
+            self._dark = self.card.titleLabel.palette().windowText().color().lightness() > 128
+            label, muted = ("#d5d9e1", "#9aa1ae") if self._dark else ("#394250", "#6a707b")
+            self.card.contentLabel.setStyleSheet(f"color: {muted};")
+            for row in self._rows:
+                row.label.setStyleSheet(f"QLabel {{color:{label};}} QLabel:disabled {{color:{muted};}}")
+            if not self._test_result.isHidden():
+                self._style_result()
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            if hasattr(self, "_rows") and self.width() != self._layout_width:
+                self._layout_for_width(self.width())
+
+        def _layout_for_width(self, width):
+            self._layout_width = width
+            margin = 48 if width >= 600 else 20 if width >= 400 else 14
+            self.viewLayout.setContentsMargins(margin, 12, margin, 14)
+            self.viewLayout.setSpacing(6 if width < 500 else 4)
+            for row in self._rows:
+                row.arrange(width < 500)
+            switch_text = "普通话" if width < 460 else "仅在这台 Mac 上识别普通话"
+            self._local.setOnText(switch_text)
+            self._local.setOffText(switch_text)
+            self._test_btn.setFixedWidth(96 if width < 360 else _TEST_BTN_WIDTH)
+            self._reset_btn.setFixedWidth(100 if width < 360 else _RESET_BTN_WIDTH)
+            self._caption()
+            self._size_result()
+            self._adjustViewSize()
+
+        def _caption(self):
+            if self._local.isChecked():
+                self.setContent("本机普通话 · 音频不上传")
+            elif self.width() < 500:
+                self.setContent("云端测试上传 1 秒合成音")
+            else:
+                self.setContent("云端听写 · 测试连接将上传 1 秒合成音调")
+
+        def _size_result(self):
+            if self._test_result.isHidden():
+                return
+            margins = self.viewLayout.contentsMargins()
+            width = self._layout_width - margins.left() - margins.right()
+            result = self._test_result
+            result.setMinimumHeight(0)
+            result.setMaximumHeight(QWIDGETSIZE_MAX)
+            result.setFixedHeight(max(36, result.heightForWidth(max(1, width))))
 
         # ── 回显 ────────────────────────────────────────────
 
@@ -331,6 +410,7 @@ if _UI_AVAILABLE:
         def _apply_engine_state(self) -> None:
             """切换来源时隐藏另一套配置；自定义模式下保留平台置灰规则。"""
             local = self._local.isChecked()
+            self._caption()
             self._local_row.setEnabled(local or supported())
             self._source_row.setEnabled(not local)
             self._provider_row.setEnabled(not local)
@@ -423,7 +503,7 @@ if _UI_AVAILABLE:
             self._tested_revision = self._revision
             self._test_btn.setEnabled(False)
             self._test_btn.setText("测试中…")
-            self._test_result.setText("")
+            self._clear_result()
             self._probe = _AsrProbeWorker(chain)
             self._probe.done.connect(self._on_probe_done, Qt.QueuedConnection)
             self._probe.start()
@@ -435,26 +515,38 @@ if _UI_AVAILABLE:
             if self._tested_revision == self._revision:
                 self._show_probe(ok, message)
             elif not self._test_result.text():
-                self._test_result.setText("配置已变更，请重新测试")
-                self._adjustViewSize()
+                self._show_probe(None, "配置已变更，请重新测试")
 
-        def _show_probe(self, ok: bool, message: str) -> None:
-            short = message if len(message) <= 44 else message[:44] + "…"
-            self._test_result.setText(("✓ " if ok else "✗ ") + short)
+        def _show_probe(self, ok: bool | None, message: str) -> None:
+            prefix = "" if ok is None else "✓  " if ok else "✗  "
+            self._test_result.setText(prefix + message)
             self._test_result.setToolTip(message)
-            color = "35,168,113" if ok else "218,78,87"
-            self._test_result.setStyleSheet(
-                f"background: rgba({color},0.11); border-radius: 6px; padding: 7px 10px;"
-            )
+            self._result_ok = ok
+            self._style_result()
+            self._test_result.show()
+            self._size_result()
             self._adjustViewSize()
 
-        # ── 恢复默认 / 存储 ─────────────────────────────────
+        def _style_result(self):
+            dark = self._dark
+            fg, bg = {
+                True: ("#9ce7c7", "#203e36") if dark else ("#136447", "#e5f6ef"),
+                False: ("#ffc4c1", "#492d34") if dark else ("#9b2936", "#fcecef"),
+                None: ("#cbdcf9", "#27384e") if dark else ("#274e83", "#e9f2ff"),
+            }[self._result_ok]
+            self._test_result.setStyleSheet(
+                f"color:{fg}; background:{bg}; border-radius:7px; padding:8px 12px;"
+            )
+
+        def _clear_result(self):
+            self._test_result.hide()
+            self._test_result.clear()
+            self._test_result.setToolTip("")
+            self._adjustViewSize()
 
         def _invalidate_probe(self):
             self._revision += 1
-            self._test_result.clear()
-            self._test_result.setToolTip("")
-            self._test_result.setStyleSheet("")
+            self._clear_result()
 
         def _on_reset(self) -> None:
             keys = ("provider", "siliconflow_model", "siliconflow_api_key", "minimax_api_key", HOST_PROVIDER_KEY, HOST_MODEL_KEY)
@@ -474,7 +566,6 @@ if _UI_AVAILABLE:
                     return True
             except Exception:
                 logger.warning("[voice-input] 配置保存失败")
-            self._test_result.setVisible(True)
             self._show_probe(False, "设置未保存，请检查配置写入授权后重试")
             return False
 

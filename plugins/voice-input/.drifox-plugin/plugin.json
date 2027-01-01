@@ -3,7 +3,7 @@
     "display_name": {
         "zh": "语音输入"
     },
-    "version": "0.9.0",
+    "version": "0.9.1",
     "description": "点击麦克风听写，文字插入原对话光标处。支持 Mac 本机普通话识别、主程序语音实例及硅基流动、MiniMax。可取消识别、免重录重试，草稿变动后确认插入。",
     "icon": {
         "light": "icon.png",

@@ -879,3 +879,59 @@ def test_voice_input_local_isolated_from_cloud(ui, monkeypatch):
     assert ui.data == dict(before, macos_local=False)
     assert card._source_row.isEnabled() and card._source_model_row.isEnabled()
     assert card._test_btn.text() == "测试连接"
+
+
+def test_voice_input_narrow_dark_layout_and_resize(ui, monkeypatch):
+    from PyQt5.QtCore import QPoint
+    from PyQt5.QtGui import QColor, QPalette
+
+    mod = importlib.import_module("voice-input.ui.config_card")
+    monkeypatch.setattr(mod, "supported", lambda: True)
+    monkeypatch.setattr(mod, "host_providers", lambda _: [("mm", "语音识别 · MiniMax 语音识别")])
+    monkeypatch.setattr(mod, "host_models", lambda *_: [("asr-1.0", True)])
+    card = show(mod._VoiceInputConfigCard(), width=320)
+    title = card.card.titleLabel
+    palette = title.palette()
+    palette.setColor(QPalette.WindowText, QColor("#f5f5f5"))
+    title.setPalette(palette)
+    text = "硅基流动 · API Key 无效或无权限（HTTP 401），请检查服务商的配置和模型名称"
+    card._show_probe(False, text)
+    dark_style = card._test_result.styleSheet()
+    assert text in card._test_result.text()
+
+    def fits(width):
+        card.resize(width, card.height())
+        QTest.qWait(20)
+        assert card.widget().width() == card.viewport().width() == width
+        assert card.widget().height() == card.viewport().height()
+        widgets = [card.card.expandButton, card._test_btn, card._reset_btn, card._test_result]
+        for row in card._rows:
+            if row.isVisible():
+                widgets.extend([row.label, row.control])
+                if row.link:
+                    widgets.append(row.link)
+                assert not row.label.geometry().intersects(row.control.geometry())
+        for widget in widgets:
+            if widget.isVisible():
+                pos = widget.mapTo(card, QPoint(0, 0))
+                assert 0 <= pos.x() < pos.x() + widget.width() <= width
+                assert 0 <= pos.y() < pos.y() + widget.height() <= card.height()
+        assert card._test_btn.geometry().right() < card._reset_btn.geometry().left()
+
+    for width in (320, 375, 499, 500, 600, 820, 280):
+        fits(width)
+        assert card._sf_rows[0].stacked == (width < 500)
+    palette.setColor(QPalette.WindowText, QColor("#0f172a"))
+    title.setPalette(palette)
+    assert card._test_result.styleSheet() != dark_style
+    card._source_combo.setCurrentIndex(1)
+    card._show_probe(False, "MiniMax · 账户余额不足，请更换服务或充值（HTTP 402）")
+    fits(320)
+    card._local.click()
+    card._show_probe(True, "本机普通话 简体中文模型已就绪 · 315 ms")
+    fits(320)
+    fits(680)
+    assert not card._source_row.isEnabled()
+    card._invalidate_probe()
+    assert not card._test_result.isVisible()
+    fits(320)
