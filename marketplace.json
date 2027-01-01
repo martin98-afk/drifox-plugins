@@ -10215,7 +10215,7 @@
         {
             "name": "prism",
             "description": "在现有 DriFox 窗口启用极光视频、折射玻璃、像素伙伴与任务流光。Alt + Shift + P 调节。",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "author": "DriFox Community",
             "license": "GPL-3.0-only",
             "categories": [
@@ -10249,13 +10249,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prism-v1.0.0/prism-1.0.0-all.tar.gz",
-                    "sha256": "ad7486396256a87c04478afac2239f83858f8f10e24ec10e40657e3f216d6293",
-                    "size": 20085554
-                }
             }
         },
         {
