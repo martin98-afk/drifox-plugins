@@ -25,7 +25,7 @@ def document():
     def asset(name):
         return Path(__file__).with_name(name).read_text(encoding="utf-8")
 
-    scripts = "\n".join(asset(name + ".js") for name in ("shared", "overview", "diff", "controls", "view"))
+    scripts = "\n".join(asset(name + ".js") for name in ("shared", "overview", "diff", "controls", "chat", "view"))
     return (
         asset("view.html")
         .replace("/* 样式 */", asset("view.css"))
@@ -214,11 +214,14 @@ class ReviewPage(QWidget):
             service = self.service
             if method == "githubLogin":
                 service.begin_login()
+            review = None
             if method == "private":
-                service.review = model_review.Review(pool, ctx.get("session_id"))
+                review = model_review.Review(pool, ctx.get("session_id"))
+                with service.lock:
+                    service.review = review
 
             def task(update):
-                value = service.perform(method, data, update)
+                value = service.perform(method, data, update, review=review)
                 if method in ("connect", "detail"):
                     value.update(self.store.read(service.accounts, value if method == "detail" else None))
                 return value

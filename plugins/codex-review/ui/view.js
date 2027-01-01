@@ -96,54 +96,6 @@ function placeChat(){
     $("content").style.paddingBottom=Math.max(158,box.offsetHeight+46)+"px";
 }
 window.addEventListener("resize",placeChat);
-function showChat(){
-    const c=current;
-    $("drawer").hidden=false;$("drawer").dataset.view="chat";
-    placeChat();
-    $("drawer").innerHTML=`<div class="row chatbar"><b>关联的聊天</b>${gap}${ico("closeDrawer","close","关闭")}</div>`+
-        c.chat.map(x=>`<div class="note"><b>${esc(x.title)}</b><div class="text">${markdown(x.text)}</div></div>`).join("");
-    $("drawer").scrollTop=$("drawer").scrollHeight;
-}
-async function privateReview(){
-    const c=current;
-    if(working||sending||!$("private").value.trim())return;
-    if(c.loadingFiles)return toast("正在加载差异，请稍后重试");
-    if(!c.files.length&&(!prefs.allFiles||c.attachment?.path))await loadFiles(c);
-    if(c!==current||working)return;
-    if(c.fileError&&!prefs.allFiles)return toast(c.fileError);
-    const paths=c.files.filter(f=>f.patch&&(!c.attachment?.path||c.attachment.path===f.name)).map(f=>f.name);
-    const all=!!prefs.allFiles&&!c.attachment?.path;
-    if(!all&&!paths.length)return toast("所选范围尚未加载可用补丁，请先在差异页加载。");
-    const prompt=$("private").value.trim();
-    const history=c.chat.filter(x=>x.turn).slice(-2).map(x=>x.turn);
-    c.chat.push({title:"你",text:prompt});
-    const scopeText=all?"全部可用补丁":`${paths.length} / ${c.filesTotal} 个文件`;
-    const note={title:"DriFox · "+scopeText,text:"正在准备私下审查…"};
-    c.chat.push(note);
-    const input={paths,all,prompt,history,instructions:prefs.instructions||"",attachment:c.attachment?.text||""};
-    working=true;c.attachment=null;c.privateText="";$("private").value="";$("private").style.height="42px";composer();showChat();
-    try{
-        const result=await api("private",input,progress=>{
-            if(typeof progress==="string")note.text=progress;
-            else{
-                note.title="DriFox · "+progress.model+" · "+scopeText;
-                if(progress.count>1){
-                    note.text="正在等待分批审查确认…";
-                    modal("分批审查",`<p>本次差异预计调用 ${esc(progress.model)} 共 ${progress.count} 次，每批分别生成报告。确认后开始消耗模型用量。</p><div id="confirmBatches">${footer("approveBatches","开始审查")}</div>`);
-                }
-            }
-            if(!$("drawer").hidden&&$("drawer").dataset.view==="chat")showChat();
-        });
-        note.text=result.text;
-        if(!result.partial)note.turn={question:prompt,answer:result.text};
-    }catch(e){note.text=e.message}
-    finally{
-        if($("confirmBatches"))$("layer").hidden=true;
-        working=false;composer();
-        if($("drawer").dataset.view==="chat"&&!$("drawer").hidden)showChat();
-        else toast("私下审查已结束，请在关联的聊天中查看。");
-    }
-}
 function attach(title,text,path){
     $("drawer").hidden=true;current.attachment={title,text,path};composer();$("private").focus();
 }
@@ -156,7 +108,7 @@ async function act(button,extend=false){
     const c=current,i=Number(arg),row=c?.activity[i];
     $("menu").hidden=true;
     if(cmd==="dismiss"){dismiss();return}
-    if(cmd==="stop"){await rpc("stop");return}
+    if(cmd==="stop"){stopReview();return}
     if(cmd==="approveBatches"){$("layer").hidden=true;await rpc("approveBatches");return}
     if(cmd==="mobile"){document.body.classList.remove("open");return}
     if(cmd==="display"){displayDialog();return}
@@ -272,6 +224,7 @@ async function act(button,extend=false){
     case "filesMore":c.limit+=30;await loadFiles(c);break;
     case "tree":fileTree(c);break;
     case "jump":await locate(c,c.paths?c.paths[i]:c.files[i].name);break;
+    case "chatFile":await locate(c,c.files[i].name,Number(button.dataset.line)||undefined);break;
     case "locate":await locate(c,row.path,row.line,row.old);break;
     case "expandList":c.limit+=30;render();break;
     case "collapse":c.folded=c.folded.size===c.files.length?new Set():new Set(c.files.map((_,n)=>n));render();break;

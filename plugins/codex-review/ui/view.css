@@ -126,7 +126,13 @@ button.line:hover {background:none;color:var(--sub)}
 #modal .option {margin:4px 0}
 #toast {position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:80%;font-size:13px;z-index:10;padding:9px 14px;overflow-wrap:anywhere}
 #drawer[data-view=chat] {bottom:var(--chat-bottom,125px)}
-#drawer .chatbar {position:sticky;top:-12px;background:var(--bg);z-index:1;padding:8px 0}
+#drawer .chatbar {position:sticky;top:-12px;background:var(--bg);z-index:1;padding:12px 0 8px;margin-top:-8px}
+#drawer[data-view=chat] .note {word-break:break-all;overflow-wrap:break-word}
+#drawer[data-view=chat] .text,#drawer[data-view=chat] code,#drawer[data-view=chat] pre {word-break:break-all}
+#drawer .note .source {display:inline;color:var(--blue);font:inherit;padding:0;word-break:break-all}
+#drawer .note .source:hover {text-decoration:underline}
+#drawer .note .source code {background:transparent;padding:0}
+#drawer .note .shortCode {display:inline-block;max-width:100%;vertical-align:baseline;word-break:break-all}
 #drawer .note pre {white-space:pre-wrap;overflow-wrap:anywhere}
 #drawer {position:absolute;z-index:3;top:46px;right:7px;bottom:8px;border-radius:16px;overflow:auto;width:360px;max-width:96%;padding:12px}
 .center {display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:90%;padding:30px;text-align:center}

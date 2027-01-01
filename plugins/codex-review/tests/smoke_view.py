@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
@@ -13,6 +14,8 @@ from test_review import GH, GL, PATCH, api
 class Platform:
     def __init__(self):
         self.writes = []
+        self.files_ready = threading.Event()
+        self.files_ready.set()
         self.reads = []
 
     def __call__(self, url, method, json_body, **kwargs):
@@ -63,6 +66,7 @@ class Platform:
                     description="",
                 )
             elif path.endswith(("/files", "/diffs")):
+                assert self.files_ready.wait(8)
                 response = [dict(filename="src/a.py", old_path="src/a.py", patch=PATCH)]
             elif path.endswith("/check-runs"):
                 response = {"check_runs": []}
@@ -91,8 +95,18 @@ def run(folder, host):
     calls = []
     config = {"review_model": ""}
 
-    def complete(prompt, **options):
+    finish = threading.Event()
+
+    def complete(prompt, on_progress=None, **options):
         calls.append((prompt, options))
+        if "模拟余额不足" in prompt:
+            on_progress({"error": "billing"})
+            return ""
+        if "测试流式" in prompt:
+            on_progress({"delta": "<b>第一段</b> " + "x" * 1300})
+            assert finish.wait(8)
+            return "修改 `src/a.py:9-12` " + "`" + "x" * 180 + "`"
+        on_progress({"delta": "审查中"})
         if "等候停止" in prompt:
             import time
 
@@ -278,9 +292,9 @@ def run(folder, host):
         assert len(calls) == 3
         click("closeDrawer")
         fill("private", "检查全部")
-        js("current.files[0].patch+='x'.repeat(50000)")
+        js("current.files[0].patch+='x'.repeat(40000)")
         key = next(k for k in page.service.cache if k[0] == GL)
-        page.service.cache[key][1]["src/a.py"]["patch"] += "x" * 50000
+        page.service.cache[key][1]["src/a.py"]["patch"] += "x" * 40000
         click("private")
         wait('document.getElementById("confirmBatches")')
         assert len(calls) == 3
@@ -293,8 +307,48 @@ def run(folder, host):
         click("approveBatches")
         wait('!working&&current.chat[9].text.includes("审查完成")')
         assert len(calls) == 5
+        click("closeDrawer")
+        click("select:0")
+        wait("current && current.url===" + json.dumps(GH))
+        # 尚未加载完补丁时立即发送、取消并重发，始终共用同一个文件请求。
+        platform.files_ready.clear()
+        before = len([url for url in platform.reads if "/files" in url])
+        js('current.files=[];current.pages.clear();current.moreFiles=true;current.filePage=0;loadFiles(current)')
+        wait("current.loadingFiles")
+        fill("private", "加载中取消")
+        click("private")
+        wait('working && activeReview.phase.includes("加载")')
+        click("stop")
+        wait('!working && $("private").value==="加载中取消"')
+        assert len(calls) == 5
+        fill("private", "测试流式")
+        click("private")
+        js("privateReview()")
+        platform.files_ready.set()
+        wait('working && $("drawer").textContent.includes("<b>第一段</b>")')
+        assert len([url for url in platform.reads if "/files" in url]) == before + 1
+        assert len(calls) == 6 and not calls[-1][1]["history"]
+        assert js('$("drawer").scrollWidth===$("drawer").clientWidth'), js(
+            '[$("drawer"),...$("drawer").querySelectorAll(".note,.text")].map(x=>[x.className,x.scrollWidth,x.clientWidth,'
+            'getComputedStyle(x).wordBreak,getComputedStyle(x).overflowWrap])'
+        )
+        click("closeDrawer")
+        click("chat")
+        wait('$("drawer").textContent.includes("第一段")')
+        js('$("drawer").scrollTop=0')
+        finish.set()
+        wait('!working && document.querySelector(".source")')
+        assert js('$("drawer").scrollTop===0 && $("drawer").scrollWidth===$("drawer").clientWidth')
+        click("chatFile:0")
+        wait('$("drawer").hidden && document.querySelector(".located")')
+        fill("private", "模拟余额不足")
+        click("private")
+        wait('!working && $("drawer").textContent.includes("余额") && $("private").value==="模拟余额不足"')
+        assert len(calls) == 7 and len(calls[-1][1]["history"]) == 2
+        assert not js("!!current.chat.at(-1).turn")
+        assert len(platform.writes) == 4
         print(
-            "通过 DriFox 账号、GitHub 设备授权和取消、独立退出、访客切换、会话模型、自选模型、追问、分批确认与取消、左右栏、文件树、行评论、刷新恢复、GitHub 和 GitLab 提交审查、矮窗口聊天和停止。"
+            "通过 DriFox 账号、GitHub 设备授权和取消、独立退出、访客切换、会话模型、自选模型、追问、分批确认与取消、左右栏、文件树、行评论、刷新恢复、GitHub 和 GitLab 提交审查、矮窗口聊天、流式预览、加载中发送与取消、定位文件、错误恢复和停止。"
         )
     finally:
         page.shutdown()

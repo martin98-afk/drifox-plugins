@@ -137,8 +137,13 @@ function diffView(c){
         ${ico("collapse",c.folded.size===c.files.length?"down":"right","全部折叠或展开")}${ico("diffOptions","settings","差异设置")}</div>
         <div id="files">${fileList(c)}</div>`;
 }
-async function loadFiles(c,chosen=0){
-    if(c.loadingFiles||(!c.moreFiles&&!chosen)||(chosen&&c.pages.has(chosen)))return;
+function loadFiles(c,chosen=0){
+    if(c.loadingFiles)return c.fileRequest;
+    c.fileRequest=readFilesPage(c,chosen);
+    return c.fileRequest;
+}
+async function readFilesPage(c,chosen){
+    if((!c.moreFiles&&!chosen)||(chosen&&c.pages.has(chosen)))return;
     const page=chosen||c.filePage+1;
     c.loadingFiles=true;c.fileError="";
     if(current===c&&c.tab==="diff")render();

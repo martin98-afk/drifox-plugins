@@ -5,7 +5,7 @@
     "en": "DriFox Code Review"
   },
   "description": "在侧栏浏览 GitHub PR 和 GitLab MR，查看差异、逐行评论、提交审查，用 DriFox 当前会话模型私下复核。",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": {
     "name": "DriFox Contributors"
   },

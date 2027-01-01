@@ -88,7 +88,7 @@ function dismiss(){
         rpc("cancelLogin").catch(e=>toast(e.message));
         $("modal").replaceChildren();
     }
-    if(!$("layer").hidden&&$("confirmBatches"))rpc("stop").catch(e=>toast(e.message));
+    if(!$("layer").hidden&&$("confirmBatches"))stopReview();
     $("layer").hidden=true;$("menu").hidden=true;
 }
 function settings(b){

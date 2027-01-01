@@ -328,6 +328,61 @@ class ReviewTests(unittest.TestCase):
         )
         self.assertFalse(options["cancelled"]())
 
+    def test_stream_flush_reset_and_no_resend_on_older_host(self):
+        events = []
+
+        def complete(prompt, on_progress, **options):
+            on_progress({"delta": "旧"})
+            on_progress({"delta": "过期缓冲"})
+            on_progress({"reset": True})
+            on_progress({"phase": "reasoning", "text": "不可展示"})
+            on_progress({"delta": "新"})
+            on_progress({"delta": "回"})
+            on_progress({"delta": "答"})
+            return "新回答"
+
+        review = model_review.Review({"model.complete": complete}, "s")
+        with patch.object(model_review.time, "monotonic", return_value=0):
+            result = review.run([FILE], {"prompt": "核对"}, events.append)
+        self.assertEqual(result["text"], "新回答")
+        self.assertEqual(events[2:], [
+            {"delta": "旧"}, {"reset": True}, {"phase": "reasoning"}, {"delta": "新"}, {"delta": "回答"},
+        ])
+        calls = []
+
+        def previous(prompt, **options):
+            calls.append(options)
+            return "完整正文"
+
+        review = model_review.Review({"model.complete": previous}, "s")
+        review.run([FILE], {"prompt": "核对"}, events.append)
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn("on_progress", calls[0])
+
+    def test_failure_after_preview_never_becomes_a_complete_turn(self):
+        def complete(prompt, on_progress, **options):
+            on_progress({"delta": "不完整"})
+            on_progress({"error": "billing", "details": "不可展示"})
+            return ""
+
+        review = model_review.Review({"model.complete": complete}, "s")
+        with self.assertRaisesRegex(ValueError, "余额") as err:
+            review.run([FILE], {"prompt": "核对"}, lambda _: None)
+        self.assertNotIn("不可展示", str(err.exception))
+
+    def test_cancelled_worker_does_not_consume_or_clear_next_request(self):
+        with patch.object(api, "cli", return_value=None):
+            app = service.Service(None, "", {})
+        first = model_review.Review({"model.complete": self.fail}, "s")
+        first.stop.set()
+        second = app.review = model_review.Review({"model.complete": self.fail}, "s")
+        with self.assertRaises(model_review.Cancelled):
+            app.perform("private", {}, self.fail, review=first)
+        self.assertIs(app.review, second)
+        with self.assertRaisesRegex(ValueError, "版本"):
+            app.perform("private", {"url": GH}, self.fail, review=second)
+        self.assertIsNone(app.review)
+
     def test_cancellation(self):
         review = model_review.Review({"model.complete": self.fail}, "s")
         review.stop.set()

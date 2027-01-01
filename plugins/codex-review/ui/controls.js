@@ -81,7 +81,8 @@ function drawTree(c){
 }
 async function locate(c,name,line,old=false){
     c.tab="diff";
-    if(c.loadingFiles)return toast("正在加载差异，请稍后重试");
+    if(c.loadingFiles)await c.fileRequest;
+    if(c!==current)return;
     const path=c.paths?.indexOf(name)??-1;
     if(path>=0&&!c.files.some(f=>f.name===name))await loadFiles(c,Math.floor(path/30)+1);
     while(c===current&&!c.files.some(f=>f.name===name)&&c.moreFiles&&!c.loadingFiles&&!c.fileError){

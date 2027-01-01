@@ -146,7 +146,22 @@ class Service:
                 self.cache.popitem(last=False)
         return item
 
-    def perform(self, method, data, update):
+    def perform(self, method, data, update, review=None):
+        if method != "private":
+            return self._perform(method, data, update)
+        # 线程可能比下一次发送更晚启动或退出，始终清理本次请求持有的对象。
+        review = review or self.review
+        if not review:
+            raise ValueError("DriFox 模型服务尚未就绪。")
+        try:
+            review.check()
+            return self._perform(method, data, update, review)
+        finally:
+            with self.lock:
+                if self.review is review:
+                    self.review = None
+
+    def _perform(self, method, data, update, review=None):
         if self.closed.is_set():
             raise ValueError("已关闭审查页")
         if method == "connect":
@@ -239,29 +254,22 @@ class Service:
                 with self.lock:
                     self.pending.discard(ref.url)
         if method == "private":
-            review = self.review
-            if not review:
-                raise ValueError("DriFox 模型服务尚未就绪。")
-            try:
-                if data.get("all") and local:
-                    update("正在读取本地差异…")
-                    selected = snapshot.all_files(local)
-                elif data.get("all"):
-                    selected = []
-                    while True:
-                        review.check()
-                        update(f"正在加载第 {page} 页差异…")
-                        chunk = pulls.files(client, ref, item, page)
-                        selected.extend(file for file in chunk["files"] if file["patch"])
-                        if not chunk["more"]:
-                            break
-                        page += 1
-                else:
-                    selected = [files[name] for name in data["paths"] if name in files]
-                    if len(selected) != len(data["paths"]):
-                        raise ValueError("部分补丁已过期，请重新加载差异。")
-                return review.run(selected, data, update)
-            finally:
-                if self.review is review:
-                    self.review = None
+            if data.get("all") and local:
+                update("正在读取本地差异…")
+                selected = snapshot.all_files(local)
+            elif data.get("all"):
+                selected = []
+                while True:
+                    review.check()
+                    update(f"正在加载第 {page} 页差异…")
+                    chunk = pulls.files(client, ref, item, page)
+                    selected.extend(file for file in chunk["files"] if file["patch"])
+                    if not chunk["more"]:
+                        break
+                    page += 1
+            else:
+                selected = [files[name] for name in data["paths"] if name in files]
+                if len(selected) != len(data["paths"]):
+                    raise ValueError("部分补丁已过期，请重新加载差异。")
+            return review.run(selected, data, update)
         raise ValueError("不支持此操作。")
