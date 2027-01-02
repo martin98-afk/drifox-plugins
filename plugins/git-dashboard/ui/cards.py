@@ -243,7 +243,11 @@ class _GitDataWorker(QObject):
 
     def run(self):
         try:
+            if not _is_git_repo(self._cwd):
+                self.finished.emit({"is_repo": False})
+                return
             data = {
+                "is_repo": True,
                 "header": _collect_header(self._cwd),
                 "calendar": _collect_commit_calendar(self._cwd),
                 "commits": _collect_recent_commits(self._cwd),
@@ -825,6 +829,7 @@ class GitDashboardCard(QWidget):
         self._context: Dict[str, str] = {}
         self._data: Optional[dict] = None
         self._loading = False
+        self._loading_root = ""
         self._worker: Optional[_GitDataWorker] = None
         self._thread: Optional[QThread] = None
         self._last_project_root: str = ""
@@ -1022,46 +1027,50 @@ class GitDashboardCard(QWidget):
     def set_context_provider(self, provider: Callable[[], Dict[str, str]]):
         self._context_provider = provider
 
+    def _clear_data(self, status: str):
+        self._data = None
+        self._repo_label.setText(self._context.get("project_name", "(未知)"))
+        self._branch_label.setText("")
+        self._calendar.set_data({})
+        self._filter_commits()
+        self._status_label.setText(status)
+
     def set_context(self, context: dict):
+        changed = context.get("project_root", "") != self._context.get("project_root", "")
         self._context = dict(context)
         self._refresh_styles()
-        self._refresh_data()
+        if changed:
+            self._clear_data("加载中..." if self._context.get("project_root") else "未获取到项目路径")
+        if changed or self._data is None:
+            self._refresh_data()
 
     def show_card(self):
         self.setVisible(True)
         if self._context_provider:
-            nc = self._context_provider()
-            pr = nc.get("project_root", "")
-            changed = pr != self._last_project_root and pr != self._context.get("project_root", "")
-            self._context = nc
-            self._refresh_styles()
-            if changed:
-                self._data = None
-                self._last_project_root = pr
-                self._refresh_data()
-            elif self._data is None:
-                self._refresh_data()
+            self.set_context(self._context_provider())
 
     def hide_card(self):
         self.setVisible(False)
 
     def _refresh_data(self):
         pr = self._context.get("project_root", "")
-        if not pr:
-            self._status_label.setText("未获取到项目路径")
-            return
-        if not _is_git_repo(pr):
-            self._status_label.setText("非 Git 仓库")
-            self._repo_label.setText(self._context.get("project_name", "(未知)"))
-            self._branch_label.setText("⛔ 无仓库")
-            return
         if self._loading:
+            # One running worker: the terminal callback compares its root and starts
+            # the newest requested root if necessary, never displaying stale results.
+            return
+        if not pr:
+            self._clear_data("未获取到项目路径")
             return
         self._loading = True
+        self._loading_root = pr
         self._status_label.setText("加载中...")
         self._refresh_btn.setEnabled(False)
-        self._thread = QThread()
+        # Keep the thread alive if an independently closed card is destroyed before
+        # its finite read-only Git commands finish; Qt removes the receiver slots.
+        self._thread = QThread(QApplication.instance())
         self._worker = _GitDataWorker(pr)
+        # The app-owned thread also holds its worker across card destruction.
+        self._thread._git_worker = self._worker
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
         self._worker.finished.connect(self._on_data_loaded)
@@ -1069,13 +1078,21 @@ class GitDashboardCard(QWidget):
         self._worker.finished.connect(self._thread.quit)
         self._worker.error.connect(self._thread.quit)
         self._worker.finished.connect(self._worker.deleteLater)
+        self._worker.error.connect(self._worker.deleteLater)
+        self._thread.finished.connect(self._on_worker_finished)
         self._thread.finished.connect(self._thread.deleteLater)
         self._thread.start()
 
     def _on_data_loaded(self, data: dict):
+        if self._loading_root != self._context.get("project_root", ""):
+            return
+        self._last_project_root = self._loading_root
+        if data.get("is_repo") is False:
+            self._clear_data("非 Git 仓库")
+            self._data = data
+            self._branch_label.setText("⛔ 无仓库")
+            return
         self._data = data
-        self._loading = False
-        self._refresh_btn.setEnabled(True)
         self._colors = _resolve_colors(self._context)
         self._refresh_styles()
         hdr = data.get("header", {})
@@ -1093,29 +1110,24 @@ class GitDashboardCard(QWidget):
         self._filter_commits()
 
     def _on_data_error(self, err: str):
-        self._loading = False
-        self._refresh_btn.setEnabled(True)
-        self._status_label.setText("加载失败")
+        if self._loading_root == self._context.get("project_root", ""):
+            self._clear_data("加载失败")
         logger.error(f"[GitDashboard] 数据加载失败: {err}")
 
-    def refresh_style(self):
-        self._colors = _resolve_colors(self._context)
-        changed = False
-        if self._context_provider:
-            nc = self._context_provider()
-            nr = nc.get("project_root", "")
-            or_ = self._context.get("project_root", "")
-            if nr and nr != or_ and nr != self._last_project_root:
-                self._context = nc
-                self._last_project_root = nr
-                self._data = None
-                changed = True
-        if changed:
+    def _on_worker_finished(self):
+        previous = self._loading_root
+        self._loading_root = ""
+        self._loading = False
+        self._thread = self._worker = None
+        self._refresh_btn.setEnabled(True)
+        if previous != self._context.get("project_root", ""):
             self._refresh_data()
-        elif self._data:
-            self._calendar.set_data(self._data.get("calendar", {}))
-            self._filter_commits()
-        self._refresh_styles()
+
+    def refresh_style(self):
+        if self._context_provider:
+            self.set_context(self._context_provider())
+        else:
+            self._refresh_styles()
         self.update()
 
     # ── 事件过滤：检测提交区域视口宽度变化 → 更新换行和宽度 ──

@@ -2,13 +2,14 @@
 """值班数据落盘：判重表（seen.tsv）、日报（out/）、月度归档（digest/）。
 
 契约（与值班章程对齐）：
-- 日报每段以 `### <BV号>` 开头，配额计数数的就是这些标题行
+- 日报每段以 `### <BV号>` 开头，配额按判重表与日报的唯一精选 BV 号合并计数
 - 判重表一行一条：ts \t bvid \t title \t up \t status \t rpid \t root
   （status ∈ 挑了/跳过/评论；rpid/root 发评论后回填，供宿主复核）
 """
 from __future__ import annotations
 
 import datetime as _dt
+import re
 from pathlib import Path
 
 from .paths import plugin_data_root
@@ -45,12 +46,23 @@ class DutyStore:
         return str(path)
 
     def count_picked_today(self) -> int:
-        """今天已挑条数 = 日报里 `### ` 标题行数（配额契约）。"""
-        path = self.report_path()
-        if not path.is_file():
-            return 0
-        with open(path, encoding="utf-8") as f:
-            return sum(1 for line in f if line.startswith("### "))
+        """精选数按今日唯一 BV 号计，兼容老日报并支持 none 档。"""
+        today = _TODAY()
+        picked = set()
+        if self.seen_path.is_file():
+            with open(self.seen_path, encoding="utf-8") as f:
+                for line in f:
+                    parts = line.rstrip("\n").split("\t")
+                    if len(parts) >= 5 and parts[0] == today and parts[4] in {"挑了", "评论"} and parts[1]:
+                        picked.add(parts[1])
+        path = self.report_path(today)
+        if path.is_file():
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    match = re.match(r"^###\s+(BV[0-9A-Za-z]+)(?=\s|$|[：:·—])", line)
+                    if match:
+                        picked.add(match.group(1))
+        return len(picked)
 
     # ---------------- 判重表 ----------------
 
@@ -96,7 +108,7 @@ class DutyStore:
     # ---------------- 归档 ----------------
 
     def digest_sync_today(self, day: str | None = None) -> str:
-        """把某天的判重记录生成归档分节，追加进本月 digest；已有该天分节则跳过（幂等）。
+        """把某天判重记录写入对应的月度分节；多轮值班更新同一分节。
 
         归档职责自 0.5.3 起从模型侧工具（bili_digest_append）收口到代码：
         模型只管 seen_append 记录，翻旧账用的归档由这里从判重表自动产出。
@@ -104,23 +116,31 @@ class DutyStore:
         day = day or _TODAY()
         rows = [r for r in self.seen_recent(limit=100000) if r["date"] == day]
         heading = f"## {day}"
-        existing = ""
-        if self.digest_path().is_file():
-            existing = self.digest_path().read_text(encoding="utf-8", errors="replace")
-        if heading in existing:
-            return str(self.digest_path())
+        path = self.digest_path(day)
+        existing = path.read_text(encoding="utf-8") if path.is_file() else ""
         if not rows:
             return ""
         lines = [heading, ""]
-        for r in rows:
+        for r in reversed(rows):
             tail = f" · {r['note']}" if r.get("note") else ""
             lines.append(f"- {r['status']} | {r['bvid']} | {r['title']} | {r['up']}{tail}")
-        with open(self.digest_path(), "a", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
-        return str(self.digest_path())
+        # Replace exactly the day's heading section, not other days or top-level text.
+        section = "\n".join(lines) + "\n\n"
+        pattern = rf"^## {re.escape(day)}[ \t]*$\n.*?(?=^## |\Z)"
+        if re.search(pattern, existing, flags=re.MULTILINE | re.DOTALL):
+            updated = re.sub(pattern, lambda _: section, existing,
+                             count=1, flags=re.MULTILINE | re.DOTALL)
+        else:
+            updated = (existing.rstrip() + "\n\n" if existing.strip() else "") + section
+        if updated != existing:
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(updated, encoding="utf-8")
+            tmp.replace(path)
+        return str(path)
 
-    def digest_path(self) -> Path:
-        return self.digest_dir / f"{_dt.date.today().strftime('%Y-%m')}.md"
+    def digest_path(self, day: str | None = None) -> Path:
+        month = _dt.date.fromisoformat(day).strftime("%Y-%m") if day else _dt.date.today().strftime("%Y-%m")
+        return self.digest_dir / f"{month}.md"
 
     def digest_append(self, text: str) -> str:
         path = self.digest_path()

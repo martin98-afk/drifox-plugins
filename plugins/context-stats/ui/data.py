@@ -7,7 +7,7 @@
 - 基于 .drifox/sessions.db 文件直接读取数据
 - 兼容两种消息存储：append-only 日志（messages 列存 df-log-v1:<head> 指针，
   正文在 session_message_objects、事件在 session_message_events）与旧版完整 JSON/zstd BLOB
-- render_func 在主线程同步调用 → 查询必须轻量 + 模块级缓存
+- 当前 ui_process.lazy 在独立 UI 进程生成 HTML；查询仍保持有界 + 模块级缓存
 """
 
 import json
@@ -179,7 +179,7 @@ def _get_db_connection() -> Optional[sqlite3.Connection]:
     if db_path is None:
         return None
     try:
-        conn = sqlite3.connect(str(db_path), timeout=3)
+        conn = sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=3)
         conn.row_factory = sqlite3.Row
         return conn
     except Exception as e:
@@ -353,7 +353,7 @@ def get_stats() -> dict:
     """带模块级缓存的统计读取（主线程安全、轻量）
 
     缓存 key = (主库及 WAL 修改时间, 当天日期)：
-    - key 相同（db 未变化）→ 永远命中
+    - key 相同且无查询错误（db 未变化）→ 命中
     - key 变化但 TTL 内（60s）→ 用旧数据，避免快速切 tab 反复查询
     - key 变化且超过 TTL → 重查
     - 跨天 → 日期键变化自动重查
@@ -377,12 +377,17 @@ def get_stats() -> dict:
     cache_key = (revision, day_key)
 
     # 1) db 未变化 → 永远命中（get 防御：缓存可能被测试/热重载置空）
-    if _cache.get("key") == cache_key:
-        return _cache.get("data")
-    # 2) 变化但 TTL 内 → 旧数据兜底（防快速切 tab 反复查询）
     cached = _cache.get("data")
-    if cached is not None and time.monotonic() - _cache.get("ts", 0.0) < _CACHE_TTL_SECONDS:
+    cached_key = _cache.get("key")
+    age = time.monotonic() - _cache.get("ts", 0.0)
+    if cached_key == cache_key and isinstance(cached, dict) and not cached.get("error"):
         return cached
+    # 2) 变化但 TTL 内 → 旧数据兜底（防快速切 tab 反复查询）
+    if isinstance(cached, dict) and cached_key and cached_key[1] == day_key:
+        # Never let a transient SQLite failure stick permanently to an unchanged mtime.
+        ttl = 5.0 if cached.get("error") else _CACHE_TTL_SECONDS
+        if age < ttl:
+            return cached
 
     data = _fetch_stats()
     _cache = {"key": cache_key, "ts": time.monotonic(), "data": data}

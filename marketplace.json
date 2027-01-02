@@ -825,7 +825,7 @@
         {
             "name": "bili-scroll",
             "description": "每天替你刷一轮 B站：按关键词或推荐流搜视频、逐条读字幕判断、挑出值得的写成日报，特别值得的经你授权后自动评论 @你。扫码登录、峰谷时段自动跑、判重防打扰。",
-            "version": "0.5.17",
+            "version": "0.5.18",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -916,23 +916,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "darwin": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.17/bili-scroll-0.5.17-darwin.tar.gz",
-                    "sha256": "fdfb74e6b99197c894404b2b284b8d896a851e691c36e1d3ccfb759cf0eb7b6e",
-                    "size": 19592020
-                },
-                "linux": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.17/bili-scroll-0.5.17-linux.tar.gz",
-                    "sha256": "60e99fbe946f59c373e1138e44c2aa8d4ea6efe9b87db1c1e23007f5d3d49d36",
-                    "size": 18370046
-                },
-                "win32": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.17/bili-scroll-0.5.17-win32.tar.gz",
-                    "sha256": "3181dde27c2ed28794274995ffce70f7ca6f9a0b955c433f948e9dcf15ad4209",
-                    "size": 15585197
-                }
             }
         },
         {
@@ -2457,7 +2440,7 @@
         {
             "name": "context-stats",
             "description": "欢迎卡片会话统计 — 在欢迎卡片新增「📊 会话统计」tab，展示近 14 天的会话、项目、压缩比例及上下文 Token 和消息量趋势",
-            "version": "0.2.3",
+            "version": "0.2.4",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -2497,13 +2480,6 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.2.3/context-stats-0.2.3-all.tar.gz",
-                    "sha256": "040c55b7206d5b1bc4e1f5b841483df28faa52a6ea5b0e6eb7521f91e694f4fa",
-                    "size": 107399
-                }
             }
         },
         {
@@ -5715,7 +5691,7 @@
         {
             "name": "git-dashboard",
             "description": "Git 仪表盘 — 提交日历热力图、最近提交、分支图可视化",
-            "version": "0.1.9",
+            "version": "0.1.10",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -5749,13 +5725,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-dashboard-v0.1.9/git-dashboard-0.1.9-all.tar.gz",
-                    "sha256": "88329070c73b7b6aa71d05f924763d2955fd077a12ec6c8445c826f389d4107b",
-                    "size": 14930
-                }
             }
         },
         {

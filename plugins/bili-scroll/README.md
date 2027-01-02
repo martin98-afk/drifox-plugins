@@ -28,7 +28,7 @@
 
 - **值班轮** = 独立引擎会话（`create_engine_session`）+ 值班章程（`skills/bili-scroll-duty/SKILL.md`，298 行纪律：防提示注入 / 成本红线 / 判重机制）+ 工具白名单
 - **B站能力 = MCP**（`mcp__bili__*`，工具表动态）：工具在**宿主主进程内**提供——`.mcp.json` 写 `type: http` + `url: ${LOCAL_MCP}/bili`，`register_ui` 时经 `caps_for("mcp.register")` 把 `ui/mcp_handler.py` 登记进 `LocalMcpGateway`，handler 直接调 `biliscroll_core.bili_impl.IMPLS`（工具表来自 `SCHEMAS`）。零外部 python 子进程、零自引导，不要求系统 Python 安装 `mcp`/`httpx`；deps / stdlib 与 PIL 仲裁 / 凭证 env 全在宿主侧
-- **峰谷定时** = QTimer 5 分钟 tick，午间 12-14 / 夜间 18-09 窗口内每天一轮，每日配额封顶；先记账再跑，重入不会连发
+- **峰谷定时** = QTimer 5 分钟 tick，午间 12-14 / 夜间 18-09 窗口内每天一轮，每日配额封顶；跨午夜夜间窗口从 18:00 记账到次日 09:00；按窗口先记账再跑，重启/热重载也不会重复触发；今日精选配额按唯一 BV 号计，独立于日报档位
 - **判重** = `seen.tsv` 一行一条；同一视频不评第二次；rpid 回填供复核
 - **数据落盘** = `<app_data>/plugin_data/bili-scroll/`（日报、判重表、归档、调度状态），升级重装不丢；扫码凭证同目录（`bili_credential.json`）
 

@@ -9,7 +9,7 @@
         "dark": "icon_dark.png"
     },
     "capabilities": ["ui.slots"],
-    "version": "0.2.3",
+    "version": "0.2.4",
     "author": {
         "name": "DriFox Contributors"
     },

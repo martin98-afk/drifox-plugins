@@ -46,15 +46,25 @@ class DutyScheduler:
         self._timer = QTimer()
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self._tick)
+        self._startup_timer = QTimer()
+        self._startup_timer.setSingleShot(True)
+        self._startup_timer.setInterval(15_000)
+        self._startup_timer.timeout.connect(self._tick)
+        self._active = False
         self._round_thread: Optional[threading.Thread] = None
 
     def start(self):
+        if self._active:
+            return
+        self._active = True
         self._timer.start()
         logger.info("[bili-scroll] 峰谷调度器已启动（5 分钟 tick）")
         # 启动即查一次，覆盖「宿主在窗口内启动」的场景
-        QTimer.singleShot(15_000, self._tick)
+        self._startup_timer.start()
 
     def stop(self):
+        self._active = False
+        self._startup_timer.stop()
         self._timer.stop()
 
     # ---------------- 状态持久化 ----------------
@@ -74,18 +84,24 @@ class DutyScheduler:
                 pass
         return {}
 
-    def _save_state(self, state: Dict[str, Any]) -> None:
+    def _save_state(self, state: Dict[str, Any]) -> bool:
         path = self._state_path()
         if not path:
-            return
+            return False
+        tmp = path.with_suffix(".tmp")
         try:
-            path.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+            tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+            tmp.replace(path)
+            return True
         except OSError as e:
             logger.warning(f"[bili-scroll] 调度状态写盘失败: {e}")
+            return False
 
     # ---------------- tick ----------------
 
     def _tick(self):
+        if not self._active:
+            return
         try:
             self._tick_inner()
         except Exception as e:
@@ -96,7 +112,7 @@ class DutyScheduler:
 
         settings = load_settings()
         now = _dt.datetime.now()
-        today = now.date().isoformat()
+        today = now.date()
 
         window = None
         if settings.get("peak_noon") and _in_window(now, NOON_WINDOW):
@@ -106,9 +122,18 @@ class DutyScheduler:
         if window is None:
             return
 
+        # One logical night starts at 18:00 and extends until next morning.
+        day = today - _dt.timedelta(days=1) if window == "night" and now.hour < NIGHT_WINDOW[1] else today
+        window_day = day.isoformat()
         state = self._load_state()
-        if state.get("last_run_date") == today and state.get("last_run_window") == window:
-            return  # 该窗口今天跑过了
+        runs = state.get("window_days")
+        runs = dict(runs) if isinstance(runs, dict) else {}
+        # Old metadata used calendar-day accounting; avoid rerunning a legacy recorded night.
+        legacy_day, legacy_window = state.get("last_run_date"), state.get("last_run_window")
+        if legacy_window == window and legacy_day in {window_day, today.isoformat()}:
+            return
+        if runs.get(window) == window_day:
+            return
         quota = int(settings.get("daily_quota") or 0)
         if quota <= 0:
             return  # 0 = 只手动
@@ -117,16 +142,22 @@ class DutyScheduler:
 
         try:
             picked = DutyStore().count_picked_today()
-        except Exception:
-            picked = 0
+        except Exception as exc:
+            logger.warning(f"[bili-scroll] 无法确认今日配额，跳过定时值班: {exc}")
+            return
         if picked >= quota:
             return  # 今日配额已满
 
         if self._round_thread is not None and self._round_thread.is_alive():
             return
 
-        state.update({"last_run_date": today, "last_run_window": window})
-        self._save_state(state)  # 先记账再跑：tick 重入不会连发两轮
+        runs[window] = window_day
+        state.update({"window_days": runs})
+        if legacy_window == window:
+            state.pop("last_run_date", None)
+            state.pop("last_run_window", None)
+        if not self._save_state(state):  # Failed persistence cannot safely schedule a round.
+            return
         logger.info(f"[bili-scroll] 峰谷窗口触发值班轮（{window}）")
 
         def _run():
