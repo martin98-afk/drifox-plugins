@@ -3,7 +3,7 @@
     "display_name": {
         "zh": "提示词优化工坊"
     },
-    "version": "0.8.7",
+    "version": "0.8.8",
     "description": "在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。",
     "author": {
         "name": "DriFox Contributors"

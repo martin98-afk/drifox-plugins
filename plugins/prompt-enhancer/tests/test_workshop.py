@@ -1009,6 +1009,63 @@ def test_runtime_only_uses_sdk_and_declared_capabilities():
     assert {"ui.settings.open", "ui.settings.close", "plugin.config.write", "input.subscribe"} <= used
 
 
+def test_quick_menu_positions_above_anchor_and_flips_at_top(pkg, qapp):
+    from PyQt5.QtCore import QRect
+    from PyQt5.QtGui import QGuiApplication
+
+    from _pe_test_pkg.quick_menu import make_quick_menu
+
+    bounds = QGuiApplication.primaryScreen().availableGeometry()
+    anchor = (bounds.center().x(), bounds.bottom() - 50, 26, 26)
+    menu, pos = make_quick_menu({"anchor_rect": anchor})
+    assert pos.x() + menu.width() == anchor[0] + anchor[2]
+    assert pos.y() + menu.height() == anchor[1] - 6
+    top_left = QRect(bounds.left(), bounds.top(), 26, 26)
+    flipped = menu.popup_position(top_left, bounds.center())
+    assert flipped.x() == bounds.left()
+    assert flipped.y() == top_left.bottom() + 1 + 6
+    assert bounds.contains(QRect(flipped, menu.size()))
+
+
+def test_quick_menu_renders_and_uses_native_keyboard(pkg, qapp):
+    from PyQt5.QtCore import QPoint, QTimer, Qt
+    from PyQt5.QtGui import QFontMetrics, QGuiApplication
+    from PyQt5.QtTest import QTest
+
+    from _pe_test_pkg.quick_menu import QuickMenu
+
+    menu = QuickMenu()
+    pos = QGuiApplication.primaryScreen().availableGeometry().center()
+    frames = []
+
+    def select_append():
+        QTest.keyClick(menu, Qt.Key_Down)
+        frames.append((menu.activeAction(), menu.grab()))
+        QTest.keyClick(menu, Qt.Key_Down)
+        QTest.keyClick(menu, Qt.Key_Return)
+
+    QTimer.singleShot(0, select_append)
+    assert menu.exec_(pos) is menu.append
+    active, frame = frames[0]
+    assert active is menu.replace
+    assert not frame.isNull()
+    image = frame.toImage()
+    row = menu.actionGeometry(menu.replace)
+    content_width = row.width() - 18
+    label, hint = menu.replace.text().split("\t")
+    assert content_width > QFontMetrics(menu.font()).horizontalAdvance(label) + QFontMetrics(menu._hint_font).horizontalAdvance(hint)
+    assert row.height() >= QFontMetrics(menu.font()).height()
+    assert image.pixelColor(0, 0).alpha() == 0
+    dpr = frame.devicePixelRatio()
+
+    def color_at(point):
+        return image.pixelColor(round(point.x() * dpr), round(point.y() * dpr))
+
+    assert color_at(QPoint(row.left() + 4, row.center().y())) != color_at(QPoint(row.left() + 4, menu.actionGeometry(menu.append).center().y()))
+    QTimer.singleShot(0, lambda: QTest.keyClick(menu, Qt.Key_Escape))
+    assert menu.exec_(pos) is None
+
+
 def test_right_click_and_popup_use_same_link(editor, pkg, monkeypatch):
     from PyQt5.QtWidgets import QMenu
 

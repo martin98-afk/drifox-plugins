@@ -192,27 +192,23 @@ def _on_button_clicked(context: Dict[str, Any]) -> None:
 
 
 def _on_button_right_clicked(context: Dict[str, Any]) -> None:
-    """右键菜单：按钮仍保持原状，仅浮出原生菜单给无面板快速通道。"""
-    from PyQt5.QtGui import QCursor
-    from PyQt5.QtWidgets import QMenu
+    """在输入按钮旁打开快速操作菜单，不改变按钮本身。"""
+    from .quick_menu import make_quick_menu
 
-    menu = QMenu()
-    act_now = menu.addAction("直接优化并替换（可撤销）")
-    act_append = menu.addAction("优化并追加到末尾")
-    menu.addSeparator()
-    act_workshop = menu.addAction("打开提示词工坊")
-    act_cfg = menu.addAction("工坊设置…")
-
-    chosen = menu.exec_(QCursor.pos())
-    if chosen is act_now:
+    menu, pos = make_quick_menu(context)
+    try:
+        chosen = menu.exec_(pos)
+    finally:
+        menu.deleteLater()
+    if chosen is menu.replace:
         _run_direct_enhance(context, append_mode=False)
-    elif chosen is act_append:
+    elif chosen is menu.append:
         _run_direct_enhance(context, append_mode=True)
-    elif chosen is act_workshop:
+    elif chosen is menu.workshop:
         show = capability("ui.card.show", context)
         if callable(show):
             show(WORKSHOP_CARD_ID, reveal=True)
-    elif chosen is act_cfg:
+    elif chosen is menu.settings:
         from .settings_ui import open_workshop_settings_tab
 
         if not open_workshop_settings_tab(context):
