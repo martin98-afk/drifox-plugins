@@ -916,6 +916,23 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "win32": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.18/bili-scroll-0.5.18-win32.tar.gz",
+                    "sha256": "e67c76eed453ca281a2420a5b322fff3440dd9c8254a227b5995e5a79df7e640",
+                    "size": 15802501
+                },
+                "linux": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.18/bili-scroll-0.5.18-linux.tar.gz",
+                    "sha256": "bd7051abdd1c6987911cc100011a89ffab06047788c5fc8fe145f604a439c6f1",
+                    "size": 18896815
+                },
+                "darwin": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-bili-scroll-v0.5.18/bili-scroll-0.5.18-darwin.tar.gz",
+                    "sha256": "f2956bdf3019de415d8422a4ebec46edec4151587497e51edee79387fec46c6f",
+                    "size": 19799866
+                }
             }
         },
         {
@@ -2480,6 +2497,13 @@
             "icon": {
                 "light": "icon.png",
                 "dark": "icon_dark.png"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-context-stats-v0.2.4/context-stats-0.2.4-all.tar.gz",
+                    "sha256": "b12ee34d904ca48e77ad705c058587f64b21eb92435e82c4fed1d2526e691155",
+                    "size": 108089
+                }
             }
         },
         {
@@ -5725,6 +5749,13 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
+            },
+            "tarball": {
+                "default": {
+                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-git-dashboard-v0.1.10/git-dashboard-0.1.10-all.tar.gz",
+                    "sha256": "0d5932d52622de1f61a79a0a1bda6d702c93fbd7249e985a6d8c4899102374d9",
+                    "size": 14989
+                }
             }
         },
         {
