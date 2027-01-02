@@ -10359,7 +10359,7 @@
         {
             "name": "prompt-enhancer",
             "description": "在输入框上方编辑提示词草稿，选择通用优化、精简表达、梳理结构或补充细节。支持组合 26 个专业角度、借用原题、对照多版结果，确认后再写回。",
-            "version": "0.8.7",
+            "version": "0.8.8",
             "author": "DriFox Contributors",
             "license": "MIT",
             "categories": [
@@ -10417,13 +10417,6 @@
             "icon": {
                 "light": "icon.svg",
                 "dark": "icon_dark.svg"
-            },
-            "tarball": {
-                "default": {
-                    "url": "https://github.com/martin98-afk/drifox-plugins/releases/download/plugin-prompt-enhancer-v0.8.7/prompt-enhancer-0.8.7-all.tar.gz",
-                    "sha256": "60cf156f747404a2ab75963c92cb4035cb5e4bd3a55aecdf1108b5cb8e0ebd62",
-                    "size": 101153
-                }
             }
         },
         {
