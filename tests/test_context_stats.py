@@ -39,12 +39,17 @@ def _load_plugin_package():
         def __init__(self):
             self.tabs = {}
 
-        def register_welcome_tab(
-            self, plugin_name, mode_key, label, render_func, priority=0, metadata=None
-        ):
-            self.tabs[mode_key] = (label, render_func)
+        def __getitem__(self, key):
+            assert key == "ui.slots"
+            return self.register_slot
 
-    module.register_ui(_FakeRegistry())
+        def register_slot(self, action, *, slot, entry_id, label, render_func, priority=0):
+            assert action == "register" and slot == "welcome:tab"
+            self.tabs[entry_id] = (label, render_func)
+
+    registry = _FakeRegistry()
+    module.register_ui(registry)
+    assert callable(registry.tabs["context-stats"][1])
     return module
 
 

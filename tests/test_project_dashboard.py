@@ -34,8 +34,19 @@ def _make_fake_registry(project_root, monkeypatch):
         return {"project.roots": lambda: (project_root,), "ui.welcome.refresh": lambda mode: 0}[key]
 
     monkeypatch.setitem(sys.modules, "drifox_zero.sdk", types.SimpleNamespace(caps_for=caps_for))
-    tabs = {}
-    return types.SimpleNamespace(tabs=tabs, register_welcome_tab=lambda **kw: tabs.update({kw["mode_key"]: kw}))
+    class TestRegistry:
+        def __init__(self):
+            self.tabs = {}
+
+        def __getitem__(self, key):
+            assert key == "ui.slots"
+            return self.register_slot
+
+        def register_slot(self, action, *, slot, entry_id, **kwargs):
+            assert action == "register" and slot == "welcome:tab"
+            self.tabs[entry_id] = kwargs
+
+    return TestRegistry()
 
 
 @pytest.fixture(scope="module")
@@ -333,6 +344,7 @@ def test_dashboard_escapes_all_dynamic_fields(renderer, activity):
 
 
 def test_welcome_initial_refresh_and_errors(pdpkg, dashboard_mod, activity, monkeypatch):
+    pytest.importorskip("PyQt5.QtCore")
     from unittest.mock import Mock
 
     # 撞车测试会模拟插件热重载，取当前包正在使用的采集器模块。
